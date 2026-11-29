@@ -389,29 +389,33 @@
   .row.mrow.is-top, .row.gcard.is-top { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent), var(--shadow); }
   .stack.mlist > * + * { margin-top: 10px; }
   .mtools { margin: 0 0 12px; }
-  /* My list toolbar, kept light: a small layout switch, sort as plain text, the search icon, then slimmer filter chips. */
   .mtools-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   /* Search sits behind an icon (like Circles): tapping it swaps layout and sort for the box; X closes and clears. */
   .msearch { flex: 1; min-width: 0; position: relative; display: none; align-items: center; }
   .mtools-row.searching .msearch { display: flex; }
-  .mtools-row.searching :is(.mlayout, .msort, .spacer) { display: none; }
+  .mtools-row.searching :is(.mcount, .mfilter) { display: none; }
+  .mcount { flex: 1; min-width: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .mfilter { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .mfilter .chip-n { background: var(--brand); color: var(--brand-ink); min-width: 18px; height: 18px; font-size: 11px; padding: 0 5px; }
+  .mfilter:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .on-chip svg:last-child { opacity: .7; }
+  .mf-h { margin: 14px 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .mf-chips { flex-wrap: wrap; overflow: visible; margin: 0; gap: 6px; }
+  .mf-chips .chip { min-height: 38px; padding: 0 13px; font-size: 14px; gap: 6px; border-width: 1px; }
+  .mf-chips .chip svg { width: 15px; height: 15px; }
+  .mf-layout { margin: 0; }
+  .mf-layout button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   /* The X next to the box closes and clears, so the browser's own clear button would be a second X. */
   :is(.msearch input, .c-search)::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .msearch svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
   .msearch input { width: 100%; height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); padding: 0 12px 0 36px; font: inherit; font-size: 16px; color: var(--ink); }
   .msearch input:focus { outline: 0; border-color: var(--brand); }
-  .mlayout { display: inline-flex; background: var(--panel); border-radius: 10px; padding: 3px; gap: 2px; flex: none; }
-  .mlayout button { width: 36px; height: 30px; border-radius: 7px !important; border: 0; background: none; border-radius: 9px; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
-  .mlayout button[aria-pressed="true"] { background: var(--card); color: var(--brand); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
-  .mlayout button:focus-visible { outline: 3px solid var(--brand); outline-offset: 1px; }
-  .sort.msort select { field-sizing: content; min-height: 40px; font-size: 14px; border: 0; background: none; padding: 0 26px 0 8px; color: var(--ink); }
-  .sort.msort .chev-d { right: 6px; }
-  .msort select:focus-visible { outline: 3px solid var(--brand); outline-offset: 0; }
   .mchips { margin: 6px -18px 0; padding: 2px 18px; gap: 6px; }
   .maybe-zone .mchips, .maybe-zone .shelf-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
   .mchips .chip { min-height: 34px; padding: 0 11px; font-size: 13px; gap: 5px; border-width: 1px; }
   .mchips .chip svg { width: 15px; height: 15px; }
-  .mchips .chip[data-mtop] svg path { fill: var(--gold); stroke: var(--gold-ink); }
+  :is(.chip[data-ftop], .on-chip[data-moff="top"]) svg:first-child path { fill: var(--gold); stroke: var(--gold-ink); }
   .mchips .chip-n { min-width: 18px; height: 18px; font-size: 11px; padding: 0 5px; }
   .chip-sep { width: 1.5px; margin: 8px 2px; background: var(--line); flex: none; }
   .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
@@ -4308,12 +4312,13 @@ function mineVisible(items) {
     .slice().sort(sorter);
 }
 
-// Toolbar: search (longer lists), layout, sort, then filter chips that only offer what's on this side.
+// Toolbar: one quiet row (how many, search behind an icon, and a Filter button). Sort, layout, Top picks, categories
+// and price all live in the Filter sheet; filters that are on show as small chips under the row, each with an X.
 const MINE_TOOLS_AT = 8;
-function mineToolbar(items, side) {
+const FILTER_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
+// What this side offers to filter by (only what's on it).
+function mineFacets(items, side) {
   const f = mineFilter();
-  // Short lists don't need search, sort or filters (and a leftover filter would hide wishes with no way to clear it).
-  if (items.length < MINE_TOOLS_AT) { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); return ""; }
   const catCount = {};
   for (const i of items) { const k = catOf(i); catCount[k] = (catCount[k] || 0) + 1; }
   const cats = CATS.filter(([k]) => catCount[k]);
@@ -4322,30 +4327,62 @@ function mineToolbar(items, side) {
   if (f.price !== "all" && !buckets.some(([k]) => k === f.price)) f.price = "all";
   const topN = side === "list" ? items.filter((i) => i.priority === "must").length : 0;
   if (!topN) f.top = false;
-  const chip = (attr, k, label, on, count, icon = "") =>
-    `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${icon}${esc(label)}${count != null ? `<span class="chip-n">${count}</span>` : ""}</button>`;
-  const chips = [
-    chip("mcat", "all", "All", f.cat === "all" && !f.top, items.length),
-    topN ? chip("mtop", "1", "Top picks", f.top, topN, STAR) : "",
-    ...(cats.length > 1 ? cats.map(([k, label]) => chip("mcat", k, label, f.cat === k, catCount[k], catIcon(k))) : []),
-    ...(buckets.length > 1 ? ['<span class="chip-sep" aria-hidden="true"></span>', ...buckets.map(([k, label]) => chip("mprice", k, label, f.price === k))] : []),
-  ].join("");
-  // One row: layout, sort, and search tucked behind an icon (5+ wishes). While searching, the box takes the row.
+  return { catCount, cats, buckets, topN };
+}
+function mineToolbar(items, side) {
+  const f = mineFilter();
+  // Short lists don't need search, sort or filters (and a leftover filter would hide wishes with no way to clear it).
+  if (items.length < MINE_TOOLS_AT) { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); return ""; }
+  const { catCount } = mineFacets(items, side);
   const what = side === "maybe" ? "maybes" : "wishes";
-  const canSearch = items.length >= 5;
-  const searching = canSearch && !!f.q;
+  const searching = !!f.q;
+  const on = (f.top ? 1 : 0) + (f.cat !== "all" ? 1 : 0) + (f.price !== "all" ? 1 : 0);
+  const shown = mineVisible(items).length;
+  const count = shown === items.length ? plural(items.length, side === "maybe" ? "maybe" : "wish", what) : `${shown} of ${items.length} ${what}`;
+  const x = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const active = [
+    f.top ? `<button class="chip on-chip" type="button" data-moff="top">${STAR}Top picks${x}</button>` : "",
+    f.cat !== "all" ? `<button class="chip on-chip" type="button" data-moff="cat">${catIcon(f.cat)}${esc(CAT[f.cat].label)}${x}</button>` : "",
+    f.price !== "all" ? `<button class="chip on-chip" type="button" data-moff="price">${esc(PRICE_BUCKETS.find(([k]) => k === f.price)[1])}${x}</button>` : "",
+  ].join("");
   return `<div class="mtools">
     <div class="mtools-row${searching ? " searching" : ""}">
-      <div class="mlayout" role="group" aria-label="Layout">${MINE_LAYOUTS.map(([k, label, icon]) => `<button type="button" data-mlayout="${k}" aria-pressed="${f.layout === k}" title="${label}">${icon}<span class="vh">${label}</span></button>`).join("")}</div>
-      <span class="spacer"></span>
-      <label class="sort msort"><span class="vh">Sort by</span>
-        <select id="mSort">${MINE_SORTS.map(([k, l]) => `<option value="${k}"${f.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select>${CHEV_D}</label>
-      ${canSearch ? `<label class="msearch">${SEARCH_I}<span class="vh">Search your ${what}</span>
+      <span class="mcount" id="mCount">${count}</span>
+      <label class="msearch">${SEARCH_I}<span class="vh">Search your ${what}</span>
         <input type="search" id="mSearch" placeholder="Search ${items.length} ${what}" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>
-      <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label="${searching ? "Close search" : `Search your ${what}`}" aria-expanded="${searching}">${searching ? CLOSE_I : SEARCH_I}</button>` : ""}
+      <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label="${searching ? "Close search" : `Search your ${what}`}" aria-expanded="${searching}">${searching ? CLOSE_I : SEARCH_I}</button>
+      <button class="mfilter" type="button" id="mFilter" aria-haspopup="dialog">${FILTER_I}<span>Filter</span>${on ? `<span class="chip-n">${on}</span>` : ""}</button>
     </div>
-    ${cats.length > 1 || topN || buckets.length > 1 ? `<div class="chips mchips" role="group" aria-label="Filter">${chips}</div>` : ""}
+    ${active ? `<div class="chips mchips" aria-label="Filters on">${active}</div>` : ""}
   </div>`;
+}
+
+// The Filter sheet: sort, layout, then what to show. Every tap applies right away (the cards behind it update).
+function openMineFilter(items, side, apply) {
+  const f = mineFilter();
+  const { catCount, cats, buckets, topN } = mineFacets(items, side);
+  const opt = (attr, k, label, on, extra = "") => `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${extra}${esc(label)}</button>`;
+  const body = () => `<h3>Sort and filter</h3>
+    <p class="mf-h">Sort by</p>
+    <div class="chips mf-chips">${MINE_SORTS.map(([k, l]) => opt("fsort", k, l, f.sort === k)).join("")}</div>
+    <p class="mf-h">Show as</p>
+    <div class="seg mf-layout" role="radiogroup" aria-label="Show as">${MINE_LAYOUTS.map(([k, label, icon]) => `<button type="button" role="radio" data-flayout="${k}" aria-checked="${f.layout === k}">${icon}<span>${label}</span></button>`).join("")}</div>
+    ${topN || cats.length > 1 ? `<p class="mf-h">Show only</p>
+    <div class="chips mf-chips">${opt("fcat", "all", "Everything", f.cat === "all" && !f.top)}${topN ? opt("ftop", "1", `Top picks (${topN})`, f.top, STAR) : ""}${cats.length > 1 ? cats.map(([k, label]) => opt("fcat", k, `${label} (${catCount[k]})`, f.cat === k, catIcon(k))).join("") : ""}</div>` : ""}
+    ${buckets.length > 1 ? `<p class="mf-h">Price</p>
+    <div class="chips mf-chips">${buckets.map(([k, label]) => opt("fprice", k, label, f.price === k)).join("")}</div>` : ""}
+    <div class="actions"><button class="btn quiet" type="button" id="mfReset">Reset</button><button class="btn primary" type="button" id="mfDone">Show ${plural(mineVisible(items).length, "wish", "wishes")}</button></div>`;
+  const wire = (el) => {
+    const redo = () => { apply(); $("#sheetBody").querySelectorAll(":scope > :not(.grab):not(.sheet-close)").forEach((n) => n.remove()); $("#sheetBody").insertAdjacentHTML("beforeend", body()); wire($("#sheetBody")); };
+    el.querySelectorAll("[data-fsort]").forEach((b) => (b.onclick = () => { f.sort = b.dataset.fsort; saveMinePrefs(); redo(); }));
+    el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; saveMinePrefs(); redo(); }));
+    el.querySelectorAll("[data-fcat]").forEach((b) => (b.onclick = () => { f.cat = b.dataset.fcat; if (f.cat === "all") f.top = false; redo(); }));
+    el.querySelectorAll("[data-ftop]").forEach((b) => (b.onclick = () => { f.top = !f.top; if (f.top) f.cat = "all"; redo(); }));
+    el.querySelectorAll("[data-fprice]").forEach((b) => (b.onclick = () => { f.price = f.price === b.dataset.fprice ? "all" : b.dataset.fprice; redo(); }));
+    $("#mfReset", el).onclick = () => { Object.assign(f, { cat: "all", price: "all", top: false, sort: "new" }); saveMinePrefs(); redo(); };
+    $("#mfDone", el).onclick = closeSheet;
+  };
+  openSheet(body(), wire);
 }
 
 // Draws the cards for one side in the chosen layout.
@@ -4784,43 +4821,48 @@ function wireMineTools(v, sideItems, all) {
   const f = mineFilter();
   const box = $("#mItems", v);
   if (!box) return;
-  const repaint = () => {
+  const side = state.mineView === "maybe" ? "maybe" : "list";
+  const what = side === "maybe" ? "maybes" : "wishes";
+  const paintCards = () => {
     box.innerHTML = mineItemsHtml(mineVisible(sideItems), sideItems, false);
     wireMineItems(box, all);
     fetchImages(box);
     $("[data-mclear]", box)?.addEventListener("click", clear);
-    v.querySelectorAll("[data-mcat]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mcat === f.cat && !(b.dataset.mcat === "all" && f.top))));
-    v.querySelectorAll("[data-mtop]").forEach((b) => b.setAttribute("aria-pressed", String(f.top)));
-    v.querySelectorAll("[data-mprice]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mprice === f.price)));
-    v.querySelectorAll("[data-mlayout]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mlayout === f.layout)));
   };
-  const clear = () => {
-    Object.assign(f, { q: "", cat: "all", price: "all", top: false });
+  // Redraws the toolbar too (count, Filter badge, chips of filters that are on), keeping search open as it was.
+  const repaint = () => {
+    paintCards();
+    const bar = $(".mtools", v);
+    if (bar) { bar.outerHTML = mineToolbar(sideItems, side); wireBar(); }
+  };
+  const clear = () => { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); repaint(); };
+  const wireBar = () => {
+    $("#mFilter", v)?.addEventListener("click", () => openMineFilter(sideItems, side, repaint));
+    v.querySelectorAll("[data-moff]").forEach((b) => (b.onclick = () => {
+      const k = b.dataset.moff;
+      if (k === "top") f.top = false; else if (k === "cat") f.cat = "all"; else f.price = "all";
+      repaint();
+    }));
     const s = $("#mSearch", v);
-    if (s) s.value = "";
-    repaint();
+    s?.addEventListener("input", () => {
+      f.q = s.value;
+      paintCards();
+      const n = mineVisible(sideItems).length;
+      $("#mCount", v).textContent = n === sideItems.length ? plural(n, side === "maybe" ? "maybe" : "wish", what) : `${n} of ${sideItems.length} ${what}`;
+    });
+    const stoggle = $("#mStoggle", v);
+    if (stoggle) stoggle.onclick = () => {
+      const row = stoggle.parentElement, open = !row.classList.contains("searching");
+      row.classList.toggle("searching", open);
+      stoggle.setAttribute("aria-expanded", String(open));
+      stoggle.setAttribute("aria-label", open ? "Close search" : `Search your ${what}`);
+      stoggle.innerHTML = open ? CLOSE_I : SEARCH_I;
+      if (open) s.focus();
+      else if (f.q) { f.q = ""; repaint(); }
+    };
   };
   $("[data-mclear]", box)?.addEventListener("click", clear);
-  v.querySelectorAll("[data-mcat]").forEach((b) => (b.onclick = () => {
-    f.cat = b.dataset.mcat;
-    if (f.cat === "all") { f.top = false; f.price = "all"; }
-    repaint();
-  }));
-  v.querySelectorAll("[data-mtop]").forEach((b) => (b.onclick = () => { f.top = !f.top; repaint(); }));
-  v.querySelectorAll("[data-mprice]").forEach((b) => (b.onclick = () => { f.price = f.price === b.dataset.mprice ? "all" : b.dataset.mprice; repaint(); }));
-  v.querySelectorAll("[data-mlayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.mlayout; saveMinePrefs(); repaint(); }));
-  $("#mSort", v)?.addEventListener("change", (e) => { f.sort = e.target.value; saveMinePrefs(); repaint(); });
-  $("#mSearch", v)?.addEventListener("input", (e) => { f.q = e.target.value; repaint(); });
-  const stoggle = $("#mStoggle", v);
-  if (stoggle) stoggle.onclick = () => {
-    const row = stoggle.parentElement, open = !row.classList.contains("searching");
-    row.classList.toggle("searching", open);
-    stoggle.setAttribute("aria-expanded", String(open));
-    stoggle.setAttribute("aria-label", open ? "Close search" : $("#mSearch", v).closest("label").querySelector(".vh").textContent);
-    stoggle.innerHTML = open ? CLOSE_I : SEARCH_I;
-    if (open) $("#mSearch", v).focus();
-    else if (f.q) { f.q = ""; $("#mSearch", v).value = ""; repaint(); }
-  };
+  wireBar();
 }
 
 // Switch sides on My list without refetching (the list is cached by load()).
