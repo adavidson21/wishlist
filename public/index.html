@@ -1074,11 +1074,37 @@
   .pf-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
   .pf-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--panel); font-size: 14px; font-weight: 700; color: var(--ink); }
   .pf-pill.gold { background: var(--gold-soft); color: var(--gold-ink); }
-  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px -4px 16px; }
-  .pf-counts div { display: flex; flex-direction: column; align-items: center; gap: 1px; }
-  .pf-counts div + div { border-left: 1px solid var(--line); }
-  .pf-counts b { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.1; }
-  .pf-counts span { font-size: 13px; color: var(--muted); font-weight: 600; }
+  /* Profile: whose profile (you, people you look after, pets), the Finish your profile list, the circles row. */
+  .pf-strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 4px 12px; margin: 0 -4px 4px; scrollbar-width: none; }
+  .pf-strip::-webkit-scrollbar { display: none; }
+  .pf-who { flex: none; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 0 0; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .pf-who .avatar { width: 54px; height: 54px; font-size: 22px; transition: box-shadow .2s ease; }
+  .pf-who span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-who[aria-pressed="true"] { color: var(--brand); }
+  .pf-who[aria-pressed="true"] .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--brand); }
+  .pf-todo-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .pf-todo-h small { color: var(--muted); font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .pf-bar { height: 6px; border-radius: 3px; background: var(--panel); overflow: hidden; margin: 10px 0 4px; }
+  .pf-bar i { display: block; height: 100%; border-radius: 3px; background: var(--brand); }
+  .pf-todo-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .pf-todo-row:first-of-type { border-top: 0; }
+  .pf-todo-row .ring { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+  .pf-todo-row .txt { flex: 1; min-width: 0; }
+  .pf-todo-row small { display: block; color: var(--muted); font-weight: 500; font-size: 14px; }
+  .pf-todo-row .chev { color: var(--muted); flex: none; }
+  .pf-todo-hide { display: block; margin: 4px auto 0; font-size: 14px; color: var(--muted); }
+  .pf-edits { margin-left: auto; display: inline-flex; gap: 14px; font-family: var(--sans); }
+  .pf-edits .linkbtn, .hcard-h .pf-edits .linkbtn { margin-left: 0; }
+  .careful > .linkbtn { margin-left: auto; align-self: flex-start; }
+  .pf-circ-ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--soft); color: var(--brand); }
+  .pf-seen { margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+  .pf-note { margin: 0; color: var(--ink); line-height: 1.45; overflow-wrap: anywhere; }
+  .pv-note { background: var(--soft); color: var(--soft-ink, var(--brand)); border-radius: var(--r); padding: 12px 16px; font-size: 15px; line-height: 1.4; }
+  .pv-note strong { display: block; margin-bottom: 2px; }
+  /* A profile section in a sheet: the sheet's title replaces the card's heading. */
+  .pf-sheet .set-card { background: none; box-shadow: none; padding: 0; margin: 0 0 14px; }
+  .pf-sheet .set-card > h4 { display: none; }
+  #sheetBody #myCircles { background: none; box-shadow: none; padding: 0; }
 
   /* Loves and Nopes */
   .hcard { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px 16px 18px; }
@@ -2248,7 +2274,6 @@
   .mc-btns { display: flex; gap: 16px; margin: 6px 0 0 52px; font-size: 14px; }
   .mc-admin { padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--brand); font-size: 12px; font-weight: 800; }
   .my-circles .hh-link { box-shadow: none; border: 1.5px solid var(--line); border-radius: 16px; }
-  .pf-counts button { border: 0; background: none; padding: 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
   .ctab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px 0 8px; border-radius: 16px;
     border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: 15px; color: var(--ink); white-space: nowrap; }
   .ctab[aria-selected="true"] { border-color: var(--cc, var(--brand)); background: color-mix(in srgb, var(--cc, var(--brand)) 14%, var(--card)); box-shadow: inset 0 -3px 0 var(--cc, var(--brand)); }
@@ -3049,7 +3074,8 @@ function setTab(tab, person = null) {
   if (tab === "mine" && (state.tab !== "mine" || state.person) && !state.mineViewPinned) state.mineView = "list";
   state.mineViewPinned = false;
   state.tab = tab;
-  state.profileEdit = false;
+  state.profilePreview = false;
+  state.profileWho = "";
   state.person = person;
   state.household = null;
   state.view = null;
@@ -3080,7 +3106,7 @@ function readHash() {
 // over a minute old it also refreshes quietly (no entrance animations), so a few quick taps never flicker.
 document.querySelectorAll(".tab[data-tab]").forEach((b) => (b.onclick = () => {
   const tab = b.dataset.tab;
-  if (tab === state.tab && !state.person && !state.profileEdit) {
+  if (tab === state.tab && !state.person && !state.profilePreview && !state.profileWho) {
     window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" });
     if (Date.now() - lastDrawAt > 60000) { state.stale = true; render(); }
     return;
@@ -10058,9 +10084,10 @@ const brandChips = (brands, edit) => `<span class="brand-chips${edit ? " edit" :
 const hasProfile = (p) => !!p && !!(p.birthday || p.avoid || p.brands?.length || p.giftStyle?.length || p.colors?.length || p.colorsNo?.length || p.metals?.length || p.mixedMetals || Object.values(p.sizes || {}).some(Boolean));
 
 // Someone else's bio, loves and nopes, at the top of their page. Loves you share are gold.
-function hintsCard(p) {
+// self: your own page (or someone you look after), so no "You both love".
+function hintsCard(p, self = false) {
   if (!hasHints(p)) return "";
-  const mine = new Set((state.me?.profile?.likes || []).map((t) => t.toLowerCase()));
+  const mine = new Set(self ? [] : (state.me?.profile?.likes || []).map((t) => t.toLowerCase()));
   const shared = (p.likes || []).filter((t) => mine.has(t.toLowerCase()));
   const both = new Set(shared.map((t) => t.toLowerCase()));
   const named = shared.slice(0, 3).map((t) => `<b>${esc(t)}</b>`);
@@ -10108,8 +10135,8 @@ function knowCard(p) {
 // The profile card's cover: their own cover photo, or circles in their favorite colors (wine and gold until they pick some).
 // src: a just-cropped photo to show before the server's version comes back.
 const coverUrl = (memberId, v) => `${API}photo?c=${encodeURIComponent(memberId)}&v=${encodeURIComponent(v)}`;
-function coverHtml(p, src) {
-  const url = src || (p?.cover && state.me ? coverUrl(state.me.id, p.cover) : "");
+function coverHtml(p, src, memberId = state.me?.id) {
+  const url = src || (p?.cover && memberId ? coverUrl(memberId, p.cover) : "");
   if (url) return `<div class="pf-cover has-img"><img src="${esc(url)}" alt="" onerror="this.remove()"></div>`;
   const cols = (p?.colors || []).map((k) => COLOR_OF[k]?.c).filter(Boolean);
   const [c1, c2, c3] = cols.length ? [cols[0], cols[1] || cols[0], cols[2] || cols[1] || cols[0]] : ["#B23A5B", "#D9A94A", "#7A1B36"];
@@ -10152,15 +10179,70 @@ function wireMyCircles(v) {
   v.querySelectorAll("[data-mc-new]").forEach((b) => (b.onclick = () => (state.groups.length ? circleNewSheet() : setTab("family"))));
 }
 
+// Profile: your page (a "Finish your profile" list while it's missing things, then your loves, nopes, good to know
+// and allergies), your pets, one row for your circles, and a Preview of what your people see. Each section edits
+// in its own sheet. When you look after someone (a kid, Grandma) or have pets, a strip of faces at the top switches
+// the page to their profile. state.profileWho: "" (you), "m:<member id>" or "p:<pet id>".
+const PF_TODO_KEY = "wishlist-pf-todo-hide";
+// The people you look after (not on Hints, and you or your household keep their list) and your pets.
+function profilePeople() {
+  const hh = myHouseholdId();
+  const looked = everyone().filter((m) => m.id !== state.me.id && m.managedBy && m.canManage
+    && (m.managedBy === state.me.id || (hh && m.householdId === hh)));
+  return { looked, pets: petsOf(hh ? `h:${hh}` : `m:${state.me.id}`), petOwner: hh ? { householdId: hh } : {} };
+}
+function profileStrip(looked, pets, who) {
+  if (!looked.length && !pets.length) return "";
+  const items = [["", avatar(state.me.name, state.me.id), "You"], ...looked.map((m) => [`m:${m.id}`, avatar(m.name, m.id), m.name]),
+    ...pets.map((p) => [`p:${p.id}`, petAvatar(p), p.name])];
+  return `<div class="pf-strip" role="group" aria-label="Whose profile">${items.map(([k, av, label]) =>
+    `<button class="pf-who" type="button" data-pf-who="${esc(k)}" aria-pressed="${k === who}">${av}<span>${esc(label)}</span></button>`).join("")}</div>`;
+}
+function wireProfileStrip(v) {
+  v.querySelectorAll("[data-pf-who]").forEach((b) => (b.onclick = () => { state.profileWho = b.dataset.pfWho; window.scrollTo(0, 0); render(); }));
+}
+const profileHero = (kicker) => setHero(`<button class="hero-gear" type="button" id="gearBtn">${GEAR}<span>Settings</span></button>${heroTitle(kicker, "Profile")}`);
+const wireGear = () => ($("#gearBtn").onclick = () => { state.setSec = "app"; setTab("settings"); });
+// "Holiday Crew and Fam Squad", or "your 3 circles".
+function circlesSeeing() {
+  const n = state.groups.map((g) => g.name);
+  return n.length > 2 ? `your ${n.length} circles` : andList(n.map(esc));
+}
+// What's still missing, in the order that helps your people most. [key, label, why, done]
+function profileTodo(p) {
+  return [
+    ["birthday", "Your birthday", "So your people get a heads up", !!p.birthday],
+    ["sizes", "Your sizes", "So clothes and shoes fit", Object.values(p.sizes || {}).some(Boolean)],
+    ["careful", "Allergies and hard nos", "So nobody misses them", !!p.avoid],
+    ["tags", "Things you love", "The easiest gift ideas", !!p.likes?.length],
+    ["tags-nope", "Things to skip", "No more mugs", !!p.dislikes?.length],
+    ["photo", "A photo", "So people spot you", PHOTOS.has(state.me.id)],
+  ];
+}
+const todoHidden = () => { try { return localStorage.getItem(PF_TODO_KEY) === state.me.id; } catch { return false; } };
+
 async function renderProfile() {
-  if (state.profileEdit) return renderProfileEdit();
+  if (state.profilePreview) return renderProfilePreview();
+  const { looked, pets, petOwner } = profilePeople();
+  let who = state.profileWho || "";
+  const m = who.startsWith("m:") ? looked.find((x) => `m:${x.id}` === who) : null;
+  const pet = who.startsWith("p:") ? pets.find((x) => `p:${x.id}` === who) : null;
+  if (!m && !pet) who = "";
+  state.profileWho = who;
+  const strip = profileStrip(looked, pets, who);
+  if (m) return renderLookedAfterProfile(m, strip);
+  if (pet) return renderPetProfile(pet, strip, petOwner);
+
   const p = state.me.profile || { sizes: {} };
-  const likes = p.likes || [], nopes = p.dislikes || [];
-  setHero(`<button class="hero-gear" type="button" id="gearBtn">${GEAR}<span>Settings</span></button>${heroTitle("What your people see", "Profile")}`);
+  const likes = p.likes || [], nopes = p.dislikes || [], owns = p.owns || [];
+  profileHero("What your people see");
+  const todo = profileTodo(p), left = todo.filter((t) => !t[3]);
+  const showTodo = left.length > 0 && !todoHidden();
   const details = detailsHtml(p);
-  const edit = (focus, label) => `<button class="linkbtn" type="button" data-edit="${focus}">${label}</button>`;
+  const edit = (focus, label = "Edit") => `<button class="linkbtn" type="button" data-edit="${focus}">${label}</button>`;
+  const hh = myHouseholdId();
   const v = $("#view");
-  v.innerHTML = `<div class="pf-layout">
+  v.innerHTML = `${strip}<div class="pf-layout">
     <section class="pf">
       ${coverHtml(p)}
       <div class="pf-body">
@@ -10168,53 +10250,157 @@ async function renderProfile() {
         <h2 class="pf-name">${esc(state.me.name)}</h2>
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="linkbtn" type="button" data-edit="about" style="padding:0">Add a line about you</button></p>`}
         ${p.birthday ? `<div class="pf-meta">${birthdayPill(p)}</div>` : ""}
-        <div class="pf-counts">
-          <div><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></div>
-          <div><b>${nopes.length}</b><span>${nopes.length === 1 ? "nope" : "nopes"}</span></div>
-          <div><button type="button" id="pfCircles"><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></button></div>
-        </div>
-        <button class="btn wide" type="button" data-edit="about">${PENCIL} Edit profile</button>
+        <button class="btn wide" type="button" data-edit="about" style="margin-top:16px">${PENCIL} Edit profile</button>
       </div>
     </section>
     <div class="pf-main">
-      <section class="hcard">
-        <h3 class="hcard-h love"><span class="ico">${HEART_I}</span>Loves ${likes.length ? `<small>${likes.length}</small>` : ""}${likes.length ? edit("tags", "Edit") : ""}</h3>
+      ${showTodo ? `<section class="hcard pf-todo">
+        <div class="pf-todo-h"><h3 class="hcard-h" style="margin:0">Finish your profile</h3><small>${todo.length - left.length} of ${todo.length}</small></div>
+        <div class="pf-bar" aria-hidden="true"><i style="width:${Math.round(((todo.length - left.length) / todo.length) * 100)}%"></i></div>
+        ${left.slice(0, 3).map(([k, label, why]) => `<button class="pf-todo-row" type="button" data-edit="${k}"><span class="ring" aria-hidden="true"></span>
+          <span class="txt">${esc(label)}<small>${esc(why)}</small></span>${CHEV}</button>`).join("")}
+        <button class="linkbtn pf-todo-hide" type="button" id="todoHide">Not now</button>
+      </section>` : ""}
+      ${likes.length || !showTodo ? `<section class="hcard">
+        <h3 class="hcard-h love"><span class="ico">${HEART_I}</span>Loves ${likes.length ? `<small>${likes.length}</small>` : ""}${likes.length ? edit("tags") : ""}</h3>
         ${likes.length ? tagList(likes, "love") : `<div class="hcard-empty">What makes you happy? Cats, coffee, cozy stuff, a show you're into.
           <br><button class="btn small" type="button" data-edit="tags">${PLUS} Add loves</button></div>`}
-      </section>
-      <section class="hcard">
-        <h3 class="hcard-h nope"><span class="ico">${NOPE_I}</span>Nopes ${nopes.length ? `<small>${nopes.length}</small>` : ""}${nopes.length ? edit("tags-nope", "Edit") : ""}</h3>
+      </section>` : ""}
+      ${nopes.length || !showTodo ? `<section class="hcard">
+        <h3 class="hcard-h nope"><span class="ico">${NOPE_I}</span>Nopes ${nopes.length ? `<small>${nopes.length}</small>` : ""}${nopes.length ? edit("tags-nope") : ""}</h3>
         ${nopes.length ? tagList(nopes, "nope") : `<div class="hcard-empty">Anything you'd rather not get? Tea, fuzzy socks, more mugs.
           <br><button class="btn small" type="button" data-edit="tags-nope">${PLUS} Add nopes</button></div>`}
-      </section>
-      <section class="hcard">
-        <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${SPARK_I}</span>Good to know${details.trim() ? edit("style", "Edit") : ""}</h3>
-        ${details.trim() || `<div class="hcard-empty">Sizes, favorite brands and colors help your people shop for you.
+      </section>` : ""}
+      ${details.trim() || owns.length || !showTodo ? `<section class="hcard">
+        <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${SPARK_I}</span>Good to know<span class="pf-edits">${edit("sizes", "Sizes")}${edit("style", "Style")}</span></h3>
+        ${details.trim() || owns.length ? details : `<div class="hcard-empty">Sizes, favorite brands and colors help your people shop for you.
           <br><button class="btn small" type="button" data-edit="sizes">${PLUS} Add details</button></div>`}
-      </section>
-      ${carefulHtml(p)}
-      ${myCirclesCard()}
-      ${myHouseholdId() ? petsCard(petsOf(`h:${myHouseholdId()}`), { edit: true, title: "Our pets" }) : petsCard(petsOf(`m:${state.me.id}`), { edit: true })}
+        ${owns.length ? `<h3 class="hcard-h owns" style="margin-top:14px"><span class="ico">${CHECK_I}</span>Already have</h3>${tagList(owns, "owns")}` : ""}
+      </section>` : ""}
+      ${p.avoid ? `<div class="careful">${CAREFUL_I}<div><strong>Allergies and hard nos</strong><p>${esc(p.avoid)}</p></div>${edit("careful")}</div>` : ""}
+      ${petsCard(pets, { edit: true, title: hh ? "Our pets" : "Pets" })}
+      <button class="hh-link" type="button" id="pfCircles"><span class="pf-circ-ico" aria-hidden="true">${PEOPLE_I}</span>
+        <span class="mg-txt"><strong>${state.groups.length ? plural(state.groups.length, "circle", "circles") : "Start or join a circle"}${hh ? ` · ${esc(householdLabel(hh))}` : ""}</strong>${state.groups.length ? `<small>${esc(state.groups.map((g) => g.name).join(", "))}</small>` : ""}</span>${CHEV}</button>
+      ${state.groups.length ? `<p class="pf-seen">Everyone in ${circlesSeeing()} sees this page. <button class="linkbtn" type="button" id="pfPreview">Preview</button></p>` : ""}
     </div>
   </div>`;
-  wirePetsCard(v, petsOf(myHouseholdId() ? `h:${myHouseholdId()}` : `m:${state.me.id}`), myHouseholdId() ? { householdId: myHouseholdId() } : {});
-  v.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
-  wireMyCircles(v);
-  $("#pfCircles").onclick = () => $("#myCircles", v)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
-  $("#gearBtn").onclick = () => { state.setSec = "app"; setTab("settings"); };
-  v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { state.profileEdit = b.dataset.edit; render(); }));
+  wireProfileStrip(v);
+  wirePetsCard(v, pets, petOwner);
+  wireGear();
+  v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => openProfileSection(b.dataset.edit)));
+  $("#todoHide", v)?.addEventListener("click", () => { try { localStorage.setItem(PF_TODO_KEY, state.me.id); } catch {} render(); });
+  $("#pfPreview", v)?.addEventListener("click", () => { state.profilePreview = true; window.scrollTo(0, 0); render(); });
+  $("#pfCircles", v).onclick = () => {
+    if (!state.groups.length) return setTab("family");
+    openSheet(`<h3>Your circles</h3>${myCirclesCard().replace(/<h3 class="hcard-h"[\s\S]*?<\/h3>/, "")}`, (el) => {
+      wireMyCircles(el);
+      el.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => { closeSheet(); openHousehold(b.dataset.openHh); }));
+      el.querySelectorAll("[data-mc-open]").forEach((b) => b.addEventListener("click", closeSheet));
+    });
+  };
 }
 
-async function renderProfileEdit() {
+// Your page as someone in your circles sees it: household and pets, bio, loves, nopes, already has, good to know.
+function renderProfilePreview() {
+  const p = state.me.profile || { sizes: {} };
+  const me = everyone().find((m) => m.id === state.me.id) || { id: state.me.id, name: state.me.name };
+  setHero(`<button class="back" type="button" id="backBtn">${BACK} Profile</button>${heroTitle("", state.me.name)}`, heroCover({ id: state.me.id, profile: p }));
+  const home = me.householdId ? homeCard(me, false) : petsCard(petsOf(`m:${state.me.id}`), { title: `${state.me.name}'s pets` });
+  const body = home + hintsCard(p, true) + knowCard(p);
+  const v = $("#view");
+  v.innerHTML = `<div class="pf-main">
+    <div class="pv-note"><strong>This is how your people see you</strong>Everyone in ${circlesSeeing()} sees the same page. They never see your circles, budget or gift ideas.</div>
+    ${body.trim() || `<div class="empty"><strong>Nothing here yet</strong><p>Add a birthday, sizes and a few loves so your people know what to get you.</p></div>`}
+    <button class="hh-link" type="button" id="pvList"><span class="mg-txt"><strong>Your wish list</strong><small>Shown right under this</small></span>${CHEV}</button>
+  </div>`;
+  const back = () => { state.profilePreview = false; window.scrollTo(0, 0); render(); };
+  $("#backBtn").onclick = back;
+  v.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
+  $("#pvList", v).onclick = () => setTab("mine");
+}
+
+// Someone you look after, on the same page as yours. Edit uses their profile sheet; their list has the rest
+// (add wishes, hand it over, remove them).
+async function renderLookedAfterProfile(m, strip) {
+  const name = m.name;
+  profileHero(`What ${name}'s people see`);
+  const v = $("#view");
+  const list = await load(`list?member=${encodeURIComponent(m.id)}`);
+  if (state.tab !== "profile" || state.profileWho !== `m:${m.id}`) return;
+  const member = list.member, p = member.profile || { sizes: {} };
+  const n = (list.items || []).length;
+  const filled = hasHints(p) || hasProfile(p);
+  v.innerHTML = `${strip}<div class="pf-layout">
+    <section class="pf">
+      ${coverHtml(p, "", m.id)}
+      <div class="pf-body">
+        ${avatar(name, m.id).replace('class="avatar"', 'class="avatar huge"')}
+        <h2 class="pf-name">${esc(name)}</h2>
+        <p class="pf-bio">${p.bio ? esc(p.bio) : `You look after ${esc(name)}'s list${m.kid ? "" : `. ${esc(name)} isn't on Hints`}.`}</p>
+        ${p.birthday ? `<div class="pf-meta">${birthdayPill(p)}</div>` : ""}
+        <button class="btn wide" type="button" id="laEdit" style="margin-top:16px">${PENCIL} Edit ${esc(name)}'s profile</button>
+      </div>
+    </section>
+    <div class="pf-main">
+      ${filled ? hintsCard(p, true) + knowCard(p) : `<section class="hcard"><div class="hcard-empty">Add ${esc(name)}'s birthday, sizes, loves and allergies so everyone knows what to get.
+        <br><button class="btn small" type="button" id="laEdit2">${PLUS} Add details</button></div></section>`}
+      <button class="hh-link" type="button" id="laList">${avatar(name, m.id)}<span class="mg-txt"><strong>${esc(name)}'s wish list</strong><small>${plural(n, "wish", "wishes")}. Add wishes, hand the list over</small></span>${CHEV}</button>
+    </div>
+  </div>`;
+  wireProfileStrip(v);
+  wireGear();
+  const editIt = () => editManagedProfile(member, name);
+  $("#laEdit", v).onclick = editIt;
+  $("#laEdit2", v)?.addEventListener("click", editIt);
+  $("#laList", v).onclick = () => setTab("family", m.id);
+}
+
+// A pet's page: photo, kind, birthday, favorite things and notes.
+function renderPetProfile(pet, strip, owner) {
+  profileHero("What your people see");
+  const favs = petFavs(pet);
+  const v = $("#view");
+  v.innerHTML = `${strip}<div class="pf-layout">
+    <section class="pf">
+      ${coverHtml(null)}
+      <div class="pf-body">
+        ${petAvatar(pet, "huge")}
+        <h2 class="pf-name">${esc(pet.name)}</h2>
+        <p class="pf-bio">${esc((PET_KIND[pet.kind] || PET_KIND.other).label)}</p>
+        ${pet.birthday ? `<div class="pf-meta">${petBdayPill(pet)}</div>` : ""}
+        <button class="btn wide" type="button" id="petEdit" style="margin-top:16px">${PENCIL} Edit ${esc(pet.name)}</button>
+      </div>
+    </section>
+    <div class="pf-main">
+      ${favs.length || pet.notes ? `<section class="hcard">
+        ${favs.length ? `<h3 class="hcard-h love"><span class="ico">${HEART_I}</span>Favorite things</h3>${tagList(favs, "love")}` : ""}
+        ${pet.notes ? `<h3 class="hcard-h"${favs.length ? ' style="margin-top:14px"' : ""}><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${SPARK_I}</span>Good to know</h3><p class="pf-note">${esc(pet.notes)}</p>` : ""}
+      </section>` : `<section class="hcard"><div class="hcard-empty">Favorite toys and treats, harness size, things they chew up. Your people will spoil ${esc(pet.name)} better.
+        <br><button class="btn small" type="button" id="petEdit2">${PLUS} Add details</button></div></section>`}
+    </div>
+  </div>`;
+  wireProfileStrip(v);
+  wireGear();
+  const editIt = () => editPet(pet, owner);
+  $("#petEdit", v).onclick = editIt;
+  $("#petEdit2", v)?.addEventListener("click", editIt);
+}
+
+// One section of your profile in a sheet: about (photo, cover, name, line, birthday), tags (loves and nopes),
+// sizes (and already have), style, careful (allergies). The whole form is there but only that section shows, so
+// Save keeps the rest as it was. focus can also be "tags-nope", "birthday" or "photo" (the checklist's items).
+const PF_SECTIONS = { about: "About you", tags: "Loves and nopes", sizes: "Sizes", style: "Your style", careful: "Allergies and hard nos" };
+function openProfileSection(focus) {
   const prof = state.me.profile || { sizes: {} };
-  const focus = state.profileEdit;
+  const sec = { "tags-nope": "tags", birthday: "about", photo: "about" }[focus] || (PF_SECTIONS[focus] ? focus : "about");
   const [bm, bd] = prof.birthday ? prof.birthday.split("-").map(Number) : [0, 0];
   const SIZE_EG = { shirt: "Medium", pants: "32 x 30", shoe: "8.5", ring: "7" };
-  const done = (msg) => { state.profileEdit = false; if (msg) toast(msg); state.stale = true; window.scrollTo(0, 0); render(); };
-  setHero(`<button class="back" type="button" id="cancelTop">${BACK} Profile</button>${heroTitle("", "Edit profile")}`);
-  const v = $("#view");
-  v.innerHTML = `<form class="pf-edit" id="profileForm" autocomplete="off">
-    <div class="set-card" id="ed-about">
+  // Photos save right away; anything saved repaints the page when the sheet closes.
+  let changed = false;
+  sheet.addEventListener("close", () => { if (changed) { state.stale = true; render(); } }, { once: true });
+  const done = (msg) => { changed = true; closeSheet(); if (msg) toast(msg); };
+  openSheet(`<h3>${PF_SECTIONS[sec]}</h3><form class="pf-edit pf-sheet" id="profileForm" autocomplete="off">
+    <div class="set-card" id="ed-about"${sec === "about" ? "" : " hidden"}>
       <h4>About you</h4>
       <div class="photo-row">
         <span id="mePhoto">${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}</span>
@@ -10243,7 +10429,7 @@ async function renderProfileEdit() {
       </div>
     </div>
 
-    <div class="set-card" id="ed-tags">
+    <div class="set-card" id="ed-tags"${sec === "tags" ? "" : " hidden"}>
       <h4>Loves and nopes</h4>
       <p>Big or small, anything that helps someone pick a gift. Tap one to move it to the other side.</p>
       ${seg("Add to", [["likes", `<span aria-hidden="true">♥</span> Loves`], ["dislikes", "Nopes"]], focus === "tags-nope" ? "dislikes" : "likes", "two lovenope")}
@@ -10261,13 +10447,13 @@ async function renderProfileEdit() {
       </div>
     </div>
 
-    <div class="set-card" id="ed-sizes">
+    <div class="set-card" id="ed-sizes"${sec === "sizes" ? "" : " hidden"}>
       <h4>Sizes</h4>
       <div class="two">${SIZE_LABELS.map(([k, l]) => `<label class="field"><span style="font-size:14px;color:var(--muted);margin-bottom:4px">${l}</span><input class="input" name="size_${k}" maxlength="30" value="${esc(prof.sizes?.[k] || "")}" placeholder="${SIZE_EG[k]}"></label>`).join("")}</div>
       <label class="field" style="margin-top:10px"><span style="font-size:14px;color:var(--muted);margin-bottom:4px">Already have <em style="font-weight:600">(commas between)</em></span><input class="input" name="owns" maxlength="400" value="${esc((prof.owns || []).join(", "))}" placeholder="So nobody buys you a second one"></label>
     </div>
 
-    <div class="set-card" id="ed-style">
+    <div class="set-card" id="ed-style"${sec === "style" ? "" : " hidden"}>
       <h4>Your style</h4>
       <span class="flabel" style="margin-top:8px">Favorite brands</span>
       <div id="brandChips">${brandChips(prof.brands || [], true)}</div>
@@ -10287,22 +10473,16 @@ async function renderProfileEdit() {
       <label class="check"><span>I like mixed metals<small>Gold and silver together is fine</small></span><input type="checkbox" name="mixedMetals" ${prof.mixedMetals ? "checked" : ""}></label>
     </div>
 
-    <div class="set-card" id="ed-careful">
+    <div class="set-card" id="ed-careful"${sec === "careful" ? "" : " hidden"}>
       <h4>Allergies and hard nos</h4>
       <p>Shown with a heads up on your page, so nobody misses it.</p>
       <textarea class="input" name="avoid" maxlength="300" aria-label="Allergies and hard nos" placeholder="Allergies, materials or anything to avoid">${esc(prof.avoid || "")}</textarea>
     </div>
 
     <div class="err" hidden></div>
-    <div class="save-bar">
-      <button class="btn" type="button" id="cancelEdit">Cancel</button>
-      <button class="btn primary" type="submit">Save profile</button>
-    </div>
-  </form>`;
-  $("#cancelTop").onclick = () => done();
-  $("#cancelEdit", v).onclick = () => done();
-  const target = { about: "#ed-about", tags: "#ed-tags", "tags-nope": "#ed-tags", sizes: "#ed-sizes", style: "#ed-style" }[focus];
-  if (target && focus !== "about") requestAnimationFrame(() => $(target, v)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    <button class="btn primary wide" type="submit">Save</button>
+  </form>`, (v) => {
+  if (focus === "birthday") setTimeout(() => v.querySelector('[name="bmonth"]')?.focus(), 300);
 
   // Photo saves right away, like before.
   const file = $("#photoFile", v);
@@ -10316,12 +10496,12 @@ async function renderProfileEdit() {
     try {
       const photo = await squarePhoto(f);
       if (!photo) { btn.disabled = false; return; }
-      await api("profile", { photo }); state.stale = true; toast("Photo saved"); $("#mePhoto", v).innerHTML = avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"'); }
+      await api("profile", { photo }); changed = true; toast("Photo saved"); $("#mePhoto", v).innerHTML = avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"'); }
     catch (e) { oops(e.message); }
     btn.disabled = false;
   };
   $("#removePhoto", v)?.addEventListener("click", async () => {
-    try { await api("profile", { photo: "" }); PHOTOS.delete(state.me.id); state.stale = true; toast("Photo removed"); $("#mePhoto", v).innerHTML = avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"'); }
+    try { await api("profile", { photo: "" }); PHOTOS.delete(state.me.id); changed = true; toast("Photo removed"); $("#mePhoto", v).innerHTML = avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"'); }
     catch (e) { oops(e.message); }
   });
 
@@ -10342,14 +10522,14 @@ async function renderProfileEdit() {
       const cover = await squarePhoto(f, { side: 960, aspect: 3 });
       if (cover) {
         await api("profile", { cover });
-        state.me.profile = { ...state.me.profile, cover: String(Date.now()) }; state.stale = true;
+        state.me.profile = { ...state.me.profile, cover: String(Date.now()) }; changed = true;
         toast("Cover saved"); showCover(cover);
       }
     } catch (e) { oops(e.message); }
     pickCover.disabled = false;
   };
   removeCover.onclick = async () => {
-    try { await api("profile", { cover: "" }); state.me.profile = { ...state.me.profile, cover: null }; state.stale = true; toast("Cover removed"); showCover(); }
+    try { await api("profile", { cover: "" }); state.me.profile = { ...state.me.profile, cover: null }; changed = true; toast("Cover removed"); showCover(); }
     catch (e) { oops(e.message); }
   };
 
@@ -10482,7 +10662,9 @@ async function renderProfileEdit() {
       dislikes: lists.dislikes,
       owns: String(f.owns || "").split(",").map((x) => x.trim()).filter(Boolean),
     });
-    done("Profile saved");
+    buzz();
+    done("Saved");
+  });
   });
 }
 
