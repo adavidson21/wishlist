@@ -406,8 +406,8 @@
   .mf-chips { flex-wrap: wrap; overflow: visible; margin: 0; gap: 6px; }
   .mf-chips .chip { min-height: 38px; padding: 0 13px; font-size: 14px; gap: 6px; border-width: 1px; }
   .mf-chips .chip svg { width: 15px; height: 15px; }
-  .mf-layout { margin: 0; }
-  .mf-layout button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .seg.mf-layout { margin: 0; grid-template-columns: repeat(4, 1fr); }
+  .mf-layout button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; font-size: 13px; }
   /* The X next to the box closes and clears, so the browser's own clear button would be a second X. */
   :is(.msearch input, .c-search)::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .msearch svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
@@ -438,6 +438,42 @@
   .gsub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gbody .brand-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gbody .publish-btn { margin-top: auto; align-self: flex-start; }
+  /* Simple list: plain text rows in one card, split by hairlines. Name and a quiet store line on the left, price on the right. */
+  .vtoggle { flex: none; width: 40px; height: 40px; border: 0; background: none; }
+  .vtoggle[aria-pressed="true"] { background: var(--soft); color: var(--soft-ink); }
+  .vtoggle:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .lbar { justify-content: space-between; margin: 22px 0 8px; }
+  .lbar > span { flex: 1; min-width: 0; }
+  .person-main > .lbar:first-child { margin-top: 0; }
+  .clist { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+  .clist .row.crow { display: flex; align-items: center; gap: 10px; min-height: 58px; margin: 0; padding: 9px 8px 9px 16px; border-radius: 0;
+    background: transparent; box-shadow: none; outline: 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .clist .row.crow:first-child { border-top: 0; }
+  .clist .row.crow:hover { background: color-mix(in srgb, var(--panel) 60%, transparent); }
+  .clist .row.crow:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+  .clist .row.wish.crow { padding-right: 16px; }
+  .crow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .crow-title { font-weight: 700; font-size: 15px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow-title b { font-weight: 800; color: var(--soft-ink); }
+  .crow-sub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--muted); }
+  .crow-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow .side-price { flex: none; min-height: 24px; font-size: 14px; }
+  .crow .side-price:empty { display: none; }
+  .crow-act { flex: none; display: flex; align-items: center; }
+  .crow-act .star-btn.icon { width: 40px; height: 40px; }
+  .cbadge { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--panel);
+    color: var(--muted); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .cbadge svg { width: 11px; height: 11px; }
+  .cbadge.gold { background: var(--gold-soft); color: var(--gold-ink); }
+  .cbadge.gold svg path { fill: var(--gold); stroke: var(--gold-ink); }
+  .cbadge.ok { background: var(--ok-soft); color: var(--ok); }
+  .crow .live { flex: none; font-size: 12px; margin: 0; }
+  .crow .live:not(.sale) { display: none; }
+  .clist .crow.taken .crow-title, .clist .crow.taken .side-price { color: var(--muted); }
+  .clist .crow.taken .crow-title b { color: inherit; }
+  .clist .crow.taken .side-price { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .clist .crow.draft .crow-title { font-weight: 600; }
+  .maybe-zone .clist { box-shadow: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
   .gbody .gsub + .publish-btn, .gbody .gtitle + .publish-btn, .gbody .gshop + .publish-btn { margin-top: 8px; }
   /* The store link on a gallery card: opens the wish's page without opening Edit. */
   .gshop { margin-top: auto; align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px;
@@ -1086,10 +1122,12 @@
   .pf-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .cover-prev { border-radius: 14px; overflow: hidden; margin: 8px 0 10px; }
   .pf-body { padding: 0 20px 20px; text-align: center; }
-  .pf-body > .avatar { margin: -48px auto 10px; border: 4px solid var(--card); box-shadow: 0 6px 16px rgba(0,0,0,.12); width: 96px; height: 96px; font-size: 40px; }
+  .pf-body > .avatar { margin: -46px auto 8px; border: 4px solid var(--card); box-shadow: 0 6px 16px rgba(0,0,0,.12); width: 96px; height: 96px; font-size: 40px; }
   .pf-name { margin: 0; font-family: var(--display); font-weight: 600; font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
-  .pf-bio { margin: 6px auto 0; max-width: 34ch; color: var(--muted); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+  .pf-bio { margin: 4px auto 0; max-width: 34ch; color: var(--muted); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
   .pf-bio.add { color: var(--brand); }
+  .pf-addbio { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 4px; font: inherit; font-size: 14px; font-weight: 600; color: var(--brand); cursor: pointer; border-radius: 8px; }
+  .pf-addbio svg { width: 14px; height: 14px; }
   .pf-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
   .pf-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--panel); font-size: 14px; font-weight: 700; color: var(--ink); }
   .pf-pill.gold { background: var(--gold-soft); color: var(--gold-ink); }
@@ -1116,22 +1154,31 @@
   .hc-ib svg { width: 16px; height: 16px; }
   .hc-ib:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .careful > .hc-ib { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
-  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px -4px 0; }
-  .pf-counts button { border: 0; background: none; padding: 4px 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; border-radius: 12px; }
+  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px -4px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+  .pf-counts button { border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 0; cursor: pointer; border-radius: 12px; }
   .pf-counts button + button { border-left: 1px solid var(--line); border-radius: 0; }
-  .pf-counts b { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.1; }
-  .pf-counts span { font-size: 13px; color: var(--muted); font-weight: 600; }
-  button.pf-pill { border: 0; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-  .pf-pill.soft { background: var(--soft); color: var(--soft-ink, var(--brand)); font-weight: 600; }
-  .pf-bday { margin: 10px 0 0; color: var(--muted); font-size: 15px; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+  .pf-counts b { font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.15; }
+  .pf-counts span { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .pf-bday { margin: 6px 0 0; color: var(--muted); font-size: 15px; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
   .pf-bday b { color: var(--ink); font-weight: 700; }
   .pf-bday .soon { padding: 1px 9px; border-radius: 999px; background: var(--gold-soft); color: var(--gold-ink); font-size: 13px; font-weight: 700; }
-  .pf-sizes { width: 100%; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 16px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: none; font: inherit; color: inherit; cursor: pointer; overflow: hidden; }
-  .pf-sizes > span { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 9px 6px; min-width: 0; }
+  .pf-bday svg { color: var(--gold-ink); flex: none; }
+  /* Card sections (Sizes, Gift style): a small icon label, then the facts. The whole block is the edit button. */
+  .pf-sec { display: block; width: 100%; margin: 12px 0 0; padding: 10px 12px 12px; border: 0; border-radius: 16px; background: var(--panel); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .pf-sec:hover { background: color-mix(in srgb, var(--panel) 85%, var(--ink) 6%); }
+  .pf-sec:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .pf-sec-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .pf-sec-h svg { width: 14px; height: 14px; color: var(--brand); }
+  .pf-sizes { display: flex; margin-top: 8px; }
+  .pf-sizes > span { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 8px; min-width: 0; }
   .pf-sizes > span + span { border-left: 1px solid var(--line); }
+  .pf-sizes > span:first-child { padding-left: 0; } .pf-sizes > span:last-child { padding-right: 0; }
   .pf-sizes small { font-size: 12px; font-weight: 600; color: var(--muted); }
-  .pf-sizes b { font-size: 16px; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: normal; word-break: normal; }
-  .pf-sizes:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .pf-sizes b { font-size: 15px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .pf-styles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .pf-style { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.25; box-shadow: 0 0 0 1px var(--line); }
+  .pf-style svg, .gk svg, #styleChips .chip svg { color: var(--brand); flex: none; }
+  #styleChips .chip[aria-pressed="true"] svg { color: inherit; }
   body.no-hero main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
   .pf { position: relative; }
   .pf-acts { position: absolute; top: 10px; right: 10px; z-index: 1; display: flex; gap: 8px; }
@@ -4395,13 +4442,18 @@ const LINK_I = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stro
 const MAYBE_NOTE = `<p class="maybe-note">${LOCK}<span><strong>Only you can see this.</strong></span></p>`;
 
 // Filters, sort and layout for My list. Shared by both sides; layout and sort are remembered per device.
+const SIMPLE_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
 const MINE_PREFS_KEY = "wishlist-mine-view";
 const MINE_SORTS = [["top", "Top picks first"], ["new", "Newest"], ["low", "Lowest price"], ["high", "Highest price"], ["az", "A to Z"], ["store", "By store"]];
 const MINE_LAYOUTS = [
   ["list", "List", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><rect x="3" y="4.5" width="3" height="3" rx="1"/><rect x="3" y="10.5" width="3" height="3" rx="1"/><rect x="3" y="16.5" width="3" height="3" rx="1"/></svg>'],
   ["grid", "Gallery", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>'],
   ["shelves", "Shelves", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18M3 20h18"/><rect x="5" y="3" width="4" height="6" rx="1"/><rect x="11" y="5" width="3" height="4" rx="1"/><rect x="6" y="13" width="5" height="7" rx="1"/><rect x="14" y="14" width="4" height="6" rx="1"/></svg>'],
+  ["compact", "Simple", SIMPLE_I],
 ];
+// The small "Simple list" switch: one icon button that swaps pictures for plain text rows (name, store, price).
+// pressed: the simple list is showing. Used on My list and on other people's lists.
+const simpleBtn = (id, pressed) => `<button class="iconbtn vtoggle" type="button" id="${id}" aria-pressed="${pressed}" aria-label="Simple list" title="${pressed ? "Show pictures" : "Show as a simple list"}">${SIMPLE_I}</button>`;
 const CLOSE_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const SEARCH_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
 function mineFilter() {
@@ -4413,7 +4465,9 @@ function mineFilter() {
       // Top picks first (then newest) by default, like everyone else sees your list. Kept as sortV2 so a sort saved
       // before this became the default doesn't keep Newest.
       sort: MINE_SORTS.some(([k]) => k === saved.sortV2) ? saved.sortV2 : "top",
-      layout: MINE_LAYOUTS.some(([k]) => k === saved[layoutPref()]) ? saved[layoutPref()] : onPhone() ? "grid" : "list",
+      layout: MINE_LAYOUTS.some(([k]) => k === saved[layoutPref()]) ? saved[layoutPref()] : picDefault(),
+      // The picture layout the Simple list switch goes back to.
+      pics: MINE_LAYOUTS.some(([k]) => k !== "compact" && k === saved[layoutPref() + "Pics"]) ? saved[layoutPref() + "Pics"] : picDefault(),
     };
   }
   return state.mineF;
@@ -4422,11 +4476,12 @@ function mineFilter() {
 // so everyone's phone starts on Gallery once, whatever it was set to before.
 const onPhone = () => !matchMedia("(min-width: 1024px)").matches;
 const layoutPref = () => (onPhone() ? "layoutPhone" : "layout");
+const picDefault = () => (onPhone() ? "grid" : "list");
 function saveMinePrefs() {
   const f = mineFilter();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(MINE_PREFS_KEY) || "{}"); } catch {}
-  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sortV2: f.sort, [layoutPref()]: f.layout })); } catch {}
+  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sortV2: f.sort, [layoutPref()]: f.layout, [layoutPref() + "Pics"]: f.pics })); } catch {}
 }
 function mineVisible(items) {
   const f = mineFilter();
@@ -4469,7 +4524,11 @@ function mineFacets(items, side) {
 function mineToolbar(items, side) {
   const f = mineFilter();
   // Short lists don't need search, sort or filters (and a leftover filter would hide wishes with no way to clear it).
-  if (items.length < MINE_TOOLS_AT) { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); return ""; }
+  // They still get the Simple list switch, with how many.
+  if (items.length < MINE_TOOLS_AT) {
+    Object.assign(f, { q: "", cat: "all", price: "all", top: false });
+    return `<div class="mtools"><div class="mtools-row"><span class="mcount" id="mCount">${plural(items.length, side === "maybe" ? "maybe" : "wish", side === "maybe" ? "maybes" : "wishes")}</span>${simpleBtn("mSimple", f.layout === "compact")}</div></div>`;
+  }
   const { catCount } = mineFacets(items, side);
   const what = side === "maybe" ? "maybes" : "wishes";
   const searching = !!f.q;
@@ -4492,6 +4551,7 @@ function mineToolbar(items, side) {
       <span class="mcount" id="mCount">${count}</span>
       <label class="msearch">${SEARCH_I}<span class="vh">Search your ${what}</span>
         <input type="search" id="mSearch" placeholder="Search ${items.length} ${what}" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>
+      ${simpleBtn("mSimple", f.layout === "compact")}
       <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label="${searching ? "Close search" : `Search your ${what}`}" aria-expanded="${searching}">${searching ? CLOSE_I : SEARCH_I}</button>
       <button class="mfilter" type="button" id="mFilter" aria-haspopup="dialog">${FILTER_I}<span>Filter</span>${on ? `<span class="chip-n">${on}</span>` : ""}</button>
     </div>
@@ -4515,7 +4575,7 @@ function openMineFilter(items, side, apply) {
   const wire = (el) => {
     const redo = () => { apply(); $("#sheetBody").querySelectorAll(":scope > :not(.grab):not(.sheet-close)").forEach((n) => n.remove()); $("#sheetBody").insertAdjacentHTML("beforeend", body()); wire($("#sheetBody")); };
     el.querySelectorAll("[data-fsort]").forEach((b) => (b.onclick = () => { f.sort = b.dataset.fsort; saveMinePrefs(); redo(); }));
-    el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; saveMinePrefs(); redo(); }));
+    el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; if (f.layout !== "compact") f.pics = f.layout; saveMinePrefs(); redo(); }));
     el.querySelectorAll("[data-fprice]").forEach((b) => (b.onclick = () => { f.price = f.price === b.dataset.fprice ? "all" : b.dataset.fprice; redo(); }));
     $("#mfReset", el).onclick = () => { Object.assign(f, { price: "all", sort: "top" }); saveMinePrefs(); redo(); };
     $("#mfDone", el).onclick = closeSheet;
@@ -4540,6 +4600,7 @@ function mineItemsHtml(items, all, anim) {
         <div class="shelf-row">${g.map((i) => galleryCard(i, anim ? n++ : -1)).join("")}</div></section>`;
     }).join("");
   }
+  if (f.layout === "compact") return `<div class="clist">${items.map((i, k) => simpleRow(i, anim ? k : -1)).join("")}</div>`;
   return `<div class="stack mlist">${items.map((i, k) => itemRow(i, anim ? k : -1)).join("")}</div>`;
 }
 
@@ -4974,6 +5035,11 @@ function wireMineTools(v, sideItems, all) {
   const clear = () => { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); repaint(); };
   const wireBar = () => {
     $("#mFilter", v)?.addEventListener("click", () => openMineFilter(sideItems, side, repaint));
+    $("#mSimple", v)?.addEventListener("click", () => {
+      f.layout = f.layout === "compact" ? f.pics || picDefault() : "compact";
+      saveMinePrefs();
+      repaint();
+    });
     v.querySelectorAll("[data-mcat]").forEach((b) => (b.onclick = () => { f.cat = b.dataset.mcat; if (f.cat === "all") f.top = false; repaint(); }));
     v.querySelectorAll("[data-mtop]").forEach((b) => (b.onclick = () => { f.top = !f.top; repaint(); }));
     v.querySelectorAll("[data-moff]").forEach((b) => (b.onclick = () => {
@@ -5054,6 +5120,26 @@ function itemRow(i, n = 0) {
     <div class="mrow-act">${action}</div>
     ${state.burst === "pub:" + i.id && !reduceMotion() ? `<span class="burst" aria-hidden="true">${CONFETTI}</span>` : ""}
   </div>`;
+}
+// Simple list row for My list: no picture, just the name, store and details on one quiet line, the price, and the
+// same small action as the card (Top pick star, or Publish in Maybe). Tapping it edits, like a card.
+function simpleRow(i, n = 0) {
+  const anim = state.flash === i.id ? " drop" : n < 0 ? "" : " slide";
+  const action = i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : starBtn(i);
+  return `<div class="row crow${i.draft ? " draft" : ""}${anim}" style="${anim === " slide" ? `animation-delay:${Math.min(n, 12) * 0.02}s` : ""}" role="button" tabindex="0" data-id="${esc(i.id)}" aria-label="Edit ${esc(i.title)}">
+    ${simpleText(i)}
+    ${sidePrice(i, "item")}
+    <span class="crow-act">${action}</span>
+  </div>`;
+}
+// Name (with the brand in front, once) and one line of store, size and color, plus any small badges.
+function simpleText(i, badges = []) {
+  const brand = brandOf(i);
+  let title = i.title;
+  if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
+  const sub = [i.url ? esc(host(i.url)) : "", i.size ? `Size ${esc(i.size)}` : "", i.color ? esc(i.color) : ""].filter(Boolean).join(" · ");
+  return `<span class="crow-main"><span class="crow-title">${brand ? `<b>${esc(brand)}</b> ` : ""}${esc(title)}</span>
+    ${badges.length || sub ? `<span class="crow-sub">${badges.join("")}${sub ? `<span class="crow-meta">${sub}</span>` : ""}</span>` : ""}</span>`;
 }
 const starBtn = (i) => {
   const top = i.priority === "must";
@@ -7459,6 +7545,13 @@ async function shareInvite(g, nudgeName) {
 // ---------- someone else's list ----------
 // Filters and sort for someone's list. Reset when you open a different person.
 const PRICE_BUCKETS = [["u25", "Under $25", 0, 2500], ["25-50", "$25 to $50", 2500, 5000], ["50-100", "$50 to $100", 5000, 10000], ["100", "$100+", 10000, Infinity]];
+// Simple list on other people's lists, remembered on this device (separately from My list's layout).
+const PEOPLE_SIMPLE_KEY = "wishlist-people-simple";
+function peopleSimple(set) {
+  if (set !== undefined) { try { set ? localStorage.setItem(PEOPLE_SIMPLE_KEY, "1") : localStorage.removeItem(PEOPLE_SIMPLE_KEY); } catch {} state.peopleSimple = set; }
+  if (state.peopleSimple === undefined) { try { state.peopleSimple = localStorage.getItem(PEOPLE_SIMPLE_KEY) === "1"; } catch { state.peopleSimple = false; } }
+  return state.peopleSimple;
+}
 const SORTS = [["top", "Top picks first"], ["low", "Lowest price"], ["high", "Highest price"], ["new", "Newest"]];
 const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, top: false });
 const inBucket = (c, k) => { const b = PRICE_BUCKETS.find((x) => x[0] === k); return c != null && c >= b[2] && c < b[3]; };
@@ -7562,6 +7655,7 @@ async function renderPerson(id) {
     </div>`;
 
   const offline = !manage && offApp(everyone().find((m) => m.id === id));
+  const simple = peopleSimple();
   const keeper = offline ? keeperName(everyone().find((m) => m.id === id)) : "";
   const v = $("#view");
   v.innerHTML = `<div class="person-layout"><div class="person-side">
@@ -7578,7 +7672,8 @@ async function renderPerson(id) {
         : statBtn("top", topN, topN === 1 ? "top pick" : "top picks", topN ? "gold" : "")}
     </div>` : ""}
     ${toolbar}</div><div class="person-main">
-    ${all.length ? `<div class="stack">${items.length ? items.map((i, n) => personRow(i, "item", n)).join("")
+    ${all.length ? `<div class="label lbar"><span>${manage ? "Wishes" : "Wish list"}</span>${simpleBtn("pSimple", simple)}</div>
+    <div class="${simple && items.length ? "clist" : "stack"}">${items.length ? items.map((i, n) => personRow(i, "item", n, simple)).join("")
       : `<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : `
       <div class="empty">
         ${giftBox(`Add your own idea for ${name}`)}
@@ -7621,6 +7716,7 @@ async function renderPerson(id) {
   paintGivenCard($("#givenSlot", v), id, name);
   wireGiftBox(v, () => addThing(id));
   const redo = () => render();
+  $("#pSimple", v)?.addEventListener("click", () => { peopleSimple(!simple); redo(); });
   v.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { view.cat = b.dataset.cat; redo(); }));
   v.querySelectorAll("[data-price]").forEach((b) => (b.onclick = () => { view.price = b.dataset.price; redo(); }));
   $("#sortSel")?.addEventListener("change", (e) => { view.sort = e.target.value; redo(); });
@@ -8311,7 +8407,7 @@ function editPerson(member, plan) {
     });
 }
 
-function personRow(i, kind, n = 0) {
+function personRow(i, kind, n = 0, simple = false) {
   const key = `${kind}:${i.id}`;
   const fresh = state.burst === key;
   let foot = "", cls = "", sub = "";
@@ -8368,6 +8464,23 @@ function personRow(i, kind, n = 0) {
     (i.claim || i.removed) && i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : "",
   ].filter(Boolean).join('<span class="dot" aria-hidden="true"></span>');
   const whose = kind === "idea" ? `${esc(i.author_name)}'s note` : `${esc(personName(state.person))}'s note`;
+  // Simple list: one text row. Who's getting it (or Top pick) shows as a small badge; the card's buttons stay
+  // in the row, hidden, so tapping it opens the details sheet with the same actions.
+  if (simple) {
+    const badges = [
+      i.removed ? `<span class="cbadge">Removed</span>`
+        : i.claim?.mine ? `<span class="cbadge ok">${CHECK}You're getting this</span>`
+        : i.claim ? `<span class="cbadge">${esc(i.claim.buyerName)} ${i.claim.many ? "are" : "is"} getting this</span>`
+        : grp ? `<span class="cbadge">Group gift</span>` : "",
+      top ? `<span class="cbadge gold">${STAR}Top pick</span>` : "",
+      i.url && !i.claim && !i.removed ? `<span class="live" data-live="${esc(key)}" data-listed="${i.price_cents ?? ""}" data-short hidden></span>` : "",
+    ].filter(Boolean);
+    return `<article class="row wish crow${cls} ${fresh ? "" : "slide"}" data-key="${esc(key)}" tabindex="0" aria-label="Details for ${esc(i.title)}" style="animation-delay:${Math.min(n, 12) * 0.02}s">
+      ${simpleText(i, badges)}
+      ${sidePrice(i, kind, paid)}
+      <div class="row-foot" hidden>${foot}</div>
+    </article>`;
+  }
   return `<article class="row wish${cls}${top ? " is-top" : ""} ${fresh ? "" : "slide"}" data-key="${esc(key)}" tabindex="0" aria-label="Details for ${esc(i.title)}" style="animation-delay:${n * 0.05}s">
     ${top ? `<span class="top-ribbon">${STAR} Top pick</span>` : ""}
     <div class="row-top"><div class="side">${tile(i, kind)}${sidePrice(i, kind, paid)}</div>
@@ -10141,6 +10254,29 @@ const METALS = [["gold", "Gold", "linear-gradient(135deg,#F6E27A,#C9A227 55%,#9C
 const METAL_OF = Object.fromEntries(METALS.map(([k, l, c]) => [k, { l, c }]));
 const metalDots = (keys, mixed) => `<span class="cdots">${keys.filter((k) => METAL_OF[k]).map((k) => `<span class="cdot"><i style="--c:${METAL_OF[k].c}"></i>${METAL_OF[k].l}</span>`).join("")}${
   mixed ? `<span class="cdot"><i style="--c:conic-gradient(#C9A227 0 33%,#BFC4C9 0 66%,#D99A85 0)"></i>${keys.length ? "Mixing is fine" : "Mixed metals are fine"}</span>` : ""}</span>`;
+// Line icons for the gift styles (24px grid, drawn with currentColor), so the card reads clean instead of emoji heavy.
+const LI = (d, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const STYLE_ICON = {
+  surprise: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  list: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+  experiences: '<path d="M3 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
+  practical: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
+  homemade: '<circle cx="12" cy="12" r="9"/><path d="M4.5 8.5c5 0 10 3 12.5 10M3.2 13c4 0 8 2 9.5 7.8M9 3.4c4 2.2 7.3 6.3 8.2 12.3"/>',
+  sentimental: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  funny: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/>',
+  consumable: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12"/>',
+  books: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+  together: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM6 2v2M10 2v2M14 2v2"/>',
+  thrifted: '<path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
+  giftcards: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
+};
+const CAKE_I = LI('<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/>');
+const SHIRT_I = LI('<path d="M20.4 3.5 16 2a4 4 0 0 1-8 0L3.6 3.5a2 2 0 0 0-1.3 2.2l.6 3.5a1 1 0 0 0 1 .8H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.2a1 1 0 0 0 1-.8l.6-3.5a2 2 0 0 0-1.3-2.2z"/>');
+const GIFT_I = LI(STYLE_ICON.surprise);
+// A gift style's name without its emoji, and a chip with its line icon.
+const styleName = (k) => (STYLE_LABEL[k] || "").replace(/^\S+ /, "");
+const styleChip = (k, cls = "gk") => `<span class="${cls}">${LI(STYLE_ICON[k] || STYLE_ICON.surprise, 15)}${esc(styleName(k))}</span>`;
 const STYLE_LABEL = Object.fromEntries(GIFT_STYLES), COLOR_OF = Object.fromEntries(FAV_COLORS.map(([k, l, c]) => [k, { l, c }]));
 const colorDots = (keys, no) => `<span class="cdots">${keys.filter((k) => COLOR_OF[k]).map((k) => `<span class="cdot${no ? " no" : ""}"><i style="--c:${COLOR_OF[k].c}"></i>${COLOR_OF[k].l}</span>`).join("")}</span>`;
 // ---------- loves and nopes ----------
@@ -10221,22 +10357,22 @@ function hintsCard(p, self = false) {
 function birthdayLine(b) {
   const n = bdayIn(b);
   const soon = n === 0 ? "Today!" : n === 1 ? "Tomorrow" : n <= 45 ? `In ${n} days` : "";
-  return `<p class="pf-bday">Birthday <b>${esc(bdayText(b))}</b>${soon ? `<span class="soon">${soon}</span>` : ""}</p>`;
+  return `<p class="pf-bday">${CAKE_I}<span>Birthday <b>${esc(bdayText(b))}</b></span>${soon ? `<span class="soon">${soon}</span>` : ""}</p>`;
 }
 function birthdayPill(p) {
   if (!p.birthday) return "";
   const n = bdayIn(p.birthday);
   const soon = n === 0 ? "today!" : n === 1 ? "tomorrow" : n <= 45 ? `in ${n} days` : "";
-  return `<span class="pf-pill${soon ? " gold" : ""}"><span aria-hidden="true">🎂</span>${esc(bdayText(p.birthday))}${soon ? ` · ${soon}` : ""}</span>`;
+  return `<span class="pf-pill${soon ? " gold" : ""}">${CAKE_I}${esc(bdayText(p.birthday))}${soon ? ` · ${soon}` : ""}</span>`;
 }
 // Sizes, brands, gift style and colors. Used on your profile and on other people's pages.
-// noSizes: your own page, where the card already shows them.
-function detailsHtml(p, { noSizes = false } = {}) {
+// noSizes / noStyle: your own page, where the card already shows them.
+function detailsHtml(p, { noSizes = false, noStyle = false } = {}) {
   const sizes = noSizes ? [] : SIZE_LABELS.filter(([k]) => p.sizes?.[k]);
   const chip = (inner, cls = "") => `<span class="gk${cls}">${inner}</span>`;
   const rows = [];
   if (sizes.length) rows.push(["Sizes", sizes.map(([k, l]) => chip(`<small>${l.replace(" / top", "")}</small>${esc(p.sizes[k])}`)).join("")]);
-  if (p.giftStyle?.length) rows.push(["Gift style", p.giftStyle.filter((k) => STYLE_LABEL[k]).map((k) => chip(esc(STYLE_LABEL[k].replace(/^\S+ /, "")))).join("")]);
+  if (p.giftStyle?.length && !noStyle) rows.push(["Gift style", p.giftStyle.filter((k) => STYLE_LABEL[k]).map((k) => styleChip(k)).join("")]);
   if (p.brands?.length) rows.push(["Brands", p.brands.map((x) => chip(esc(x))).join("")]);
   const colors = (keys) => keys.filter((k) => COLOR_OF[k]).map((k) => chip(`<i style="--c:${COLOR_OF[k].c}"></i>${COLOR_OF[k].l}`));
   if (p.colors?.length) rows.push(["Colors", colors(p.colors).join("")]);
@@ -10373,11 +10509,12 @@ async function renderProfile() {
   profileHero();
   const todo = profileTodo(p), left = todo.filter((t) => !t[3]);
   const showTodo = left.length > 0 && !todoHidden();
-  const details = detailsHtml(p, { noSizes: true });
+  const details = detailsHtml(p, { noSizes: true, noStyle: true });
   const edit = (focus, label = "Edit") => `<button class="hc-ib" type="button" data-edit="${focus}" aria-label="${esc(label)}" title="${esc(label)}">${PENCIL}</button>`;
   const hh = myHouseholdId();
   // The card's quick facts: sizes in one line, up to 3 gift styles, and counts (wishes, loves, circles).
   const sizes = SIZE_LABELS.filter(([k]) => p.sizes?.[k]);
+  const styles = (p.giftStyle || []).filter((k) => STYLE_LABEL[k]);
   const wishN = everyone().find((m) => m.id === state.me.id)?.itemCount ?? null;
   const v = $("#view");
   v.innerHTML = `${strip}<div class="pf-layout">
@@ -10388,10 +10525,14 @@ async function renderProfile() {
       <div class="pf-body">
         ${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}
         <h2 class="pf-name">${esc(state.me.name)}</h2>
-        ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="linkbtn" type="button" data-edit="about" style="padding:0">Add a line about you</button></p>`}
+        ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="pf-addbio" type="button" data-edit="about">${PLUS}Add a line about you</button></p>`}
         ${p.birthday ? birthdayLine(p.birthday) : ""}
-        ${sizes.length ? `<button class="pf-sizes" type="button" data-edit="sizes" aria-label="Your sizes. Edit" style="--n:${sizes.length}">${sizes.map(([k, l]) =>
-          `<span><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</button>` : ""}
+        ${sizes.length ? `<button class="pf-sec pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
+          <span class="pf-sec-h">${SHIRT_I}Sizes</span>
+          <span class="pf-sizes">${sizes.map(([k, l]) => `<span><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
+        ${styles.length ? `<button class="pf-sec" type="button" data-edit="style" aria-label="Your gift style. Edit">
+          <span class="pf-sec-h">${GIFT_I}Gift style</span>
+          <span class="pf-styles">${styles.map((k) => styleChip(k, "pf-style")).join("")}</span></button>` : ""}
         <div class="pf-counts">
           <button type="button" id="pfWishes"><b>${wishN ?? "–"}</b><span>${wishN === 1 ? "wish" : "wishes"}</span></button>
           <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
@@ -10614,7 +10755,7 @@ function openProfileSection(focus) {
       </div>
       <datalist id="brandList">${GIFT_LIST.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist>
       <span class="flabel">Gift style${tip(`How you like to get gifts. Pick up to ${GIFT_STYLE_MAX}.`)}</span>
-      <div class="pick-chips" id="styleChips">${GIFT_STYLES.map(([k, l]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${(prof.giftStyle || []).includes(k)}">${esc(l).replace(/^(\S+) /, '<span aria-hidden="true">$1</span>')}</button>`).join("")}</div>
+      <div class="pick-chips" id="styleChips">${GIFT_STYLES.map(([k, l]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${(prof.giftStyle || []).includes(k)}">${LI(STYLE_ICON[k], 15)}${esc(styleName(k))}</button>`).join("")}</div>
       <span class="flabel">Favorite colors <em>(pick any)</em></span>
       <div class="swatches" id="colorPick">${FAV_COLORS.map(([k, l, c]) => `<button class="swatch" type="button" data-color="${k}" aria-pressed="${(prof.colors || []).includes(k)}" aria-label="${l}" title="${l}" style="--c:${c};${["white", "yellow", "silver"].includes(k) ? "--tick:#2A1E22" : ""}"></button>`).join("")}</div>
       <span class="flabel">Colors to skip <em>(the ones you'd never wear)</em></span>
