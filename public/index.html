@@ -1037,9 +1037,12 @@
   .mg-nudge { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--gold-ink); font-size: 15px; }
   .mg-nudge .linkbtn { padding: 0; margin-left: 4px; }
   .pchip.occ-chip { background: var(--soft); color: var(--soft-ink); }
-  /* Done shopping for someone: dimmed and sorted last, with a green check. */
+  /* Done shopping for someone: dimmed and sorted last, with a small green check on their picture (no pill). */
   .member.is-done { opacity: .72; }
-  .pchip.done-chip { background: var(--ok-soft); color: var(--ok); font-weight: 700; }
+  .av-done { position: relative; flex: none; display: inline-flex; }
+  .done-badge { position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--ok); color: var(--card); box-shadow: 0 0 0 2px var(--card); }
+  .done-badge svg { width: 11px; height: 11px; stroke-width: 3.4; }
   .set-div { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
   /* Settings > Appearance, compact: Light / Dark / Match phone in one control, round color swatches in a row, text size as Aa steps. */
   .set-card .look-h { display: flex; align-items: baseline; gap: 8px; margin: 20px 0 10px; }
@@ -7095,6 +7098,9 @@ function xmasCountdown(t, keep) {
         <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
 }
 
+// A person row's picture; done shopping for them adds a small green check on it (the row is also dimmed).
+const doneAvatar = (m, done) => (done ? `<span class="av-done">${avatar(m.name, m.id)}<span class="done-badge" role="img" aria-label="Done shopping">${CHECK_SM}</span></span>` : avatar(m.name, m.id));
+
 // One row for someone in My people (only you or your household shop for them, they're in no circle): what you've got
 // them and the budget bar. They have no list, so the row opens their gift sheet, the same one Budget opens.
 function jmRow(m, p) {
@@ -7102,9 +7108,9 @@ function jmRow(m, p) {
   const getting = p && !skipped ? p.occasions[0]?.purchases.length || 0 : 0;
   const q = m.name.toLowerCase();
   return `<button class="member slide${skipped ? " is-off" : ""}${done ? " is-done" : ""}" type="button" data-jm="${esc(m.id)}" data-q="${esc(q)}">
-    ${avatar(m.name, m.id)}
+    ${doneAvatar(m, done)}
     <span class="who"><strong>${esc(m.name)}<span class="jm-tag">${LOCK} ${m.shared ? "Household" : "Just you"}</span></strong>
-      <span class="pchips"><small>${skipped ? "Not on your gift list" : getting ? `You're getting ${getting}` : "Nothing yet"}</small>${done ? `<span class="pchip done-chip">${CHECK_SM} Done shopping</span>` : ""}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
+      <span class="pchips"><small>${skipped ? "Not on your gift list" : getting ? `You're getting ${getting}` : "Nothing yet"}</small></span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
   </button>`;
 }
 function wireJmRows(v, t) {
@@ -7256,14 +7262,13 @@ async function renderFamily() {
     const dupe = hhId && dupeTag(m) === householdLabel(hhId) ? "" : dupeHtml(m);
     const q = [m.name, m.fullName, m.lastName].filter(Boolean).join(" ").toLowerCase();
     const done = !skipped && isDoneFor(p);
-    const doneHtml = done ? `<span class="pchip done-chip">${CHECK_SM} Done shopping</span>` : "";
     const cls = `member${inHh ? " in-hh" : " slide"}${skipped ? " is-off" : ""}${done ? " is-done" : ""}`;
     const delay = inHh ? "" : ` style="animation-delay:${Math.min(i++, 12) * 0.05}s"`;
     // All circles: small tiles for the circles you share with them, so one list still says where everyone's from.
     const dots = multi() && !cg ? `<span class="c-dots">${state.groups.filter((x) => x.members.some((y) => y.id === m.id)).map((x) => tileAvatar(x.name, `g:${x.id}`, "xs")).join("")}</span>` : "";
     return `<button class="${cls}"${delay} type="button" data-id="${esc(m.id)}" data-q="${esc(q)}">
-      ${avatar(m.name, m.id)}
-      <span class="who"><strong>${esc(m.name)}${dupe}${dots}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">${DI("chat", 13)} ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${doneHtml || soon}</span>${skipped ? "" : budgetMini(p)}</span>${(state.peeks?.people?.[m.id] || []).length ? `<span class="m-pv" aria-hidden="true">${state.peeks.people[m.id].map(wishTile).join("")}</span>` : ""}${CHEV}
+      ${doneAvatar(m, done)}
+      <span class="who"><strong>${esc(m.name)}${dupe}${dots}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">${DI("chat", 13)} ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${done ? "" : soon}</span>${skipped ? "" : budgetMini(p)}</span>${(state.peeks?.people?.[m.id] || []).length ? `<span class="m-pv" aria-hidden="true">${state.peeks.people[m.id].map(wishTile).join("")}</span>` : ""}${CHEV}
     </button>`;
   };
   // Each household is one card holding its people; someone not in a household gets their own card right alongside,
