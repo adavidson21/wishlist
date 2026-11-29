@@ -1176,6 +1176,18 @@
   .hc-ib:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .careful > .hc-ib { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
   .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px -4px 0; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  /* Gift style and sizes on the card: open blocks with a small heading, gift styles as icon tiles, sizes as small tiles. */
+  .pf-blk { display: block; width: 100%; margin: 14px 0 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+  .pf-blk:focus-visible { outline: 3px solid var(--brand); outline-offset: 4px; }
+  .pf-blk-h { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .pf-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+  .pf-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 2px 10px; border-radius: 16px; background: var(--panel); font-size: 12.5px; font-weight: 650; line-height: 1.2; text-align: center; white-space: nowrap; letter-spacing: -.01em; color: var(--ink); }
+  .pf-tile .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--brand); box-shadow: 0 1px 0 var(--line); }
+  .pf-blk:hover .pf-tile, .pf-blk:hover .pf-sz > span { border-color: color-mix(in srgb, var(--brand) 30%, var(--line)); }
+  .pf-sz { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pf-sz > span { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 9px 10px 8px; border-radius: 14px; border: 1px solid var(--line); text-align: center; min-width: 58px; }
+  .pf-sz small { font-size: 11.5px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+  .pf-sz b { font-size: 16px; font-weight: 700; white-space: nowrap; }
   .pf-counts:last-child { border-bottom: 0; padding-bottom: 0; }
   .pf-counts button { border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 0; cursor: pointer; border-radius: 12px; }
   .pf-counts button + button { border-left: 1px solid var(--line); border-radius: 0; }
@@ -1185,26 +1197,7 @@
   .pf-bday b { color: var(--ink); font-weight: 700; }
   .pf-bday .soon { padding: 1px 9px; border-radius: 999px; background: var(--gold-soft); color: var(--gold-ink); font-size: 13px; font-weight: 700; }
   .pf-bday svg { color: var(--gold-ink); flex: none; }
-  /* Card sections (Sizes, Gift style): a small icon label, then the facts. The whole block is the edit button. */
-  .pf-sec { display: block; width: 100%; margin: 12px 0 0; padding: 10px 12px 12px; border: 0; border-radius: 16px; background: var(--panel); font: inherit; color: inherit; text-align: left; cursor: pointer; }
-  .pf-sec:hover { background: color-mix(in srgb, var(--panel) 85%, var(--ink) 6%); }
-  .pf-sec:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-  .pf-sec-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-  .pf-sec-h svg { width: 14px; height: 14px; color: var(--brand); }
-  .pf-sizes { display: flex; flex-wrap: wrap; row-gap: 10px; margin-top: 8px; }
-  .pf-sizes > span { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 8px; min-width: 0; }
-  .pf-sizes > span + span { border-left: 1px solid var(--line); }
-  .pf-sizes > span:first-child { padding-left: 0; } .pf-sizes > span:last-child { padding-right: 0; }
-  /* More than four sizes: a tidy grid instead of one row. */
-  .pf-sizes.many { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
-  .pf-sizes.many > span { padding: 0; border: 0; }
-  .pf-sizes.many b { white-space: normal; text-align: center; }
-  .pf-sizes.many > .wide { grid-column: span 2; }
-  .pf-sizes small { font-size: 12px; font-weight: 600; color: var(--muted); }
-  .pf-sizes b { font-size: 15px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .pf-styles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .pf-style { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.25; box-shadow: 0 0 0 1px var(--line); }
-  .pf-style svg, .gk svg, #styleChips .chip svg { color: var(--brand); flex: none; }
+  .gk svg, #styleChips .chip svg { color: var(--brand); flex: none; }
   #styleChips .chip[aria-pressed="true"] svg { color: inherit; }
   body.no-hero main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
   .pf { position: relative; }
@@ -10778,12 +10771,12 @@ async function renderProfile() {
           <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
           <button type="button" id="pfCirclesN"><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></button>
         </div>
-        ${styles.length ? `<button class="pf-sec" type="button" data-edit="style" aria-label="Your gift style. Edit">
-          <span class="pf-sec-h">${GIFT_I}Gift style</span>
-          <span class="pf-styles">${styles.map((k) => styleChip(k, "pf-style")).join("")}</span></button>` : ""}
-        ${sizes.length ? `<button class="pf-sec pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
-          <span class="pf-sec-h">${SHIRT_I}Sizes</span>
-          <span class="pf-sizes${sizes.length > 4 ? " many" : ""}">${sizes.map(([k, l]) => `<span${p.sizes[k].length > 8 ? ' class="wide"' : ""}><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
+        ${styles.length ? `<button class="pf-blk" type="button" data-edit="style" aria-label="Your gift style. Edit">
+          <span class="pf-blk-h">Gift style</span>
+          <span class="pf-tiles">${styles.map((k) => `<span class="pf-tile"><span class="ic">${DI(STYLE_ICON[k] || "gift", 20)}</span>${esc(styleName(k))}</span>`).join("")}</span></button>` : ""}
+        ${sizes.length ? `<button class="pf-blk pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
+          <span class="pf-blk-h">Sizes</span>
+          <span class="pf-sz">${sizes.map(([k, l]) => `<span><small>${l.replace(" / top", "").replace(" / coat", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
       </div>
     </section>
     <div class="pf-main">
