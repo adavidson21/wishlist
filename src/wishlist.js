@@ -3789,8 +3789,9 @@ const handlers = {
         devices: (await env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE member_id = ?").bind(me.id).first())?.n || 0,
         since: prefsRow?.created_at || null,
       },
-      // Whoever runs Hints (appOwner): their name for "Send Alexis a note", and for them, the Inbox's open count.
-      owner: owner ? { name: owner.id === me.id ? me.name : nicks.get(owner.id) || owner.name, you: isOwner, open: openReports } : null,
+      // Whoever runs Hints (appOwner): whether that's you, and for them, the Inbox's open count. Never their name:
+      // Settings > Questions or problems says "the Hints team".
+      owner: owner ? { you: isOwner, open: openReports } : null,
       // How many wishes each person's list had when you last opened it, for the "N new" badges (any device).
       seen: Object.fromEntries(seenRows.map((r) => [r.owner_id, r.seen_count])),
       today: t,
@@ -6656,7 +6657,7 @@ const handlers = {
       await pushTo(env, owner.id, { title: `${name} sent you a note`, body: "Tap to read it.", url: "/#settings/inbox", tag: "notes" })
         .catch((err) => console.error("note push", err));
     }
-    return { ok: true, to: owner.name };
+    return { ok: true };
   },
   // Settings > Inbox (owner only): open notes and problems first, newest first.
   async "GET reports"(req, env) {
