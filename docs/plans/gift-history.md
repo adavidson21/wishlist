@@ -23,9 +23,9 @@ Migration `0035_gift_history.sql`: `gift_history`, unique on (buyer, kind, ref, 
 
 ## Before the app (Nov 2026)
 
-Years from your own spreadsheets import with `scripts/import-history.mjs` into `past_totals` (budget and spent per person per occasion) and `past_gifts` (migration `0053_past_gifts.sql`). The person can be someone who isn't in the app (kept as a name); `member_id` links them when they are, so they also show on that person's page. Same visibility as `gift_history`. Re-running an import replaces its `source`.
+Years from your own spreadsheets import with `scripts/import-history.mjs` into `past_totals` (budget and spent per person per occasion) and `past_gifts` (migration `0057_past_gifts.sql`). The person can be someone who isn't in the app (kept as a name); `member_id` links them when they are, so they also show on that person's page. Same visibility as `gift_history`. Re-running an import replaces its `source`.
 
-History has By year (each person with spent of budget, grouped Christmas then Birthdays) and By person (every year side by side), plus year chips and search.
+For someone with imported years, History has By year (each person with spent of budget, grouped Christmas then Birthdays) and By person (every year side by side), plus year chips and search.
 
 ## API
 

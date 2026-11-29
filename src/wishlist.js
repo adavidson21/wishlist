@@ -5125,7 +5125,7 @@ const handlers = {
         url: r.url, image_url: r.image_url, spent_cents: r.spent_cents, qty: r.qty, chipIn: !!r.chip_in,
         by: r.buyer_id === me.id ? null : nicks.get(r.buyer_id) || r.buyer_name,
       }));
-    // Gifts from before the app (migration 0053). Someone who isn't in the app counts as outside your household.
+    // Gifts from before the app (migration 0057). Someone who isn't in the app counts as outside your household.
     const inTeam = ids.map(() => "?").join(",");
     const pastSql = (table, order) =>
       `SELECT p.*, s.name AS subject_name, s.household_id, b.name AS buyer_name FROM ${table} p

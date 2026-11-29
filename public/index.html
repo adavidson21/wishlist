@@ -9077,7 +9077,38 @@ function histRow(g, showWho = true, when = "") {
   const what = [showWho ? esc(g.subjectName) : "", when ? esc(when) : "", g.by ? `from ${esc(g.by)}` : "", g.note ? esc(g.note) : "", g.chipIn ? "group gift share" : "", g.qty > 1 ? `×${g.qty}` : ""].filter(Boolean).join(" · ");
   return `<div class="hist-row"><span class="t"><strong>${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.title)}</a>` : esc(g.title)}</strong>${what ? `<small>${what}</small>` : ""}</span>${g.spent_cents ? `<b>${estMoney(g, g.spent_cents)}</b>` : ""}</div>`;
 }
-// Budget > History: everything given for occasions that have passed, including years imported from spreadsheets
+// The History view everyone without imported years sees (unchanged from before imports): by year, then occasion.
+const histOcc = (g) => (g.season % 10000 === 1225 ? `Christmas ${Math.floor(g.season / 10000)}` : `${g.subjectName}'s birthday ${Math.floor(g.season / 10000)}`);
+function renderHistoryClassic(v, gifts) {
+  $("#histNum") && ($("#histNum").textContent = gifts.length);
+  const total = gifts.reduce((n, g) => n + (g.spent_cents || 0), 0);
+  if ($("#histSub")) $("#histSub").textContent = gifts.length ? `${money(total)} across ${new Set(gifts.map((g) => Math.floor(g.season / 10000))).size === 1 ? "one year" : `${new Set(gifts.map((g) => Math.floor(g.season / 10000))).size} years`}` : "";
+  if (!gifts.length) {
+    v.innerHTML = `<div class="empty"><strong>Nothing here yet</strong><p>After each Christmas and birthday, what you gave shows up here, so you never repeat a gift.</p></div>`;
+    return;
+  }
+  v.innerHTML = `<input class="input" type="search" id="histQ" placeholder="Search by name or gift" aria-label="Search gift history" value="${esc(state.histQ || "")}" style="margin-bottom:4px"><div id="histList"></div>`;
+  const paint = () => {
+    const q = (state.histQ || "").trim().toLowerCase();
+    const shown = q ? gifts.filter((g) => `${g.title} ${g.subjectName} ${g.by || ""}`.toLowerCase().includes(q)) : gifts;
+    let html = "", year = null, occ = null;
+    for (const g of shown) {
+      const y = Math.floor(g.season / 10000);
+      if (y !== year) {
+        year = y; occ = null;
+        const yt = shown.filter((x) => Math.floor(x.season / 10000) === y).reduce((n, x) => n + (x.spent_cents || 0), 0);
+        html += `<div class="hist-year"><h3>${y}</h3><span>${yt ? money(yt) : ""}</span></div>`;
+      }
+      const o = histOcc(g);
+      if (o !== occ) { occ = o; html += `<div class="hist-occ">${esc(o)}</div>`; }
+      html += histRow(g, true);
+    }
+    $("#histList", v).innerHTML = html || `<p class="subtle" style="margin-top:14px">No gifts match.</p>`;
+  };
+  paint();
+  $("#histQ", v).oninput = (e) => { state.histQ = e.target.value; paint(); };
+}
+// Budget > History for someone with imported years: everything given for occasions that have passed, including years imported from spreadsheets
 // (scripts/import-history.mjs). By year (each person with what you spent against your budget) or by person
 // (every year side by side). Filter by year, search by name or gift.
 const histYear = (s) => Math.floor(s / 10000);
@@ -9106,6 +9137,8 @@ async function renderHistoryTab(v) {
   let gifts, totals;
   try { ({ gifts, totals } = await api("history")); } catch (e) { v.innerHTML = `<p class="subtle">${esc(e.message)}</p>`; return; }
   if (budgetTab() !== "history" || !v.isConnected) return;
+  // Only people with imported years (scripts/import-history.mjs) get the By year / By person view for now.
+  if (!totals?.length && !gifts.some((g) => g.kind === "past")) return renderHistoryClassic(v, gifts);
   const all = histEntries(gifts, totals);
   const years = [...new Set(all.map((e) => histYear(e.season)))];
   $("#histNum") && ($("#histNum").textContent = gifts.length);
