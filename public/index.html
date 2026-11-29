@@ -1682,6 +1682,16 @@
   .who-link { padding: 0; font-weight: 600; color: var(--muted); }
   .b-group { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
   .b-group .chip-n { background: var(--panel); color: var(--muted); }
+  /* Foldable section headings on Budget: the title is the toggle. */
+  .fold-head { align-items: center; }
+  .fold-tog { flex: 1; min-width: 0; min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none;
+    color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
+  .fold-tog .fold-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fold-tog .chip-n { background: var(--panel); color: var(--muted); }
+  .fold-tog .chev-d { flex: none; color: var(--muted); width: 18px; height: 18px; transition: transform .25s var(--spring); }
+  .fold-tog[aria-expanded="false"] .chev-d { transform: rotate(-90deg); }
+  .fold-tog:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+  .fold-head small { flex: none; }
   .blist { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); margin-top: 10px; overflow: hidden; }
   .brow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
   .brow:first-child { border-top: 0; }
@@ -8645,6 +8655,29 @@ const BUDGET_TAB_KEY = "wishlist-budget-tab";
 function budgetView() { try { return localStorage.getItem(BUDGET_VIEW_KEY) === "birthday" ? "birthday" : "christmas"; } catch { return "christmas"; } }
 function setBudgetView(v) { try { v === "birthday" ? localStorage.setItem(BUDGET_VIEW_KEY, v) : localStorage.removeItem(BUDGET_VIEW_KEY); } catch {} }
 function budgetTab() { try { const v = localStorage.getItem(BUDGET_TAB_KEY); return v === "gifts" ? "bought" : ["bought", "ideas", "history"].includes(v) ? v : "people"; } catch { return "people"; } }
+// Folded (collapsed) Budget sections, remembered on this device: { key: true (folded) | false (open) }.
+// A section with no entry uses its default (Done starts folded, everything else open).
+const BUDGET_FOLD_KEY = "wishlist-budget-folded";
+function budgetFolds() { try { return JSON.parse(localStorage.getItem(BUDGET_FOLD_KEY) || "{}") || {}; } catch { return {}; } }
+const isFolded = (key, def = false) => budgetFolds()[key] ?? def;
+function setFolded(key, on) { const f = budgetFolds(); f[key] = on; try { localStorage.setItem(BUDGET_FOLD_KEY, JSON.stringify(f)); } catch {} }
+// A section heading that folds its section: the title (and count) is the toggle; `extra` (like + Add) sits beside it.
+const foldHead = (key, title, { n, small = "", extra = "", def = false, cls = "" } = {}) => {
+  const open = !isFolded(key, def);
+  return `<div class="label occ-label fold-head${cls ? ` ${cls}` : ""}"><button class="fold-tog" type="button" data-fold="${esc(key)}" data-fold-def="${def ? 1 : 0}" aria-expanded="${open}">
+    <span class="fold-t">${title}</span>${n ? `<span class="chip-n">${n}</span>` : ""}${CHEV_D}</button>${small ? `<small>${small}</small>` : ""}${extra}</div>`;
+};
+const foldBody = (key, html, def = false) => `<div class="fold-body" data-fold-body="${esc(key)}"${isFolded(key, def) ? " hidden" : ""}>${html}</div>`;
+// Toggles in place (no redraw), and remembers it.
+function wireFolds(v) {
+  v.querySelectorAll("[data-fold]").forEach((b) => (b.onclick = () => {
+    const open = b.getAttribute("aria-expanded") !== "true";
+    b.setAttribute("aria-expanded", open);
+    const body = [...v.querySelectorAll("[data-fold-body]")].find((x) => x.dataset.foldBody === b.dataset.fold);
+    if (body) body.hidden = !open;
+    setFolded(b.dataset.fold, !open);
+  }));
+}
 function setBudgetTab(v) { try { v === "people" ? localStorage.removeItem(BUDGET_TAB_KEY) : localStorage.setItem(BUDGET_TAB_KEY, v); } catch {} }
 // The occasion a person's card shows in a view (null: no birthday yet).
 const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.birthday : o.christmas)) || null;
@@ -8775,7 +8808,8 @@ function renderPeopleTab(t, v) {
   // Birthdays stay in date order, soonest first, whether or not you've started; only Done is set apart.
   const groups = (view === "birthday" ? [["open", "Coming up"], ["done", "Done"]] : [["todo", "Still to shop"], ["started", "Started"], ["done", "Done"]])
     .map(([k, l]) => ({ k, l, list: cards.filter((c) => (k === "open" ? cardStage(c) !== "done" : cardStage(c) === k)) }));
-  const doneOpen = !!state.budgetDoneOpen;
+  const doneKey = `p:${view}:done`;
+  const doneOpen = !isFolded(doneKey, true);
   let n = 0;
   const groupHtml = (g) => {
     if (!g.list.length) return "";
@@ -8786,8 +8820,9 @@ function renderPeopleTab(t, v) {
         ${doneOpen ? `<div class="blist is-done">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>` : ""}
         ${doneOpen && sharedNames().length ? `<button class="linkbtn done-share" type="button" id="doneShare">${t.doneShared ? "Your household sees your checks" : "Only you see your checks"}</button>` : ""}`;
     }
-    return `<div class="label b-group">${g.l}<span class="chip-n">${g.list.length}</span></div>
-      <div class="blist">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>`;
+    const key = `p:${view}:${g.k}`;
+    return `${foldHead(key, g.l, { n: g.list.length, cls: "b-group" })}
+      ${foldBody(key, `<div class="blist">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>`)}`;
   };
   v.innerHTML = `<div class="b-people">
     <div class="b-bar">
@@ -8802,15 +8837,16 @@ function renderPeopleTab(t, v) {
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="partnerLater">Not now</button><button class="btn primary" type="button" id="partnerAdd">Add someone</button></div></div>` : ""}
     ${cards.length ? groups.map(groupHtml).join("")
       : `<div class="empty" style="margin-top:18px"><strong>${view === "birthday" ? "No birthdays yet" : "Nobody to shop for"}</strong><p>${view === "birthday" ? "They show up once people add them in Profile." : "Tap Buying for to turn people back on."}</p></div>`}
-    ${noBday.length ? `<div class="label b-group">No birthday added yet${tip("They can add it in Profile.")}</div>
-      <div class="blist">${noBday.map((p) => `<button class="brow" type="button" data-open="${esc(p.id)}"><span class="brow-check-sp"></span>${avatar(p.name, p.id)}<span class="brow-who"><strong>${esc(p.name)}</strong><small>See their list</small></span>${CHEV}</button>`).join("")}</div>` : ""}
+    ${noBday.length ? `${foldHead("p:nobday", "No birthday added yet", { n: noBday.length, extra: tip("They can add it in Profile."), cls: "b-group" })}
+      ${foldBody("p:nobday", `<div class="blist">${noBday.map((p) => `<button class="brow" type="button" data-open="${esc(p.id)}"><span class="brow-check-sp"></span>${avatar(p.name, p.id)}<span class="brow-who"><strong>${esc(p.name)}</strong><small>See their list</small></span>${CHEV}</button>`).join("")}</div>`)}` : ""}
     <div class="b-actions">
       <button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button>
       <div class="b-quiet"><button class="linkbtn" type="button" id="addIdea">${PLUS} Gift idea</button><button class="linkbtn" type="button" id="addJustMe">${PLUS} Someone who isn't on Hints</button></div>
     </div></div>`;
   $("#whoIn").addEventListener("click", () => openBudgetWho(t));
   $("#doneShare")?.addEventListener("click", () => openDoneShare(t));
-  $("#doneHead")?.addEventListener("click", () => { state.budgetDoneOpen = !doneOpen; v.classList.add("still"); renderPeopleTab(t, v); });
+  $("#doneHead")?.addEventListener("click", () => { setFolded(doneKey, doneOpen); v.classList.add("still"); renderPeopleTab(t, v); });
+  wireFolds(v);
   $("#setBudgets")?.addEventListener("click", () => openSetBudgets(t, view));
   $("#partnerLater")?.addEventListener("click", () => { try { localStorage.setItem(PARTNER_KEY, "1"); } catch {} $("#partnerCard")?.remove(); });
   $("#partnerAdd")?.addEventListener("click", () => {
@@ -9138,11 +9174,12 @@ function renderBoughtTab(t, v, buys, still = false) {
     ${buys.length ? `
     <p class="subtle g-sum">${esc([`${money(spent)} spent`, `${ready} of ${buys.length} wrapped or given`, next].filter(Boolean).join(" · "))}</p>
     ${filterChips(counts, buys.length, filter)}
-    ${groups.map((g) => `<div class="label occ-label"><span>${esc(occLabel(g.p, g.o))}</span><small>${esc(inDays(g.o))}</small></div>
-      <div class="stack">${g.list.map((b) => buyRow(b, k++, still)).join("")}</div>`).join("")}`
+    ${groups.map((g) => `${foldHead(`b:${g.key}`, esc(occLabel(g.p, g.o)), { n: g.list.length, small: esc(inDays(g.o)) })}
+      ${foldBody(`b:${g.key}`, `<div class="stack">${g.list.map((b) => buyRow(b, k++, still)).join("")}</div>`)}`).join("")}`
     : `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`}
     <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button></div>`;
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
+  wireFolds(v);
   v.querySelectorAll("[data-gf]").forEach((b) => (b.onclick = () => { state.giftFilter = b.dataset.gf; renderBoughtTab(t, v, buys, true); }));
   v.querySelectorAll('.chip[aria-pressed="true"]').forEach((c) => c.scrollIntoView({ block: "nearest", inline: "nearest" }));
   v.querySelectorAll("[data-buy]").forEach((el) => {
@@ -9170,15 +9207,16 @@ function renderIdeasTab(t, v) {
   const ideas = t.people.flatMap((p) => p.ideas);
   setHero(budgetTitle());
   v.innerHTML = `
-    ${withIdeas.map((p) => `<div class="label occ-label"><span>${esc(p.name)}</span><button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button></div>
-      <div class="stack">${p.ideas.map(ideaRow).join("")}</div>`).join("")}
+    ${withIdeas.map((p) => `${foldHead(`i:${p.id}`, esc(p.name), { n: p.ideas.length, extra: `<button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button>` })}
+      ${foldBody(`i:${p.id}`, `<div class="stack">${p.ideas.map(ideaRow).join("")}</div>`)}`).join("")}
     ${!ideas.length ? `<p class="subtle g-empty">Jot one down whenever it comes to you. Only you see it unless you share it.</p>` : ""}
     <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addIdea">${PLUS} Gift idea</button></div>
-    ${without.length ? `<div class="label" style="margin-top:22px">No ideas yet for</div>
-      <div class="still-need">${without.map((p) => `<button class="chip" type="button" data-for="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(p.name)}</button>`).join("")}</div>` : ""}`;
+    ${without.length ? `${foldHead("i:none", "No ideas yet for", { n: without.length })}
+      ${foldBody("i:none", `<div class="still-need">${without.map((p) => `<button class="chip" type="button" data-for="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(p.name)}</button>`).join("")}</div>`)}` : ""}`;
   $("#addIdea").addEventListener("click", () => addThing(null));
   v.querySelectorAll("[data-for]").forEach((b) => (b.onclick = () => addThing(b.dataset.for)));
   wireIdeaRows(v, ideas);
+  wireFolds(v);
 }
 
 function buyRow({ x, p }, n, still) {
