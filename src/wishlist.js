@@ -1922,6 +1922,8 @@ async function setIdeaClaim(env, me, ideaId, on, price, occasion) {
 // A ballpark price and how picky someone is about a wish (migration 0055). Absent = unchanged; anything else unknown = cleared.
 const PRICE_RANGES = new Set(["u25", "25-50", "50-100", "100+"]);
 const FLEX = new Set(["exact", "similar", "surprise"]);
+// What a range counts toward a budget when there is no price: the low end (under $25 has none, so $25).
+const RANGE_LOW = { u25: 2500, "25-50": 2500, "50-100": 5000, "100+": 10000 };
 function sizeColorRows(env, id, b) {
   const rows = [];
   if (b.brand !== undefined) rows.push(env.DB.prepare("UPDATE items SET brand = ? WHERE id = ?").bind(text(b.brand, LIMITS.brand, "Brand"), id));
@@ -5120,11 +5122,11 @@ const handlers = {
         ? env.DB.prepare("SELECT target, season, amount_cents, updated_by, updated_at, split FROM household_budgets WHERE household_id = ? AND season >= ?").bind(myHh, t).all()
         : Promise.resolve({ results: [] }),
       env.DB.prepare(
-        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.price_cents AS list_cents, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.qty, c.chip_in, c.buyer_id
+        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.price_cents AS list_cents, i.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.qty, c.chip_in, c.buyer_id
            FROM claims c JOIN items i ON i.id = c.item_id WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
       ).bind(...teamIds, t).all(),
       env.DB.prepare(
-        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.price_cents AS list_cents, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.buyer_id,
+        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.price_cents AS list_cents, p.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.buyer_id,
                 p.author_id, a.name AS author_name
            FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id JOIN members a ON a.id = p.author_id
           WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
@@ -5161,7 +5163,9 @@ const handlers = {
       list_cents: r.list_cents,
       paid_cents: r.paid_cents,
       // A group gift counts only your share (nothing until you enter it). Several of one wish count each one.
-      spent_cents: r.paid_cents ?? (r.chip_in ? 0 : r.list_cents == null ? 0 : r.list_cents * (r.qty || 1)),
+      // No price but a range: count the low end (under $25 has none, so $25) and mark it as an estimate.
+      spent_cents: r.paid_cents ?? (r.chip_in ? 0 : (r.list_cents ?? RANGE_LOW[r.price_range] ?? 0) * (r.qty || 1)),
+      ...(r.paid_cents == null && !r.chip_in && r.list_cents == null && RANGE_LOW[r.price_range] ? { estimate: true } : {}),
       qty: r.qty || 1,
       chipIn: !!r.chip_in,
       date: r.created_at,

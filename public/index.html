@@ -651,6 +651,8 @@
   form[data-pick][data-kind="thing"] .k-vague, form[data-pick][data-kind="giftcard"] .k-vague { display: none !important; }
   /* Gift ideas only: hidden until you're getting it. */
   #ideaForm:not([data-getting]) .k-got { display: none !important; }
+  #ideaForm:not([data-kind="giftcard"]) .k-gc { display: none !important; }
+  .chips.wrap.gc-quick { margin: -4px 0 14px; }
   .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 18px; }
   .kind { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 14px; min-height: 96px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); }
   .kind i { font-style: normal; font-size: 22px; line-height: 1.2; }
@@ -4806,37 +4808,23 @@ function galleryCard(i, n = 0) {
   </div>`;
 }
 
-// Publishing always asks first.
-function confirmPublish(item) {
+// Publish a Maybe wish right away, with Undo in the toast (the same as Save and publish in its edit sheet).
+async function confirmPublish(item) {
   if (!item) return;
-  openSheet(`
-    <h3>Publish to your wish list?</h3>
-    <p class="lead"><strong>${esc(item.title)}</strong> goes on your wish list.</p>
-    <div class="actions">
-      <button class="btn" type="button" id="pubCancel">Not yet</button>
-      <button class="btn primary" type="button" id="pubGo">${PUBLISH_ICON} Publish</button>
-    </div>`, (el) => {
-    $("#pubCancel", el).onclick = closeSheet;
-    const go = $("#pubGo", el);
-    go.onclick = async () => {
-      go.disabled = true;
-      try {
-        await api("item/publish", { id: item.id });
-        closeSheet();
-        const onMine = state.tab === "mine" && !state.person;
-        if (onMine) await flyToList(item.id);
-        toast("Hint dropped! It's on your wish list");
-        state.stale = true;
-        state.flash = item.id;
-        state.burst = "pub:" + item.id;
-        state.mineView = "list";
-        state.mineViewPinned = true;
-        state.bumpCount = "list";
-        if (!onMine) return setTab("mine");
-        render();
-      } catch (err) { go.disabled = false; oops(err.message); }
-    };
-  });
+  try {
+    await api("item/publish", { id: item.id });
+    const onMine = state.tab === "mine" && !state.person;
+    if (onMine) await flyToList(item.id);
+    toast("Hint dropped! It's on your wish list", () => api("item/unpublish", { id: item.id }).then(() => { state.stale = true; render(); }, (e) => oops(e.message)), "Undo");
+    state.stale = true;
+    state.flash = item.id;
+    state.burst = "pub:" + item.id;
+    state.mineView = "list";
+    state.mineViewPinned = true;
+    state.bumpCount = "list";
+    if (!onMine) return setTab("mine");
+    render();
+  } catch (err) { oops(err.message); }
 }
 
 // Only shown when you're in more than one family.
@@ -5200,7 +5188,7 @@ function editItem(item, opts = {}) {
   // pick: a new wish of your own starts by picking what kind it is (a specific thing, an idea, an experience, a gift
   // card). The form shows only what that kind needs (CSS on #itemForm[data-pick] and data-kind).
   // Editing your own wish uses the same layout, with the kind worked out from what the wish has.
-  const pick = !asId;
+  const pick = !fix;
   const kind = !pick ? "" : !isNew ? wishKind(item) : opts.kind || c?.kind || (c?.url || opts.fill ? "thing" : c?.title || opts.title || opts.placeholder ? "idea" : "");
   // Maybe from Who sees this: a Maybe wish starts with it on. Held and received wishes can't go back to Maybe.
   const maybeOk = isNew || draft || (!item.held && !item.received_at);
@@ -5248,7 +5236,7 @@ function editItem(item, opts = {}) {
     ${draft && !isNew ? MAYBE_NOTE : ""}
     <form id="itemForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${isNew ? "" : ' data-editing="1"'}${item.own_photo ? ' data-had-photo="1"' : ""}${item.price_auto ? ` data-price-auto="${esc(priceIn(item.price_cents))}"` : ""}${item.price_auto && item.price_guess ? ' data-price-guess="1"' : ""}>
       <div class="err" hidden></div>
-      ${pick ? `<div class="kinds${isNew ? "" : " three"}" role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => isNew || k !== "giftcard").map(([k, icon, label, sub]) =>
+      ${pick ? `<div class="kinds${isNew && !asId ? "" : " three"}" role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => (isNew && !asId) || k !== "giftcard").map(([k, icon, label, sub]) =>
         `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${icon}</i><b>${label}</b><small>${sub}</small></button>`).join("")}</div>` : ""}
       ${isNew ? `<div class="k-thing">${linkField(item.url, true)}</div>` : ""}
       <div class="name-row${pick ? " k-any" : ""}"><label class="field"><span${isNew ? ' class="vh"' : ""}>What is it?</span><input class="input" name="title" maxlength="200" value="${esc(item.title ?? opts.title ?? "")}" placeholder="${esc(opts.placeholder || (pick ? KIND_PLACEHOLDER[kind || "thing"] : isNew ? "Or type what it is" : "What is it?"))}" required></label>
@@ -5273,19 +5261,19 @@ function editItem(item, opts = {}) {
       ${draft || asId || pick || !multi() ? "" : `<section class="fsec"><h4 class="fsec-h">On your list</h4>${familySwitches(item.hiddenFrom)}</section>`}
       ${isNew || pick ? "" : goesSection}
       ${pick ? `<div class="peek k-any" aria-live="polite"><span class="peek-k" data-peek-who></span><div class="peek-card" data-peek></div></div>
-      <section class="see k-any">
+      ${asId ? "" : `<section class="see k-any">
         <button type="button" class="see-row" aria-expanded="false" aria-controls="seePick"><span class="see-txt"><small>Who sees this</small><b data-see-sum></b></span><span class="see-chg">Change</span></button>
         <div class="see-pick" id="seePick" hidden>
           ${familySwitches(item.hiddenFrom || [], false)}
           ${maybeOk ? `<label class="check keep-private"><span>${LOCK} Keep it in Maybe<small>Only you can see it until you publish it</small></span><input type="checkbox" name="keepPrivate"${draft && !isNew ? " checked" : ""}></label>` : ""}
         </div>
-      </section>
-      ${!isNew ? `<p class="hint remove-hint"><button class="linkbtn" type="button" id="removeItem">Remove this wish</button></p>` : buyFor().length ? `<p class="hint bought-hint"><button class="linkbtn" type="button" id="toPurchase">🎁 I bought a gift for someone</button></p>` : ""}` : ""}
+      </section>`}
+      ${!isNew ? `<p class="hint remove-hint"><button class="linkbtn" type="button" id="removeItem">Remove this wish</button></p>` : !asId && buyFor().length ? `<p class="hint bought-hint"><button class="linkbtn" type="button" id="toPurchase">🎁 I bought a gift for someone</button></p>` : ""}` : ""}
       ${draft && !isNew && !pick ? `<button class="btn quiet wide" type="button" id="publishItem">${PUBLISH_ICON} Publish to my wish list</button>` : ""}
       ${canMaybe && !pick ? `<button class="btn quiet wide" type="button" id="toMaybe">${LOCK} Move to Maybe</button>` : ""}
       <div class="actions sticky">
         ${isNew || fix || pick ? "" : `<button class="btn danger" type="button" id="removeItem">Remove</button>`}
-        ${isNew && asId ? `<button class="btn primary" type="submit" value="list">Add to ${esc(asName)}'s list</button>`
+        ${isNew && asId ? `<button class="btn primary wide k-any" type="submit" value="list">Add to ${esc(asName)}'s list</button>`
           : isNew
           ? `<button class="btn primary wide${pick ? " k-any" : ""}" type="submit" id="addBtn">Add to my list</button>`
           : `<button class="btn primary${pick ? " wide" : ""}" type="submit" id="itemSave">Save</button>`}
@@ -5351,7 +5339,7 @@ function editItem(item, opts = {}) {
         box.innerHTML = `<span class="peek-t">${brand ? `<small>${esc(brand)}</small>` : ""}${esc(f.title.value.trim() || "Your wish")}</span>${chips ? `<div class="dchips">${chips}</div>` : ""}`;
         const priv = f.keepPrivate?.checked;
         const groups = state.groups.filter((g) => !new Set(hiddenFromForm(form)).has(g.id));
-        $("[data-peek-who]", form).textContent = priv ? "How it'll look once you publish it" : groups.length === 1 ? `What ${groups[0].name} sees` : "What your family sees";
+        $("[data-peek-who]", form).textContent = asId ? "What their family sees" : priv ? "How it'll look once you publish it" : groups.length === 1 ? `What ${groups[0].name} sees` : "What your family sees";
         const sum = $("[data-see-sum]", form);
         if (sum) sum.textContent = seeSummary(form);
         // More details: a one-line summary of what's set in there.
@@ -5374,7 +5362,7 @@ function editItem(item, opts = {}) {
         form.addEventListener("input", paintPeek);
         form.addEventListener("change", paintPeek);
         const seeBtn = $(".see-row", form), seePick = $("#seePick", form);
-        seeBtn.addEventListener("click", () => { seePick.hidden = !seePick.hidden; seeBtn.setAttribute("aria-expanded", String(!seePick.hidden)); });
+        seeBtn?.addEventListener("click", () => { seePick.hidden = !seePick.hidden; seeBtn.setAttribute("aria-expanded", String(!seePick.hidden)); });
         const syncPrivate = () => {
           const on = !!form.elements.keepPrivate?.checked;
           if (isNew) $("#addBtn", form).innerHTML = on ? `${LOCK} Add to Maybe` : "Add to my list";
@@ -8183,17 +8171,19 @@ function markPurchased(kind, x, name, personId, opts = {}) {
   openSheet(`
     <h3>${title}</h3>
     <p class="what">${esc(x.title)}</p>
+    ${x.price_cents == null && (x.price_range || x.flex) ? `<p class="hint said" style="margin-top:0">${esc(who === "them" ? "They" : who)} said ${[x.price_range ? `<b>${rangeLabel(x.price_range)}</b>` : "", x.flex && FLEX_SAY[x.flex] ? `<b>${esc(FLEX_SAY[x.flex].toLowerCase())}</b>` : ""].filter(Boolean).join(", ")}.</p>`
+      : x.flex && x.flex !== "exact" && FLEX_SAY[x.flex] ? `<p class="hint said" style="margin-top:0">${esc(who === "them" ? "They" : who)} said <b>${esc(FLEX_SAY[x.flex].toLowerCase())}</b>.</p>` : ""}
     ${chip && !editing ? `<p class="hint" style="margin-top:0">${chipHint}</p>` : ""}
     <form id="markForm" autocomplete="off">
       <div class="err" hidden></div>
       ${maxQty > 1 ? `<label class="field"><span>How many are you getting?</span><select class="input" name="qty">
         ${Array.from({ length: maxQty }, (_, k) => `<option value="${k + 1}"${(mineQty || 1) === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></label>` : ""}
       <label class="field"><span>${chip ? "Your share" : editing ? "Price you paid" : "Price"}</span>
-        <div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(paid))}" placeholder="${chip ? "Optional" : "0"}" aria-label="${chip ? "Your share" : "Price"}"></div></label>
+        <div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(paid))}" placeholder="${chip ? "Optional" : x.price_range ? "What you paid (optional)" : "0"}" aria-label="${chip ? "Your share" : "Price"}"></div></label>
       ${chip && grp && (joining || othersInGroup) ? "" : occPicker(personId, x.claim?.occasion)}
       ${goesBox}
       ${editing || chip ? "" : `<p class="hint">Not bought yet? Mark it anyway so nobody doubles up.</p>`}
-      ${editing ? `<div class="actions"><button class="btn danger" type="button" id="unmark">${chip ? "Leave group gift" : "Not getting it"}</button><button class="btn primary" type="submit">Save</button></div>`
+      ${editing ? `<button class="btn primary wide" type="submit">Save</button><p class="hint remove-hint"><button class="linkbtn" type="button" id="unmark">${chip ? "Leave the group gift" : "I'm not getting it after all"}</button></p>`
         : `<button class="btn primary wide" type="submit">${chip ? (joining ? "Chip in" : "Start a group gift") : "Yes, I'm getting it"}</button><button class="btn quiet wide" type="button" id="cancelMark" style="margin-top:6px">Cancel</button>`}
     </form>`, (el) => {
       $("#cancelMark", el)?.addEventListener("click", closeSheet);
@@ -8246,6 +8236,8 @@ const STAGES = [[null, "Ordered", "On the way", ""], ["home", "Have it", "To wra
 const stageAt = (status) => Math.max(0, STAGES.findIndex((s) => s[0] === (status || null)));
 const PIN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 // Every purchase for an upcoming occasion, with who it's for and the occasion, soonest occasion first.
+// A purchase with no price counts the low end of its range; "~" says it is a guess.
+const estMoney = (x, cents) => `${x.estimate ? "~" : ""}${money(cents)}`;
 const allBuys = (t) => dedupeBuys(t.people.flatMap((p) => p.occasions.flatMap((o) => o.purchases.map((x) => ({ x: x.total_cents != null ? { ...x, spent_cents: x.total_cents } : x, p, o })))))
   .sort((a, b) => a.o.code - b.o.code || String(a.x.date).localeCompare(String(b.x.date)));
 const occLabel = (p, o) => (o.christmas && !o.birthday ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} · ${occDay(o)}`);
@@ -8380,7 +8372,7 @@ function renderPeopleTab(t, v) {
       <div class="stack">${noBday.map((r) => `<button class="member" type="button" data-open="${esc(r.p.id)}">${avatar(r.p.name, r.p.id)}<span class="who"><strong>${esc(r.p.name)}</strong><small>${esc(r.p.name)}'s list</small></span>${CHEV}</button>`).join("")}</div>` : ""}
     </div>
     <div class="stack b-actions" style="margin-top:18px">
-      <button class="add" type="button" id="addPurchase">${PLUS} Add a purchase</button>
+      <button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button>
       <button class="btn wide" type="button" id="addIdea">${PLUS} Gift idea</button>
       <button class="btn wide quiet" type="button" id="addJustMe">${PLUS} Add a person who isn't on Hints</button>
       <p class="subtle" style="margin:2px 4px 0">A teacher, the bus driver, coworkers: just for you or your household, or in a circle.</p>
@@ -8558,10 +8550,10 @@ function renderGiftsTab(t, v, buys, still = false) {
     </div>
     ${groups.map((g) => `<div class="label occ-label"><span>${esc(occLabel(g.p, g.o))}</span><small>${esc(inDays(g.o))}</small></div>
       <div class="stack">${g.list.map((b) => buyRow(b, k++, still)).join("")}</div>`).join("")}
-    <div class="stack" style="margin-top:18px"><button class="add" type="button" id="addPurchase">${PLUS} Add a purchase</button></div>`
+    <div class="stack" style="margin-top:18px"><button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button></div>`
     : `<div class="empty" style="margin-top:12px">${giftBox("Find a gift")}<strong>Nothing bought yet</strong>
       <p>When you mark something as purchased, or add a purchase here, it shows up so you can follow it from ordered to wrapped to given.</p></div>
-      <div class="stack" style="margin-top:18px"><button class="add" type="button" id="addPurchase">${PLUS} Add a purchase</button></div>`;
+      <div class="stack" style="margin-top:18px"><button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button></div>`;
   wireGiftBox(v, () => setTab("family"));
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
   v.querySelectorAll("[data-gf]").forEach((b) => (b.onclick = () => { state.giftFilter = b.dataset.gf; renderGiftsTab(t, v, buys); }));
@@ -8584,7 +8576,7 @@ function buyRow({ x, p }, n, still) {
   return `<div class="row buy${still ? "" : " slide"}" style="animation-delay:${Math.min(n, 8) * 0.04}s" role="button" tabindex="0" data-buy="${n}" aria-label="${esc(x.title)} for ${esc(p.name)}, ${STAGES[at][1]}">
     <div class="row-top">${avatar(p.name, p.id)}
       <div class="row-main">
-        <div class="row-head"><span class="row-title">${esc(x.title)}${x.qty > 1 ? ` <small>×${x.qty}</small>` : ""}</span>${x.spent_cents ? `<span class="row-price">${money(x.spent_cents)}</span>` : ""}</div>
+        <div class="row-head"><span class="row-title">${esc(x.title)}${x.qty > 1 ? ` <small>×${x.qty}</small>` : ""}</span>${x.spent_cents ? `<span class="row-price">${estMoney(x, x.spent_cents)}</span>` : ""}</div>
         <span class="from">For ${esc(forWho(x) || p.name)}${x.mine === false ? ` · ${esc(x.buyerName)} got it` : ` · ${esc(x.from)}`}${x.url ? ` · <a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(host(x.url))}</a>` : ""}</span>
         ${x.stash ? `<span class="stash">${PIN}${esc(x.stash)}</span>` : ""}
       </div>
@@ -8631,10 +8623,8 @@ function editPurchase(x, p, o) {
       ${theirs ? `<p class="subtle">${(x.total_cents ?? x.spent_cents) ? `${money(x.total_cents ?? x.spent_cents)}. ` : ""}Only ${esc(x.buyerName)} can change the price or take it back.</p>` : `<label class="field"><span>${x.kind === "giftcard" ? "Amount" : "Price you paid"}</span>
         <div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(x.paid_cents ?? x.list_cents))}" aria-label="Price you paid"></div></label>`}
       ${theirs ? "" : `<button class="add" type="button" id="copyBuy">${PLUS} Got one for someone else too</button>`}
-      <div class="actions">
-        ${theirs ? "" : '<button class="btn danger" type="button" id="unbuy">Not getting it</button>'}
-        <button class="btn primary" type="submit">Save</button>
-      </div>
+      <button class="btn primary wide" type="submit">Save</button>
+      ${theirs ? "" : `<p class="hint remove-hint"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}
     </form>`, (el) => {
       const stageEl = $("[data-stage]", el);
       wireSeg(stageEl, () => buzz());
@@ -8699,7 +8689,7 @@ function setPurchase(x, p, o, on, price) {
 const histOcc = (g) => (g.season % 10000 === 1225 ? `Christmas ${Math.floor(g.season / 10000)}` : `${g.subjectName}'s birthday ${Math.floor(g.season / 10000)}`);
 function histRow(g, showWho = true, when = "") {
   const what = [showWho ? esc(g.subjectName) : "", when ? esc(when) : "", g.by ? `from ${esc(g.by)}` : "", g.chipIn ? "group gift share" : "", g.qty > 1 ? `×${g.qty}` : ""].filter(Boolean).join(" · ");
-  return `<div class="hist-row"><span class="t"><strong>${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.title)}</a>` : esc(g.title)}</strong>${what ? `<small>${what}</small>` : ""}</span>${g.spent_cents ? `<b>${money(g.spent_cents)}</b>` : ""}</div>`;
+  return `<div class="hist-row"><span class="t"><strong>${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.title)}</a>` : esc(g.title)}</strong>${what ? `<small>${what}</small>` : ""}</span>${g.spent_cents ? `<b>${estMoney(g, g.spent_cents)}</b>` : ""}</div>`;
 }
 // Budget > History: everything given for occasions that have passed, by year then occasion. Searchable.
 async function renderHistoryTab(v) {
@@ -8810,7 +8800,7 @@ function personCard(p, o, view, n = 0, still = false) {
     </button>
     ${isOpen ? `<div class="pcard-body">
       ${o.purchases.length ? `<ul class="buys">${o.purchases.map((x, k) => `<li><button type="button" data-pbuy="${k}" aria-label="${esc(x.title)}, ${STAGES[stageAt(x.status)][1]}. Edit">
-          ${x.mine === false ? avatar(x.buyerName, x.buyerId, "xs") : ""}<span>${esc(x.title)}<small>${x.mine === false ? `${esc(x.buyerName)} got it` : esc(x.from)}${x.stash ? ` · ${esc(x.stash)}` : ""}</small></span>${stagePill(x)}<b>${money(x.spent_cents)}</b></button></li>`).join("")}</ul>`
+          ${x.mine === false ? avatar(x.buyerName, x.buyerId, "xs") : ""}<span>${esc(x.title)}<small>${x.mine === false ? `${esc(x.buyerName)} got it` : esc(x.from)}${x.stash ? ` · ${esc(x.stash)}` : ""}</small></span>${stagePill(x)}<b>${estMoney(x, x.spent_cents)}</b></button></li>`).join("")}</ul>`
         : '<p class="subtle">Nothing bought yet.</p>'}
       ${p.ideas.length ? `<div class="stack">${p.ideas.map(ideaRow).join("")}</div>` : ""}
       <div class="pcard-actions">
@@ -8939,7 +8929,7 @@ function hhBudgetCard(c, n = 0, still = false) {
     </button>
     ${isOpen ? `<div class="pcard-body">
       ${buys.length ? `<ul class="buys">${buys.map(({ x, m }, k) => `<li><button type="button" data-hbuy="${k}" aria-label="${esc(x.title)} for ${esc(m.p.name)}, ${STAGES[stageAt(x.status)][1]}. Edit">
-          ${x.mine ? "" : avatar(x.buyerName, x.buyerId, "xs")}<span>${esc(x.title)}<small>For ${esc(forWho(x, ids) || m.p.name)}${x.mine ? "" : ` · ${esc(x.buyerName)} got it`}${x.stash ? ` · ${esc(x.stash)}` : ""}</small></span>${stagePill(x)}<b>${money(x.total_cents ?? x.spent_cents)}${per && x.total_cents != null ? `<small>${money(x.spent_cents)} each</small>` : ""}</b></button></li>`).join("")}</ul>`
+          ${x.mine ? "" : avatar(x.buyerName, x.buyerId, "xs")}<span>${esc(x.title)}<small>For ${esc(forWho(x, ids) || m.p.name)}${x.mine ? "" : ` · ${esc(x.buyerName)} got it`}${x.stash ? ` · ${esc(x.stash)}` : ""}</small></span>${stagePill(x)}<b>${estMoney(x, x.total_cents ?? x.spent_cents)}${per && x.total_cents != null ? `<small>${money(x.spent_cents)} each</small>` : ""}</b></button></li>`).join("")}</ul>`
         : o.unseen ? "" : '<p class="subtle">Nothing bought yet.</p>'}
       ${o.unseen ? `<p class="subtle unseen-line">${plural(o.unseen.count, "gift", "gifts")} for someone in their household you're not in a circle with · ${money(o.unseen.cents)}</p>` : ""}
       ${ideas.length ? `<div class="stack">${ideas.map(ideaRow).join("")}</div>` : ""}
@@ -9073,10 +9063,8 @@ function editBudget(p, o, members = null, perPerson = false) {
       <label class="field"><span>How much for ${esc(forWhat)}?</span>
         <div class="input money-in"><span>$</span><input name="amount" inputmode="decimal" value="${esc(priceIn(o.budget_cents))}" placeholder="100" aria-label="Budget amount"></div></label>
       <div class="amt-chips" role="group" aria-label="Quick amounts">${[25, 50, 100, 200, 500].map((n) => `<button class="chip" type="button" data-amt="${n}">$${n}</button>`).join("")}</div>
-      <div class="actions">
-        ${o.budget_cents != null ? '<button class="btn danger" type="button" id="clearBudget">Clear</button>' : ""}
-        <button class="btn primary" type="submit">Save</button>
-      </div>
+      <button class="btn primary wide" type="submit">Save</button>
+      ${o.budget_cents != null ? `<p class="hint remove-hint"><button class="linkbtn" type="button" id="clearBudget">Clear this budget</button></p>` : ""}
     </form>`, (el) => {
       el.querySelectorAll("[data-amt]").forEach((b) => (b.onclick = () => { const i = $("[name=amount]", el); i.value = b.dataset.amt; i.focus(); }));
       // Splitting divides the current total evenly; then the sheet shows each person.
@@ -9173,7 +9161,9 @@ function editIdea(idea, subjectId, opts = {}) {
       ${pick ? `<div class="kinds" role="radiogroup" aria-label="What kind of gift is it?">${WISH_KINDS.map(([k, icon, label, sub]) =>
         `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${icon}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`).join("")}</div>` : ""}
       ${isNew ? `<div class="k-thing">${linkField(idea.url, true)}</div>` : ""}
-      <label class="field${pick ? " k-any" : ""}"><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value="${esc(idea.title)}" placeholder="${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"}" required></label>
+      <label class="field${pick ? " k-any" : ""}"><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value="${esc(idea.title)}" placeholder="${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"}" required${kind === "giftcard" ? ' list="gcStores"' : ""}></label>
+      ${pick ? `<div class="chips wrap gc-quick k-gc" data-gc>${GC_QUICK.filter((k) => GC[k]).map((k) => `<button class="chip" type="button" data-v="${esc(GC[k].name)}">${esc(GC[k].name)}</button>`).join("")}</div>
+      <datalist id="gcStores">${GIFT_LIST.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist>` : ""}
       <div class="nope-warn" id="nopeWarn" role="status" hidden></div>
       ${catChips}
       ${pick || idea.price_range || idea.price_cents == null ? rangeField : ""}
@@ -9238,6 +9228,13 @@ function editIdea(idea, subjectId, opts = {}) {
       });
       const seeBtn = $(".see-row", form), seePick = $("#ideaSee", form);
       seeBtn.addEventListener("click", () => { seePick.hidden = !seePick.hidden; seeBtn.setAttribute("aria-expanded", String(!seePick.hidden)); });
+      // Gift card: tap a popular store, or type any store (the list suggests the rest).
+      $("[data-gc]", form)?.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-v]"); if (!b) return;
+        form.elements.title.value = b.dataset.v;
+        form.querySelectorAll("[data-gc] [data-v]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        form.elements.price.focus();
+      });
       // Picking a kind shows that kind's fields and words.
       // init: setting up an existing idea's kind, which never changes what it has.
       const pickKind = (k, focus = true, init = false) => {
@@ -9248,6 +9245,7 @@ function editIdea(idea, subjectId, opts = {}) {
         form.elements.title.placeholder = ph;
         $("[data-price-label]", form).innerHTML = k === "idea" || k === "experience" ? "Exact price <em>(optional)</em>" : k === "giftcard" ? "Amount" : "Price";
         form.elements.price.placeholder = k === "thing" ? "Fills in from the link" : "";
+        if (k === "giftcard") form.elements.title.setAttribute("list", "gcStores"); else form.elements.title.removeAttribute("list");
         if (form.elements.category && !init) {
           if (k === "experience") form.elements.category.value = "experiences";
           else if (form.elements.category.value === "experiences" || k !== "idea") form.elements.category.value = "";
@@ -9371,6 +9369,8 @@ function editIdea(idea, subjectId, opts = {}) {
 // anyone can give one, and the owner never learns who.
 const GIFT_LIST = window.GIFT_CARDS || [];
 const GC = Object.fromEntries(GIFT_LIST.map((g) => [g.key, g]));
+// The stores shown as quick picks for a gift card idea (Someone else). Any other store can be typed.
+const GC_QUICK = ["amazon", "target", "visa", "starbucks", "sephora", "apple", "homedepot", "etsy"];
 const GC_GROUPS = [...new Set(GIFT_LIST.map((g) => g.group))];
 const gcFindUrl = (g) => `https://www.google.com/search?q=${encodeURIComponent(`${g.name} gift card`)}`;
 const squash = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -9591,7 +9591,7 @@ function giveGiftCard(c, member, name, personId) {
         const have = mineAt(occasion() ?? first ?? occ[0]?.code);
         form.elements.amount.value = have ? priceIn(have.amount_cents) : "";
         $("#giveActions", el).innerHTML = have
-          ? `<div class="actions"><button class="btn danger" type="button" id="ungive">Not giving it</button><button class="btn primary" type="submit">Save</button></div>`
+          ? `<button class="btn primary wide" type="submit">Save</button><p class="hint remove-hint"><button class="linkbtn" type="button" id="ungive">I'm not giving one after all</button></p>`
           : `<button class="btn primary wide" type="submit">${GIFT_SM} Yes, I'm giving one</button>`;
         $("#ungive", el)?.addEventListener("click", async () => {
           try { await send(false, undefined, have.occasion); closeSheet(); toast("Taken back"); render(); }
