@@ -1897,8 +1897,8 @@
   .share-split .label { margin: 0; }
   .set-by { margin: -4px 0 10px; font-size: 13px; color: var(--muted); font-weight: 600; }
   .avatar.xs { width: 22px; height: 22px; font-size: 10px; }
-  .avatar.hero-tile { width: 34px; height: 34px; font-size: 14px; border-radius: 10px; }
-  .with-chip { background: var(--gold-soft); color: var(--gold-ink); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 700; }
+  .b-kicker { display: flex; align-items: center; gap: 4px; }
+  .b-kicker .lock-tip.on-hero { margin: -4px 0; }
   .solo-line { margin-top: 8px; display: flex; align-items: center; gap: 6px; opacity: .9; }
   .solo-line svg { width: 13px; height: 13px; flex: none; }
   .meter.split { display: flex; gap: 2px; }
@@ -8458,12 +8458,11 @@ const budgetTitle = () => {
   const tipText = names.length
     ? `Budgets and purchases for people outside your household are shared with ${peopleNames(names)}. The people they're for never see them. Ideas, and budgets for your own household, are just for you.`
     : "Just for you. Nobody else can see your budgets, ideas, or purchases.";
-  const hh = state.me?.household;
-  // In a household you plan together: "Our budget", your household's picture, and who with.
-  const title = names.length && hh
-    ? `${tileAvatar(hh.label, `h:${hh.id}`, "hero-tile")}<h1>Our budget</h1><span class="with-chip">with ${esc(peopleNames(names))}</span>`
-    : "<h1>Budget</h1>";
-  return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${title}${lockTip(tipText, true)}<button class="hero-help" type="button" id="budgetHelp">How it works</button></div>`;
+  // Same header as every other tab (heroTitle: kicker, title, squiggle), with How it works as the top-right pill.
+  // In a household you plan together: "Our budget". The kicker says who else sees it. The lock explains who sees what.
+  const kicker = names.length ? `Shared with ${esc(peopleNames(names))}` : "Just for you";
+  return `<button class="hero-gear" type="button" id="budgetHelp">How it works</button>
+    <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>${names.length && state.me?.household ? "Our budget" : "Budget"}</h1>${SQUIGGLE}`;
 };
 
 // Draws the tab strip and the chosen tab, from the tracker already loaded (switching tabs doesn't refetch).
