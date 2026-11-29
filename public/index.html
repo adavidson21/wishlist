@@ -3560,7 +3560,8 @@ async function render() {
     if (!state.groups.length && state.pending.length) return renderWaiting();
     $("#tabs").hidden = false;
     fillNavMe();
-    if (state.tab !== "profile" || state.person || state.household) { $("#hero").hidden = false; document.body.classList.remove("no-hero"); }
+    // The header band is shown or hidden by the screen itself (setHero / noHero) once its content is ready. Showing it
+    // here, before the screen draws, flashed an empty band for a frame when leaving Profile (which has none).
     // Your own list always opens on My list, which is the only place Maybe wishes show.
     if (state.person && state.person === state.me?.id) { state.person = null; state.tab = "mine"; }
     if (state.person) await renderPerson(state.person);
