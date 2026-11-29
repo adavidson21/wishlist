@@ -105,10 +105,12 @@
   .hero-cover:not(.has-img)::before { width: 240px; height: 240px; right: -50px; top: -110px; background: var(--c2); }
   .hero-cover:not(.has-img)::after { width: 160px; height: 160px; right: 34%; bottom: -110px; background: var(--c3); }
   .hero:has(.hero-cover) .doodle { display: none; }
-  .kicker { margin: 0; color: var(--hero-muted); font-size: 15px; font-weight: 600; }
+  .kicker { margin: 0; color: var(--hero-muted); font-size: 15px; font-weight: 600; line-height: 20px; }
   .hero h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1.1; letter-spacing: -.01em; margin: 4px 0 0; }
   .squiggle { display: block; margin-top: 6px; color: var(--gold); }
-  .hero .back { color: var(--hero-muted); margin: -10px 0 6px -6px; padding: 0 8px 0 4px; }
+  /* A sub-page's back button takes the kicker's line (same height), so every header is the same height. */
+  .hero .back { display: flex; width: fit-content; color: var(--hero-muted); font-size: 15px; line-height: 20px; min-height: 44px; margin: -12px 0 -12px -8px; padding: 12px 10px 12px 4px; }
+  .hero-top .back { margin-top: -12px; margin-bottom: -12px; flex: none; }
   .hero-row { display: flex; align-items: center; gap: 14px; }
   .hero-row .avatar { border: 2px solid var(--hero-muted); }
   .hero-row h1 { margin: 0; }
@@ -121,12 +123,14 @@
   .hero-meter .bar i { display: block; height: 100%; border-radius: 4px; background: var(--gold); transform-origin: left; animation: fill 1s var(--spring) .2s both; }
   .hero-meter b { font-family: var(--display); font-size: 17px; font-weight: 600; }
   .hero-edit { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 11px; border-radius: 999px;
-    border: 1.5px solid color-mix(in srgb, var(--hero-muted) 55%, transparent); background: transparent; color: var(--hero-ink); font-weight: 700; font-size: 15px; }
+    border: 0; background: rgba(255, 255, 255, .12); color: var(--hero-ink); font-weight: 700; font-size: 14px; }
   .hero-edit:active { transform: scale(.96); }
   .hero-edit:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   @media (max-width: 380px) { .hero-edit:not(#editBtn) span { display: none; } .hero-edit:not(#editBtn) { padding: 0; width: 40px; justify-content: center; } }
-  .hero-gear { position: absolute; top: -4px; right: 0; min-width: 44px; height: 44px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px 0 11px; font: inherit; font-size: 15px; font-weight: 700;
-    border: 1.5px solid color-mix(in srgb, var(--hero-muted) 55%, transparent); background: transparent; color: var(--hero-ink); transition: transform .3s var(--spring); }
+  /* Header actions (Settings on Profile, How it works): one pill, top right, on the kicker's line. */
+  .hero-gear { position: absolute; top: -8px; right: 0; min-width: 36px; height: 36px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; font: inherit; font-size: 14px; font-weight: 700;
+    border: 0; background: rgba(255, 255, 255, .12); color: var(--hero-ink); cursor: pointer; transition: transform .3s var(--spring); }
+  .hero-gear svg { width: 17px; height: 17px; }
   .hero-in:has(.hero-gear) :is(h1, .kicker) { padding-right: 130px; }
   .hero-gear:active { transform: scale(.96); }
   .hero-gear:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
@@ -231,11 +235,11 @@
   .maybe-note svg { flex: none; margin-top: 2px; }
   .maybe-note strong { color: var(--ink); }
   /* My list switch: Wish list (what your circles see) | Maybe (only you). Big and always visible so the two never blur. */
-  .mswitch { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border-radius: 16px; padding: 4px; margin: 0 0 18px; }
-  .mswitch .mind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 12px; background: var(--card);
+  .mswitch { position: relative; display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border-radius: 14px; padding: 4px; margin: 0 0 12px; }
+  .mswitch .mind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 10px; background: var(--card);
     box-shadow: 0 1px 4px rgba(0,0,0,.12); transition: transform .32s var(--spring), background .2s, outline-color .2s; }
   .mswitch[data-on="maybe"] .mind { transform: translateX(100%); background: var(--bg); outline: 1.5px dashed var(--brand); outline-offset: -1.5px; }
-  .mswitch button { position: relative; z-index: 1; min-height: 52px; border: 0; background: none; border-radius: 12px; font-weight: 700; font-size: 16px;
+  .mswitch button { position: relative; z-index: 1; min-height: 44px; border: 0; background: none; border-radius: 10px; font-weight: 700; font-size: 15px;
     color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: color .2s; }
   .mswitch button[aria-selected="true"] { color: var(--ink); }
   .mswitch button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
@@ -382,21 +386,22 @@
   .publish-btn.sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
   .row.mrow.is-top, .row.gcard.is-top { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent), var(--shadow); }
   .stack.mlist > * + * { margin-top: 10px; }
-  .msum { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0 0 10px; font-size: 14px; color: var(--muted); }
-  .msum b { color: var(--ink); font-family: var(--display); font-weight: 600; }
-  .msum i { width: 3px; height: 3px; border-radius: 50%; background: var(--faint); }
   .mtools { margin: 0 0 12px; }
   .mtools-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .msearch { flex: 1 1 100%; min-width: 0; position: relative; display: flex; align-items: center; }
+  /* Search sits behind an icon (like Circles): tapping it swaps layout and sort for the box; X closes and clears. */
+  .msearch { flex: 1; min-width: 0; position: relative; display: none; align-items: center; }
+  .mtools-row.searching .msearch { display: flex; }
+  .mtools-row.searching :is(.mlayout, .msort, .spacer) { display: none; }
+  /* The X next to the box closes and clears, so the browser's own clear button would be a second X. */
+  :is(.msearch input, .c-search)::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .msearch svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
-  .msearch input { width: 100%; min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); padding: 0 12px 0 36px; font: inherit; font-size: 16px; color: var(--ink); }
+  .msearch input { width: 100%; height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); padding: 0 12px 0 36px; font: inherit; font-size: 16px; color: var(--ink); }
   .msearch input:focus { outline: 0; border-color: var(--brand); }
   .mlayout { display: inline-flex; background: var(--panel); border-radius: 12px; padding: 3px; gap: 2px; flex: none; }
-  .mlayout button { width: 40px; height: 38px; border: 0; background: none; border-radius: 9px; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+  .mlayout button { width: 40px; height: 34px; border: 0; background: none; border-radius: 9px; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
   .mlayout button[aria-pressed="true"] { background: var(--card); color: var(--brand); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
   .mlayout button:focus-visible { outline: 3px solid var(--brand); outline-offset: 1px; }
-  .msort { margin-left: auto; }
-  .msort select { font-size: 14px; }
+  .msort select { min-height: 40px; font-size: 14px; }
   .mchips { margin: 10px -18px 0; padding: 2px 18px; }
   .maybe-zone .mchips, .maybe-zone .shelf-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
   .mchips .chip { min-height: 38px; padding: 0 12px; font-size: 14px; gap: 6px; }
@@ -435,7 +440,6 @@
   .shelf-row::-webkit-scrollbar { display: none; }
   .shelf-row > * { scroll-snap-align: start; }
   .maybe-zone.quiet { padding-top: 14px; }
-  @media (min-width: 560px) { .msearch { flex: 1 1 200px; } }
 
   /* Someone's list: summary, filters, wish cards */
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
@@ -823,7 +827,8 @@
   /* Circles tab: search and the circle picker on one row, then the New faces, then everyone. */
   .c-toprow { display: flex; gap: 8px; align-items: stretch; }
   .c-toprow .c-search { flex: 1; min-width: 0; display: none; }
-  .c-toprow .c-stoggle { flex: none; width: 40px; height: 40px; margin-left: auto; border: 0; background: none; }
+  .stoggle { flex: none; width: 40px; height: 40px; border: 0; background: none; }
+  .c-toprow .stoggle { margin-left: auto; }
   .c-toprow.searching .c-search { min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; }
   .c-toprow.searching .c-search { display: block; }
   .c-toprow.searching :is(.c-pick, .c-spacer) { display: none; }
@@ -887,8 +892,8 @@
   /* Phones: each household is its own card (slim header, people inside) and each person on their own gets their own
      card, so nobody looks like part of the household above them. Smaller rows and a shorter header. */
   @media (max-width: 1023px) {
-    body[data-view="family"] .hero { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 14px; }
-    body[data-view="family"] .hero h1 { font-size: 28px; }
+    body:has(#tabs:not([hidden])) .hero:not(.tall) { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 14px; }
+    body:has(#tabs:not([hidden])) .hero:not(.tall) h1 { font-size: 28px; }
     body[data-view="family"] .c-hero-size { margin-top: 4px; font-size: 14px; }
     .c-units { margin-top: 0; }
     .c-units > * + * { margin-top: 10px; }
@@ -1508,9 +1513,9 @@
   .pill.set:active { transform: scale(.96); }
   .amt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
   .sheet-note { margin: -6px 0 14px; color: var(--muted); font-size: 15px; }
-  .hero-top { display: flex; align-items: center; gap: 10px; }
+  .hero-top { display: flex; align-items: center; gap: 10px; height: 20px; }
   .hero-help { margin-left: auto; border: 0; background: rgba(255, 255, 255, .12); color: var(--hero-ink); font: inherit; font-size: 14px; font-weight: 700;
-    padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+    height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; }
   /* Budget walkthrough: a spotlight on one thing at a time with a speech bubble. */
   .coach { position: fixed; inset: 0; z-index: 900; }
   .coach-hole { position: fixed; border-radius: 18px; box-shadow: 0 0 0 9999px rgba(30, 8, 16, .62); transition: all .3s ease; pointer-events: none; }
@@ -1967,8 +1972,7 @@
     .shelf-row { grid-auto-columns: 190px; gap: 16px; margin: 0 -8px; padding: 8px 8px 12px; }
     .maybe-zone .mchips, .maybe-zone .shelf-row { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
     .mchips { flex-wrap: wrap; overflow: visible; margin: 12px 0 0; padding: 0; }
-    .msearch { max-width: 340px; }
-    .msum { max-width: none; }
+    .msearch { max-width: 420px; }
 
     /* Someone's list: their info and filters on the left, wishes on the right */
     .person-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: start; }
@@ -2044,7 +2048,8 @@
     .add:not(.soft):hover { transform: translateY(-2px); }
     .add.soft:hover { border-color: var(--brand); background: var(--soft); }
     .star-btn:hover svg { animation: pop .5s ease both; }
-    .hero-edit:hover, .hero .back:hover { background: rgba(255, 255, 255, .08); border-radius: 999px; }
+    .hero .back:hover { background: rgba(255, 255, 255, .08); border-radius: 999px; }
+    :is(.hero-edit, .hero-gear, .hero-help):hover { background: rgba(255, 255, 255, .2); }
     .giftbox:hover svg { animation-duration: 1.2s; }
   }
   @keyframes snow { to { background-position: 180px 640px, 160px 500px, 350px 910px; } }
@@ -4233,6 +4238,7 @@ const MINE_LAYOUTS = [
   ["grid", "Gallery", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>'],
   ["shelves", "Shelves", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18M3 20h18"/><rect x="5" y="3" width="4" height="6" rx="1"/><rect x="11" y="5" width="3" height="4" rx="1"/><rect x="6" y="13" width="5" height="7" rx="1"/><rect x="14" y="14" width="4" height="6" rx="1"/></svg>'],
 ];
+const CLOSE_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const SEARCH_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
 function mineFilter() {
   if (!state.mineF) {
@@ -4314,30 +4320,22 @@ function mineToolbar(items, side) {
     ...(cats.length > 1 ? cats.map(([k, label]) => chip("mcat", k, label, f.cat === k, catCount[k], catIcon(k))) : []),
     ...(buckets.length > 1 ? ['<span class="chip-sep" aria-hidden="true"></span>', ...buckets.map(([k, label]) => chip("mprice", k, label, f.price === k))] : []),
   ].join("");
+  // One row: layout, sort, and search tucked behind an icon (5+ wishes). While searching, the box takes the row.
+  const what = side === "maybe" ? "maybes" : "wishes";
+  const canSearch = items.length >= 5;
+  const searching = canSearch && !!f.q;
   return `<div class="mtools">
-    <div class="mtools-row">
-      ${items.length >= 5 ? `<label class="msearch">${SEARCH_I}<span class="vh">Search your ${side === "maybe" ? "maybes" : "wishes"}</span>
-        <input type="search" id="mSearch" placeholder="Search" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>` : '<span class="spacer"></span>'}
+    <div class="mtools-row${searching ? " searching" : ""}">
       <div class="mlayout" role="group" aria-label="Layout">${MINE_LAYOUTS.map(([k, label, icon]) => `<button type="button" data-mlayout="${k}" aria-pressed="${f.layout === k}" title="${label}">${icon}<span class="vh">${label}</span></button>`).join("")}</div>
+      <span class="spacer"></span>
       <label class="sort msort"><span class="vh">Sort by</span>
         <select id="mSort">${MINE_SORTS.map(([k, l]) => `<option value="${k}"${f.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select>${CHEV_D}</label>
+      ${canSearch ? `<label class="msearch">${SEARCH_I}<span class="vh">Search your ${what}</span>
+        <input type="search" id="mSearch" placeholder="Search ${items.length} ${what}" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>
+      <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label="${searching ? "Close search" : `Search your ${what}`}" aria-expanded="${searching}">${searching ? CLOSE_I : SEARCH_I}</button>` : ""}
     </div>
     ${cats.length > 1 || topN || buckets.length > 1 ? `<div class="chips mchips" role="group" aria-label="Filter">${chips}</div>` : ""}
   </div>`;
-}
-
-// A quiet line of fun numbers for the published side: total, top picks, stores.
-function mineSummary(items) {
-  if (items.length < 2) return "";
-  const priced = items.filter((i) => i.price_cents != null);
-  const total = priced.reduce((s, i) => s + i.price_cents, 0);
-  const stores = new Set(items.filter((i) => i.url).map((i) => host(i.url))).size;
-  const bits = [];
-  if (priced.length) bits.push(`<b>${money(total)}</b> total`);
-  if (stores > 1) bits.push(`<b>${stores}</b> stores`);
-  const cats = new Set(items.map(catOf)).size;
-  if (cats > 1) bits.push(`<b>${cats}</b> categories`);
-  return bits.length ? `<p class="msum">${bits.join('<i aria-hidden="true"></i>')}</p>` : "";
 }
 
 // Draws the cards for one side in the chosen layout.
@@ -4414,7 +4412,6 @@ async function renderMine() {
     ${showStaleNudge(live) ? `<div class="starter slide" id="staleNudge" style="margin:0 0 14px"><strong>Your list hasn't changed since last year</strong>
       <p>Everyone's starting to shop. Tap a wish to update or remove it, and add anything new you'd love.</p>
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="staleOk">Looks good</button><button class="btn primary" type="button" id="staleAdd">${PLUS} Drop a hint</button></div></div>` : ""}
-    ${mineSummary(live)}
     ${mineToolbar(live, "list")}
     ${itemsBlock}
     ${ideasCard(data.items)}
@@ -4804,6 +4801,16 @@ function wireMineTools(v, sideItems, all) {
   v.querySelectorAll("[data-mlayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.mlayout; saveMinePrefs(); repaint(); }));
   $("#mSort", v)?.addEventListener("change", (e) => { f.sort = e.target.value; saveMinePrefs(); repaint(); });
   $("#mSearch", v)?.addEventListener("input", (e) => { f.q = e.target.value; repaint(); });
+  const stoggle = $("#mStoggle", v);
+  if (stoggle) stoggle.onclick = () => {
+    const row = stoggle.parentElement, open = !row.classList.contains("searching");
+    row.classList.toggle("searching", open);
+    stoggle.setAttribute("aria-expanded", String(open));
+    stoggle.setAttribute("aria-label", open ? "Close search" : $("#mSearch", v).closest("label").querySelector(".vh").textContent);
+    stoggle.innerHTML = open ? CLOSE_I : SEARCH_I;
+    if (open) $("#mSearch", v).focus();
+    else if (f.q) { f.q = ""; $("#mSearch", v).value = ""; repaint(); }
+  };
 }
 
 // Switch sides on My list without refetching (the list is cached by load()).
@@ -6216,7 +6223,7 @@ const SHARE_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" st
 // Activity (the feed: new wishes, profile updates, posts) is its own page under Circles, opened from the New row.
 async function renderActivity() {
   if (!state.groups.length) return renderNoCircle();
-  setHero(`<button class="back" type="button" id="backBtn">${BACK} Circles</button>${heroTitle("Everyone in your circles", "Activity")}`);
+  setHero(`<button class="back" type="button" id="backBtn">${BACK} Circles</button>${heroTitle("", "Activity")}`);
   const v = $("#view");
   v.innerHTML = `<div id="feedBox"></div>`;
   const box = $("#feedBox", v);
@@ -6642,7 +6649,7 @@ async function renderFamily() {
   const searchHtml = all.length > 4 ? `<input class="input c-search" type="search" placeholder="Search ${all.length} people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
   const pickHtml = multi() ? `<button class="c-pick" type="button" data-circle-pick aria-haspopup="dialog">${cg ? `${tileAvatar(cg.name, `g:${cg.id}`, "xs")}<span>${esc(cg.name)}</span>` : "<span>All circles</span>"}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "";
   // Search stays tucked behind an icon until tapped, so it takes no room; while open it takes the picker's place.
-  const toggleHtml = searchHtml ? `<button class="iconbtn c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${SEARCH_I}</button>` : "";
+  const toggleHtml = searchHtml ? `<button class="iconbtn stoggle c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${SEARCH_I}</button>` : "";
   const topRow = searchHtml || pickHtml ? `<div class="c-toprow">${pickHtml || '<span class="c-spacer"></span>'}${searchHtml}${toggleHtml}</div>` : "";
   const controls = topRow;
 
@@ -6817,7 +6824,7 @@ async function renderFamily() {
     row.classList.toggle("searching", open);
     stoggle.setAttribute("aria-expanded", String(open));
     stoggle.setAttribute("aria-label", open ? "Close search" : "Search people");
-    stoggle.innerHTML = open ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' : SEARCH_I;
+    stoggle.innerHTML = open ? CLOSE_I : SEARCH_I;
     if (open) search.focus();
     else { search.value = ""; search.oninput(); }
   };
@@ -10033,7 +10040,7 @@ async function renderProfileEdit() {
   const [bm, bd] = prof.birthday ? prof.birthday.split("-").map(Number) : [0, 0];
   const SIZE_EG = { shirt: "Medium", pants: "32 x 30", shoe: "8.5", ring: "7" };
   const done = (msg) => { state.profileEdit = false; if (msg) toast(msg); state.stale = true; window.scrollTo(0, 0); render(); };
-  setHero(`<button class="back" type="button" id="cancelTop">${BACK} Profile</button>${heroTitle("Little hints for your people", "Edit profile")}`);
+  setHero(`<button class="back" type="button" id="cancelTop">${BACK} Profile</button>${heroTitle("", "Edit profile")}`);
   const v = $("#view");
   v.innerHTML = `<form class="pf-edit" id="profileForm" autocomplete="off">
     <div class="set-card" id="ed-about">
@@ -10643,8 +10650,8 @@ async function renderSettings() {
   const sec = state.setSec;
   const cur = secs.find(([k]) => k === sec);
   setHero(sec === "menu" || wide
-    ? `<button class="back" type="button" id="backBtn">${BACK} Profile</button>${heroTitle(state.me.name, "Settings")}`
-    : `<button class="back" type="button" id="backBtn">${BACK} Settings</button>${heroTitle("Settings", cur[1])}`);
+    ? `<button class="back" type="button" id="backBtn">${BACK} Profile</button>${heroTitle("", "Settings")}`
+    : `<button class="back" type="button" id="backBtn">${BACK} Settings</button>${heroTitle("", cur[1])}`);
   const html = {
     look: `
     <div class="set-card">
