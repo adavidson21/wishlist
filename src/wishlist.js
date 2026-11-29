@@ -585,11 +585,35 @@ const hideStrangers = (rows, known) => rows.map((r) => (r.buyer_id && !known.has
 async function sharesGroup(env, a, b) {
   if (a === b) return true;
   const row = await env.DB.prepare(
-    "SELECT 1 FROM group_members x JOIN group_members y ON x.group_id = y.group_id WHERE x.member_id = ? AND y.member_id = ? LIMIT 1",
+    `SELECT 1 FROM group_members x JOIN group_members y ON x.group_id = y.group_id WHERE x.member_id = ?1 AND y.member_id = ?2
+     UNION ALL SELECT 1 FROM members t WHERE t.just_me = 1 AND t.id = ?2
+       AND (t.managed_by = ?1 OR (t.just_me_hh IS NOT NULL AND t.just_me_hh = (SELECT household_id FROM members WHERE id = ?1)))
+     UNION ALL SELECT 1 FROM members WHERE just_me = 1 AND id = ?1 AND managed_by = ?2 LIMIT 1`,
   )
     .bind(a, b)
     .first();
   return !!row;
+}
+// Add someone only you shop for (a teacher, the bus driver, "Coworkers"): no circle, no household, nobody else sees them.
+// Shared with your household (b.household): your household can budget and buy for them too.
+async function addJustMe(env, me, name, lastName, b) {
+  const clash = await env.DB.prepare(
+    "SELECT 1 FROM members m WHERE m.just_me = 1 AND m.managed_by = ? AND " + SAME_NAME,
+  ).bind(me.id, name, lastName).first();
+  if (clash) fail(409, `You already have ${lastName ? `${name} ${lastName}` : name} on your list.`);
+  const { n: managedCount } = await env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE managed_by = ?").bind(me.id).first();
+  if (managedCount >= ABUSE.managedPerMember) fail(409, `You look after ${managedCount} people, the most allowed.`);
+  await rateLimit(env, `managed:${me.id}`, ABUSE.managedAddsPerMemberDay, "That's a lot of new people today. Try again tomorrow.");
+  const id = newId();
+  const t = now();
+  const hh = b.household ? await householdOf(env, me.id) : null;
+  await env.DB.prepare("INSERT INTO members (id, name, last_name, created_at, managed_by, onboarded_at, is_kid, just_me, just_me_hh) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)")
+    .bind(id, name, lastName, t, me.id, t, b.kid ? 1 : 0, hh).run();
+  return { id };
+}
+// Someone only you shop for (members.just_me): never invited, handed over, or put in a household or circle.
+async function justMe(env, memberId) {
+  return !!(await env.DB.prepare("SELECT 1 FROM members WHERE id = ? AND just_me = 1").bind(String(memberId || "")).first());
 }
 
 // SQL condition: item `i` is published (not in the owner's "Maybe" drafts) and visible to the viewer
@@ -1115,7 +1139,8 @@ async function mateSees(env, meId, myHh) {
   if (!myHh) return new Set();
   const { results } = await env.DB.prepare(
     `SELECT DISTINCT y.member_id AS id FROM members t JOIN group_members x ON x.member_id = t.id JOIN group_members y ON y.group_id = x.group_id
-      WHERE t.household_id = ? AND t.id != ? AND t.managed_by IS NULL`,
+      WHERE t.household_id = ?1 AND t.id != ?2 AND t.managed_by IS NULL
+     UNION SELECT id FROM members WHERE just_me = 1 AND just_me_hh = ?1`,
   ).bind(myHh, meId).all();
   return new Set(results.map((r) => r.id));
 }
@@ -1199,6 +1224,8 @@ async function dropViaHousehold(env, memberId, groupId) {
 async function leaveHousehold(env, memberId) {
   const hh = await householdOf(env, memberId);
   if (!hh) return;
+  // People only they shop for go back to being just theirs.
+  await env.DB.prepare("UPDATE members SET just_me_hh = NULL WHERE managed_by = ? AND just_me = 1").bind(memberId).run();
   const { results } = await env.DB.prepare(
     "SELECT gm.group_id FROM group_members gm JOIN group_households gh ON gh.group_id = gm.group_id WHERE gm.member_id = ? AND gh.household_id = ? AND gm.direct = 0",
   ).bind(memberId, hh).all();
@@ -3612,6 +3639,11 @@ const handlers = {
       const by = me.pinClearedBy && (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(me.pinClearedBy).first());
       pinCleared = { by: (by && (nicks.get(me.pinClearedBy) || by.name)) || "Someone", at: me.pinClearedAt };
     }
+    // People only you shop for (and ones your household shares with you). Budget only; never in a circle.
+    const { results: jmRows } = await env.DB.prepare(
+      "SELECT id, name, managed_by, just_me_hh FROM members WHERE just_me = 1 AND (managed_by = ?1 OR (just_me_hh IS NOT NULL AND just_me_hh = ?2)) ORDER BY name COLLATE NOCASE",
+    ).bind(me.id, myHh || "").all();
+    const justMe = jmRows.map((r) => ({ id: r.id, name: nicks.get(r.id) || r.name, shared: !!r.just_me_hh, mine: r.managed_by === me.id }));
     return {
       me: {
         id: me.id, name: me.name, lastName: me.lastName, hasPin: me.hasPin, onboarded: me.onboarded, photo: people.find((p) => p.id === me.id)?.photo_at || (await env.DB.prepare("SELECT photo_at FROM members WHERE id = ?").bind(me.id).first())?.photo_at || null,
@@ -3620,6 +3652,7 @@ const handlers = {
         profile: await profileOf(env, me.id), household: myHousehold,
         // Requests to join a household waiting on you, and ones you can see waiting on others.
         householdInvites, householdAsks,
+        justMe,
         notify: notifyPrefs(prefsRow?.notify),
         // Year "Looks good" was tapped on the "hasn't changed since last year" card.
         staleOk: prefsRow?.stale_ok_year || null,
@@ -4918,10 +4951,13 @@ const handlers = {
     const seen = await mateSees(env, me.id, myHh);
     const [people, budgets, shared, itemBuys, ideaBuys, ideas, cardGifts] = await Promise.all([
       env.DB.prepare(
-        `SELECT DISTINCT m.id, m.name, m.photo_at, m.birthday, m.household_id FROM group_members gm JOIN members m ON m.id = gm.member_id
-          WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?) AND m.id != ?
-          ORDER BY m.name COLLATE NOCASE`,
-      ).bind(me.id, me.id).all(),
+        // Plus people only you shop for (just_me), who are in no circle.
+        `SELECT DISTINCT m.id, m.name, m.photo_at, m.birthday, m.household_id, m.just_me, m.just_me_hh, m.managed_by FROM group_members gm JOIN members m ON m.id = gm.member_id
+          WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?1) AND m.id != ?1
+          UNION SELECT m.id, m.name, m.photo_at, m.birthday, m.household_id, m.just_me, m.just_me_hh, m.managed_by FROM members m
+           WHERE m.just_me = 1 AND (m.managed_by = ?1 OR (m.just_me_hh IS NOT NULL AND m.just_me_hh = ?2))
+          ORDER BY 2 COLLATE NOCASE`,
+      ).bind(me.id, myHh).all(),
       env.DB.prepare("SELECT subject_id, season, amount_cents FROM budgets WHERE author_id = ? AND season >= ?").bind(me.id, t).all(),
       myHh
         ? env.DB.prepare("SELECT target, season, amount_cents, updated_by, updated_at, split FROM household_budgets WHERE household_id = ? AND season >= ?").bind(myHh, t).all()
@@ -5093,6 +5129,10 @@ const handlers = {
           photo: p.photo_at || null,
           birthday: bdayOf(p),
           householdId: p.household_id || null,
+          // Someone only you shop for (not in any circle).
+          justMe: !!p.just_me,
+          // Shared with your household, and whether you added them (only they can remove or unshare them).
+          ...(p.just_me ? { justMeShared: !!p.just_me_hh, justMeMine: p.managed_by === me.id } : {}),
           shared: shares,
           skipped: isSkipped(skips, p),
           occasions: occasions.map((o) => {
@@ -5407,6 +5447,7 @@ const handlers = {
     const b = await body(req);
     const name = text(b.name, LIMITS.name, "Their first name", true);
     const lastName = lastNameOf(b.lastName);
+    if (b.justMe) return addJustMe(env, me, name, lastName, b);
     const mine = await myGroupIds(env, me.id);
     // Your household only when you add them to it (joinHousehold); older apps don't send it and keep the old default.
     const hh = b.householdId ? await manageableHousehold(env, me.id, b.householdId) : b.joinHousehold === false ? null : await householdOf(env, me.id);
@@ -5437,12 +5478,36 @@ const handlers = {
     return { id };
   },
 
+  // Take someone out who only you shop for: they're gone, with their budgets, ideas and purchases.
+  // Only whoever added them can take them out or change who sees them.
+  async "POST justme/remove"(req, env) {
+    const me = await auth(req, env);
+    const { memberId } = await body(req);
+    const row = await env.DB.prepare("SELECT 1 FROM members WHERE id = ? AND just_me = 1 AND managed_by = ?").bind(String(memberId || ""), me.id).first();
+    if (!row) fail(404, "Person not found.");
+    await deleteMember(env, String(memberId));
+    return { ok: true };
+  },
+
+  // Share someone only you shop for with your household (on), or keep them just yours. { memberId, on }
+  async "POST justme/share"(req, env) {
+    const me = await auth(req, env);
+    const { memberId, on } = await body(req);
+    const row = await env.DB.prepare("SELECT 1 FROM members WHERE id = ? AND just_me = 1 AND managed_by = ?").bind(String(memberId || ""), me.id).first();
+    if (!row) fail(404, "Person not found.");
+    const hh = on ? await householdOf(env, me.id) : null;
+    if (on && !hh) fail(400, "You're not in a household yet.");
+    await env.DB.prepare("UPDATE members SET just_me_hh = ? WHERE id = ?").bind(hh, String(memberId)).run();
+    return { ok: true, shared: !!hh };
+  },
+
   // Hand someone's list over to them: they can now pick their name on the sign-in screen, and from then on
   // they never see purchased marks, like everyone else. Their managers can no longer edit it.
   async "POST managed/release"(req, env) {
     const me = await auth(req, env);
     const { memberId } = await body(req);
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
+    if (await justMe(env, memberId)) fail(400, "This is someone only you shop for. They can't sign in to Hints.");
     await env.DB.prepare("UPDATE members SET managed_by = NULL, claim_hash = NULL, claim_expires = NULL WHERE id = ?").bind(String(memberId)).run();
     return { ok: true };
   },
@@ -5455,6 +5520,7 @@ const handlers = {
     const me = await auth(req, env);
     const { memberId, toId } = await body(req);
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
+    if (await justMe(env, memberId)) fail(400, "This is someone only you shop for. They can't sign in to Hints.");
     const id = String(memberId);
     const [them, to] = await Promise.all([
       env.DB.prepare("SELECT id, name, household_id FROM members WHERE id = ?").bind(id).first(),
@@ -5502,6 +5568,7 @@ const handlers = {
     const me = await auth(req, env);
     const { memberId } = await body(req);
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
+    if (await justMe(env, memberId)) fail(400, "This is someone only you shop for. They can't sign in to Hints.");
     await rateLimit(env, `invite:m:${me.id}`, ABUSE.invitesPerMemberDay, "That's a lot of invites today. Try again tomorrow.");
     const token = newLinkToken();
     await env.DB.prepare("UPDATE members SET claim_hash = ?, claim_expires = NULL WHERE id = ?").bind(await sha256(token), String(memberId)).run();
@@ -5736,6 +5803,7 @@ const handlers = {
     const memberId = b.memberId;
     if (!memberId) fail(400, "Pick someone to add.");
     if (!(await sharesGroup(env, me.id, memberId))) fail(404, "Person not found.");
+    if (await justMe(env, memberId)) fail(400, "People only you shop for stay out of households.");
     const them = await env.DB.prepare("SELECT name, household_id, managed_by FROM members WHERE id = ?").bind(memberId).first();
     if (!them) fail(404, "Person not found.");
     const myHh = await householdOf(env, me.id);
