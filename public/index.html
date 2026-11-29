@@ -5241,7 +5241,8 @@ function editItem(item, opts = {}) {
   const showRange = pick || (!fix && (item.price_range || item.price_cents == null));
   const rangeField = !showRange ? "" : `<div class="field${pick ? " k-vague" : ""}"><span>About how much?</span><input type="hidden" name="priceRange" value="${esc(item.price_range || "")}">
     <div class="chips wrap" data-range>${PRICE_RANGES.map(([k, l]) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${item.price_range === k}">${l}</button>`).join("")}</div></div>`;
-  const flexNow = item.flex || (isNew && (kind === "idea" || kind === "experience") ? "similar" : "");
+  // How picky is only ever what the person tapped: nothing is picked for them.
+  const flexNow = item.flex || "";
   const flexField = fix ? "" : `<div class="field${pick ? " k-any" : ""}"><span>How picky are you?</span><input type="hidden" name="flex" value="${esc(flexNow)}">
     ${seg("How picky are you?", FLEX, flexNow, "flex-seg")}</div>`;
   const catChips = !pick ? "" : `<div class="field k-idea"><span>What kind of thing?</span>
@@ -5354,7 +5355,13 @@ function editItem(item, opts = {}) {
       });
       form.elements.price?.addEventListener("input", () => { if (form.elements.price.value.trim() && rangeBox) setRange(""); });
       const flexSeg = $(".flex-seg", form);
-      if (flexSeg) wireSeg(flexSeg, (v) => { form.elements.flex.value = v; paintPeek(); });
+      // Tap to pick, tap the picked one again to clear it.
+      flexSeg?.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
+        const v = form.elements.flex.value === b.dataset.v ? "" : b.dataset.v;
+        form.elements.flex.value = v;
+        flexSeg.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.v === v)));
+        paintPeek();
+      }));
       // Category chips on an idea fill the Category list under More details.
       $("[data-cats]", form)?.addEventListener("click", (e) => {
         const b = e.target.closest("[data-v]");
@@ -5422,12 +5429,6 @@ function editItem(item, opts = {}) {
           form.dataset.kind = k;
           form.querySelectorAll("[data-kind-pick]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.kindPick === k)));
           form.elements.title.placeholder = opts.placeholder || KIND_PLACEHOLDER[k];
-          // Ideas and experiences start at "Something like it"; a specific thing leaves it unsaid.
-          if (!init && isNew && !item.flex && flexSeg) {
-            const v = k === "thing" ? "" : form.elements.flex.value || "similar";
-            form.elements.flex.value = v;
-            flexSeg.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === v)));
-          }
           if (!init && k === "experience") { form.elements.category.value = "experiences"; form.elements.category.dispatchEvent(new Event("change")); }
           else if (!init && form.elements.category.value === "experiences") { form.elements.category.value = ""; form.elements.category.dispatchEvent(new Event("change")); }
           paintPeek();
