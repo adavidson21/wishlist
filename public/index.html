@@ -249,11 +249,13 @@
   .mswitch .chip-n.bump { animation: bump .5s var(--spring); }
   @keyframes bump { 40% { transform: scale(1.45); } }
   /* The Maybe side lives in its own dashed, tinted zone so it reads as private at a glance. */
-  .maybe-zone { border: 1.5px dashed var(--line); border-radius: 20px; padding: 14px; background: color-mix(in srgb, var(--panel) 55%, transparent); }
+  /* Maybe looks like the Wish list (same toolbar, chips and cards), with a quiet "Only you can see these" line and
+     dashed card edges as the cue that nobody else sees them. */
   .maybe-zone .row.draft { background: var(--card); }
-  .maybe-head { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
-  .maybe-head .lockdot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--brand); flex: none; }
-  .maybe-head strong { font-size: 17px; }
+  .maybe-head { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+  .maybe-head .lockdot { display: inline-flex; color: var(--muted); }
+  .maybe-head .lockdot svg { width: 14px; height: 14px; }
+  .maybe-head strong { font-size: 14px; font-weight: 600; }
   .maybe-empty { text-align: center; padding: 18px 8px 8px; color: var(--muted); }
   .maybe-empty strong { display: block; margin-bottom: 16px; }
   .maybe-hint { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border-radius: 14px; padding: 12px 14px; margin: 0 0 16px; }
@@ -412,10 +414,9 @@
   .msearch input { width: 100%; height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); padding: 0 12px 0 36px; font: inherit; font-size: 16px; color: var(--ink); }
   .msearch input:focus { outline: 0; border-color: var(--brand); }
   .mchips { margin: 6px -18px 0; padding: 2px 18px; gap: 6px; }
-  .maybe-zone .mchips, .maybe-zone .shelf-row { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; }
   .mchips .chip { min-height: 34px; padding: 0 11px; font-size: 13px; gap: 5px; border-width: 1px; }
   .mchips .chip svg { width: 15px; height: 15px; }
-  :is(.chip[data-ftop], .on-chip[data-moff="top"]) svg:first-child path { fill: var(--gold); stroke: var(--gold-ink); }
+  .mchips .chip[data-mtop] svg path { fill: var(--gold); stroke: var(--gold-ink); }
   .mchips .chip-n { min-width: 18px; height: 18px; font-size: 11px; padding: 0 5px; }
   .chip-sep { width: 1.5px; margin: 8px 2px; background: var(--line); flex: none; }
   .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
@@ -452,7 +453,6 @@
     margin: 0 -18px; padding: 8px 18px 10px; scrollbar-width: none; }
   .shelf-row::-webkit-scrollbar { display: none; }
   .shelf-row > * { scroll-snap-align: start; }
-  .maybe-zone.quiet { padding-top: 14px; }
 
   /* Someone's list: summary, filters, wish cards */
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
@@ -2102,7 +2102,6 @@
     #view .stack.mlist { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; align-items: start; }
     .mgrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
     .shelf-row { grid-auto-columns: 190px; gap: 16px; margin: 0 -8px; padding: 8px 8px 12px; }
-    .maybe-zone .mchips, .maybe-zone .shelf-row { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
     .mchips { flex-wrap: wrap; overflow: visible; margin: 12px 0 0; padding: 0; }
     .msearch { max-width: 420px; }
     .mswitch { max-width: 440px; }
@@ -4394,21 +4393,6 @@ function saveMinePrefs() {
   try { saved = JSON.parse(localStorage.getItem(MINE_PREFS_KEY) || "{}"); } catch {}
   try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sort: f.sort, [layoutPref()]: f.layout })); } catch {}
 }
-// Explainers ("Only you can see these") show the first few times, then the dashed look and lock icon carry it.
-const HINT_SEEN_KEY = "wishlist-hints-seen";
-function hintSeen(name, max = 3) {
-  let seen = {};
-  try { seen = JSON.parse(localStorage.getItem(HINT_SEEN_KEY) || "{}"); } catch {}
-  return (seen[name] || 0) >= max;
-}
-function bumpHint(name) {
-  try {
-    const seen = JSON.parse(localStorage.getItem(HINT_SEEN_KEY) || "{}");
-    seen[name] = (seen[name] || 0) + 1;
-    localStorage.setItem(HINT_SEEN_KEY, JSON.stringify(seen));
-  } catch {}
-}
-
 function mineVisible(items) {
   const f = mineFilter();
   const q = f.q.trim().toLowerCase();
@@ -4454,15 +4438,20 @@ function mineToolbar(items, side) {
   const { catCount } = mineFacets(items, side);
   const what = side === "maybe" ? "maybes" : "wishes";
   const searching = !!f.q;
-  const on = (f.top ? 1 : 0) + (f.cat !== "all" ? 1 : 0) + (f.price !== "all" ? 1 : 0);
+  const { cats, topN } = mineFacets(items, side);
+  const on = f.price !== "all" ? 1 : 0;
   const shown = mineVisible(items).length;
   const count = shown === items.length ? plural(items.length, side === "maybe" ? "maybe" : "wish", what) : `${shown} of ${items.length} ${what}`;
   const x = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-  const active = [
-    f.top ? `<button class="chip on-chip" type="button" data-moff="top">${STAR}Top picks${x}</button>` : "",
-    f.cat !== "all" ? `<button class="chip on-chip" type="button" data-moff="cat">${catIcon(f.cat)}${esc(CAT[f.cat].label)}${x}</button>` : "",
+  // One scrolling row of quick filters (All, Top picks, categories); a price picked in the sheet leads it, with an X.
+  const chip = (attr, k, label, on, count, icon = "") =>
+    `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${icon}${esc(label)}${count != null ? `<span class="chip-n">${count}</span>` : ""}</button>`;
+  const quick = topN || cats.length > 1 ? [
     f.price !== "all" ? `<button class="chip on-chip" type="button" data-moff="price">${esc(PRICE_BUCKETS.find(([k]) => k === f.price)[1])}${x}</button>` : "",
-  ].join("");
+    chip("mcat", "all", "All", f.cat === "all" && !f.top, items.length),
+    topN ? chip("mtop", "1", "Top picks", f.top, topN, STAR) : "",
+    ...(cats.length > 1 ? cats.map(([k, label]) => chip("mcat", k, label, f.cat === k, catCount[k], catIcon(k))) : []),
+  ].join("") : f.price !== "all" ? `<button class="chip on-chip" type="button" data-moff="price">${esc(PRICE_BUCKETS.find(([k]) => k === f.price)[1])}${x}</button>` : "";
   return `<div class="mtools">
     <div class="mtools-row${searching ? " searching" : ""}">
       <span class="mcount" id="mCount">${count}</span>
@@ -4471,33 +4460,29 @@ function mineToolbar(items, side) {
       <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label="${searching ? "Close search" : `Search your ${what}`}" aria-expanded="${searching}">${searching ? CLOSE_I : SEARCH_I}</button>
       <button class="mfilter" type="button" id="mFilter" aria-haspopup="dialog">${FILTER_I}<span>Filter</span>${on ? `<span class="chip-n">${on}</span>` : ""}</button>
     </div>
-    ${active ? `<div class="chips mchips" aria-label="Filters on">${active}</div>` : ""}
+    ${quick ? `<div class="chips mchips" role="group" aria-label="Filter">${quick}</div>` : ""}
   </div>`;
 }
 
 // The Filter sheet: sort, layout, then what to show. Every tap applies right away (the cards behind it update).
 function openMineFilter(items, side, apply) {
   const f = mineFilter();
-  const { catCount, cats, buckets, topN } = mineFacets(items, side);
+  const { buckets } = mineFacets(items, side);
   const opt = (attr, k, label, on, extra = "") => `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${extra}${esc(label)}</button>`;
-  const body = () => `<h3>Sort and filter</h3>
+  const body = () => `<h3>Sort and view</h3>
     <p class="mf-h">Sort by</p>
     <div class="chips mf-chips">${MINE_SORTS.map(([k, l]) => opt("fsort", k, l, f.sort === k)).join("")}</div>
     <p class="mf-h">Show as</p>
     <div class="seg mf-layout" role="radiogroup" aria-label="Show as">${MINE_LAYOUTS.map(([k, label, icon]) => `<button type="button" role="radio" data-flayout="${k}" aria-checked="${f.layout === k}">${icon}<span>${label}</span></button>`).join("")}</div>
-    ${topN || cats.length > 1 ? `<p class="mf-h">Show only</p>
-    <div class="chips mf-chips">${opt("fcat", "all", "Everything", f.cat === "all" && !f.top)}${topN ? opt("ftop", "1", `Top picks (${topN})`, f.top, STAR) : ""}${cats.length > 1 ? cats.map(([k, label]) => opt("fcat", k, `${label} (${catCount[k]})`, f.cat === k, catIcon(k))).join("") : ""}</div>` : ""}
     ${buckets.length > 1 ? `<p class="mf-h">Price</p>
     <div class="chips mf-chips">${buckets.map(([k, label]) => opt("fprice", k, label, f.price === k)).join("")}</div>` : ""}
-    <div class="actions"><button class="btn quiet" type="button" id="mfReset">Reset</button><button class="btn primary" type="button" id="mfDone">Show ${plural(mineVisible(items).length, "wish", "wishes")}</button></div>`;
+    <div class="actions"><button class="btn quiet" type="button" id="mfReset">Reset</button><button class="btn primary" type="button" id="mfDone">Show ${side === "maybe" ? plural(mineVisible(items).length, "maybe", "maybes") : plural(mineVisible(items).length, "wish", "wishes")}</button></div>`;
   const wire = (el) => {
     const redo = () => { apply(); $("#sheetBody").querySelectorAll(":scope > :not(.grab):not(.sheet-close)").forEach((n) => n.remove()); $("#sheetBody").insertAdjacentHTML("beforeend", body()); wire($("#sheetBody")); };
     el.querySelectorAll("[data-fsort]").forEach((b) => (b.onclick = () => { f.sort = b.dataset.fsort; saveMinePrefs(); redo(); }));
     el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; saveMinePrefs(); redo(); }));
-    el.querySelectorAll("[data-fcat]").forEach((b) => (b.onclick = () => { f.cat = b.dataset.fcat; if (f.cat === "all") f.top = false; redo(); }));
-    el.querySelectorAll("[data-ftop]").forEach((b) => (b.onclick = () => { f.top = !f.top; if (f.top) f.cat = "all"; redo(); }));
     el.querySelectorAll("[data-fprice]").forEach((b) => (b.onclick = () => { f.price = f.price === b.dataset.fprice ? "all" : b.dataset.fprice; redo(); }));
-    $("#mfReset", el).onclick = () => { Object.assign(f, { cat: "all", price: "all", top: false, sort: "new" }); saveMinePrefs(); redo(); };
+    $("#mfReset", el).onclick = () => { Object.assign(f, { price: "all", sort: "new" }); saveMinePrefs(); redo(); };
     $("#mfDone", el).onclick = closeSheet;
   };
   openSheet(body(), wire);
@@ -4558,15 +4543,13 @@ async function renderMine() {
     <button type="button" role="tab" id="msList" data-mview="list" aria-selected="${view === "list"}" aria-controls="mPanel">Wish list<span class="chip-n${bump === "list" ? " bump" : ""}">${n}</span></button>
     <button type="button" role="tab" id="msMaybe" data-mview="maybe" aria-selected="${view === "maybe"}" aria-controls="mPanel">${LOCK} Maybe<span class="chip-n${bump === "maybe" ? " bump" : ""}">${drafts.length}</span></button>
   </div>`;
-  // "Only you can see these" for the first few visits to Maybe (or while still getting started).
-  if (view === "maybe" && state.lastMineView !== "maybe") bumpHint("maybe");
   state.lastMineView = view;
-  const maybeExplain = learning || !hintSeen("maybe");
   const sideItems = view === "maybe" ? drafts : live;
   const anim = true;
   const itemsBlock = `<div id="mItems">${mineItemsHtml(mineVisible(sideItems), sideItems, anim)}</div>`;
-  const maybeSection = `<div class="maybe-zone slide${maybeExplain ? "" : " quiet"}">
-    ${maybeExplain ? `<div class="maybe-head"><span class="lockdot">${LOCK}</span><strong>Only you can see these</strong></div>` : ""}
+  // A quiet "Only you can see these" line, always there, so Maybe reads the same as the Wish list but private.
+  const maybeSection = `<div class="maybe-zone slide">
+    <div class="maybe-head"><span class="lockdot">${LOCK}</span><strong>Only you can see these</strong></div>
     ${drafts.length ? mineToolbar(drafts, "maybe") + itemsBlock : `<div class="maybe-empty">
       <strong>No maybes right now</strong>
       <button class="add" type="button" id="maybeAdd">${PLUS} Add a maybe</button></div>`}
@@ -4956,6 +4939,8 @@ function wireMineTools(v, sideItems, all) {
   const clear = () => { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); repaint(); };
   const wireBar = () => {
     $("#mFilter", v)?.addEventListener("click", () => openMineFilter(sideItems, side, repaint));
+    v.querySelectorAll("[data-mcat]").forEach((b) => (b.onclick = () => { f.cat = b.dataset.mcat; if (f.cat === "all") f.top = false; repaint(); }));
+    v.querySelectorAll("[data-mtop]").forEach((b) => (b.onclick = () => { f.top = !f.top; repaint(); }));
     v.querySelectorAll("[data-moff]").forEach((b) => (b.onclick = () => {
       const k = b.dataset.moff;
       if (k === "top") f.top = false; else if (k === "cat") f.cat = "all"; else f.price = "all";
