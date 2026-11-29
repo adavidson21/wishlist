@@ -1719,6 +1719,9 @@
   .fold-tog[aria-expanded="false"] .chev-d { transform: rotate(-90deg); }
   .fold-tog:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
   .fold-head small { flex: none; }
+  .i-search { margin: 0 0 10px; }
+  .i-who { margin: 0 0 4px; }
+  .i-who .chip .avatar { margin-left: -4px; }
   .blist { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); margin-top: 10px; overflow: hidden; }
   .brow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
   .brow:first-child { border-top: 0; }
@@ -9376,21 +9379,48 @@ const filterChips = (counts, total, filter) => counts.filter(Boolean).length < 2
       ${STAGES.map((s, n) => counts[n] ? `<button class="chip" type="button" data-gf="${n}" aria-pressed="${filter === n}">${s[2]}<span class="chip-n">${counts[n]}</span></button>` : "").join("")}
     </div>`;
 
-// Ideas: gift ideas you haven't bought yet, by person, and who you have none for.
+// Ideas: gift ideas you haven't bought yet, by person. Person chips at the top show one person (state.ideaWho),
+// a search box (with more than 5 ideas) filters by idea or name as you type, and "No ideas yet" starts folded.
 function renderIdeasTab(t, v) {
   const withIdeas = t.people.filter((p) => p.ideas.length);
   const without = t.people.filter((p) => !p.ideas.length && !p.skipped);
   const ideas = t.people.flatMap((p) => p.ideas);
+  if (state.ideaWho && !withIdeas.some((p) => p.id === state.ideaWho)) state.ideaWho = null;
+  const who = state.ideaWho;
+  const shown = who ? withIdeas.filter((p) => p.id === who) : withIdeas;
   setHero(budgetTitle());
   v.innerHTML = `
-    ${withIdeas.map((p) => `${foldHead(`i:${p.id}`, esc(p.name), { n: p.ideas.length, extra: `<button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button>` })}
-      ${foldBody(`i:${p.id}`, `<div class="stack">${p.ideas.map(ideaRow).join("")}</div>`)}`).join("")}
+    ${ideas.length > 5 ? `<input class="input i-search" type="search" id="ideaQ" placeholder="Search ${ideas.length} ideas" aria-label="Search ideas or people" autocomplete="off" enterkeyhint="search">` : ""}
+    ${withIdeas.length > 1 ? `<div class="chips i-who" role="group" aria-label="Whose ideas">
+      <button class="chip" type="button" data-iwho="" aria-pressed="${!who}">All<span class="chip-n">${ideas.length}</span></button>
+      ${withIdeas.map((p) => `<button class="chip" type="button" data-iwho="${esc(p.id)}" aria-pressed="${who === p.id}">${avatar(p.name, p.id, "xs")}${esc(p.name)}<span class="chip-n">${p.ideas.length}</span></button>`).join("")}
+    </div>` : ""}
+    <div id="ideaGroups">${shown.map((p) => `<section class="i-group" data-iname="${esc(p.name.toLowerCase())}">${foldHead(`i:${p.id}`, esc(p.name), { n: p.ideas.length, extra: `<button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button>` })}
+      ${foldBody(`i:${p.id}`, `<div class="stack">${p.ideas.map(ideaRow).join("")}</div>`)}</section>`).join("")}</div>
+    <p class="subtle g-empty" id="ideaNone" hidden>No ideas match.</p>
     ${!ideas.length ? `<p class="subtle g-empty">Jot one down whenever it comes to you. Only you see it unless you share it.</p>` : ""}
     <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addIdea">${PLUS} Gift idea</button></div>
-    ${without.length ? `${foldHead("i:none", "No ideas yet", { n: without.length })}
-      ${foldBody("i:none", `<div class="still-need">${without.map((p) => `<button class="chip" type="button" data-for="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(p.name)}</button>`).join("")}</div>`)}` : ""}`;
-  $("#addIdea").addEventListener("click", () => addThing(null));
+    ${without.length && !who ? `${foldHead("i:none", "No ideas yet", { n: without.length, def: true })}
+      ${foldBody("i:none", `<div class="still-need">${without.map((p) => `<button class="chip" type="button" data-for="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(p.name)}</button>`).join("")}</div>`, true)}` : ""}`;
+  $("#addIdea").addEventListener("click", () => addThing(who));
   v.querySelectorAll("[data-for]").forEach((b) => (b.onclick = () => addThing(b.dataset.for)));
+  v.querySelectorAll("[data-iwho]").forEach((b) => (b.onclick = () => { state.ideaWho = b.dataset.iwho || null; v.classList.add("still"); renderIdeasTab(t, v); }));
+  v.querySelector('.i-who .chip[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  // Search: hides ideas that don't match (a person's name matches all of theirs), and opens folded groups while typing.
+  $("#ideaQ")?.addEventListener("input", (e) => {
+    const q = e.target.value.trim().toLowerCase();
+    let any = false;
+    v.querySelectorAll(".i-group").forEach((g) => {
+      const byName = !q || g.dataset.iname.includes(q);
+      let hits = 0;
+      g.querySelectorAll(".row[data-idea]").forEach((r) => { const on = byName || r.textContent.toLowerCase().includes(q); r.hidden = !on; hits += on; });
+      g.hidden = !hits;
+      const body = g.querySelector(".fold-body");
+      if (body) body.hidden = q ? false : g.querySelector(".fold-tog").getAttribute("aria-expanded") !== "true";
+      any ||= hits > 0;
+    });
+    $("#ideaNone").hidden = any || !q;
+  });
   wireIdeaRows(v, ideas);
   wireFolds(v);
 }
