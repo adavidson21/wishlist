@@ -6343,7 +6343,7 @@ async function renderFamily() {
     if (b.hasAttribute("data-cu-chat")) state.chatOnLoad = true;
     setTab("family", b.dataset.cu);
   }));
-  v.querySelectorAll("[data-add-managed]").forEach((b) => (b.onclick = addManaged));
+  v.querySelectorAll("[data-add-managed]").forEach((b) => (b.onclick = () => addManaged(pickedCircle())));
   v.querySelectorAll("[data-add-from]").forEach((b) => (b.onclick = () => openAddFrom(b.dataset.addFrom)));
   v.querySelectorAll("[data-cv]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.cv); state.circleFilter = ""; buzz(); renderFamily(); }));
   v.querySelector("[data-circles-howto]")?.addEventListener("click", () => openCirclesIntro());
@@ -6430,9 +6430,11 @@ function openHouseholds(gid) {
     ${loose.length ? `<div class="label" style="margin-top:18px">Not in a household</div>
       <div>${loose.map((m) => row(m)).join("")}</div>` : ""}
     <button class="btn primary wide" type="button" id="setupHh" style="margin-top:14px">${PLUS} Add a household</button>
+    <button class="btn wide" type="button" id="hhOnePerson" style="margin-top:8px">${PLUS} Add one person, no household</button>
     ${loose.length ? `<button class="btn wide" type="button" id="newHh" style="margin-top:8px">Group people already here</button>` : ""}`,
   (el) => {
     $("#hhToManage", el).onclick = () => openCircleManage(gid);
+    $("#hhOnePerson", el).onclick = () => addManaged(gid);
     wireInviteBtns(el);
     wireHhAsks(el, back);
     // New people who aren't on Hints yet. You look after their lists until they open their invite.
@@ -6463,6 +6465,11 @@ function openHouseholds(gid) {
           if (!people.length) throw new Error("Add at least one person.");
           const half = people.find((x) => !x.name);
           if (half) throw new Error(`Add a first name for ${half.lastName}.`);
+          // One person isn't a household: add them on their own (they can join one later).
+          if (people.length === 1 && !name) {
+            await api("managed/add", { name: people[0].name, lastName: people[0].lastName, groupIds: [gid], joinHousehold: false });
+            return back(`Added ${people[0].name}`);
+          }
           await api("household/new", { groupId: gid, name, people });
           await back(`Added ${people.length === 1 ? people[0].name : plural(people.length, "person", "people")}`);
         });
@@ -7472,19 +7479,21 @@ function handOff(id, name) {
   });
 }
 
-// Add someone who doesn't use the app (a kid, a grandparent). They join your household too, if you have one.
-function addManaged() {
+// Add someone who doesn't use the app, or isn't on it yet (a kid, a grandparent, a cousin). They're added on their
+// own; "Add to my household" is opt-in. only: a circle id to tick by itself (Manage, or a circle picked on Circles).
+function addManaged(only = "") {
   const hh = state.me.household;
+  const tick = (g) => !only || !state.groups.some((x) => x.id === only) || g.id === only;
   openSheet(`
-    <h3>Add someone who doesn't use the app</h3>
-    <p class="subtle">A kid, or a grandparent who'd rather not. You'll add their wishes for them, and everyone can shop from their list.</p>
+    <h3>Add a person</h3>
+    <p class="subtle">Someone who isn't on Hints yet, or would rather not use it, like a kid or a grandparent. You'll add their wishes for them, and you can send them their own invite link anytime. They don't need to be in a household.</p>
     <form id="mgForm" autocomplete="off">
       <div class="err" hidden></div>
       ${nameFields("Their")}
       <label class="check"><span>They're a kid<small>Shows a Kid tag and reminds you about their sizes</small></span><input type="checkbox" name="kid"></label>
       ${hh ? `<label class="check"><span>Add to my household<small>Joins ${esc(hh.label)}, so everyone in it can help with their list</small></span><input type="checkbox" name="liveWithMe"></label>` : ""}
       ${multi() ? `<fieldset class="fsec"><h4 class="fsec-h">Which circles?</h4>
-        ${state.groups.map((g) => `<label class="check"><span>${esc(g.name)}</span><input type="checkbox" name="g:${esc(g.id)}" checked></label>`).join("")}</fieldset>` : ""}
+        ${state.groups.map((g) => `<label class="check"><span>${esc(g.name)}</span><input type="checkbox" name="g:${esc(g.id)}"${tick(g) ? " checked" : ""}></label>`).join("")}</fieldset>` : ""}
       <button class="btn primary wide" type="submit">Add them</button>
     </form>`, (el) => {
       setTimeout(() => $("#mgForm", el).elements.name.focus(), 300);
@@ -10350,7 +10359,9 @@ function openCircleManage(gid) {
     <button class="btn wide" type="button" id="cmHh" style="margin-top:8px">Manage households</button>
     <hr class="set-div">
     <h4>People${tip("Add from your other circles puts people you already share a circle with straight in, no code needed. Taking someone out stops them seeing this circle's lists, and this circle seeing theirs. They can come back with the invite code. Clear PIN lets someone who forgot theirs sign in again.")}</h4>
+    <button class="btn primary wide" type="button" id="cmAddPerson" style="margin:8px 0 0">${PLUS} Add a person</button>
     ${addFromCandidates(g).length ? `<button class="btn wide" type="button" id="cmAddFrom" style="margin:8px 0">${PLUS} Add from your other circles</button>` : ""}
+    <p class="subtle" style="margin-top:6px">People who use Hints can also join with the Invite link. Nobody needs to be in a household.</p>
     ${setupSummary(others)}
     <div style="margin-top:6px">${others.map((m) => {
       const viaHh = m.householdId && state.households[m.householdId]?.circles.includes(g.id);
@@ -10371,6 +10382,7 @@ function openCircleManage(gid) {
     wirePhotoRow(el, async (photo) => { await api("family/edit", { groupId: gid, photo }); await reload(photo ? "Circle photo saved" : "Circle photo removed"); });
     wireForm($("#circleForm", el), async ({ name }) => { await api("family/edit", { groupId: gid, name }); await reload("Circle renamed"); });
     $("#cmHh", el).onclick = () => openHouseholds(gid);
+    $("#cmAddPerson", el).onclick = () => addManaged(gid);
     $("#askJoin", el).onclick = async (e) => {
       const on = e.currentTarget.getAttribute("aria-checked") !== "true";
       const btn = e.currentTarget;
