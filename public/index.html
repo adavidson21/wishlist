@@ -1364,6 +1364,13 @@
   .done-tog:active { transform: scale(.92); }
   .pcard.is-done .pcard-top > :not(.done-tog), .pcard.is-done .meter { opacity: .62; }
   .done-txt { color: var(--ok); font-weight: 700; }
+  /* Household card: one tappable name per person, checked when you're done with them. */
+  .hh-done { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .hh-done-p { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); cursor: pointer; }
+  .hh-done-p.on { background: var(--ok-soft); color: var(--ok); box-shadow: none; }
+  .hh-done-p:active { transform: scale(.96); }
+  .pcard.is-done .hh-done { opacity: 1; }
   .done-share { display: block; margin: 8px 4px 0; text-align: left; }
   .pcard-who strong { overflow-wrap: anywhere; }
   .pill.set:active { transform: scale(.96); }
@@ -8609,6 +8616,7 @@ function hhBudgetCard(c, n = 0, still = false) {
             const over = pp && pp.budget_cents != null && pp.spent_cents > pp.budget_cents;
             return `<span class="who-dot${has ? " has" : ""}" title="${esc(has ? `${m.p.name} has a gift` : `${m.p.name} still needs one`)}">${avatar(m.p.name, m.p.id, "xs")}${has ? `<i>${CHECK}</i>` : ""}${per ? `<small class="${over ? "over" : ""}">${esc(m.p.name)} ${money(pp?.spent_cents || 0)}${pp?.budget_cents != null ? ` of ${money(pp.budget_cents)}` : ""}</small>` : ""}</span>`; }).join("")}
             ${!per && members.some((m) => !m.o.purchases.length) && members.some((m) => m.o.purchases.length) ? `<em>${esc(peopleNames(members.filter((m) => !m.o.purchases.length).map((m) => m.p.name)))} still ${members.filter((m) => !m.o.purchases.length).length === 1 ? "needs" : "need"} one</em>` : ""}</span>
+          ${members.length > 1 ? `<span class="hh-done">${members.map((m) => `<span class="hh-done-p${m.o.done ? " on" : ""}" role="button" tabindex="0" data-done-m="${esc(m.p.id)}" aria-pressed="${!!m.o.done}" aria-label="Done shopping for ${esc(m.p.name)}">${m.o.done ? CHECK_SM : ""}${esc(m.p.name)}</span>`).join("")}</span>` : ""}
           ${unset.length ? `<span class="split-nudge" role="button" tabindex="0" data-setbudget>Set an amount for ${esc(peopleNames(unset.map((m) => m.p.name)))}</span>` : ""}</span>
         ${doneToggle({ done: allDone }, h.label)}${pill}${CHEV_D}</span>
       ${sharedMeter(o, buys.map((b) => (b.x.total_cents != null ? { ...b.x, spent_cents: b.x.total_cents } : b.x)), still)}
@@ -8634,8 +8642,15 @@ function wireHhBudgetCard(card, c) {
   const buys = dedupeBuys(c.members.flatMap((m) => m.o.purchases.map((x) => ({ x, m }))));
   wireSetBudget(card, () => editBudget(c.members[0].p, c.o, c.members));
   wireDone(card, () => toggleDone(state.tracker, c.members, c.h.label));
+  // One person in the household: tap their name.
+  card.querySelectorAll("[data-done-m]").forEach((el) => {
+    const m = c.members.find((x) => x.p.id === el.dataset.doneM);
+    const go = (e) => { e.preventDefault(); e.stopPropagation(); toggleDone(state.tracker, [m], m.p.name); };
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") go(e); });
+  });
   card.querySelector("[data-toggle]").onclick = (e) => {
-    if (e.target.closest("[data-setbudget], [data-done]")) return;
+    if (e.target.closest("[data-setbudget], [data-done], [data-done-m]")) return;
     if (state.openPeople.has(key)) state.openPeople.delete(key); else state.openPeople.add(key);
     card.outerHTML = hhBudgetCard(c, 0, true);
     wireHhBudgetCard($(`.pcard[data-household="${CSS.escape(c.h.id)}"]`), c);
