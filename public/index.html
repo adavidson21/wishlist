@@ -1985,6 +1985,25 @@
 
   /* Activity feed (Circles tab) */
   .c-switch { margin: 0 0 16px; }
+  /* Circle switcher (2+ circles): one tab per circle in its own colour, plus All circles. */
+  .circle-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .ctab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px 0 8px; border-radius: 16px;
+    border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: 15px; color: var(--ink); white-space: nowrap; }
+  .ctab[aria-selected="true"] { border-color: var(--cc, var(--brand)); background: color-mix(in srgb, var(--cc, var(--brand)) 14%, var(--card)); box-shadow: inset 0 -3px 0 var(--cc, var(--brand)); }
+  .ctab .avatar { flex: none; }
+  .ctab-all { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--soft); color: var(--brand); font-size: 14px; }
+  .c-howto { margin: 0 0 18px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .c-hero-size { margin: 8px 0 0; color: var(--hero-muted); font-weight: 700; font-size: 15px; }
+  /* How circles work (first time in a second circle). */
+  .ci-tiles { display: flex; gap: 8px; margin: 4px 0 10px; }
+  .ci-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); }
+  .ci-step + .ci-step { margin-top: 8px; }
+  .ci-step p { margin: 2px 0 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+  .ci-ico { font-size: 22px; line-height: 1.2; flex: none; }
+  /* Add from your other circles: one card per household, like the Circles tab. */
+  .af-hh { margin-top: 14px; }
+  .af-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 6px; font-weight: 800; font-size: 16px; color: var(--ink); }
+  .af-head span { display: inline-flex; align-items: center; gap: 8px; }
   .fc-compose { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: var(--r); background: var(--card);
     box-shadow: var(--shadow); color: var(--muted); font-size: 16px; text-align: left; margin-bottom: 14px; }
   .fc-compose .avatar { width: 40px; height: 40px; font-size: 17px; }
@@ -2117,6 +2136,8 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const reduceMotion = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
 const hash = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
 const AV_COLORS = ["#7A1B36", "#2F6B4F", "#33407A", "#6A3667", "#A0651A", "#A23B6D", "#4F7A2B", "#2C7A86"];
+// A circle's own colour: the same one its initials tile uses, so the tile, the switcher and the header all match.
+const circleColor = (id) => AV_COLORS[hash(`g:${id}`) % AV_COLORS.length];
 // Profile photos: member id -> photo version (when it was last changed). Filled from every API answer that lists people.
 const PHOTOS = new Map();
 function notePhotos(people) { for (const p of people || []) if (p?.id) p.photo ? PHOTOS.set(p.id, p.photo) : PHOTOS.delete(p.id); }
@@ -2679,7 +2700,12 @@ function buzz() { try { navigator.vibrate?.(12); } catch {} }
 
 // ---------- header band ----------
 // cover: optional markup behind the header (someone's cover, see heroCover).
-function setHero(html, cover = "") { $("#hero").innerHTML = DOODLE + cover + `<div class="hero-in">${html}</div>`; }
+// tint: a colour for the hero instead of the app's (Circles shows the picked circle's colour). Every other screen resets it.
+function setHero(html, cover = "", tint = "") {
+  const h = $("#hero");
+  h.innerHTML = DOODLE + cover + `<div class="hero-in">${html}</div>`;
+  h.style.background = tint ? `color-mix(in srgb, ${tint} 62%, #12060B)` : "";
+}
 const heroTitle = (kicker, title) => `${kicker ? `<p class="kicker">${esc(kicker)}</p>` : ""}<h1>${esc(title)}</h1>${SQUIGGLE}`;
 
 // ---------- sheet (bottom drawer) ----------
@@ -5809,6 +5835,37 @@ const SHARE_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" st
 const viewKey = "wishlist-circles-view";
 // People is the default so everyone's lists are one tap away; Feed sticks once someone picks it.
 const circlesView = () => { try { return localStorage.getItem(viewKey) === "feed" ? "feed" : "people"; } catch { return "people"; } };
+// The circle picked in the Circles switcher ("" = all). Remembered on this device; a circle you've left falls back to all.
+const CV_KEY = "wishlist-circle-view";
+function pickedCircle() {
+  if (!multi()) return "";
+  let id = "";
+  try { id = localStorage.getItem(CV_KEY) || ""; } catch {}
+  return state.groups.some((g) => g.id === id) ? id : "";
+}
+function pickCircle(id) { try { id ? localStorage.setItem(CV_KEY, id) : localStorage.removeItem(CV_KEY); } catch {} }
+
+// "How circles work": shown once, the first time someone is in two or more circles, and from the link in Circles.
+const INTRO_KEY = "wishlist-circles-intro";
+const introSeen = () => { try { return !!localStorage.getItem(INTRO_KEY); } catch { return true; } };
+function openCirclesIntro() {
+  try { localStorage.setItem(INTRO_KEY, "1"); } catch {}
+  const gs = state.groups;
+  const names = andList(gs.map((g) => `<strong>${esc(g.name)}</strong>`));
+  const step = (icon, title, body) => `<div class="ci-step"><span class="ci-ico" aria-hidden="true">${icon}</span><div><strong>${title}</strong><p>${body}</p></div></div>`;
+  openSheet(`<div class="ci-tiles" aria-hidden="true">${gs.slice(0, 4).map((g) => tileAvatar(g.name, `g:${g.id}`)).join("")}</div>
+    <h3>You're in ${gs.length} circles</h3>
+    <p class="subtle">Each circle is its own group of people: ${names}. Here's what's shared between them and what isn't.</p>
+    ${step("🎁", "One list for every circle", `Everyone in all your circles sees your wish list. To keep a wish from one circle, open the wish and untick that circle under <em>Who can see this</em>.`)}
+    ${step("🛍️", "Purchases are shared too", `When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.`)}
+    ${step("🙈", "Names stay in their circle", `If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
+    ${step("💬", "Each circle has its own chat", `Chats about a person stay in the circle they were started in.`)}
+    ${step("👆", "Switch circles anytime", `At the top of Circles, tap a circle to see just its people, or All circles to see everyone.`)}
+    <button class="btn primary wide" type="button" id="ciDone" style="margin-top:16px">Got it</button>`, (el) => {
+    $("#ciDone", el).onclick = closeSheet;
+  });
+}
+
 // "now", "5m", "3h", "Yesterday", "Nov 2".
 function feedTime(iso) {
   const ms = Date.now() - Date.parse(iso);
@@ -6127,10 +6184,15 @@ async function renderFamily() {
   const plan = new Map((t?.people || []).map((p) => [p.id, p]));
   // Turned off in Budget > "Who I'm buying for": still listed, but in their own group at the bottom.
   const off = (m) => !!plan.get(m.id)?.skipped;
-  setHero(heroTitle(state.groups.map((x) => x.name).join(" · "), "Circles"));
+  // In 2+ circles: a switcher picks one circle (or all). A picked circle takes over the header: its name, its colour.
+  const cv = pickedCircle();
+  const cg = cv && state.groups.find((x) => x.id === cv);
+  const viewGroups = cg ? [cg] : state.groups;
+  if (cg) setHero(`${heroTitle("Circle", cg.name)}<p class="c-hero-size">${plural(cg.members.length, "person", "people")}</p>`, "", circleColor(cg.id));
+  else setHero(heroTitle(state.groups.map((x) => x.name).join(" · "), "Circles"));
   const v = $("#view");
   // Filter chips: Everyone, Kids (when there are any), then one per household. Remembered while the app is open.
-  const all = [...new Map(state.groups.flatMap((x) => x.members).filter((m) => m.id !== state.me.id).map((m) => [m.id, m])).values()];
+  const all = [...new Map(viewGroups.flatMap((x) => x.members).filter((m) => m.id !== state.me.id).map((m) => [m.id, m])).values()];
   const kidsN = all.filter((m) => m.kid).length;
   const mineHh = myHouseholdId();
   const hhName = (id) => (id === mineHh ? "My household" : householdLabel(id));
@@ -6223,20 +6285,27 @@ async function renderFamily() {
   // Feed / People switch (remembered on this device, People by default). Feed is the social side; People is the list of everyone.
   // While it's just you, there's no feed to show yet, so the invite screen shows instead.
   const feedMode = all.length > 0 && circlesView() === "feed";
-  const switchHtml = all.length ? `<div class="c-switch">${seg("Show", [["feed", "Feed"], ["people", "People"]], feedMode ? "feed" : "people", "two")}</div>` : "";
+  // The circle switcher (People only; the feed already says which circles each post is for).
+  const tabsHtml = multi() && !feedMode ? `<div class="circle-tabs" role="tablist" aria-label="Circle">
+      <button class="ctab" type="button" role="tab" data-cv="" aria-selected="${!cg}"><span class="ctab-all" aria-hidden="true">${state.groups.length}</span>All circles</button>
+      ${state.groups.map((x) => `<button class="ctab" type="button" role="tab" data-cv="${esc(x.id)}" aria-selected="${cv === x.id}" style="--cc:${circleColor(x.id)}">${tileAvatar(x.name, `g:${x.id}`, "xs")}${esc(x.name)}</button>`).join("")}
+    </div>
+    <p class="c-howto">${cg ? `Showing ${esc(cg.name)} only. ` : ""}Your list and purchases are shared across circles. <button class="linkbtn" type="button" data-circles-howto>How circles work</button></p>` : "";
+  const switchHtml = all.length || multi() ? `<div class="c-switch">${seg("Show", [["feed", "Feed"], ["people", "People"]], feedMode ? "feed" : "people", "two")}</div>` : "";
   if (feedMode) {
-    v.innerHTML = `${requestsHtml}${catchUpHtml}${switchHtml}<div id="feedBox"></div>`;
+    v.innerHTML = `${requestsHtml}${switchHtml}${catchUpHtml}<div id="feedBox"></div>`;
     renderFeed($("#feedBox", v));
   } else if (multi()) {
     // In more than one circle: a section per circle. Someone in two of them shows in both.
     // With a filter on, circles with no one matching are left out.
-    const shown = state.groups.filter((fam) => !state.circleFilter || fam.members.some((m) => m.id !== state.me.id && shows(m)));
+    const shown = viewGroups.filter((fam) => !state.circleFilter || fam.members.some((m) => m.id !== state.me.id && shows(m)));
     const sections = shown.map((fam, n) => {
       const ppl = fam.members.filter((m) => m.id !== state.me.id);
       return `<section class="csection">${head(fam, !n && !catchUpHtml && !controls)}
-        ${ppl.length ? groupsHtml(ppl) : `<p class="footnote" style="margin:12px 0 0">Just you so far. Tap Invite to send ${esc(fam.name)} the link.</p>`}</section>`;
+        ${ppl.length ? groupsHtml(ppl) : `<p class="footnote" style="margin:12px 0 0">Just you so far. Tap Invite to send ${esc(fam.name)} the link${isAdmin(fam) && addFromCandidates(fam).length ? ", or add people you already share a circle with." : "."}</p>
+          ${isAdmin(fam) && addFromCandidates(fam).length ? `<button class="btn wide" type="button" data-add-from="${esc(fam.id)}" style="margin-top:10px">${PLUS} Add from your other circles</button>` : ""}`}</section>`;
     }).join("");
-    v.innerHTML = `${requestsHtml}${catchUpHtml}${switchHtml}${controls ? `<div class="c-top${catchUpHtml ? "" : " first"}">${controls}</div>` : ""}${sections}
+    v.innerHTML = `${requestsHtml}${switchHtml}${tabsHtml}${catchUpHtml}${controls ? `<div class="c-top${catchUpHtml ? "" : " first"}">${controls}</div>` : ""}${sections}
       <p class="footnote c-nomatch" hidden>No one by that name.</p>${addRow}`;
   } else {
     v.innerHTML = `${requestsHtml}${catchUpHtml}${switchHtml}${g ? head(g, !catchUpHtml && !requestsHtml && !switchHtml) : ""}
@@ -6254,6 +6323,11 @@ async function renderFamily() {
     setTab("family", b.dataset.cu);
   }));
   v.querySelectorAll("[data-add-managed]").forEach((b) => (b.onclick = addManaged));
+  v.querySelectorAll("[data-add-from]").forEach((b) => (b.onclick = () => openAddFrom(b.dataset.addFrom)));
+  v.querySelectorAll("[data-cv]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.cv); state.circleFilter = ""; buzz(); renderFamily(); }));
+  v.querySelector("[data-circles-howto]")?.addEventListener("click", () => openCirclesIntro());
+  // First time in a second circle: a quick walk-through of how sharing works across circles.
+  if (multi() && !introSeen() && !sheet.open) openCirclesIntro();
   v.querySelectorAll("[data-req]").forEach((b) => (b.onclick = async () => {
     const [groupId, memberId] = b.dataset.req.split(":");
     const allow = !!b.dataset.allow;
@@ -10198,7 +10272,8 @@ function openCircleManage(gid) {
     <h4>Households${tip("People who live or gift together, like Mom & Dad. Everyone can manage their own; you can manage any of them here.")}</h4>
     <button class="btn wide" type="button" id="cmHh" style="margin-top:8px">Manage households</button>
     <hr class="set-div">
-    <h4>People${tip("Taking someone out stops them seeing this circle's lists, and this circle seeing theirs. They can come back with the invite code. Clear PIN lets someone who forgot theirs sign in again.")}</h4>
+    <h4>People${tip("Add from your other circles puts people you already share a circle with straight in, no code needed. Taking someone out stops them seeing this circle's lists, and this circle seeing theirs. They can come back with the invite code. Clear PIN lets someone who forgot theirs sign in again.")}</h4>
+    ${addFromCandidates(g).length ? `<button class="btn wide" type="button" id="cmAddFrom" style="margin:8px 0">${PLUS} Add from your other circles</button>` : ""}
     ${setupSummary(others)}
     <div style="margin-top:6px">${others.map((m) => {
       const viaHh = m.householdId && state.households[m.householdId]?.circles.includes(g.id);
@@ -10227,6 +10302,7 @@ function openCircleManage(gid) {
       catch (err) { oops(err.message); btn.disabled = false; }
     };
     $("#cmReset", el).onclick = () => resetInvite(g, reload);
+    $("#cmAddFrom", el)?.addEventListener("click", () => openAddFrom(gid));
     wireClearPin(el, reload);
     el.querySelectorAll("[data-kick]").forEach((b) => (b.onclick = async () => {
       const who = personName(b.dataset.kick);
@@ -10247,6 +10323,79 @@ function openCircleManage(gid) {
       await api("family/admin", { groupId: gid, memberId });
       await reload(`${who} is now the admin`);
     });
+  });
+}
+
+// People in your other circles who aren't in circle g yet (not you), for Manage > Add from your other circles.
+// Each: { m, circles: [names of your other circles they're in] }.
+function addFromCandidates(g) {
+  const inIt = new Set(g.members.map((m) => m.id));
+  const found = new Map();
+  for (const o of state.groups) {
+    if (o.id === g.id) continue;
+    for (const m of o.members) {
+      if (m.id === state.me.id || inIt.has(m.id)) continue;
+      if (!found.has(m.id)) found.set(m.id, { m, circles: [] });
+      found.get(m.id).circles.push(o.name);
+    }
+  }
+  return [...found.values()].sort((a, b) => a.m.name.localeCompare(b.m.name));
+}
+// Circles > Manage > Add from your other circles (admin only; family/add checks too). People are grouped by
+// household, each one ticked on their own, so you can add Richie without Emily. "Everyone" ticks a whole household.
+function openAddFrom(gid) {
+  const g = state.groups.find((x) => x.id === gid);
+  if (!g || !isAdmin(g)) return closeSheet();
+  const list = addFromCandidates(g);
+  const many = state.groups.length > 2;
+  const groups = new Map();
+  for (const c of list) {
+    const k = c.m.householdId || `solo:${c.m.id}`;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(c);
+  }
+  // Households first (yours first), then people on their own.
+  const mineHh = myHouseholdId();
+  const hhKeys = [...groups.keys()].filter((k) => !k.startsWith("solo:"))
+    .sort((a, b) => (b === mineHh) - (a === mineHh) || householdLabel(a).localeCompare(householdLabel(b)));
+  const solos = [...groups].filter(([k]) => k.startsWith("solo:")).map(([, cs]) => cs[0]);
+  const row = (c) => `<button class="pick-person" type="button" data-pick="${esc(c.m.id)}" aria-pressed="false">${avatar(c.m.name, c.m.id)}<span>${esc(c.m.name)}${many ? `<small>In ${esc(c.circles.join(", "))}</small>` : ""}</span><span class="tick-box">${CHECK}</span></button>`;
+  const fromName = state.groups.filter((o) => o.id !== gid).length === 1 ? state.groups.find((o) => o.id !== gid).name : "your other circles";
+  const blocksHtml = [
+    ...hhKeys.map((k) => { const cs = groups.get(k); return `<div class="af-hh"><div class="af-head"><span>${tileAvatar(householdLabel(k), `h:${k}`, "xs")}${esc(k === mineHh ? "My household" : householdLabel(k))}</span>${cs.length > 1 ? `<button class="linkbtn" type="button" data-all="${esc(k)}">Pick everyone</button>` : ""}</div>
+      <div data-hhgroup="${esc(k)}">${cs.map(row).join("")}</div></div>`; }),
+    solos.length ? `<div class="af-hh"><div class="af-head"><span>${hhKeys.length ? "Not in a household" : "People"}</span></div>${solos.map(row).join("")}</div>` : "",
+  ].join("");
+  openSheet(`<button class="back" type="button" id="afBack" style="margin-bottom:6px">${BACK} Manage ${esc(g.name)}</button>
+    <h3>Add to ${esc(g.name)}</h3>
+    <p class="subtle">Tick who should be in ${esc(g.name)}. They stay in ${esc(fromName)} too. Anyone you leave out isn't affected, even if their partner is added.</p>
+    <div class="err" hidden></div>
+    ${blocksHtml}
+    <p class="subtle" style="margin-top:14px">They'll see ${esc(g.name)}'s lists, and everyone in ${esc(g.name)} will see theirs. People who use Hints get a notification that you added them.</p>
+    <div class="actions" style="margin-top:12px"><button class="btn" type="button" id="afCancel">Cancel</button><button class="btn primary" type="button" id="afAdd" disabled>Add</button></div>`, (el) => {
+    const back = () => openCircleManage(gid);
+    $("#afBack", el).onclick = back;
+    $("#afCancel", el).onclick = back;
+    const add = $("#afAdd", el);
+    const picked = () => [...el.querySelectorAll('[data-pick][aria-pressed="true"]')].map((b) => b.dataset.pick);
+    const sync = () => { const n = picked().length; add.disabled = !n; add.textContent = n ? `Add ${n === 1 ? personName(picked()[0]) : `${n} people`}` : "Add"; };
+    el.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); buzz(); sync(); }));
+    el.querySelectorAll("[data-all]").forEach((b) => (b.onclick = () => {
+      const btns = [...el.querySelectorAll(`[data-hhgroup="${CSS.escape(b.dataset.all)}"] [data-pick]`)];
+      const on = btns.some((x) => x.getAttribute("aria-pressed") !== "true");
+      btns.forEach((x) => x.setAttribute("aria-pressed", String(on)));
+      buzz(); sync();
+    }));
+    add.onclick = async () => {
+      const ids = picked();
+      add.disabled = true;
+      try { await api("family/add", { groupId: gid, memberIds: ids }); }
+      catch (e) { const err = $(".err", el); err.textContent = e.message; err.hidden = false; add.disabled = false; return; }
+      closeSheet();
+      toast(ids.length === 1 ? `${personName(ids[0])} is in ${g.name}` : `Added ${ids.length} people to ${g.name}`);
+      await refreshMe();
+      render();
+    };
   });
 }
 

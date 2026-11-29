@@ -331,6 +331,7 @@ const ROUTES = {
   "POST family/edit": "Circle name and photo. Answers ok.",
   "POST family/admin": "Hands over admin. Answers ok.",
   "POST family/remove": "Takes someone out. Answers ok.",
+  "POST family/add": "Puts people from your other circles in. Answers with a count.",
   "POST family/leave": "Answers ok.",
   "GET push/key": "The app's public push key.",
   "POST push/subscribe": "Answers ok.",

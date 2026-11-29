@@ -569,6 +569,19 @@ function birthdayValue(v) {
   return v;
 }
 
+// Everyone you know on Hints: people in any of your circles, your household, and you. Set of member ids.
+async function knownPeople(env, meId) {
+  const { results } = await env.DB.prepare(
+    `SELECT gm.member_id AS id FROM group_members gm WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?1)
+     UNION SELECT m.id FROM members m WHERE m.household_id IS NOT NULL AND m.household_id = (SELECT household_id FROM members WHERE id = ?1)`,
+  ).bind(meId).all();
+  return new Set([meId, ...results.map((r) => r.id)]);
+}
+// Purchases are shared across circles (so nobody doubles up), but a buyer's name only shows to people who know them.
+// Someone in a circle you're not in shows as STRANGER. rows: claim or idea rows with buyer_id and buyer_name.
+const STRANGER = "Someone in another circle";
+const hideStrangers = (rows, known) => rows.map((r) => (r.buyer_id && !known.has(r.buyer_id) ? { ...r, buyer_name: STRANGER } : r));
+
 async function sharesGroup(env, a, b) {
   if (a === b) return true;
   const row = await env.DB.prepare(
@@ -3908,7 +3921,8 @@ const handlers = {
       .bind(today(), memberId, me.id, me.id)
       .all();
     const visible = [];
-    for (const r of ideas) if (await canSeeIdea(env, me.id, r)) visible.push(ideaOut(renameRow(r, nicks), me.id));
+    const known = await knownPeople(env, me.id);
+    for (const r of hideStrangers(ideas, known)) if (await canSeeIdea(env, me.id, r)) visible.push(ideaOut(renameRow(r, nicks), me.id));
     return {
       member,
       own,
@@ -3926,7 +3940,7 @@ const handlers = {
         .map((r) => ({
           ...itemOut(r),
           removed: !!r.removed_at,
-          ...giftOut(r, marks.filter((c) => c.item_id === r.id), me.id, nicks),
+          ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, nicks),
           goesWith: link.links.get(r.id) || [],
         })),
       suggestions: visible.filter((i) => !i.mine),
@@ -5229,6 +5243,56 @@ const handlers = {
       env.DB.prepare("DELETE FROM item_hidden WHERE group_id = ? AND item_id IN (SELECT id FROM items WHERE owner_id = ?)").bind(groupId, memberId),
     ]);
     return { ok: true };
+  },
+
+  // Put people from your other circles straight into this one (the admin only), so a smaller circle like
+  // "just immediate family" can be made from people already on Hints without everyone joining by code.
+  // Only people you already share a circle with. Each one is in on their own (direct), so adding Richie never
+  // brings his household along. People who use the app get a push saying who added them. { groupId, memberIds }
+  async "POST family/add"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const groupId = String(b.groupId || "");
+    const mine = await myGroupIds(env, me.id);
+    if (!mine.includes(groupId)) fail(404, "Circle not found.");
+    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can add people.");
+    const ids = [...new Set((Array.isArray(b.memberIds) ? b.memberIds : []).map(String))].filter((id) => id !== me.id);
+    if (!ids.length) fail(400, "Pick who to add.");
+    if (ids.length > ABUSE.membersPerCircle) fail(400, "That's a lot of people at once.");
+    const group = await env.DB.prepare("SELECT id, name FROM groups WHERE id = ?").bind(groupId).first();
+    const others = mine.filter((g) => g !== groupId);
+    const people = [];
+    for (const id of ids) {
+      const row = others.length
+        ? await env.DB.prepare(
+          `SELECT m.id, m.name, m.last_name, m.household_id, m.managed_by FROM members m
+            WHERE m.id = ? AND EXISTS (SELECT 1 FROM group_members gm WHERE gm.member_id = m.id AND gm.group_id IN (${others.map(() => "?").join(",")}))`,
+        ).bind(id, ...others).first()
+        : null;
+      if (!row) fail(404, "You can only add people from your other circles.");
+      const already = await env.DB.prepare("SELECT 1 FROM group_members WHERE group_id = ? AND member_id = ?").bind(groupId, id).first();
+      if (already) fail(409, `${row.name} is already in ${group.name}.`);
+      const clash = await env.DB.prepare(
+        `SELECT 1 FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND ${SAME_SLOT}`,
+      ).bind(groupId, row.name, row.last_name || null, row.household_id || null).first();
+      if (clash) fail(409, clashMsg(row.name, row.last_name, group.name));
+      const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM group_members WHERE member_id = ?").bind(id).first();
+      if (n >= ABUSE.circlesPerMember) fail(409, `${row.name} is already in ${n} circles, the most allowed.`);
+      people.push(row);
+    }
+    await circleRoom(env, groupId, people.length);
+    const t = now();
+    await env.DB.batch([
+      ...people.map((p) => env.DB.prepare(JOIN_DIRECT).bind(groupId, p.id, t)),
+      // Anyone they'd asked to join with is simply in now.
+      ...people.map((p) => env.DB.prepare("DELETE FROM join_requests WHERE group_id = ? AND member_id = ?").bind(groupId, p.id)),
+    ]);
+    for (const p of people) {
+      if (p.managed_by) continue;
+      await pushTo(env, p.id, { title: `${me.name} added you to ${group.name}`, body: "Tap to see everyone's lists there.", url: "/#family", tag: `joined:${groupId}` })
+        .catch((err) => console.error("add push", err));
+    }
+    return { added: people.length };
   },
 
   // Leave a circle (your last one too). Your list stays; that circle just stops seeing it.
