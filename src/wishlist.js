@@ -1666,6 +1666,7 @@ async function deleteMember(env, id) {
   q("DELETE FROM household_budgets WHERE target = 'm:' || ?1");
   q("UPDATE household_budgets SET updated_by = NULL WHERE updated_by = ?1");
   q("DELETE FROM budget_skips WHERE author_id = ?1 OR target = 'm:' || ?1");
+  q("DELETE FROM shopping_done WHERE author_id = ?1 OR subject_id = ?1");
   q("DELETE FROM household_requests WHERE member_id = ?1 OR invited_by = ?1");
   q("DELETE FROM household_budget_people WHERE member_id = ?1");
   q("UPDATE household_budget_people SET updated_by = NULL WHERE updated_by = ?1");
@@ -3089,6 +3090,18 @@ async function skipsFor(env, meId) {
   return new Set(results.map((r) => r.target));
 }
 const isSkipped = (skips, p) => skips.has(`m:${p.id}`) || (!!p.household_id && skips.has(`h:${p.household_id}`));
+// "Done shopping" checks you can see (migration 0055): yours, plus those of people in your household who share theirs.
+// Never ones about you. A Map of '<subjectId>:<season>' to the ids of who checked it.
+async function doneFor(env, meId, myHh, from) {
+  const { results } = await env.DB.prepare(
+    `SELECT subject_id, season, author_id FROM shopping_done
+      WHERE season >= ?1 AND subject_id != ?2
+        AND (author_id = ?2 OR (?3 IS NOT NULL AND author_id IN (SELECT id FROM members WHERE household_id = ?3 AND done_shared = 1 AND id != ?2)))`,
+  ).bind(from, meId, myHh).all();
+  const out = new Map();
+  for (const r of results) { const k = `${r.subject_id}:${r.season}`; out.set(k, [...(out.get(k) || []), r.author_id]); }
+  return out;
+}
 
 async function circlePeople(env, memberId) {
   const { results } = await env.DB.prepare(
@@ -3156,12 +3169,15 @@ async function reminders(env, budget) {
   for (const r of await pushRecipients(env, "birthdays")) {
     const skips = await skipsFor(env, r.id);
     const people = (await circlePeople(env, r.id)).filter((p) => !isSkipped(skips, p));
+    // Done shopping for them this time (you, or someone in your household who shares their checks): no nudge.
+    const doneMarks = await doneFor(env, r.id, await householdOf(env, r.id), d);
+    const isDone = (p, code) => doneMarks.has(`${p.id}:${code}`);
     const nicks = await nicknamesFor(env, r.id);
     const nm = (p) => nicks.get(p.id) || p.name;
     for (const p of people) {
       const bday = occasionsFor(p, d).find((o) => o.birthday);
       const n = bday ? daysBetween(d, bday.code) : -1;
-      if (n !== 14 && n !== 2) continue;
+      if ((n !== 14 && n !== 2) || isDone(p, bday.code)) continue;
       if (budget.left <= 0) return sent;
       if (!(await onceOnly(env, `bday:${r.id}:${p.id}:${bday.code}:${n}`))) continue;
       const has = await hasGiftFor(env, r.id, p.id, bday.code);
@@ -3173,7 +3189,7 @@ async function reminders(env, budget) {
     }
     if (xmasIn === 24 || xmasIn === 7) {
       const need = [];
-      for (const p of people) if (!(await hasGiftFor(env, r.id, p.id, xmas))) need.push(nm(p));
+      for (const p of people) if (!isDone(p, xmas) && !(await hasGiftFor(env, r.id, p.id, xmas))) need.push(nm(p));
       if (need.length) {
         if (budget.left <= 0) return sent;
         if (await onceOnly(env, `xmas:${r.id}:${xmas}:${xmasIn}`)) {
@@ -4645,6 +4661,33 @@ const handlers = {
     return { ok: true, for: who.length };
   },
 
+  // Done shopping for someone this occasion (or not): { subjectIds: [...], occasion, done: true|false }. Several ids
+  // mark a whole household at once. Only for you (and your household if you share your checks), never for them.
+  async "POST done"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const ids = [...new Set((Array.isArray(b.subjectIds) ? b.subjectIds : [b.subjectId]).map((x) => String(x || "")))].filter(Boolean);
+    if (!ids.length || ids.length > 20) fail(400, "Pick who you're done shopping for.");
+    const rows = [];
+    for (const id of ids) {
+      if (id === me.id || !(await sharesGroup(env, me.id, id))) fail(404, "Person not found.");
+      const s = await pickOccasion(env, id, b.occasion);
+      rows.push(b.done
+        ? env.DB.prepare("INSERT INTO shopping_done (author_id, subject_id, season, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(me.id, id, s, now())
+        : env.DB.prepare("DELETE FROM shopping_done WHERE author_id = ? AND subject_id = ? AND season = ?").bind(me.id, id, s));
+    }
+    await env.DB.batch(rows);
+    return { ok: true };
+  },
+
+  // Show your Done checks to your household too (on), or keep them just yours (off). The people they're about never see them.
+  async "POST done/share"(req, env) {
+    const me = await auth(req, env);
+    const { on } = await body(req);
+    await env.DB.prepare("UPDATE members SET done_shared = ? WHERE id = ?").bind(on ? 1 : 0, me.id).run();
+    return { ok: true };
+  },
+
   // Set (amount) or clear (empty amount) your budget for one person for one occasion
   // (occasion: YYYYMMDD of their Christmas or birthday; absent = the soonest). For someone outside your
   // household this is your household's shared budget (their whole household's at Christmas).
@@ -5041,6 +5084,7 @@ const handlers = {
     const myHh = await householdOf(env, me.id);
     const team = await givers(env, me, myHh);
     const skips = await skipsFor(env, me.id);
+    const doneMarks = await doneFor(env, me.id, myHh, t);
     const teamIds = team.map((x) => x.id);
     const inTeam = teamIds.map(() => "?").join(",");
     const seen = await mateSees(env, me.id, myHh);
@@ -5200,6 +5244,8 @@ const handlers = {
       today: t,
       // People and households you're not doing gifts with ('m:<id>' / 'h:<id>'). Only yours.
       skips: [...skips],
+      // Whether your Done checks show to your household too.
+      doneShared: !!(await env.DB.prepare("SELECT done_shared FROM members WHERE id = ?").bind(me.id).first())?.done_shared,
       // Who shares your budgets for people outside your household (empty when you have no household).
       sharedWith: myHh ? team.filter((x) => x.id !== me.id).map((x) => ({ id: x.id, name: nicks.get(x.id) || x.name })) : [],
       households,
@@ -5230,7 +5276,16 @@ const handlers = {
           ...(p.just_me ? { justMeShared: !!p.just_me_hh, justMeMine: p.managed_by === me.id } : {}),
           shared: shares,
           skipped: isSkipped(skips, p),
-          occasions: occasions.map((o) => {
+          occasions: occasions.map((o) => ({ ...occOut(o), ...doneOut(p.id, o.code) })),
+          ideas: ideas.results.filter((r) => r.subject_id === p.id).map((r) => ideaOut(renameRow(r, nicks), me.id)),
+        };
+        // Done shopping: done (you or a household mate who shares checks), doneMine (you did), doneBy (their names).
+        function doneOut(id, code) {
+          const by = doneMarks.get(`${id}:${code}`) || [];
+          if (!by.length) return { done: false };
+          return { done: true, doneMine: by.includes(me.id), doneBy: by.filter((x) => x !== me.id).map((x) => names.get(x) || "Someone") };
+        }
+        function occOut(o) {
             const bought = mine(purchases).filter((x) => x.occasion === o.code);
             const ownSpent = bought.reduce((sum, x) => sum + x.spent_cents, 0);
             if (isXmasCode(o.code) && inTarget(p)) {
@@ -5248,9 +5303,7 @@ const handlers = {
             }
             const target = budgetTarget(p, o.code);
             return { ...o, shared: true, budget_cents: sharedBudget(target, o.code), ...setBy(target, o.code), spent_cents: ownSpent, own_spent_cents: ownSpent, purchases: bought };
-          }),
-          ideas: ideas.results.filter((r) => r.subject_id === p.id).map((r) => ideaOut(renameRow(r, nicks), me.id)),
-        };
+        }
       }).sort(byName),
     };
   },

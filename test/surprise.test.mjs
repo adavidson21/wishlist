@@ -111,6 +111,10 @@ async function build(spoiled, worlds) {
     await S.api("budget", { subjectId: A.id, amount: 100 });
     await S.api("purchase/progress", { kind: "item", id: ids.sweater, occasion: xmas, status: "wrapped", stash: `${SPOILER} hall closet` });
     await S.api("nickname", { subjectId: A.id, nickname: `${SPOILER} Lex` });
+    // Done shopping for Alexis: Mike from inside her household, sharing his checks with it; Sam on his own.
+    await M.api("done/share", { on: true });
+    await M.api("done", { subjectIds: [A.id], occasion: xmas, done: true });
+    await S.api("done", { subjectIds: [A.id], occasion: xmas, done: true });
     // Sam got Pat a gift and the same one for Alexis, and the sweater he got Alexis for Pat too.
     const copied = (await S.api("idea/save", { subjectId: P.id, title: `${SPOILER} copied gift`, price: 15, bought: true, paid: 12 })).id;
     await S.api("purchase/copy", { kind: "idea", id: copied, occasion: xmas, toIds: [A.id] });
@@ -160,6 +164,10 @@ async function aliceView(x) {
   await get("my ideas", "GET ideas", "ideas");
   await get("my ideas about me", "GET ideas", `ideas?subject=${A.id}`);
   await get("budget", "GET tracker", "tracker");
+  await post("mark myself done shopping", "POST done", "done", { subjectIds: [A.id], done: true });
+  await post("share my done checks", "POST done/share", "done/share", { on: true });
+  await get("budget, sharing done checks", "GET tracker", "tracker");
+  await post("stop sharing done checks", "POST done/share", "done/share", { on: false });
   await get("gift history", "GET history", "history");
   await get("gift history for me", "GET history", `history?member=${A.id}`);
   await get("inbox (she runs Hints)", "GET reports", "reports");
@@ -315,6 +323,8 @@ const ROUTES = {
   "POST purchase/progress": "probe",
   "POST purchase/copy": "probe",
   "POST budget/skip": "probe",
+  "POST done": "probe",
+  "POST done/share": "probe",
   "POST budget": "probe",
   "POST budget/split": "probe",
   "POST refresh": "Your own wishes and ideas. Counts only, never reads claims.",
