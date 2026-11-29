@@ -9118,7 +9118,7 @@ function budgetTour(force = false) {
   const names = sharedNames();
   const hasHh = !!$('.brow[data-card^="h:"]');
   const steps = [
-    { sel: "#hero .hero-stat", title: "Your gift budget",
+    { sel: ".b-sum", title: "Your gift budget",
       text: `This adds up what you plan to spend and shows what's left. ${names.length ? `${peopleNames(names)} ${names.length > 1 ? "see" : "sees"} the same numbers, so you plan together.` : "Only you see it."} The people you're shopping for never do.` },
     { sel: ".brow", title: "Everyone you're shopping for",
       text: `Tap someone to see what you got them, your ideas, and their budget.${hasHh ? " People in the same household share one row and one budget at Christmas." : ""}` },
