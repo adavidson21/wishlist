@@ -1,0 +1,66 @@
+// Vaguer wishes from Drop a hint: a ballpark price instead of an exact one, how picky you are, and a new wish
+// that goes straight on your list (with its Top pick and the circles it's hidden from) in one save.
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { world } from "./worker-harness.mjs";
+
+const worlds = [];
+after(() => Promise.all(worlds.map((w) => w.close())));
+
+async function setup() {
+  const w = await world();
+  worlds.push(w);
+  const A = await w.start("Alexis", "1111", "Fam");
+  const code = (await A.api("me")).groups[0].code;
+  const M = await w.join(code, "Mike", "2222");
+  return { w, A, M };
+}
+const theirs = async (M, A, id) => (await M.api(`list?member=${A.id}`)).items.find((i) => i.id === id);
+
+test("an idea keeps its price range and how picky you are, and the circle sees both", async () => {
+  const { A, M } = await setup();
+  const { id } = await A.api("item/save", { title: "Cozy socks", category: "clothing", priceRange: "25-50", flex: "similar", publish: true });
+  const item = await theirs(M, A, id);
+  assert.equal(item.price_range, "25-50");
+  assert.equal(item.flex, "similar");
+  assert.equal(item.price_cents, null);
+  assert.equal(item.draft, false);
+});
+
+test("unknown ranges and flex values are dropped, and leaving them out keeps what's there", async () => {
+  const { A } = await setup();
+  const { id } = await A.api("item/save", { title: "Socks", priceRange: "1000+", flex: "maybe" });
+  let item = (await A.api("list")).items.find((i) => i.id === id);
+  assert.equal(item.price_range, null);
+  assert.equal(item.flex, null);
+  await A.api("item/save", { id, title: "Socks", priceRange: "u25", flex: "surprise" });
+  // The Top pick toggle saves without these fields.
+  await A.api("item/save", { id, title: "Socks", priority: "must" });
+  item = (await A.api("list")).items.find((i) => i.id === id);
+  assert.equal(item.price_range, "u25");
+  assert.equal(item.flex, "surprise");
+});
+
+test("publish on a new wish skips Maybe, keeps its Top pick, and new wishes still start in Maybe without it", async () => {
+  const { A, M } = await setup();
+  const { id } = await A.api("item/save", { title: "Spa day", category: "experiences", priority: "must", publish: true });
+  const item = await theirs(M, A, id);
+  assert.equal(item.priority, "must");
+  const { id: draftId } = await A.api("item/save", { title: "Secret thing", priority: "must" });
+  const draft = (await A.api("list")).items.find((i) => i.id === draftId);
+  assert.equal(draft.draft, true);
+  assert.equal(draft.priority, null);
+  assert.equal(await theirs(M, A, draftId), undefined);
+});
+
+test("a new wish published straight away can be hidden from a circle", async () => {
+  const { A, M } = await setup();
+  const fam = (await A.api("me")).groups[0];
+  await A.api("family/start", { groupName: "Book club" });
+  const { id } = await A.api("item/save", { title: "Candle", publish: true, hiddenFrom: [fam.id] });
+  const mine = (await A.api("list")).items.find((i) => i.id === id);
+  assert.deepEqual(mine.hiddenFrom, [fam.id]);
+  assert.equal(mine.draft, false);
+  // Mike is only in Fam, so he doesn't see it.
+  assert.equal(await theirs(M, A, id), undefined);
+});

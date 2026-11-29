@@ -1822,6 +1822,8 @@ const itemOut = (r) => ({
   price_auto: !!r.price_auto,
   price_guess: r.price_auto === 2,
   price_est: r.price_est_cents > 0 ? r.price_est_cents : null, // rough guess when there's no price ("~$40")
+  price_range: r.price_range || null, // a ballpark the owner picked instead of an exact price (u25, 25-50, 50-100, 100+)
+  flex: r.flex || null, // how picky: exact, similar (something like this is fine), surprise
   est_checked: r.price_est_cents != null,
 });
 
@@ -1915,11 +1917,16 @@ async function setIdeaClaim(env, me, ideaId, on, price, occasion) {
 }
 
 // Size, color and brand on a wish: separate UPDATEs so a save without them (the Top pick toggle) leaves them alone.
+// A ballpark price and how picky someone is about a wish (migration 0055). Absent = unchanged; anything else unknown = cleared.
+const PRICE_RANGES = new Set(["u25", "25-50", "50-100", "100+"]);
+const FLEX = new Set(["exact", "similar", "surprise"]);
 function sizeColorRows(env, id, b) {
   const rows = [];
   if (b.brand !== undefined) rows.push(env.DB.prepare("UPDATE items SET brand = ? WHERE id = ?").bind(text(b.brand, LIMITS.brand, "Brand"), id));
   if (b.size !== undefined) rows.push(env.DB.prepare("UPDATE items SET size = ? WHERE id = ?").bind(text(b.size, LIMITS.size, "Size"), id));
   if (b.color !== undefined) rows.push(env.DB.prepare("UPDATE items SET color = ? WHERE id = ?").bind(text(b.color, LIMITS.color, "Color"), id));
+  if (b.priceRange !== undefined) rows.push(env.DB.prepare("UPDATE items SET price_range = ? WHERE id = ?").bind(PRICE_RANGES.has(b.priceRange) ? b.priceRange : null, id));
+  if (b.flex !== undefined) rows.push(env.DB.prepare("UPDATE items SET flex = ? WHERE id = ?").bind(FLEX.has(b.flex) ? b.flex : null, id));
   return rows;
 }
 
@@ -4110,7 +4117,8 @@ const handlers = {
     if (b.id && !existing) fail(404, "Item not found.");
     // Top pick and how many stay the person's call.
     if (fixing) { b.priority = existing.priority; delete b.quantity; }
-    const isDraft = existing ? !!existing.draft : !forOther;
+    // publish: a new wish of your own goes straight on your list (with its Top pick) instead of starting in Maybe.
+    const isDraft = existing ? !!existing.draft : !forOther && b.publish !== true;
     const fields = [
       text(b.title, LIMITS.title, "Title", true),
       link(b.url),
