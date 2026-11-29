@@ -76,6 +76,7 @@ jobs:
             echo "::error::Couldn't find a separate wishlist-preview database."
             exit 1
           fi
+          echo "wishlist-preview database id: $id"
           sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.jsonc
           grep -q "$id" wrangler.jsonc
       - name: Apply migrations to the preview database
@@ -101,16 +102,26 @@ jobs:
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+      # A release branch also gets the fixed "staging" alias, so one bookmarked URL always shows the current release.
+      - name: Upload the release as staging
+        id: staging
+        if: steps.ready.outputs.ok == 'true' && startsWith(env.BRANCH, 'release/')
+        run: |
+          npx wrangler versions upload --env preview --preview-alias staging --message "staging: $BRANCH ${GITHUB_SHA::7}" | tee staging.log
+          url=$(grep -o 'Version Preview Alias URL: https://[^ ]*' staging.log | sed 's/.*: //')
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Staging: $url" >> "$GITHUB_STEP_SUMMARY"
       - name: Comment the URL on the pull request
         if: steps.ready.outputs.ok == 'true' && steps.pr.outputs.number != ''
         uses: actions/github-script@v7
         env:
           URL: ${{ steps.upload.outputs.url }}
+          STAGING: ${{ steps.staging.outputs.url }}
           NUMBER: ${{ steps.pr.outputs.number }}
         with:
           script: |
             const marker = "<!-- hints-preview -->";
-            const body = `${marker}\n**Preview:** ${process.env.URL}\n\nUpdated for ${context.sha.slice(0, 7)}. Uses the separate preview database (starts empty), never the live one.`;
+            const body = `${marker}\n**Preview:** ${process.env.URL}\n\nUpdated for ${context.sha.slice(0, 7)}. Uses the separate preview database (starts empty), never the live one.${process.env.STAGING ? `\n\n**Staging (always the current release):** ${process.env.STAGING}` : ""}`;
             const issue_number = Number(process.env.NUMBER);
             const { data } = await github.rest.issues.listComments({ ...context.repo, issue_number, per_page: 100 });
             const old = data.find((c) => c.body?.startsWith(marker));

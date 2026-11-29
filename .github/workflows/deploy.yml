@@ -1,0 +1,69 @@
+# Production deploy, gated on Alexis's approval (docs/DEVELOPERS.md, "Deploy").
+# Every push to main runs the checks, then waits on the "production" environment. Nothing goes live (no migration,
+# no new code) until a required reviewer taps Approve and deploy on the run (Actions tab, or the email GitHub sends).
+# Then it applies new migrations to the live wishlist database and deploys, same as `npm run migrate && npm run deploy`.
+# Needs: the "production" environment (Settings > Environments) with a required reviewer and main as its only branch,
+# and Cloudflare Workers Builds disconnected so it doesn't also deploy main on its own. Uses the same
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets as the preview and backup workflows.
+# Actions > deploy > Run workflow (on main) redeploys main, also only after approval.
+name: deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: production
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      # If the environment is missing or has no reviewer, GitHub would run the deploy job straight away (it creates a
+      # missing environment with no protection). Refuse instead, so nothing ever goes live unapproved.
+      - name: Make sure production needs approval
+        uses: actions/github-script@v7
+        with:
+          script: |
+            let env;
+            try {
+              ({ data: env } = await github.rest.repos.getEnvironment({ ...context.repo, environment_name: "production" }));
+            } catch (e) {
+              core.setFailed(`No "production" environment yet (${e.status}). Add it in Settings > Environments with a required reviewer, then re-run this.`);
+              return;
+            }
+            const reviewers = (env.protection_rules || []).find((r) => r.type === "required_reviewers");
+            if (!reviewers || !reviewers.reviewers?.length) {
+              core.setFailed('The "production" environment has no required reviewer. Add one in Settings > Environments, then re-run this.');
+              return;
+            }
+            core.info(`Approval needed from: ${reviewers.reviewers.map((r) => r.reviewer?.login || r.reviewer?.name).join(", ")}`);
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+  deploy:
+    needs: checks
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://hints.alexisdavidson.org
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      # Migrations first, so the new code never runs against an old schema (docs/DEVELOPERS.md, "Schema changes").
+      - name: Apply migrations to the live database
+        run: npm run migrate
+      - name: Deploy
+        run: npm run deploy
