@@ -823,8 +823,51 @@
   .circle-filter { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
     mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); }
   /* Circles tab: catch-up tiles, filter row and search under the heading, household cards. */
-  .c-controls { display: grid; gap: 10px; margin-top: 14px; }
-  .c-top { margin-top: 24px; } .c-top.first, .catchup[hidden] + .c-top { margin-top: 0; }
+  .c-controls { display: grid; gap: 10px; margin-top: 10px; }
+  /* Circles tab: search and the circle picker on one row, then the New faces, then everyone. */
+  .c-toprow { display: flex; gap: 8px; align-items: stretch; }
+  .c-toprow .c-search { flex: 1; min-width: 0; }
+  .c-spacer { flex: 1; }
+  .c-pick { flex: none; max-width: 52%; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; min-height: 48px; border-radius: 14px;
+    border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-weight: 800; font-size: 15px; }
+  .c-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-pick svg { flex: none; color: var(--muted); }
+  .c-lbl { display: flex; align-items: center; justify-content: space-between; margin: 18px 2px 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  #view > .c-lbl:first-child { margin-top: 0; }
+  .c-toprow + .c-headcard { margin-top: 10px; }
+  .c-lbl .linkbtn { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0; letter-spacing: 0; text-transform: none; font-size: 15px; }
+  .c-lbl .linkbtn .chev { width: 14px; height: 14px; color: currentColor; }
+  .cnew { margin-top: 0; gap: 12px; padding: 4px 2px 2px; }
+  .cnew .cu { width: 64px; padding: 0; background: none; box-shadow: none; gap: 4px; }
+  .cnew .cu .avatar { width: 54px; height: 54px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px var(--brand); }
+  .cnew .cu > strong { font-size: 13px; }
+  .cnew .cu-why { font-size: 12px; font-weight: 800; color: var(--brand); white-space: nowrap; }
+  .cnew .cu-post .avatar { background: var(--soft); color: var(--brand); box-shadow: none; }
+  .cp-list { display: grid; gap: 8px; }
+  .cp-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); text-align: left; }
+  .cp-row[aria-pressed="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
+  .cp-row .avatar { width: 40px; height: 40px; font-size: 15px; }
+  .cp-all { width: 40px; height: 40px; border-radius: 12px; font-size: 16px; font-weight: 800; }
+  .cp-txt { flex: 1; min-width: 0; }
+  .cp-txt strong { display: block; }
+  .cp-txt small { color: var(--muted); font-size: 14px; }
+  .cp-on { color: var(--brand); font-weight: 800; font-size: 18px; }
+  /* Phones: everyone in one card (households as slim labels inside it), smaller rows, and a shorter header. */
+  @media (max-width: 1023px) {
+    body[data-view="family"] .hero { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 14px; }
+    body[data-view="family"] .hero h1 { font-size: 28px; }
+    body[data-view="family"] .c-hero-size { margin-top: 4px; font-size: 14px; }
+    .c-units { margin-top: 0; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+    .c-units > * + * { margin-top: 0; border-top: 1px solid var(--line); }
+    .c-units .hh-card { border-radius: 0; box-shadow: none; }
+    .c-units .hh-head { min-height: 40px; padding: 7px 14px; }
+    .c-units .hh-head .avatar { width: 24px; height: 24px; font-size: 10px; }
+    .c-units .hh-head strong { font-size: 15px; }
+    .c-units .member { border-radius: 0; box-shadow: none; min-height: 60px; padding: 9px 14px; gap: 12px; }
+    .c-units .member .avatar { width: 40px; height: 40px; font-size: 17px; }
+    .c-units .member strong { font-size: 17px; }
+    .c-units .member small { font-size: 14px; }
+  }
   .c-search { max-width: 520px; }
   .c-top + .csection > .fam-label { margin-top: 24px; }
   .catchup { display: flex; gap: 10px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
@@ -2061,7 +2104,6 @@
   .row.chat-flash { animation: chatFlash 1.6s ease both; }
 
   /* Activity feed (Circles tab) */
-  .c-switch { margin: 0 0 16px; }
   /* Circle switcher (2+ circles): one tab per circle in its own colour, plus All circles. */
   .circle-tabs { display: flex; gap: 8px; margin: 0 -16px 6px; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
   .circle-tabs::-webkit-scrollbar { display: none; }
@@ -2914,6 +2956,7 @@ function readHash() {
   }
   else if (h === "budget" || h === "notes") { state.tab = "notes"; state.person = null; }
   else if (h.startsWith("settings/")) { state.tab = "settings"; state.person = null; state.setSec = h.slice(9); }
+  else if (h === "activity") { state.tab = "activity"; state.person = null; }
   else if (["mine", "family", "profile", "settings"].includes(h)) { state.tab = h; state.person = null; if (h === "settings") state.setSec = "app"; }
 }
 // Tapping the tab you're already on scrolls back to the top instead of redrawing the screen. If the screen is
@@ -3104,7 +3147,7 @@ async function render() {
   $("#hero").classList.remove("tall");
 
   // Settings lives under Profile, so the Profile tab stays lit there.
-  const lit = state.tab === "settings" ? "profile" : state.tab;
+  const lit = state.tab === "settings" ? "profile" : state.tab === "activity" ? "family" : state.tab;
   document.querySelectorAll(".tab[data-tab]").forEach((b) => b.setAttribute("aria-current", !state.person && !state.household && b.dataset.tab === lit ? "page" : "false"));
   if (state.person || state.household) $('.tab[data-tab="family"]').setAttribute("aria-current", "page");
   placeTabInd();
@@ -3127,6 +3170,7 @@ async function render() {
     if (state.person) await renderPerson(state.person);
     else if (state.household) await renderHousehold(state.household);
     else if (state.tab === "family") await renderFamily();
+    else if (state.tab === "activity") await renderActivity();
     else if (state.tab === "notes") await renderTracker();
     else if (state.tab === "profile") await renderProfile();
     else if (state.tab === "settings") await renderSettings();
@@ -6133,9 +6177,17 @@ const FEED_FIELD_LABELS = { photo: "New photo", cover: "New cover", bio: "Bio", 
 const FEED_EMOJI = ["❤️", "😂", "😍", "🎁", "🔥"];
 const HEART = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
 const SHARE_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>';
-const viewKey = "wishlist-circles-view";
-// People is the default so everyone's lists are one tap away; Feed sticks once someone picks it.
-const circlesView = () => { try { return localStorage.getItem(viewKey) === "feed" ? "feed" : "people"; } catch { return "people"; } };
+// Activity (the feed: new wishes, profile updates, posts) is its own page under Circles, opened from the New row.
+async function renderActivity() {
+  if (!state.groups.length) return renderNoCircle();
+  setHero(`<button class="back" type="button" id="backBtn">${BACK} Circles</button>${heroTitle("Everyone in your circles", "Activity")}`);
+  const v = $("#view");
+  v.innerHTML = `<div id="feedBox"></div>`;
+  const box = $("#feedBox", v);
+  $("#backBtn").onclick = () => setTab("family");
+  await renderFeed(box);
+  if (state.composeOnLoad) { state.composeOnLoad = false; if (document.body.contains(box)) openFeedComposer(box); }
+}
 // The circle picked in the Circles switcher ("" = all). Remembered on this device; a circle you've left falls back to all.
 const CV_KEY = "wishlist-circle-view";
 function pickedCircle() {
@@ -6161,7 +6213,7 @@ function openCirclesIntro() {
     ${step("🛍️", "Purchases are shared too", `When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.`)}
     ${step("🙈", "Names stay in their circle", `If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
     ${step("💬", "Each circle has its own chat", `Chats about a person stay in the circle they were started in.`)}
-    ${step("👆", "Switch circles anytime", `At the top of Circles, tap a circle to see just its people, or All circles to see everyone.`)}
+    ${step("👆", "Switch circles anytime", `At the top of Circles, tap <em>All circles</em> to pick one circle and see just its people.`)}
     <button class="btn primary wide" type="button" id="ciDone" style="margin-top:16px">Got it</button>`, (el) => {
     $("#ciDone", el).onclick = closeSheet;
   });
@@ -6500,6 +6552,24 @@ function circleNewSheet() {
   });
 }
 
+// "All circles ▾" on the Circles tab: pick one circle (or all), start or join another, or read how circles work.
+function openCirclePicker() {
+  const cv = pickedCircle();
+  const row = (id, tile, name, sub) => `<button class="cp-row" type="button" data-cp="${esc(id)}" aria-pressed="${cv === id}">${tile}<span class="cp-txt"><strong>${esc(name)}</strong><small>${sub}</small></span>${cv === id ? `<span class="cp-on" aria-hidden="true">✓</span>` : ""}</button>`;
+  const everyoneN = new Set(state.groups.flatMap((g) => g.members.map((m) => m.id)).filter((id) => id !== state.me.id)).size;
+  openSheet(`<h3>Show</h3>
+    <div class="cp-list">
+      ${row("", `<span class="ctab-all cp-all" aria-hidden="true">${state.groups.length}</span>`, "All circles", plural(everyoneN, "person", "people"))}
+      ${state.groups.map((g) => row(g.id, tileAvatar(g.name, `g:${g.id}`), g.name, `${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · You're an admin" : ""}`)).join("")}
+    </div>
+    <button class="btn wide" type="button" id="cpNew" style="margin-top:14px">${PLUS} Start or join a circle</button>
+    <p class="hint" style="text-align:center;margin-top:12px"><button class="linkbtn" type="button" id="cpHow">How circles work</button></p>`, (el) => {
+    el.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.cp); state.circleFilter = ""; buzz(); closeSheet(); renderFamily(); }));
+    $("#cpNew", el).onclick = () => { closeSheet(); setTimeout(circleNewSheet, 200); };
+    $("#cpHow", el).onclick = () => { closeSheet(); setTimeout(openCirclesIntro, 200); };
+  });
+}
+
 async function renderFamily() {
   if (!state.groups.length) return renderNoCircle();
   // Fresh wish counts (and "new" badges) every time, not the ones from when the app opened.
@@ -6537,21 +6607,25 @@ async function renderFamily() {
   const chip = (val, html) => `<button class="chip" type="button" data-cf="${esc(val)}" aria-pressed="${(state.circleFilter || "") === val}">${html}</button>`;
   const chipsHtml = kidsN ? `<div class="chips circle-filter" role="group" aria-label="Show">
       ${chip("", "Everyone")}${chip("kids", `Kids<span class="chip-n">${kidsN}</span>`)}</div>` : "";
-  const searchHtml = all.length > 6 ? `<input class="input c-search" type="search" placeholder="Search people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
-  const controls = chipsHtml || searchHtml ? `<div class="c-controls">${chipsHtml}${searchHtml}</div>` : "";
+  // One row: search (from 5 people) and, in 2+ circles, the circle picker (a sheet with every circle).
+  const searchHtml = all.length > 4 ? `<input class="input c-search" type="search" placeholder="Search ${all.length} people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
+  const pickHtml = multi() ? `<button class="c-pick" type="button" data-circle-pick aria-haspopup="dialog">${cg ? `${tileAvatar(cg.name, `g:${cg.id}`, "xs")}<span>${esc(cg.name)}</span>` : "<span>All circles</span>"}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "";
+  const topRow = searchHtml || pickHtml ? `<div class="c-toprow">${searchHtml || '<span class="c-spacer"></span>'}${pickHtml}</div>` : "";
+  const controls = `${topRow}${chipsHtml ? `<div class="c-controls">${chipsHtml}</div>` : ""}`;
 
-  // "Catch up": the reasons people open this tab (new wishes, unread chat, a birthday in the next 2 weeks), at the
-  // top as small tiles. Hidden when there's nothing, and while a filter is on.
+  // "New": the reasons people open this tab (new wishes, unread chat, a birthday in the next 2 weeks), as a row of
+  // faces above the list, ending with Post. Hidden when there's nothing, and while a filter is on.
   const catchUp = state.circleFilter ? [] : all.map((m) => {
     const n = newCount(m), c = m.chatUnread || 0;
     const bday = off(m) || isDoneFor(plan.get(m.id)) ? null : (m.occasions || []).find((o) => o.birthday && daysUntil(o) <= 14);
     return n || c || bday ? { m, n, c, bday, d: bday ? daysUntil(bday) : 99 } : null;
   }).filter(Boolean).sort((a, b) => (b.n + b.c > 0) - (a.n + a.c > 0) || a.d - b.d || b.n + b.c - (a.n + a.c));
-  const catchUpHtml = catchUp.length ? `<div class="label" style="margin-top:0">Catch up</div>
-    <div class="catchup">${catchUp.map(({ m, n, c, bday }) => `<button class="cu" type="button" data-cu="${esc(m.id)}"${!n && !bday && c ? " data-cu-chat" : ""}>
-      ${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong>${dupeHtml(m)}
-      <span class="cu-why">${n ? `<span class="new-badge">${n} new</span>` : ""}${c ? `<span class="new-badge chat-badge" aria-label="${plural(c, "new message", "new messages")}">💬 ${c}</span>` : ""}${bday ? `<span class="pchip occ-chip">🎂 ${inDays(bday)}</span>` : ""}</span>
-    </button>`).join("")}</div>` : "";
+  const lbl = (name, link) => `<div class="c-lbl"><span>${name}</span>${link ? `<button class="linkbtn" type="button" data-activity>${link} ${CHEV}</button>` : ""}</div>`;
+  const catchUpHtml = catchUp.length ? `${lbl("New", "All activity")}
+    <div class="catchup cnew">${catchUp.map(({ m, n, c, bday }) => `<button class="cu" type="button" data-cu="${esc(m.id)}"${!n && !bday && c ? " data-cu-chat" : ""}>
+      ${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong>
+      <span class="cu-why">${n ? `${n} new` : c ? `💬 ${c}` : `🎂 ${inDays(bday)}`}</span>
+    </button>`).join("")}<button class="cu cu-post" type="button" data-post><span class="avatar" aria-hidden="true">${PLUS}</span><strong>Post</strong><span class="cu-why">&nbsp;</span></button></div>` : "";
 
   // One card per person: name and badges, then wishes and what you're getting, Kid and birthday chips, budget bar.
   // Inside a household card the card's header names the household, so the row doesn't repeat it.
@@ -6631,38 +6705,27 @@ async function renderFamily() {
       <span class="req-btns"><button class="btn small quiet" type="button" data-req="${esc(r.g.id)}:${esc(r.id)}" data-allow="">Decline</button>
       <button class="btn small primary" type="button" data-req="${esc(r.g.id)}:${esc(r.id)}" data-allow="1">Let in</button></span></div>`).join("")}</div>` : "";
 
-  // Feed / People switch (remembered on this device, People by default). Feed is the social side; People is the list of everyone.
-  // While it's just you, there's no feed to show yet, so the invite screen shows instead.
-  const feedMode = all.length > 0 && circlesView() === "feed";
-  // The circle switcher (People only; the feed already says which circles each post is for).
-  const tabsHtml = multi() && !feedMode ? `<div class="circle-tabs" role="tablist" aria-label="Circle">
-      <button class="ctab" type="button" role="tab" data-cv="" aria-selected="${!cg}"><span class="ctab-all" aria-hidden="true">${state.groups.length}</span>All circles</button>
-      ${state.groups.map((x) => `<button class="ctab" type="button" role="tab" data-cv="${esc(x.id)}" aria-selected="${cv === x.id}" style="--cc:${circleColor(x.id)}">${tileAvatar(x.name, `g:${x.id}`, "xs")}${esc(x.name)}</button>`).join("")}
-      <button class="ctab ctab-new" type="button" data-circle-new aria-label="Start or join a circle">${PLUS}</button>
-    </div>
-    <p class="c-howto"><button class="linkbtn" type="button" data-circles-howto>How circles work</button></p>` : "";
-  const switchHtml = all.length || multi() ? `<div class="c-switch">${seg("Show", [["feed", "Feed"], ["people", "People"]], feedMode ? "feed" : "people", "two")}</div>` : "";
-  if (feedMode) {
-    v.innerHTML = `${requestsHtml}${switchHtml}${catchUpHtml}<div id="feedBox"></div>`;
-    renderFeed($("#feedBox", v));
-  } else if (multi()) {
+  // People heading, with the way into Activity when the New row isn't showing it already.
+  const peopleLbl = all.length ? lbl("People", catchUpHtml ? "" : "Activity") : "";
+  if (multi()) {
     // In more than one circle: All circles is one list with everyone once (tiles say which circles they're in).
     // A picked circle shows just its people, under a card with who runs it and Manage / Invite.
     const empty = (fam) => `<p class="footnote" style="margin:12px 0 0">Just you so far. Tap Invite to send ${esc(fam.name)} the link${isAdmin(fam) && addFromCandidates(fam).length ? ", or add people you already share a circle with." : "."}</p>
       ${isAdmin(fam) && addFromCandidates(fam).length ? `<button class="btn wide" type="button" data-add-from="${esc(fam.id)}" style="margin-top:10px">${PLUS} Add from your other circles</button>` : ""}`;
     const body = all.length ? `<section class="csection">${groupsHtml(all)}</section>` : cg ? empty(cg) : "";
-    v.innerHTML = `${requestsHtml}${switchHtml}${tabsHtml}${cg ? headCard(cg) : ""}${catchUpHtml}${controls ? `<div class="c-top${catchUpHtml ? "" : " first"}">${controls}</div>` : ""}${body}
+    v.innerHTML = `${requestsHtml}${controls}${cg ? headCard(cg) : ""}${catchUpHtml}${peopleLbl}${body}
       <p class="footnote c-nomatch" hidden>No one by that name.</p>${addRow}`;
   } else {
-    v.innerHTML = `${requestsHtml}${catchUpHtml}${switchHtml}${g ? head(g, !catchUpHtml && !requestsHtml && !switchHtml) : ""}
-      ${people.length ? `${controls}<div class="csection">${groupsHtml(people)}</div><p class="footnote c-nomatch" hidden>No one by that name.</p>` : `
+    v.innerHTML = `${requestsHtml}${g ? head(g, !requestsHtml) : ""}
+      ${people.length ? `${controls}${catchUpHtml}${peopleLbl}<div class="csection">${groupsHtml(people)}</div><p class="footnote c-nomatch" hidden>No one by that name.</p>` : `
         <div class="empty">${giftBox("Invite your people")}<strong>Just you so far</strong><p>Their lists show up here once they join.</p></div>
         <div style="margin-top:12px">${g ? inviteCard(g) : ""}</div>`}
       ${addRow}
       <p class="footnote">In another circle too, like friends or your partner's family? <button class="linkbtn" type="button" data-circle-new>Start or join one</button> and keep one list for both.</p>`;
   }
-  const sw = v.querySelector(".c-switch .seg");
-  if (sw) wireSeg(sw, (val) => { try { localStorage.setItem(viewKey, val); } catch {} renderFamily(); });
+  v.querySelectorAll("[data-activity]").forEach((b) => (b.onclick = () => setTab("activity")));
+  v.querySelector("[data-post]")?.addEventListener("click", () => { state.composeOnLoad = true; setTab("activity"); });
+  v.querySelector("[data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll(".member[data-id]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.id)));
   v.querySelectorAll("[data-cu]").forEach((b) => (b.onclick = () => {
     if (b.hasAttribute("data-cu-chat")) state.chatOnLoad = true;
@@ -6670,8 +6733,6 @@ async function renderFamily() {
   }));
   v.querySelectorAll("[data-add-managed]").forEach((b) => (b.onclick = () => addManaged(pickedCircle())));
   v.querySelectorAll("[data-add-from]").forEach((b) => (b.onclick = () => openAddFrom(b.dataset.addFrom)));
-  v.querySelectorAll("[data-cv]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.cv); state.circleFilter = ""; buzz(); renderFamily(); }));
-  v.querySelector("[data-circles-howto]")?.addEventListener("click", () => openCirclesIntro());
   v.querySelectorAll("[data-circle-new]").forEach((b) => (b.onclick = () => circleNewSheet()));
   // First time in a second circle: a quick walk-through of how sharing works across circles.
   if (multi() && !introSeen() && !sheet.open) openCirclesIntro();
@@ -6687,8 +6748,6 @@ async function renderFamily() {
   v.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
   v.querySelectorAll("[data-cf]").forEach((b) => (b.onclick = () => { state.circleFilter = b.dataset.cf; renderFamily(); }));
   v.querySelectorAll("[data-who-change]").forEach((b) => (b.onclick = () => t && openBudgetWho(t, () => renderFamily())));
-  const tabs = v.querySelector(".circle-tabs");
-  if (tabs && cg) { const t2 = tabs.querySelector('[aria-selected="true"]'); if (t2) tabs.scrollLeft = t2.offsetLeft - 16; }
   // Chip row: keep the picked chip in view (it re-renders scrolled to the start), and fade whichever edge has more.
   const row = v.querySelector(".circle-filter");
   if (row) {
@@ -6710,12 +6769,14 @@ async function renderFamily() {
     v.querySelectorAll(".cgroup").forEach((gr) => (gr.hidden = !gr.querySelector(".member:not([hidden])")));
     const cu = v.querySelector(".catchup");
     if (cu) { cu.hidden = !!q; cu.previousElementSibling.hidden = !!q; }
+    const pl = v.querySelector(".c-lbl:not(:has(+ .catchup))");
+    if (pl) pl.hidden = !!q;
     $(".c-nomatch", v).hidden = any || !q;
   };
-  if (g && !multi() && !feedMode) wireInviteCard(v, g);
+  if (g && !multi()) wireInviteCard(v, g);
   v.querySelectorAll("[data-share]").forEach((b) => (b.onclick = () => openInvite(state.groups.find((x) => x.id === b.dataset.share))));
   v.querySelectorAll("[data-manage]").forEach((b) => (b.onclick = () => openCircleManage(b.dataset.manage)));
-  if (!feedMode) wireGiftBox(v, () => {
+  wireGiftBox(v, () => {
     const card = $("[data-ticket]", v);
     if (!card) return openInvite(g);
     card.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
