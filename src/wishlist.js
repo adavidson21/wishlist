@@ -3991,6 +3991,33 @@ const handlers = {
   },
 
   // A member's wish list. Purchased marks are included only when you are not the owner.
+  // Circles home: up to 3 open wishes per person you share a circle with (top picks first), and the newest open wishes
+  // across everyone ("Fresh wishes"). Open means visible to you and not taken this season. For someone you look after
+  // with purchases hidden (surpriseModes "hide"), taken wishes still show, so the preview never gives a purchase away.
+  async "GET peeks"(req, env) {
+    const me = await auth(req, env);
+    const t = today();
+    const hide = [...(await surpriseModes(env, me.id))].filter(([, m]) => m === "hide").map(([id]) => id);
+    const { results } = await env.DB.prepare(
+      `SELECT i.id, i.owner_id, i.title, i.image_url, i.price_cents, i.price_est_cents, i.price_range, i.priority, i.category, i.category_auto, i.created_at
+         FROM items i
+        WHERE i.owner_id != ? AND i.removed_at IS NULL
+          AND ${ITEM_VISIBLE}
+          AND (i.quantity != 1 OR i.owner_id IN (SELECT value FROM json_each(?))
+               OR NOT EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ?))
+        ORDER BY i.owner_id, (i.priority = 'must') DESC, i.created_at DESC`,
+    ).bind(me.id, me.id, JSON.stringify(hide), t).all();
+    const out = (r) => ({
+      id: r.id, owner: r.owner_id, title: r.title, image_url: r.image_url || null, price_cents: r.price_cents,
+      price_est: r.price_est_cents > 0 ? r.price_est_cents : null, price_range: r.price_range || null,
+      category: r.category || r.category_auto || null, created_at: r.created_at,
+    });
+    const people = {};
+    for (const r of results) (people[r.owner_id] ||= []).length < 3 && people[r.owner_id].push(out(r));
+    const fresh = results.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 12).map(out);
+    return { people, fresh };
+  },
+
   async "GET list"(req, env, url) {
     const me = await auth(req, env);
     const memberId = url.searchParams.get("member") || me.id;
