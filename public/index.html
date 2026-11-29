@@ -968,6 +968,9 @@
   .cp-row[aria-pressed="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
   .cp-row .avatar { width: 40px; height: 40px; font-size: 15px; }
   .cp-all { width: 40px; height: 40px; border-radius: 12px; font-size: 16px; font-weight: 800; }
+  .my-tile svg { width: 55%; height: 55%; }
+  .my-tile.xs { width: 22px; height: 22px; border-radius: 7px; }
+  .c-headcard > .my-tile { width: 40px; height: 40px; border-radius: 12px; flex: none; }
   .cp-txt { flex: 1; min-width: 0; }
   .cp-txt strong { display: block; }
   .cp-txt small { color: var(--muted); font-size: 14px; }
@@ -6668,14 +6671,22 @@ async function renderActivity() {
   await renderFeed(box);
   if (state.composeOnLoad) { state.composeOnLoad = false; if (document.body.contains(box)) openFeedComposer(box); }
 }
-// The circle picked in the Circles switcher ("" = all). Remembered on this device; a circle you've left falls back to all.
+// The circle picked in the Circles switcher ("" = all, MY_PEOPLE = My people). Remembered on this device; a circle
+// you've left falls back to all.
 const CV_KEY = "wishlist-circle-view";
+// My people: a private space, always in the picker, for people only you (or your household) shop for. They're in no
+// circle. Someone in no circle at all uses it as their home page.
+const MY_PEOPLE = "me";
 function pickedCircle() {
-  if (!multi()) return "";
   let id = "";
   try { id = localStorage.getItem(CV_KEY) || ""; } catch {}
+  if (id === MY_PEOPLE) return id;
+  if (!multi()) return "";
   return state.groups.some((g) => g.id === id) ? id : "";
 }
+// The picker shows once there's more than one place to pick: 2+ circles, or a circle plus My people.
+const hasPicker = () => multi() || (state.groups.length > 0 && justMePeople().length > 0);
+const myPeopleTile = (cls = "") => `<span class="ctab-all my-tile${cls}" aria-hidden="true">${LOCK}</span>`;
 function pickCircle(id) { try { id ? localStorage.setItem(CV_KEY, id) : localStorage.removeItem(CV_KEY); } catch {} }
 
 // "How circles work": shown once, the first time someone is in two or more circles, and from the link in Circles.
@@ -6968,10 +6979,12 @@ function renderNoCircle() {
         <button class="btn primary" type="submit">Join</button></span></label>
       <p class="hint" style="margin:8px 0 0">Your list comes with you. Anything in Maybe stays private.</p>
     </form>
-    <p class="hint" style="text-align:center;margin-top:18px"><button class="linkbtn" type="button" id="ncShare">Or just share your list with a link</button></p>`;
+    <p class="hint" style="text-align:center;margin-top:18px"><button class="linkbtn" type="button" id="ncShare">Or just share your list with a link</button></p>
+    <p class="hint" style="text-align:center;margin-top:8px"><button class="linkbtn" type="button" id="ncMine">Or keep track of gifts for people on your own</button></p>`;
   wireGiftBox(v, () => startCircleSheet());
   $("#ncStart").onclick = () => startCircleSheet();
   $("#ncShare").onclick = () => shareOutside(state.me.shareToken || null);
+  $("#ncMine").onclick = () => addJustMe();
   wireForm($("#ncJoin"), async ({ code }) => {
     const c = readPasted(code).code;
     if (!c) throw new Error("That doesn't look like an invite code.");
@@ -7006,9 +7019,9 @@ function startCircleSheet() {
 }
 
 // The + at the end of the circle switcher (and links on Profile): start a circle, or join one with a code.
-function circleNewSheet() {
+function circleNewSheet(first = false) {
   openSheet(`
-    <h3>Another circle</h3>
+    <h3>${first ? "Start or join a circle" : "Another circle"}</h3>
     <p class="subtle">Friends, your partner's family, a book club. Your one list works in every circle.</p>
     <button class="btn primary wide" type="button" id="cnStart">${PLUS} Start a new circle</button>
     <div class="or">Got an invite?</div>
@@ -7036,11 +7049,13 @@ function circleNewSheet() {
 function openCirclePicker() {
   const cv = pickedCircle();
   const row = (id, tile, name, sub) => `<button class="cp-row" type="button" data-cp="${esc(id)}" aria-pressed="${cv === id}">${tile}<span class="cp-txt"><strong>${esc(name)}</strong><small>${sub}</small></span>${cv === id ? `<span class="cp-on" aria-hidden="true">✓</span>` : ""}</button>`;
-  const everyoneN = new Set(state.groups.flatMap((g) => g.members.map((m) => m.id)).filter((id) => id !== state.me.id)).size;
+  const jm = justMePeople();
+  const everyoneN = new Set(state.groups.flatMap((g) => g.members.map((m) => m.id)).filter((id) => id !== state.me.id)).size + jm.length;
   openSheet(`<h3>Show</h3>
     <div class="cp-list">
       ${row("", `<span class="ctab-all cp-all" aria-hidden="true">${state.groups.length}</span>`, "All circles", plural(everyoneN, "person", "people"))}
       ${state.groups.map((g) => row(g.id, tileAvatar(g.name, `g:${g.id}`), g.name, `${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · You're an admin" : ""}`)).join("")}
+      ${row(MY_PEOPLE, myPeopleTile(" cp-all"), "My people", jm.length ? `${plural(jm.length, "person", "people")} · Private, in no circle` : "People only you shop for, like a teacher")}
     </div>
     <button class="btn wide" type="button" id="cpNew" style="margin-top:14px">${PLUS} Start or join a circle</button>
     <p class="hint" style="text-align:center;margin-top:12px"><button class="linkbtn" type="button" id="cpHow">How circles work</button></p>`, (el) => {
@@ -7050,8 +7065,100 @@ function openCirclePicker() {
   });
 }
 
+// The Christmas countdown card on Circles (and My people): within 60 days, "Gifts for X of Y" for the people on your gift
+// list that keep(id) picks, money spent of the budget, and a progress bar. Opens Budget.
+function xmasCountdown(t, keep) {
+  const xmas = (t?.people || []).filter((p) => keep(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
+  // Christmas money, one card per household you plan for together (the way Budget adds it up).
+  const xCards = [];
+  for (const x of xmas) { const h = hhOf(x.o); if (!h || !xCards.some((c) => c.h === h)) xCards.push({ h, o: x.o }); }
+  const xBudget = xCards.reduce((n, c) => n + (c.o.budget_cents || 0), 0), xSpent = xCards.reduce((n, c) => n + (c.o.spent_cents || 0), 0);
+  // The countdown: Christmas only (within 60 days), with gift progress and money spent of the budget. Opens Budget.
+  const xDays = xmas.length ? daysUntil(xmas[0].o) : -1;
+  let countHtml = "";
+  if (xDays >= 0 && xDays <= 60) {
+    const got = xmas.filter((x) => x.o.done || x.o.purchases.length).length;
+    const pct = Math.round((xBudget ? Math.min(1, xSpent / xBudget) : got / xmas.length) * 100);
+    countHtml = `<button class="c-count c-home" type="button" data-count="budget">
+      <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
+      <span class="cc-txt"><strong>Christmas</strong>
+        <small>${got === xmas.length ? "A gift for everyone" : `Gifts for ${got} of ${xmas.length}`}${xBudget ? ` · ${money(xSpent)} of ${money(xBudget)}` : xSpent ? ` · ${money(xSpent)} spent` : ""}</small>
+        <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
+  }
+  return countHtml;
+}
+
+// One row for someone in My people (only you or your household shop for them, they're in no circle): what you've got
+// them and the budget bar. They have no list, so the row opens their gift sheet, the same one Budget opens.
+function jmRow(m, p) {
+  const skipped = !!p?.skipped, done = !skipped && isDoneFor(p);
+  const getting = p && !skipped ? p.occasions[0]?.purchases.length || 0 : 0;
+  const q = m.name.toLowerCase();
+  return `<button class="member slide${skipped ? " is-off" : ""}${done ? " is-done" : ""}" type="button" data-jm="${esc(m.id)}" data-q="${esc(q)}">
+    ${avatar(m.name, m.id)}
+    <span class="who"><strong>${esc(m.name)}<span class="jm-tag">${LOCK} ${m.shared ? "Household" : "Just you"}</span></strong>
+      <span class="pchips"><small>${skipped ? "Not on your gift list" : getting ? `You're getting ${getting}` : "Nothing yet"}</small>${done ? `<span class="pchip done-chip">${CHECK_SM} Done shopping</span>` : ""}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
+  </button>`;
+}
+function wireJmRows(v, t) {
+  v.querySelectorAll("[data-jm]").forEach((b) => (b.onclick = () => {
+    const p = (t?.people || []).find((x) => x.id === b.dataset.jm);
+    if (!p) return openJustMe(justMePeople().find((x) => x.id === b.dataset.jm) || { id: b.dataset.jm, name: personName(b.dataset.jm) });
+    const o = p.occasions.find((x) => x.christmas) || p.occasions[0];
+    if (o) openPersonSheet(p, o, o.birthday && !o.christmas ? "birthday" : "christmas");
+    else openJustMe(p);
+  }));
+}
+
+// My people: picked in the circle picker, or the home page for someone in no circle who shops for people anyway.
+// Same countdown and "Still need a gift for" as Circles, then everyone in it, and a way to add more. Private: nobody in
+// your circles sees any of it.
+async function renderMyPeople() {
+  const isLive = renderLive();
+  const [t] = await Promise.all([loadTracker(), Date.now() - meAt > 3000 ? refreshMe().catch(() => {}) : null]);
+  if (!isLive()) return;
+  if (t) state.tracker = t;
+  const solo = !state.groups.length;
+  if (solo && !justMePeople().length) return renderNoCircle();
+  const jm = justMePeople();
+  const plan = new Map((t?.people || []).map((p) => [p.id, p]));
+  const ids = new Set(jm.map((m) => m.id));
+  const shared = jm.some((m) => m.shared);
+  // Like Circles, the kicker line is the picker when there's more than one place to pick.
+  const kicker = hasPicker()
+    ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>Private</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
+    : solo ? "" : `<p class="kicker">Private</p>`;
+  setHero(`${kicker}<h1>My people</h1>${SQUIGGLE}<p class="c-hero-size">${plural(jm.length, "person", "people")}</p>`);
+  const v = $("#view");
+  const who = shared ? "Only you and your household see these people." : "Only you see these people.";
+  const headHtml = `<div class="c-headcard">${myPeopleTile()}<span class="c-hc-txt"><strong>${who}</strong><small>${solo ? "They don't need Hints. Plan budgets, ideas and gifts for them here." : "Nobody in your circles does. They don't need Hints."}</small></span></div>`;
+  const lbl = (name) => `<div class="c-lbl c-home"><span>${name}</span></div>`;
+  const need = jm.filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; });
+  const needHtml = need.length && jm.length > 1 ? `${lbl("Still need a gift for")}
+    <div class="c-need c-home">${need.map((m) => `<button class="cn" type="button" data-jm="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong><small>Nothing yet</small></button>`).join("")}</div>` : "";
+  const on = jm.filter((m) => !plan.get(m.id)?.skipped), off = jm.filter((m) => plan.get(m.id)?.skipped);
+  const order = (list) => [...list].sort((a, b) => isDoneFor(plan.get(a.id)) - isDoneFor(plan.get(b.id)) || a.name.localeCompare(b.name));
+  const listHtml = jm.length ? `<div class="c-lbl c-everyone"><span>Everyone</span></div>
+    <div class="csection"><div class="stack c-units">${order(on).map((m) => jmRow(m, plan.get(m.id))).join("")}</div>
+    ${off.length ? `<div class="cgroup"><div class="sublabel">Not on your gift list</div><div class="stack">${off.map((m) => jmRow(m, plan.get(m.id))).join("")}</div></div>` : ""}</div>`
+    : `<div class="empty">${giftBox("Add someone")}<strong>Nobody here yet</strong><p>Add people you buy for who don't need Hints, like a teacher, the bus driver or a coworker.</p></div>`;
+  const circleHtml = solo ? `<div class="starter slide" style="margin-top:18px"><strong>Swap lists with family or friends?</strong>
+      <p>Start a circle and everyone keeps a list, quietly marks what they're getting, and never sees what's for them.</p>
+      <div class="btns" style="margin-top:10px"><button class="btn primary small" type="button" data-start-circle>${PLUS} Start a circle</button><button class="btn quiet small" type="button" data-circle-new>Join with a code</button></div></div>` : "";
+  v.innerHTML = `${headHtml}${xmasCountdown(t, (id) => ids.has(id))}${needHtml}${listHtml}
+    <button class="add soft c-add" type="button" data-add-jm>${PLUS} Add a person</button>${circleHtml}`;
+  wireGiftBox(v, () => addJustMe());
+  wireJmRows(v, t);
+  $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
+  v.querySelectorAll("[data-count]").forEach((b) => (b.onclick = () => setTab("notes")));
+  $("[data-add-jm]", v).onclick = () => addJustMe();
+  v.querySelector("[data-start-circle]")?.addEventListener("click", () => startCircleSheet());
+  v.querySelector("[data-circle-new]")?.addEventListener("click", () => circleNewSheet(true));
+}
+
 async function renderFamily() {
-  if (!state.groups.length) return renderNoCircle();
+  if (!state.groups.length && !justMePeople().length) return renderNoCircle();
+  if (!state.groups.length || pickedCircle() === MY_PEOPLE) return renderMyPeople();
   // Fresh wish counts (and "new" badges) every time, not the ones from when the app opened.
   // render() may have just fetched it; skip a second /me call right after.
   const isLive = renderLive();
@@ -7071,11 +7178,11 @@ async function renderFamily() {
   const v = $("#view");
   // Everyone you share a circle with (or the picked circle), once each.
   const all = [...new Map(viewGroups.flatMap((x) => x.members).filter((m) => m.id !== state.me.id).map((m) => [m.id, m])).values()];
-  // The header holds the controls, so nothing sits between it and the countdown: in 2+ circles the kicker line is the
-  // circle picker (a sheet with every circle), and from 5 people a search pill sits top right. Search opens a row
+  // The header holds the controls, so nothing sits between it and the countdown: in 2+ circles (or one plus My people)
+  // the kicker line is the circle picker (a sheet with every circle), and from 5 people a search pill sits top right. Search opens a row
   // under the header only while it's in use.
   const kickerTxt = cg ? "Circle" : state.groups.map((x) => x.name).join(" · ");
-  const kicker = multi()
+  const kicker = hasPicker()
     ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>${esc(kickerTxt)}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
     : `<p class="kicker">${esc(kickerTxt)}</p>`;
   const searchPill = all.length > 4 ? `<button class="hero-gear icon c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${SEARCH_I}</button>` : "";
@@ -7104,23 +7211,7 @@ async function renderFamily() {
   // picked, count them like Budget does, so "Gifts for X of Y" matches "Buying for"; a picked circle counts only its people.
   const jmIds = cg ? new Set() : new Set(justMePeople().map((m) => m.id));
   const onList = (id) => ids.has(id) || jmIds.has(id);
-  const xmas = (t?.people || []).filter((p) => onList(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
-  // Christmas money, one card per household you plan for together (the way Budget adds it up).
-  const xCards = [];
-  for (const x of xmas) { const h = hhOf(x.o); if (!h || !xCards.some((c) => c.h === h)) xCards.push({ h, o: x.o }); }
-  const xBudget = xCards.reduce((n, c) => n + (c.o.budget_cents || 0), 0), xSpent = xCards.reduce((n, c) => n + (c.o.spent_cents || 0), 0);
-  // The countdown: Christmas only (within 60 days), with gift progress and money spent of the budget. Opens Budget.
-  const xDays = xmas.length ? daysUntil(xmas[0].o) : -1;
-  let countHtml = "";
-  if (xDays >= 0 && xDays <= 60) {
-    const got = xmas.filter((x) => x.o.done || x.o.purchases.length).length;
-    const pct = Math.round((xBudget ? Math.min(1, xSpent / xBudget) : got / xmas.length) * 100);
-    countHtml = `<button class="c-count c-home" type="button" data-count="budget">
-      <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
-      <span class="cc-txt"><strong>Christmas</strong>
-        <small>${got === xmas.length ? "A gift for everyone" : `Gifts for ${got} of ${xmas.length}`}${xBudget ? ` · ${money(xSpent)} of ${money(xBudget)}` : xSpent ? ` · ${money(xSpent)} spent` : ""}</small>
-        <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
-  }
+  const countHtml = xmasCountdown(t, onList);
   const wishTile = (x) => (x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id));
   const priceOf = (x) => (x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "");
   const fresh = (state.peeks?.fresh || []).filter((x) => ids.has(x.owner)).slice(0, 10);
@@ -7129,10 +7220,10 @@ async function renderFamily() {
       <span class="fw-pic">${wishTile(x)}${avatar(byId.get(x.owner)?.name || "", x.owner)}</span>
       <strong>${esc(x.title)}</strong><small>${esc(byId.get(x.owner)?.name || "")}${priceOf(x) ? ` · ${priceOf(x)}` : ""}</small></button>`).join("")}</div>` : "";
   const need = [...all, ...justMePeople().filter((m) => jmIds.has(m.id))].filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; });
-  // Someone only you shop for has no list to open, so their tile opens Budget instead.
+  // Someone only you shop for has no list to open, so their tile opens their gift sheet instead.
   const needHtml = need.length ? `${lbl("Still need a gift for", "", " c-home")}
     <div class="c-need c-home">${need.map((m) => jmIds.has(m.id)
-      ? `<button class="cn" type="button" data-count="budget">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong><small>${LOCK} Not in a circle</small></button>`
+      ? `<button class="cn" type="button" data-jm="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong><small>${LOCK} My people</small></button>`
       : `<button class="cn" type="button" data-cu="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong>
       <small>${m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No list yet"}</small></button>`).join("")}</div>` : "";
   const catchUpHtml = `${countHtml}${freshHtml}${needHtml}`;
@@ -7214,6 +7305,8 @@ async function renderFamily() {
       <span class="req-btns"><button class="btn small quiet" type="button" data-req="${esc(r.g.id)}:${esc(r.id)}" data-allow="">Decline</button>
       <button class="btn small primary" type="button" data-req="${esc(r.g.id)}:${esc(r.id)}" data-allow="1">Let in</button></span></div>`).join("")}</div>` : "";
 
+  // All circles: My people at the end, so everyone on your gift list is here once.
+  const myHtml = !cg && jmIds.size ? `${lbl("My people", "", " c-everyone")}<div class="csection"><div class="stack c-units">${justMePeople().map((m) => jmRow(m, plan.get(m.id))).join("")}</div></div>` : "";
   // People heading, with the way into Activity when the New row isn't showing it already.
   const peopleLbl = all.length ? lbl("Everyone", freshHtml ? "" : "Activity", " c-everyone") : "";
   if (multi()) {
@@ -7222,11 +7315,11 @@ async function renderFamily() {
     const empty = (fam) => `<p class="footnote" style="margin:12px 0 0">Just you so far. Tap Invite to send ${esc(fam.name)} the link${isAdmin(fam) && addFromCandidates(fam).length ? ", or add people you already share a circle with." : "."}</p>
       ${isAdmin(fam) && addFromCandidates(fam).length ? `<button class="btn wide" type="button" data-add-from="${esc(fam.id)}" style="margin-top:10px">${PLUS} Add from your other circles</button>` : ""}`;
     const body = all.length ? `<section class="csection">${groupsHtml(all)}</section>` : cg ? empty(cg) : "";
-    v.innerHTML = `${requestsHtml}${controls}${cg ? headCard(cg) : ""}${catchUpHtml}${peopleLbl}${body}
+    v.innerHTML = `${requestsHtml}${controls}${cg ? headCard(cg) : ""}${catchUpHtml}${peopleLbl}${body}${myHtml}
       <p class="footnote c-nomatch" hidden>No one by that name.</p>${addRow}`;
   } else {
     v.innerHTML = `${requestsHtml}${g ? head(g, !requestsHtml) : ""}
-      ${people.length ? `${controls}${catchUpHtml}${peopleLbl}<div class="csection">${groupsHtml(people)}</div><p class="footnote c-nomatch" hidden>No one by that name.</p>` : `
+      ${people.length ? `${controls}${catchUpHtml}${peopleLbl}<div class="csection">${groupsHtml(people)}</div>${myHtml}<p class="footnote c-nomatch" hidden>No one by that name.</p>` : `
         <div class="empty">${giftBox("Invite your people")}<strong>Just you so far</strong><p>Their lists show up here once they join.</p></div>
         <div style="margin-top:12px">${g ? inviteCard(g) : ""}</div>`}
       ${addRow}
@@ -7242,6 +7335,7 @@ async function renderFamily() {
     setTab("family", b.dataset.cu);
   }));
   v.querySelectorAll("[data-add-managed]").forEach((b) => (b.onclick = () => addManaged(pickedCircle())));
+  wireJmRows(v, t);
   v.querySelectorAll("[data-add-from]").forEach((b) => (b.onclick = () => openAddFrom(b.dataset.addFrom)));
   v.querySelectorAll("[data-circle-new]").forEach((b) => (b.onclick = () => circleNewSheet()));
   // First time in a second circle: a quick walk-through of how sharing works across circles.
@@ -8884,8 +8978,10 @@ async function renderTracker() {
   const v = $("#view");
   if (!t.people.length) {
     setHero(budgetTitle());
-    v.innerHTML = `<div class="empty">${giftBox("Invite your people")}<strong>No one to plan for yet</strong><p>Budgets and gifts show up once people join.</p></div>`;
+    v.innerHTML = `<div class="empty">${giftBox("Invite your people")}<strong>No one to plan for yet</strong><p>Budgets and gifts show up once people join your circle. Or add someone who doesn't need Hints.</p></div>
+      <button class="add soft c-add" type="button" id="bEmptyAdd">${PLUS} Add a person</button>`;
     wireGiftBox(v, () => setTab("family"));
+    $("#bEmptyAdd", v).onclick = () => addJustMe();
     return;
   }
   renderBudgetTab(t);
@@ -9219,7 +9315,7 @@ async function openSetBudgets(t, view) {
 }
 
 // People only you shop for (Budget > People): a name, and whether your household sees them too.
-const afterJustMe = async (msg) => { closeSheet(); toast(msg); await refreshMe(); state.lastLeft = null; renderTracker().catch(() => {}); };
+const afterJustMe = async (msg) => { closeSheet(); toast(msg); await refreshMe(); state.lastLeft = null; render().catch(() => {}); };
 const addJustMe = () => addManaged("", { see: "me" });
 function openJustMe(p) {
   const jm = justMePeople().find((x) => x.id === p.id) || { mine: p.justMeMine, shared: p.justMeShared };
