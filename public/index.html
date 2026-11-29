@@ -9061,19 +9061,19 @@ function histRow(g, showWho = true, when = "") {
 }
 // Budget > History: everything given for occasions that have passed, by year then occasion. Searchable.
 async function renderHistoryTab(v) {
-  setHero(budgetTitle());
+  setHero(`${budgetTitle()}<div class="hero-stat"><p class="kicker">Gifts you've given</p><span class="big-num" id="histNum">…</span><p class="hero-sub" id="histSub"></p></div>`);
   v.innerHTML = `<p class="subtle" style="margin:0 0 10px">Loading…</p>`;
   let gifts;
   try { ({ gifts } = await api("history")); } catch (e) { v.innerHTML = `<p class="subtle">${esc(e.message)}</p>`; return; }
   if (budgetTab() !== "history" || !v.isConnected) return;
+  $("#histNum") && ($("#histNum").textContent = gifts.length);
   const total = gifts.reduce((n, g) => n + (g.spent_cents || 0), 0);
-  const years = new Set(gifts.map((g) => Math.floor(g.season / 10000))).size;
-  const histLine = `${plural(gifts.length, "gift", "gifts")} given · ${money(total)} across ${years === 1 ? "one year" : `${years} years`}`;
+  if ($("#histSub")) $("#histSub").textContent = gifts.length ? `${money(total)} across ${new Set(gifts.map((g) => Math.floor(g.season / 10000))).size === 1 ? "one year" : `${new Set(gifts.map((g) => Math.floor(g.season / 10000))).size} years`}` : "";
   if (!gifts.length) {
     v.innerHTML = `<div class="empty"><strong>Nothing here yet</strong><p>After each Christmas and birthday, what you gave shows up here, so you never repeat a gift.</p></div>`;
     return;
   }
-  v.innerHTML = `<p class="b-sum-line">${esc(histLine)}</p><input class="input" type="search" id="histQ" placeholder="Search by name or gift" aria-label="Search gift history" value="${esc(state.histQ || "")}" style="margin-bottom:4px"><div id="histList"></div>`;
+  v.innerHTML = `<input class="input" type="search" id="histQ" placeholder="Search by name or gift" aria-label="Search gift history" value="${esc(state.histQ || "")}" style="margin-bottom:4px"><div id="histList"></div>`;
   const paint = () => {
     const q = (state.histQ || "").trim().toLowerCase();
     const shown = q ? gifts.filter((g) => `${g.title} ${g.subjectName} ${g.by || ""}`.toLowerCase().includes(q)) : gifts;
