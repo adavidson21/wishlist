@@ -91,6 +91,15 @@ const CATEGORIES = new Set(["beauty", "tech", "clothing", "shoes", "accessories"
 const category = (v) => (typeof v === "string" && CATEGORIES.has(v) ? v : null);
 // Progress stages for a gift you bought (NULL = ordered / on the way). Must match STAGES in public/index.html.
 const PURCHASE_STAGES = new Set(["home", "wrapped", "given"]);
+// Where people pay back the buyer of a group gift (members.pay_app). Handles are letters, numbers, - _ . only.
+const dollars = (c) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+const PAY_APPS = new Set(["venmo", "paypal", "cashapp"]);
+// A group gift's buyer counts their own share: what they entered, else what's left of the total (or the wish's
+// price) once everyone else's shares are taken off. Everyone else counts only what they entered.
+// SQL over claims c and items i, for gift_history (the budget does the same in purchase()).
+const GROUP_OTHERS_SQL = `(SELECT COALESCE(SUM(c2.price_cents), 0) FROM claims c2 WHERE c2.item_id = c.item_id AND c2.season = c.season
+  AND c2.chip_in = 1 AND c2.buyer_id <> c.buyer_id)`;
+const GROUP_SHARE_SQL = `CASE WHEN c.lead = 1 THEN MAX(0, COALESCE(c.total_cents, i.price_cents, 0) - ${GROUP_OTHERS_SQL}) ELSE 0 END`;
 // Gift card brands: key -> name.
 const GIFT_CARD_NAMES = new Map(globalThis.GIFT_CARDS.map((g) => [g.key, g.name]));
 
@@ -708,14 +717,14 @@ async function settleReceived(env, ownerId = null) {
 // ---------- gift history ----------
 // Purchases for occasions that have passed, copied into gift_history (migration 0035) so they outlive edits and
 // deletes. Spent follows the tracker: what you paid, else the listed price (times how many), and a group gift
-// share counts only what you entered. Runs hourly and right before a wish or idea is deleted.
+// share counts only what you entered (the buyer: what's left, GROUP_SHARE_SQL). Runs hourly and right before a wish or idea is deleted.
 async function snapshotGifts(env) {
   const t = today(), at = now();
   await env.DB.batch([
     env.DB.prepare(
       `INSERT OR IGNORE INTO gift_history (buyer_id, subject_id, season, kind, ref_id, title, url, image_url, spent_cents, qty, chip_in, created_at)
        SELECT c.buyer_id, i.owner_id, c.season, 'item', i.id, i.title, i.url, i.image_url,
-              COALESCE(c.price_cents, CASE WHEN c.chip_in = 1 THEN 0 ELSE COALESCE(i.price_cents, 0) * COALESCE(c.qty, 1) END), COALESCE(c.qty, 1), c.chip_in, ?
+              COALESCE(c.price_cents, CASE WHEN c.chip_in = 1 THEN ${GROUP_SHARE_SQL} ELSE COALESCE(i.price_cents, 0) * COALESCE(c.qty, 1) END), COALESCE(c.qty, 1), c.chip_in, ?
          FROM claims c JOIN items i ON i.id = c.item_id WHERE c.season < ?`,
     ).bind(at, t),
     env.DB.prepare(
@@ -1766,26 +1775,80 @@ function quantityValue(v) {
 }
 const peopleList = (names) => (names.length < 2 ? names.join("") : names.length === 2 ? `${names[0]} and ${names[1]}`
   : names.length === 3 ? `${names[0]}, ${names[1]} and ${names[2]}` : `${names[0]}, ${names[1]} and ${names.length - 2} more`);
+// A group gift always has exactly one buyer (claims.lead): when the buyer leaves, or a group from before buyers
+// existed, the earliest person still in it takes over. Rows that aren't a group share never have the flag.
+async function fixGroupBuyer(env, itemId) {
+  await env.DB.batch([
+    env.DB.prepare("UPDATE claims SET lead = 0, bought_at = NULL, total_cents = NULL WHERE item_id = ? AND chip_in = 0 AND lead = 1").bind(itemId),
+    env.DB.prepare(
+      `UPDATE claims SET lead = 1, paid_at = NULL WHERE item_id = ?1 AND chip_in = 1
+          AND buyer_id = (SELECT c.buyer_id FROM claims c WHERE c.item_id = ?1 AND c.season = claims.season AND c.chip_in = 1 ORDER BY c.created_at, c.buyer_id LIMIT 1)
+          AND NOT EXISTS (SELECT 1 FROM claims c WHERE c.item_id = ?1 AND c.season = claims.season AND c.chip_in = 1 AND c.lead = 1)`,
+    ).bind(itemId),
+  ]);
+}
+// The upcoming group gift on a wish that you're in: { item, group (its rows, oldest first), mine (your row) }.
+async function myGroup(env, me, itemId) {
+  // One answer whether the wish exists or not: a removed wish only still exists if someone bought it, so a
+  // different answer would tell its owner (surprise.test.mjs).
+  const item = await env.DB.prepare("SELECT id, owner_id, title FROM items WHERE id = ?").bind(String(itemId || "")).first();
+  if (!item) fail(404, "You're not in this group gift.");
+  await fixGroupBuyer(env, item.id);
+  const { results } = await env.DB.prepare(
+    "SELECT buyer_id, season, price_cents, lead, bought_at, paid_at FROM claims WHERE item_id = ? AND season >= ? AND chip_in = 1 ORDER BY created_at, buyer_id",
+  ).bind(item.id, today()).all();
+  const mine = results.find((r) => r.buyer_id === me.id);
+  if (!mine) fail(404, "You're not in this group gift.");
+  return { item, group: results.filter((r) => r.season === mine.season), mine };
+}
+// A notification about a group gift to some of the people in it (ids), if they have group gift alerts on.
+// text(name of the person it's for, as they know them, recipient id, their nicknames) => { title, body }.
+async function groupGiftPush(env, item, ids, text) {
+  if (!ids.length) return;
+  const on = new Set((await pushRecipients(env, "groupGifts")).map((r) => r.id));
+  const owner = await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(item.owner_id).first();
+  for (const id of ids) {
+    if (!on.has(id) || id === item.owner_id) continue;
+    const nicks = await nicknamesFor(env, id);
+    await pushTo(env, id, { ...text(nicks.get(item.owner_id) || owner?.name || "someone", id, nicks), url: `/#person/${item.owner_id}`, tag: `groupbuy:${item.id}` });
+  }
+}
 // A wish's purchases as someone other than its owner sees them (never sent to the owner).
 // rows: its active claims, oldest first, with buyer_name. A wish can have several buyers (qty each) plus one
 // group gift (chip_in rows, which together count as one).
-// gift: { quantity, taken, left (null = no limit), buyers: [{ name, qty, mine }], group: { people, pledged_cents, occasion, startedBy } }.
+// gift: { quantity, taken, left (null = no limit), buyers: [{ name, qty, mine }], group }.
+// group: { people: [{ name, mine, buyer }], pledged_cents, occasion, buyer: { name, mine }, bought, startedBy }.
+//   People in the group also get settle-up details: each person's id, share_cents and paid, the total, and the
+//   buyer's pay handle (pay: { app, handle }). detail: false (someone you look after) leaves the ids out.
 // claim: your own mark, or (when nothing is left and there's no group gift to join) a summary, so "still
 // available" is simply !claim.
-function giftOut(item, rows, meId, nicks) {
+function giftOut(item, rows, meId, nicks, detail = true) {
   const name = (r) => nicks.get(r.buyer_id) || r.buyer_name;
   const quantity = item.quantity ?? 1;
   const solo = rows.filter((r) => !r.chip_in), group = rows.filter((r) => r.chip_in);
   const taken = solo.reduce((n, r) => n + (r.qty || 1), 0) + (group.length ? 1 : 0);
   const left = quantity === 0 ? null : Math.max(0, quantity - taken);
+  // The buyer: marked as lead, else (a group started before buyers existed) whoever started it.
+  const lead = group.find((r) => r.lead) || group[0];
+  const inGroup = group.some((r) => r.buyer_id === meId);
   const gift = {
     quantity, taken, left,
     buyers: solo.map((r) => ({ name: name(r), qty: r.qty || 1, mine: r.buyer_id === meId })),
     group: group.length ? {
-      people: group.map((r) => ({ name: name(r), mine: r.buyer_id === meId })),
+      people: group.map((r) => ({
+        name: name(r), mine: r.buyer_id === meId, buyer: r === lead,
+        ...(inGroup ? { share_cents: r.price_cents ?? null, paid: !!r.paid_at } : {}),
+        ...(inGroup && (detail || r.buyer_id === meId) ? { id: r.buyer_id } : {}),
+      })),
       pledged_cents: group.reduce((n, r) => n + (r.price_cents || 0), 0),
       occasion: group[0].season,
-      startedBy: name(group[0]),
+      buyer: { name: name(lead), mine: lead.buyer_id === meId },
+      bought: !!lead.bought_at,
+      startedBy: name(lead),
+      ...(inGroup ? {
+        total_cents: lead.total_cents ?? null,
+        pay: lead.pay_handle && PAY_APPS.has(lead.pay_app) ? { app: lead.pay_app, handle: lead.pay_handle } : null,
+      } : {}),
     } : null,
   };
   const mine = rows.find((r) => r.buyer_id === meId);
@@ -4093,7 +4156,7 @@ const handlers = {
       .all();
     const link = linkInfo(linkRows, new Set(linkRows.filter((r) => r.vis).map((r) => r.id)));
     const { results: allMarks } = await env.DB.prepare(
-      `SELECT c.item_id, c.season, c.buyer_id, c.qty, c.chip_in, c.price_cents, m.name AS buyer_name
+      `SELECT c.item_id, c.season, c.buyer_id, c.qty, c.chip_in, c.price_cents, c.lead, c.bought_at, c.total_cents, c.paid_at, m.name AS buyer_name, m.pay_app, m.pay_handle
          FROM claims c JOIN items i ON i.id = c.item_id JOIN members m ON m.id = c.buyer_id
         WHERE i.owner_id = ? AND c.season >= ? ORDER BY c.created_at, c.buyer_id`,
     ).bind(memberId, t).all();
@@ -4128,7 +4191,7 @@ const handlers = {
         .map((r) => ({
           ...itemOut(r),
           removed: !!r.removed_at,
-          ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, surprise ? new Map() : nicks),
+          ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, surprise ? new Map() : nicks, !surprise),
           goesWith: link.links.get(r.id) || [],
         })),
       suggestions: visible.filter((i) => !i.mine),
@@ -4375,7 +4438,7 @@ const handlers = {
     if (!item || (item.owner_id === me.id && item.removed_at)) fail(404, "Item not found.");
     if (item.owner_id === me.id) fail(400, "You can't mark your own items.");
     const t = today();
-    const { results: rows } = await env.DB.prepare("SELECT buyer_id, season, qty, chip_in FROM claims WHERE item_id = ? AND season >= ? ORDER BY created_at, buyer_id")
+    const { results: rows } = await env.DB.prepare("SELECT buyer_id, season, qty, chip_in, lead, bought_at FROM claims WHERE item_id = ? AND season >= ? ORDER BY created_at, buyer_id")
       .bind(itemId, t).all();
     const existing = rows.find((r) => r.buyer_id === me.id);
     // Hidden from all your shared families: only someone who already bought it can still change their mark.
@@ -4405,17 +4468,25 @@ const handlers = {
       const room = `(?1 = 0 OR (SELECT COALESCE(SUM(CASE WHEN chip_in = 1 THEN 0 ELSE COALESCE(qty, 1) END), 0)
         + COALESCE(MAX(chip_in), 0) FROM claims WHERE item_id = ?2 AND season >= ?3 AND buyer_id <> ?4) + ?5 <= ?1)`;
       const roomArgs = [quantity, itemId, t, me.id, need];
+      // The buyer can't switch to getting it on their own once they've bought it for the group.
+      if (existing?.chip_in && existing.lead && existing.bought_at && !wantChip && groupOthers.length) fail(400, "You bought this for the group. Mark it not bought first.");
       const wrote = existing
         ? await env.DB.prepare(`UPDATE claims SET price_cents = ?6, season = ?7, qty = ?8, chip_in = ?9 WHERE item_id = ?2 AND season = ?10 AND buyer_id = ?4 AND ${room}`)
           .bind(...roomArgs, paid, s, n, wantChip ? 1 : 0, existing.season).run()
         : await env.DB.prepare(`INSERT INTO claims (item_id, season, buyer_id, price_cents, created_at, qty, chip_in) SELECT ?2, ?6, ?4, ?7, ?8, ?9, ?10 WHERE ${room}`)
           .bind(...roomArgs, s, paid, now(), n, wantChip ? 1 : 0).run();
       if (!wrote.meta?.changes) fail(409, quantity === 1 ? "Someone already marked this as purchased." : "Someone just got some of these. Check how many are left.");
+      await fixGroupBuyer(env, itemId);
       const started = wantChip && !groupOthers.length && !existing?.chip_in;
       if (started) ctx?.waitUntil(groupGiftStarted(env, me, item).catch((err) => console.error("group push", err)));
       return { ok: true, started };
     } else if (existing) {
+      // The buyer of a group gift that's already bought hands it off (or marks it not bought) before leaving.
+      if (existing.chip_in && existing.lead && existing.bought_at && rows.some((r) => r.chip_in && r.buyer_id !== me.id)) {
+        fail(400, "You bought this for the group. Mark it not bought first, or hand it to someone else.");
+      }
       await env.DB.prepare("DELETE FROM claims WHERE item_id = ? AND season = ? AND buyer_id = ?").bind(itemId, existing.season, me.id).run();
+      await fixGroupBuyer(env, itemId);
       // An item the owner already removed disappears once nobody has bought it.
       if (item.removed_at && rows.length === 1 && !(await env.DB.prepare("SELECT 1 FROM claims WHERE item_id = ?").bind(itemId).first())) {
         await env.DB.batch([
@@ -4427,6 +4498,78 @@ const handlers = {
       }
     }
     return { ok: true };
+  },
+
+  // Group gifts: the buyer hands it to someone else in the group (to: their member id). Only before it's bought.
+  async "POST group/buyer"(req, env, url, ctx) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const { item, group, mine } = await myGroup(env, me, b.itemId);
+    if (!mine.lead) fail(403, "Only the person buying it can hand it off.");
+    if (mine.bought_at) fail(400, "It's already bought. Mark it not bought first.");
+    const to = group.find((r) => r.buyer_id === String(b.to || "") && r.buyer_id !== me.id);
+    if (!to) fail(400, "Pick someone in the group gift.");
+    await env.DB.batch([
+      env.DB.prepare("UPDATE claims SET lead = 0, paid_at = NULL WHERE item_id = ? AND season = ? AND buyer_id = ?").bind(item.id, mine.season, me.id),
+      env.DB.prepare("UPDATE claims SET lead = 1, paid_at = NULL WHERE item_id = ? AND season = ? AND buyer_id = ?").bind(item.id, mine.season, to.buyer_id),
+    ]);
+    ctx?.waitUntil(groupGiftPush(env, item, [to.buyer_id], (who, id, nicks) => ({
+      title: `You're buying the group gift for ${who}`,
+      body: `${nicks.get(me.id) || me.name} handed ${item.title} to you. Everyone else will pay you back.`,
+    })).catch((err) => console.error("group push", err)));
+    return { ok: true };
+  },
+
+  // Group gifts: the buyer marks it bought (on: true, total: what it cost, optional) or not bought. The first
+  // time, everyone else in the group hears about it so they can pay the buyer back.
+  async "POST group/bought"(req, env, url, ctx) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const { item, group, mine } = await myGroup(env, me, b.itemId);
+    if (!mine.lead) fail(403, "Only the person buying it can mark it bought.");
+    const total = b.on ? cents(b.total) : null;
+    await env.DB.prepare("UPDATE claims SET bought_at = ?, total_cents = ? WHERE item_id = ? AND season = ? AND buyer_id = ?")
+      .bind(b.on ? mine.bought_at || now() : null, total, item.id, mine.season, me.id).run();
+    if (b.on && !mine.bought_at) {
+      const others = group.filter((r) => r.buyer_id !== me.id && !r.paid_at);
+      ctx?.waitUntil(groupGiftPush(env, item, others.map((r) => r.buyer_id), (who, id, nicks) => {
+        const share = others.find((o) => o.buyer_id === id)?.price_cents, buyer = nicks.get(me.id) || me.name;
+        return {
+          title: `${buyer} bought the group gift for ${who}`,
+          body: `${item.title}. ${share ? `Pay ${buyer} back ${dollars(share)} when you can.` : `Settle up with ${buyer} when you can.`}`,
+        };
+      }).catch((err) => console.error("group push", err)));
+    }
+    return { ok: true };
+  },
+
+  // Group gifts: the buyer checks someone off as paid back (on: true) or not (memberId: who).
+  async "POST group/paid"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const { item, group, mine } = await myGroup(env, me, b.itemId);
+    if (!mine.lead) fail(403, "Only the person buying it can check people off.");
+    const who = group.find((r) => r.buyer_id === String(b.memberId || "") && r.buyer_id !== me.id);
+    if (!who) fail(400, "Pick someone in the group gift.");
+    await env.DB.prepare("UPDATE claims SET paid_at = ? WHERE item_id = ? AND season = ? AND buyer_id = ?")
+      .bind(b.on ? now() : null, item.id, mine.season, who.buyer_id).run();
+    return { ok: true };
+  },
+
+  // Where people pay you back for group gifts you buy: app (venmo, paypal, cashapp) and handle. Empty clears it.
+  async "POST me/pay"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const handle = String(b.handle || "").trim().replace(/^[@$]+/, "");
+    if (!handle) {
+      await env.DB.prepare("UPDATE members SET pay_app = NULL, pay_handle = NULL WHERE id = ?").bind(me.id).run();
+      return { ok: true, pay: null };
+    }
+    const app = String(b.app || "");
+    if (!PAY_APPS.has(app)) fail(400, "Pick Venmo, PayPal or Cash App.");
+    if (!/^[A-Za-z0-9_.-]{1,40}$/.test(handle)) fail(400, "That username should be letters, numbers, dashes or dots.");
+    await env.DB.prepare("UPDATE members SET pay_app = ?, pay_handle = ? WHERE id = ?").bind(app, handle, me.id).run();
+    return { ok: true, pay: { app, handle } };
   },
 
   // Replace your gift card brands with this set (keys from public/giftcards.js). No other details.
@@ -5182,7 +5325,8 @@ const handlers = {
         ? env.DB.prepare("SELECT target, season, amount_cents, updated_by, updated_at, split FROM household_budgets WHERE household_id = ? AND season >= ?").bind(myHh, t).all()
         : Promise.resolve({ results: [] }),
       env.DB.prepare(
-        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.price_cents AS list_cents, i.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.qty, c.chip_in, c.buyer_id
+        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.price_cents AS list_cents, i.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.qty, c.chip_in, c.buyer_id,
+                c.lead, c.total_cents, CASE WHEN c.lead = 1 THEN ${GROUP_OTHERS_SQL} END AS others_cents
            FROM claims c JOIN items i ON i.id = c.item_id WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
       ).bind(...teamIds, t).all(),
       env.DB.prepare(
@@ -5222,9 +5366,11 @@ const handlers = {
       url: r.url,
       list_cents: r.list_cents,
       paid_cents: r.paid_cents,
-      // A group gift counts only your share (nothing until you enter it). Several of one wish count each one.
+      // A group gift counts only your share (nothing until you enter it; the buyer: what's left once everyone
+      // else's shares are taken off). Several of one wish count each one.
       // No price but a range: count the low end (under $25 has none, so $25) and mark it as an estimate.
-      spent_cents: r.paid_cents ?? (r.chip_in ? 0 : (r.list_cents ?? RANGE_LOW[r.price_range] ?? 0) * (r.qty || 1)),
+      spent_cents: r.paid_cents ?? (r.chip_in ? (r.lead ? Math.max(0, (r.total_cents ?? r.list_cents ?? 0) - (r.others_cents || 0)) : 0)
+        : (r.list_cents ?? RANGE_LOW[r.price_range] ?? 0) * (r.qty || 1)),
       ...(r.paid_cents == null && !r.chip_in && r.list_cents == null && RANGE_LOW[r.price_range] ? { estimate: true } : {}),
       qty: r.qty || 1,
       chipIn: !!r.chip_in,

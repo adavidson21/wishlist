@@ -298,6 +298,23 @@
   .group-line .gbar { flex: 0 0 64px; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--gold, #C9A227) 25%, transparent); overflow: hidden; }
   .group-line .gbar i { display: block; height: 100%; background: var(--gold, #C9A227); border-radius: inherit; }
   .row-sub .linkbtn { align-self: flex-start; padding: 0; }
+  /* Group gift sheet: who's buying, who's in, settling up. */
+  .gg-status { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; margin: 4px 0 16px; font-size: 15px;
+    background: color-mix(in srgb, var(--gold, #C9A227) 14%, transparent); }
+  .gg-status.done { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  .gg-people { display: grid; gap: 8px; }
+  .gg-people .check { margin: 0; }
+  .gg-static { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; font-size: 16px;
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; min-height: 56px; }
+  .gg-row small { display: block; font-weight: 500; font-size: 14px; color: var(--muted); }
+  .gg-note { margin: 10px 0 0; }
+  .gg-pay { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+  .gg-sec { margin-top: 22px; }
+  .gg-head small, .gg-sec .fsec-h small { display: block; margin-top: 4px; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .gg-payrow { display: flex; gap: 8px; margin-bottom: 10px; }
+  .gg-payrow select { flex: 0 0 auto; width: auto; }
+  .gg-payrow input, .gg-hand select { flex: 1; min-width: 0; }
+  .gg-payrow .btn { flex: none; }
   .dchip.qty { font-weight: 700; }
   .links { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
   .link-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px 6px 6px; border: 0; border-radius: 12px; background: var(--gold-soft); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.3; text-align: left; cursor: pointer; box-shadow: inset 3px 0 0 var(--gold); }
@@ -8042,7 +8059,9 @@ async function renderPerson(id) {
   });
   v.querySelectorAll("[data-mark]").forEach((b) => (b.onclick = () => {
     const [kind, itemId] = b.dataset.mark.split(":");
-    markPurchased(kind, byKind[kind].find((x) => x.id === itemId), name, id, { list: all });
+    const x = byKind[kind].find((r) => r.id === itemId);
+    if (kind === "item" && x.claim?.mine && x.claim.chipIn && x.gift?.group) return groupSheet(x, name, id);
+    markPurchased(kind, x, name, id, { list: all });
   }));
   v.querySelectorAll("[data-chip]").forEach((b) => (b.onclick = () => {
     const itemId = b.dataset.chip.split(":")[1];
@@ -8715,7 +8734,8 @@ function personRow(i, kind, n = 0, simple = false) {
     const pct = i.price_cents ? Math.min(100, Math.round((grp.pledged_cents / i.price_cents) * 100)) : 0;
     const who = grp.people.filter((p) => !p.mine).map((p) => p.name);
     const people = grp.people.some((p) => p.mine) ? (who.length ? `You and ${andList(who.map(esc))}` : "Just you so far") : andList(who.map(esc));
-    return `<div class="group-line">${DI("people", 20)}<span><b>Group gift</b> · ${people}${grp.pledged_cents ? ` · ${money(grp.pledged_cents)}${i.price_cents ? ` of ${money(i.price_cents)}` : ""} so far` : ""}</span>
+    const buyer = grp.buyer ? (grp.buyer.mine ? (grp.bought ? "you bought it" : "you're buying") : `${esc(grp.buyer.name)} ${grp.bought ? "bought it" : "is buying"}`) : "";
+    return `<div class="group-line">${DI("people", 20)}<span><b>Group gift</b> · ${people}${buyer ? ` · ${buyer}` : ""}${grp.pledged_cents ? ` · ${money(grp.pledged_cents)}${i.price_cents ? ` of ${money(i.price_cents)}` : ""} so far` : ""}</span>
       ${i.price_cents && grp.pledged_cents ? `<span class="gbar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ""}</div>`;
   };
   const leftLine = () => !g || g.quantity === 1 || i.claim?.mine && !g.left ? ""
@@ -8723,9 +8743,9 @@ function personRow(i, kind, n = 0, simple = false) {
     : `<span class="left-line">${g.left} of ${g.quantity} still needed</span>`;
   if (i.claim?.mine) {
     cls = " mine";
-    const what = i.claim.chipIn ? "You're in on the group gift" : i.claim.qty > 1 ? `You're getting ${i.claim.qty}` : `You're getting this${occTag(state.person, i.claim.occasion) || " one"}`;
+    const what = i.claim.chipIn ? (grp?.buyer?.mine ? "You're buying the group gift" : "You're in on the group gift") : i.claim.qty > 1 ? `You're getting ${i.claim.qty}` : `You're getting this${occTag(state.person, i.claim.occasion) || " one"}`;
     foot = `<span class="mine-line"><span class="chk${fresh ? " new" : ""}">${CHECK}</span>${what}</span><span class="spacer"></span>
-      <button class="btn small quiet" type="button" data-mark="${key}">Edit</button>`;
+      <button class="btn small quiet" type="button" data-mark="${key}">${i.claim.chipIn && grp ? "Open" : "Edit"}</button>`;
     sub = (grp ? groupLine() : "") + leftLine();
   } else if (i.claim) {
     cls = " taken";
@@ -8853,6 +8873,108 @@ function wishDetails(card, kind, i, name) {
   });
 }
 
+// Group gift sheet, for someone in it: who's buying, everyone's share, and settling up. The buyer marks it bought,
+// checks people off as paid back, saves where to pay them, and can hand it off (before it's bought). Everyone else
+// gets a pay link for their share. Changes redraw the list and reopen this sheet with fresh data.
+const PAY_NAMES = { venmo: "Venmo", paypal: "PayPal", cashapp: "Cash App" };
+// A link that opens the pay app with the amount filled in. Venmo notes can be public, so it never names the gift.
+function payLink(pay, cents) {
+  const amt = cents ? (cents / 100).toFixed(2).replace(/\.00$/, "") : "";
+  const h = encodeURIComponent(pay.handle);
+  if (pay.app === "venmo") return `https://venmo.com/${h}?txn=pay${amt ? `&amount=${amt}` : ""}&note=${encodeURIComponent("🎁")}`;
+  if (pay.app === "paypal") return `https://paypal.me/${h}${amt ? `/${amt}` : ""}`;
+  return `https://cash.app/$${h}${amt ? `/${amt}` : ""}`;
+}
+function groupSheet(x, name, personId) {
+  const grp = x.gift.group;
+  const me = grp.people.find((p) => p.mine) || {};
+  const buyer = grp.people.find((p) => p.buyer);
+  const amBuyer = !!grp.buyer?.mine;
+  const others = grp.people.filter((p) => !p.buyer);
+  const othersCents = others.reduce((n, p) => n + (p.share_cents || 0), 0);
+  const total = grp.total_cents ?? x.price_cents;
+  // The buyer's own share: what they entered, else what's left once everyone else's shares are in.
+  const buyerShare = buyer?.share_cents ?? (total != null ? Math.max(0, total - othersCents) : null);
+  const status = amBuyer ? (grp.bought ? "You bought it" : "You're buying this one")
+    : `${esc(grp.buyer.name)} ${grp.bought ? "bought it" : "is buying this one"}`;
+  const row = (p) => {
+    const share = p.buyer ? buyerShare : p.share_cents;
+    const amt = share != null ? `${money(share)}${p.buyer && buyer?.share_cents == null ? " (the rest)" : ""}` : "No amount yet";
+    const tag = p.buyer ? `<span class="cbadge">Buyer</span>` : p.paid ? `<span class="cbadge ok">${CHECK}Paid</span>` : grp.bought ? `<span class="cbadge">Owes</span>` : "";
+    const name2 = p.mine ? "You" : esc(p.name);
+    if (amBuyer && !p.buyer && p.id) {
+      return `<label class="check gg-row"><span>${name2}<small>${amt}</small></span><input type="checkbox" data-paid="${esc(p.id)}"${p.paid ? " checked" : ""} aria-label="${name2} paid you back"></label>`;
+    }
+    return `<div class="gg-row gg-static"><span>${name2}<small>${amt}</small></span>${tag}</div>`;
+  };
+  const owe = me.share_cents;
+  const settle = amBuyer ? "" : me.paid
+    ? `<p class="hint gg-note">${CHECK} ${esc(grp.buyer.name)} marked you as paid back.</p>`
+    : grp.pay
+      ? `<a class="btn primary wide gg-pay" href="${esc(payLink(grp.pay, owe))}" target="_blank" rel="noopener">Pay ${esc(grp.buyer.name)}${owe ? ` ${money(owe)}` : ""} on ${PAY_NAMES[grp.pay.app]} ${EXT_I}</a>
+         <p class="hint gg-note">${grp.bought ? "" : "Not bought yet, so there's no rush. "}${esc(grp.buyer.name)} checks you off once it comes through.</p>`
+      : `<p class="hint gg-note">${esc(grp.buyer.name)} hasn't added a way to pay yet. Settle up however you usually do${grp.bought ? "" : " once it's bought"}.</p>`;
+  const pay = grp.pay || {};
+  const handOff = amBuyer && !grp.bought ? others.filter((p) => p.id) : [];
+  openSheet(`
+    <h3>Group gift</h3>
+    <p class="what">${esc(x.title)}</p>
+    <div class="gg-status${grp.bought ? " done" : ""}">${DI(grp.bought ? "gift" : "bag", 22)}<span><b>${status}</b>${grp.bought && grp.total_cents != null ? ` for ${money(grp.total_cents)}` : ""}</span></div>
+    <h4 class="fsec-h gg-head">Who's in${amBuyer && others.length ? `<small>Tick people off as they pay you back</small>` : ""}</h4>
+    <div class="gg-people">${[buyer, ...others].filter(Boolean).map(row).join("")}</div>
+    <p class="hint gg-note">${money(othersCents + (buyerShare || 0))}${total != null ? ` of ${money(total)}` : ""} covered. Only your own share counts in your budget.</p>
+    ${settle}
+    ${amBuyer ? `<form id="ggBought" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
+      ${grp.bought ? `<button class="btn wide" type="submit" value="undo">Mark not bought</button>`
+        : `<label class="field"><span>What it cost in total</span><div class="input money-in"><span>$</span><input name="total" inputmode="decimal" value="${esc(priceIn(x.price_cents))}" placeholder="Optional" aria-label="What it cost in total"></div></label>
+           <button class="btn primary wide" type="submit">I bought it</button>
+           <p class="hint">Everyone in the group gets a heads up to pay you back.</p>`}</form>
+      <form id="ggPay" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
+        <h4 class="fsec-h">How people pay you back<small>Saved for your next group gift too</small></h4>
+        <div class="gg-payrow"><select class="input" name="app" aria-label="Pay app">${Object.entries(PAY_NAMES).map(([k, l]) => `<option value="${k}"${(pay.app || "venmo") === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+          <input class="input" name="handle" value="${esc(pay.handle || "")}" placeholder="Username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username"></div>
+        <button class="btn wide" type="submit">Save</button></form>
+      ${handOff.length ? `<form id="ggHand" class="gg-sec"><div class="err" hidden></div>
+        <h4 class="fsec-h">Someone else buying it?</h4>
+        <div class="gg-payrow gg-hand"><select class="input" name="to" aria-label="Hand it to">${handOff.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
+          <button class="btn" type="submit">Hand it off</button></div></form>` : ""}` : ""}
+    <form id="ggShare" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
+      <label class="field"><span>Your share</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(me.share_cents))}" placeholder="${amBuyer ? "The rest" : "Optional"}" aria-label="Your share"></div></label>
+      <button class="btn wide" type="submit">Save my share</button>
+      <p class="hint remove-hint"><button class="linkbtn" type="button" id="ggLeave">Leave the group gift</button></p>
+    </form>`, (el) => {
+    // Runs a change, then redraws the list and reopens this sheet with what's true now.
+    const again = async (msg) => {
+      if (msg) toast(msg);
+      await render();
+      const fresh = (state.personItems || []).find((r) => r.id === x.id);
+      if (fresh?.claim?.mine && fresh.gift?.group && sheet.open) groupSheet(fresh, name, personId);
+    };
+    const f = (sel, fn) => { const form = $(sel, el); if (form) wireForm(form, fn); };
+    f("#ggBought", async ({ total, submitter }) => {
+      const on = submitter !== "undo";
+      await api("group/bought", { itemId: x.id, on, total: on ? total : null });
+      if (on) buzz();
+      await again(on ? "Marked bought. Everyone can pay you back now." : "Marked not bought");
+    });
+    f("#ggPay", async ({ app, handle }) => { await api("me/pay", { app, handle }); await again(handle.trim() ? "Saved" : "Removed"); });
+    f("#ggHand", async ({ to }) => {
+      const who2 = others.find((p) => p.id === to)?.name || "them";
+      await api("group/buyer", { itemId: x.id, to });
+      await again(`${who2} is buying it now`);
+    });
+    f("#ggShare", async ({ price }) => { await api("claim", { itemId: x.id, on: true, chipIn: true, price }); await again("Saved"); });
+    el.querySelectorAll("[data-paid]").forEach((b) => (b.onchange = async () => {
+      try { await api("group/paid", { itemId: x.id, memberId: b.dataset.paid, on: b.checked }); await again(); }
+      catch (e) { b.checked = !b.checked; oops(e.message); }
+    }));
+    $("#ggLeave", el)?.addEventListener("click", async () => {
+      try { await api("claim", { itemId: x.id, on: false }); closeSheet(); toast("You left the group gift"); render(); }
+      catch (e) { oops(e.message); }
+    });
+  });
+}
+
 // "I'll get this" (or edit what you paid / take it back) for a list item or a shared idea.
 // opts.chip: start or join the wish's group gift instead of buying it yourself. Wishes that want more than one
 // ask how many you're getting.
@@ -8882,8 +9004,8 @@ function markPurchased(kind, x, name, personId, opts = {}) {
       ? `<p>${esc(p.title)}: ${p.claim.mine ? "you're getting it" : `${esc(p.claim.buyerName)} ${p.claim.many ? "are" : "is"} getting it`}</p>`
       : `<label class="check"><span>Get ${esc(p.title)} too${p.price_cents ? ` <small>${money(p.price_cents)}</small>` : ""}</span><input type="checkbox" data-also="${esc(p.id)}"${l.kind === "pairs" ? "" : " checked"}></label>`).join("")}
   </div>`;
-  const chipHint = joining ? `${esc(grp.startedBy)} started this group gift${grp.pledged_cents ? `, ${money(grp.pledged_cents)} so far` : ""}. Add what you're putting in.`
-    : `Start a group gift and anyone in your circle can chip in. ${esc(who)} won't see any of it.`;
+  const chipHint = joining ? `${esc(grp.buyer?.name || grp.startedBy)} is buying this one${grp.pledged_cents ? ` (${money(grp.pledged_cents)} pledged so far)` : ""}. Add what you're putting in, and pay them back once it's bought.`
+    : `You'll be the buyer: you buy it, and everyone who chips in pays you back. You can hand it to someone else later. ${esc(who)} won't see any of it.`;
   openSheet(`
     <h3>${title}</h3>
     <p class="what">${esc(x.title)}</p>
@@ -8921,7 +9043,7 @@ function markPurchased(kind, x, name, personId, opts = {}) {
         const amount = price && parseFloat(price) > 0 ? money(Math.round(parseFloat(price) * 100)) : "";
         const undo = () => Promise.all([x, ...got].map((p) => api(path, { [key]: p.id, on: false }))).then(render, (e) => oops(e.message));
         if (got.length) { toast(`You're getting ${got.length === 1 ? "both" : `all ${got.length + 1}`}. Nobody else will.`, undo); state.burst = `${kind}:${x.id}`; return render(); }
-        if (chip) toast(res.started ? "Group gift started. Others can chip in now." : `You're in${amount ? ` for ${amount}` : ""}`, undo);
+        if (chip) toast(res.started ? "Group gift started. You're the buyer." : `You're in${amount ? ` for ${amount}` : ""}`, undo);
         else toast(amount ? `Added ${amount} to ${who}'s budget` : x.gift && x.gift.quantity !== 1 ? "Marked so nobody doubles up." : "It's yours. Nobody else will get it.", undo);
         state.burst = `${kind}:${x.id}`;
         render();
