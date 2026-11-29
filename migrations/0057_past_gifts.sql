@@ -4,7 +4,7 @@
 -- member_id links them when they are. Each import replaces the rows of its `source`, so re-running is safe.
 
 -- One row per person per occasion: the budget and what was spent in total.
-CREATE TABLE past_totals (
+CREATE TABLE IF NOT EXISTS past_totals (
   buyer_id     TEXT NOT NULL REFERENCES members(id),
   season       INTEGER NOT NULL,   -- occasion date YYYYMMDD like gift_history; MMDD 0000 = a birthday with no date
   person       TEXT NOT NULL,
@@ -17,7 +17,7 @@ CREATE TABLE past_totals (
 );
 
 -- Each gift. price_cents is NULL when the spreadsheet didn't list one.
-CREATE TABLE past_gifts (
+CREATE TABLE IF NOT EXISTS past_gifts (
   id          TEXT PRIMARY KEY,
   buyer_id    TEXT NOT NULL REFERENCES members(id),
   season      INTEGER NOT NULL,
@@ -30,5 +30,5 @@ CREATE TABLE past_gifts (
   source      TEXT NOT NULL,
   created_at  TEXT NOT NULL
 );
-CREATE INDEX past_gifts_buyer ON past_gifts(buyer_id, season);
-CREATE INDEX past_gifts_member ON past_gifts(member_id);
+CREATE INDEX IF NOT EXISTS past_gifts_buyer ON past_gifts(buyer_id, season);
+CREATE INDEX IF NOT EXISTS past_gifts_member ON past_gifts(member_id);
