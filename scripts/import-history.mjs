@@ -1,4 +1,4 @@
-// Imports gift history from before Hints (your own spreadsheets) into past_totals and past_gifts (migration 0053),
+// Imports gift history from before Hints (your own spreadsheets) into past_totals and past_gifts (migration 0057),
 // so it shows in Budget > History. Reads a CSV with the columns
 //   Year, Occasion (Christmas or Birthday), Person, Gift, Price, Note, Budget, Spent
 // one row per gift. Budget and Spent are the person's for that occasion, on any one of their rows (blank on the rest).
@@ -77,7 +77,8 @@ if (mode === "matches") {
   // One query: each person, with candidate members (nickname first, then name) in the buyer's circles.
   console.log(`WITH people AS (SELECT value AS person FROM json_each(${sql(JSON.stringify(people))})),
 circle AS (SELECT DISTINCT m.id, m.name, m.last_name, m.birthday FROM group_members x JOIN group_members y ON y.group_id = x.group_id
-           JOIN members m ON m.id = y.member_id WHERE x.member_id = ${sql(buyer)})
+           JOIN members m ON m.id = y.member_id WHERE x.member_id = ${sql(buyer)}
+           UNION SELECT id, name, last_name, birthday FROM members WHERE managed_by = ${sql(buyer)} AND just_me = 1)
 SELECT p.person,
   (SELECT group_concat(n.subject_id || ' (nickname for ' || c.name || ')', '; ') FROM nicknames n JOIN circle c ON c.id = n.subject_id
     WHERE n.author_id = ${sql(buyer)} AND lower(trim(n.nickname)) = lower(p.person)) AS by_nickname,

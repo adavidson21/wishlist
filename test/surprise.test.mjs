@@ -33,6 +33,7 @@ async function build(spoiled, worlds) {
   const S = await w.join(code, "Sam", "3333");
   const P = await w.join(code, "Pat", "4444");
   const friends = (await A.api("family/start", { groupName: "Friends" })).group; // a second circle, with just Sam
+  await (await w.db()).prepare("UPDATE groups SET ask_to_join = 0").run(); // new circles start with Ask to join on
   await S.api("family/join", { code: friends.code });
   for (const x of [A, M, S, P]) await x.subscribe();
   // Chat notifications with the message itself in them, for Pat and (if anything ever reached her) Alexis.
@@ -86,9 +87,11 @@ async function build(spoiled, worlds) {
   await w.vars({ PUSH_DEV_HOUR: "8" });
   await w.cron();
   await w.vars({ PUSH_DEV_HOUR: "12" });
-  // Alexis and Mike become a household (he says yes to her request) and give together from here on.
+  // Alexis and Mike become a household and give together from here on. She runs the circle, so he goes straight in
+  // (anyone else would ask and he'd say yes).
   await A.api("household/add", { memberId: M.id });
-  await M.api("household/answer", { id: (await M.api("me")).me.householdInvites[0].id, accept: true });
+  const invite = (await M.api("me")).me.householdInvites[0];
+  if (invite) await M.api("household/answer", { id: invite.id, accept: true });
   if (spoiled) {
     await M.api("giftcard/give", { memberId: A.id, brand: "panera", amount: 30 }); // from inside her household
     await M.api("budget", { subjectId: A.id, amount: 80 });
@@ -108,6 +111,10 @@ async function build(spoiled, worlds) {
     await S.api("budget", { subjectId: A.id, amount: 100 });
     await S.api("purchase/progress", { kind: "item", id: ids.sweater, occasion: xmas, status: "wrapped", stash: `${SPOILER} hall closet` });
     await S.api("nickname", { subjectId: A.id, nickname: `${SPOILER} Lex` });
+    // Done shopping for Alexis: Mike from inside her household, sharing his checks with it; Sam on his own.
+    await M.api("done/share", { on: true });
+    await M.api("done", { subjectIds: [A.id], occasion: xmas, done: true });
+    await S.api("done", { subjectIds: [A.id], occasion: xmas, done: true });
     // Sam got Pat a gift and the same one for Alexis, and the sweater he got Alexis for Pat too.
     const copied = (await S.api("idea/save", { subjectId: P.id, title: `${SPOILER} copied gift`, price: 15, bought: true, paid: 12 })).id;
     await S.api("purchase/copy", { kind: "idea", id: copied, occasion: xmas, toIds: [A.id] });
@@ -148,6 +155,7 @@ async function aliceView(x) {
   await get("my list", "GET list", "list");
   await get("my list by id", "GET list", `list?member=${A.id}`);
   for (const p of [M, S, P]) await get(`${p.name}'s list`, "GET list", `list?member=${p.id}`);
+  await get("circles home wish previews", "GET peeks", "peeks");
   const feed = (await A.api("feed")).cards;
   await get("feed", "GET feed", "feed");
   for (const c of feed) {
@@ -157,6 +165,10 @@ async function aliceView(x) {
   await get("my ideas", "GET ideas", "ideas");
   await get("my ideas about me", "GET ideas", `ideas?subject=${A.id}`);
   await get("budget", "GET tracker", "tracker");
+  await post("mark myself done shopping", "POST done", "done", { subjectIds: [A.id], done: true });
+  await post("share my done checks", "POST done/share", "done/share", { on: true });
+  await get("budget, sharing done checks", "GET tracker", "tracker");
+  await post("stop sharing done checks", "POST done/share", "done/share", { on: false });
   await get("gift history", "GET history", "history");
   await get("gift history for me", "GET history", `history?member=${A.id}`);
   await get("inbox (she runs Hints)", "GET reports", "reports");
@@ -285,6 +297,7 @@ const ROUTES = {
   "POST chat/edit": "probe",
   "POST chat/delete": "probe",
   "GET feed": "probe",
+  "GET peeks": "probe",
   "POST feed/post": "Answers with your own new card (same as GET feed).",
   "POST feed/edit": "Answers with your own card (same as GET feed).",
   "POST feed/delete": "Your own cards only. Answers ok.",
@@ -312,6 +325,8 @@ const ROUTES = {
   "POST purchase/progress": "probe",
   "POST purchase/copy": "probe",
   "POST budget/skip": "probe",
+  "POST done": "probe",
+  "POST done/share": "probe",
   "POST budget": "probe",
   "POST budget/split": "probe",
   "POST refresh": "Your own wishes and ideas. Counts only, never reads claims.",
@@ -329,8 +344,11 @@ const ROUTES = {
   "POST family/join": "Joins a circle. Answers with its name.",
   "POST family/start": "Starts a circle. Answers with its name and code.",
   "POST family/edit": "Circle name and photo. Answers ok.",
-  "POST family/admin": "Hands over admin. Answers ok.",
+  "POST family/admin": "Hands over admin, or adds or removes a co-admin. Answers ok.",
   "POST family/remove": "Takes someone out. Answers ok.",
+  "POST family/add": "Puts people from your other circles in, or asks them. Answers with counts.",
+  "POST justme/circles": "Moves someone only you shop for into your circles. Answers ok.",
+  "POST family/answer": "Answers your own circle invite. Answers ok and the circle's name.",
   "POST family/leave": "Answers ok.",
   "GET push/key": "The app's public push key.",
   "POST push/subscribe": "Answers ok.",
@@ -341,6 +359,9 @@ const ROUTES = {
   "POST stale/ok": "Answers ok.",
   "POST managed/add": "Answers with the new person's id.",
   "POST managed/release": "Answers ok. Covered in handover.test.mjs.",
+  "POST managed/peek": "Answers ok, or 404 for anyone you don't look after. Covered in kid-surprise.test.mjs.",
+  "POST justme/remove": "Deletes someone only you shop for. Answers ok.",
+  "POST justme/share": "Answers ok and whether they are shared.",
   "POST managed/handoff": "Answers with a name.",
   "POST managed/invite": "Answers with a link token.",
   "POST managed/uninvite": "Answers ok.",

@@ -210,6 +210,8 @@ export async function world(vars = {}) {
       ip++;
       const r = await request("/api/start", { body: { name, pin, groupName } });
       if (r.status !== 200) throw new Error(`start ${JSON.stringify(r.data)}`);
+      // New circles start with Ask to join on; these worlds join by code, so open it (tests that need it turn it on).
+      await (await mf.getD1Database("DB")).prepare("UPDATE groups SET ask_to_join = 0").run();
       return signedIn(name, r.data.token);
     },
     async join(code, name, pin) {

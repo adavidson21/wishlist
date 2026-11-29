@@ -1,4 +1,4 @@
-// Gift history from before Hints (scripts/import-history.mjs -> past_totals, past_gifts; migration 0053).
+// Gift history from before Hints (scripts/import-history.mjs -> past_totals, past_gifts; migration 0057).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -89,6 +89,9 @@ test("matches lists nickname and name matches in the buyer's circles", () => {
   assert.match(byPerson.Mom.by_nickname, new RegExp(mom.id));
   assert.match(byPerson.Mike.by_name, /Mike/);
   assert.equal(byPerson["Aunt Linda"].by_name, null);
+  // Someone only Alexis shops for (not in any circle) matches too.
+  w.run("INSERT INTO members (id, name, created_at, managed_by, just_me) VALUES ('linda001', 'Aunt Linda', 'x', ?, 1)", alexis.id);
+  assert.match(w.sql(run("matches", alexis.id, {})).find((r) => r.person === "Aunt Linda").by_name, /linda001/);
 });
 
 test("deleting a recipient keeps the gift as a name; deleting the buyer removes their imports", async () => {

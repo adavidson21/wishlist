@@ -8,6 +8,9 @@
 //
 // Privacy rules enforced here:
 //   - An item's owner never gets its claims (purchased marks), including how many were bought and group gifts.
+//   - Someone who doesn't use the app (a kid) is shopped for by the people who look after them too. Their manager and
+//     anyone in their household see none of other people's purchases for them, unless they choose "Show what's been
+//     bought", and even then never who bought it (surpriseModes).
 //   - Ideas are private to their author unless shared as a suggestion. A shared suggestion is visible to
 //     everyone in the family except the person it's for. The person it's for never gets it in any response.
 //   - Budgets and the spending tracker are only returned to their author, except that a household shares
@@ -335,11 +338,11 @@ async function setFirstPin(env, request, member, pinIn) {
     .bind(await hashPin(env, member.id, pin), member.id).run();
 }
 // Someone asked to join a circle with Ask to join on: tell its admin.
-async function askedToJoin(env, group, name) {
-  const admin = await adminOf(env, group.id);
-  if (!admin) return;
-  await pushTo(env, admin, { title: `${name} wants to join ${group.name}`, body: "Tap to let them in.", url: "/#family", tag: `join:${group.id}` })
-    .catch((err) => console.error("join push", err));
+async function askedToJoin(env, group, name, title) {
+  for (const admin of await adminIds(env, group.id)) {
+    await pushTo(env, admin, { title: title || `${name} wants to join ${group.name}`, body: "Tap to let them in.", url: "/#family", tag: `join:${group.id}` })
+      .catch((err) => console.error("join push", err));
+  }
 }
 
 function text(value, max, field, required = false) {
@@ -569,14 +572,51 @@ function birthdayValue(v) {
   return v;
 }
 
+// Everyone you know on Hints: people in any of your circles, your household, and you. Set of member ids.
+async function knownPeople(env, meId) {
+  const { results } = await env.DB.prepare(
+    `SELECT gm.member_id AS id FROM group_members gm WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?1)
+     UNION SELECT m.id FROM members m WHERE m.household_id IS NOT NULL AND m.household_id = (SELECT household_id FROM members WHERE id = ?1)`,
+  ).bind(meId).all();
+  return new Set([meId, ...results.map((r) => r.id)]);
+}
+// Purchases are shared across circles (so nobody doubles up), but a buyer's name only shows to people who know them.
+// Someone in a circle you're not in shows as STRANGER. rows: claim or idea rows with buyer_id and buyer_name.
+const STRANGER = "Someone in another circle";
+const hideStrangers = (rows, known) => rows.map((r) => (r.buyer_id && !known.has(r.buyer_id) ? { ...r, buyer_name: STRANGER } : r));
+
 async function sharesGroup(env, a, b) {
   if (a === b) return true;
   const row = await env.DB.prepare(
-    "SELECT 1 FROM group_members x JOIN group_members y ON x.group_id = y.group_id WHERE x.member_id = ? AND y.member_id = ? LIMIT 1",
+    `SELECT 1 FROM group_members x JOIN group_members y ON x.group_id = y.group_id WHERE x.member_id = ?1 AND y.member_id = ?2
+     UNION ALL SELECT 1 FROM members t WHERE t.just_me = 1 AND t.id = ?2
+       AND (t.managed_by = ?1 OR (t.just_me_hh IS NOT NULL AND t.just_me_hh = (SELECT household_id FROM members WHERE id = ?1)))
+     UNION ALL SELECT 1 FROM members WHERE just_me = 1 AND id = ?1 AND managed_by = ?2 LIMIT 1`,
   )
     .bind(a, b)
     .first();
   return !!row;
+}
+// Add someone only you shop for (a teacher, the bus driver, "Coworkers"): no circle, no household, nobody else sees them.
+// Shared with your household (b.household): your household can budget and buy for them too.
+async function addJustMe(env, me, name, lastName, b) {
+  const clash = await env.DB.prepare(
+    "SELECT 1 FROM members m WHERE m.just_me = 1 AND m.managed_by = ? AND " + SAME_NAME,
+  ).bind(me.id, name, lastName).first();
+  if (clash) fail(409, `You already have ${lastName ? `${name} ${lastName}` : name} on your list.`);
+  const { n: managedCount } = await env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE managed_by = ?").bind(me.id).first();
+  if (managedCount >= ABUSE.managedPerMember) fail(409, `You look after ${managedCount} people, the most allowed.`);
+  await rateLimit(env, `managed:${me.id}`, ABUSE.managedAddsPerMemberDay, "That's a lot of new people today. Try again tomorrow.");
+  const id = newId();
+  const t = now();
+  const hh = b.household ? await householdOf(env, me.id) : null;
+  await env.DB.prepare("INSERT INTO members (id, name, last_name, created_at, managed_by, onboarded_at, is_kid, just_me, just_me_hh) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)")
+    .bind(id, name, lastName, t, me.id, t, b.kid ? 1 : 0, hh).run();
+  return { id };
+}
+// Someone only you shop for (members.just_me): never invited, handed over, or put in a household or circle.
+async function justMe(env, memberId) {
+  return !!(await env.DB.prepare("SELECT 1 FROM members WHERE id = ? AND just_me = 1").bind(String(memberId || "")).first());
 }
 
 // SQL condition: item `i` is published (not in the owner's "Maybe" drafts) and visible to the viewer
@@ -1102,7 +1142,8 @@ async function mateSees(env, meId, myHh) {
   if (!myHh) return new Set();
   const { results } = await env.DB.prepare(
     `SELECT DISTINCT y.member_id AS id FROM members t JOIN group_members x ON x.member_id = t.id JOIN group_members y ON y.group_id = x.group_id
-      WHERE t.household_id = ? AND t.id != ? AND t.managed_by IS NULL`,
+      WHERE t.household_id = ?1 AND t.id != ?2 AND t.managed_by IS NULL
+     UNION SELECT id FROM members WHERE just_me = 1 AND just_me_hh = ?1`,
   ).bind(myHh, meId).all();
   return new Set(results.map((r) => r.id));
 }
@@ -1186,6 +1227,8 @@ async function dropViaHousehold(env, memberId, groupId) {
 async function leaveHousehold(env, memberId) {
   const hh = await householdOf(env, memberId);
   if (!hh) return;
+  // People only they shop for go back to being just theirs.
+  await env.DB.prepare("UPDATE members SET just_me_hh = NULL WHERE managed_by = ? AND just_me = 1").bind(memberId).run();
   const { results } = await env.DB.prepare(
     "SELECT gm.group_id FROM group_members gm JOIN group_households gh ON gh.group_id = gm.group_id WHERE gm.member_id = ? AND gh.household_id = ? AND gm.direct = 0",
   ).bind(memberId, hh).all();
@@ -1338,7 +1381,8 @@ async function budgetsOnJoin(env, memberId, hh) {
 
 // ---------- household requests (migration 0044) ----------
 // Joining a household shares its budgets and purchases both ways, so someone who uses Hints is asked first.
-// People who don't use the app (managed) are added directly.
+// People who don't use the app (managed) are added directly, and so is anyone a circle admin of theirs adds
+// (Alexis's call: they're told, and can leave in Settings > Household).
 const usesApp = async (env, memberId) => !!(await env.DB.prepare("SELECT 1 FROM members WHERE id = ? AND managed_by IS NULL").bind(memberId).first());
 
 // Asks `memberId` to join household `hh` (null: start one with `meId`). Returns false if they were already asked.
@@ -1354,6 +1398,24 @@ async function askToJoinHousehold(env, me, memberId, hh) {
     url: "/", tag: `hhreq:${me.id}`,
   }).catch((err) => console.error("household request push", err));
   return true;
+}
+
+// Is `meId` the admin of a circle `memberId` is in? A circle's admin can put its people in households without
+// asking (they're told, and can leave in Settings > Household anytime).
+async function adminOver(env, meId, memberId) {
+  const { results } = await env.DB.prepare("SELECT group_id FROM group_members WHERE member_id = ?").bind(memberId).all();
+  for (const r of results) if ((await isAdmin(env, r.group_id, meId))) return true;
+  return false;
+}
+
+// Tell someone a circle admin put them in household `hh`, and how to undo it.
+async function toldAddedToHousehold(env, me, memberId, hh) {
+  const nick = (await env.DB.prepare("SELECT nickname FROM nicknames WHERE author_id = ? AND subject_id = ?").bind(memberId, me.id).first())?.nickname;
+  await pushTo(env, memberId, {
+    title: `${nick || me.name} added you to a household`,
+    body: "You'll plan gifts together for everyone outside it. Not right? Leave it in Settings > Household.",
+    url: "/#settings/household", tag: `hhadd:${hh}`,
+  }).catch((err) => console.error("household added push", err));
 }
 
 // A household nobody is in and nobody is still being asked to join (made by household/create) goes away.
@@ -1375,7 +1437,7 @@ async function manageableHousehold(env, meId, householdId) {
       WHERE m.household_id = ? AND b.member_id = ?`,
   ).bind(hh, meId).all();
   if (!results.length) fail(404, "Household not found.");
-  for (const r of results) if ((await adminOf(env, r.group_id)) === meId) return hh;
+  for (const r of results) if ((await isAdmin(env, r.group_id, meId))) return hh;
   fail(403, "Only the circle's admin can change someone else's household.");
 }
 
@@ -1415,8 +1477,8 @@ async function petOwner(env, me, { householdId, as }) {
 // A managed person (members.managed_by, migration 0023) doesn't use the app: a kid, or a grandparent. Whoever
 // added them manages them, and so does anyone in the same household as them, and the admin of any circle
 // they're in (so handing admin to someone else hands over the people who haven't joined yet too). Managers edit
-// their list and profile, and still see purchased marks (the person themself never signs in, so there's no
-// surprise to keep). Nobody can sign in as them until a manager hands the list over (managed/release) or they
+// their list and profile. Whoever added them and their household shop for them too, so other people's purchases
+// stay hidden from them unless they opt in (surpriseModes); a circle admin outside the household sees marks as usual. Nobody can sign in as them until a manager hands the list over (managed/release) or they
 // open their personal invite link (claim).
 async function canManage(env, meId, memberId) {
   if (!memberId || memberId === meId) return false;
@@ -1427,8 +1489,32 @@ async function canManage(env, meId, memberId) {
   const { results } = await env.DB.prepare(
     "SELECT a.group_id FROM group_members a JOIN group_members b ON b.group_id = a.group_id WHERE a.member_id = ? AND b.member_id = ?",
   ).bind(String(memberId), meId).all();
-  for (const r of results) if ((await adminOf(env, r.group_id)) === meId) return true;
+  for (const r of results) if ((await isAdmin(env, r.group_id, meId))) return true;
   return false;
+}
+// Surprises for the people who look after someone (migration 0054). For each person you look after as their manager
+// or as someone in their household (not people only you shop for, who never see anything): "hide" (default) means
+// you see none of other people's purchases for them; "peek" means you chose "Show what's been bought" and see what's
+// taken, never who took it. Your own purchases always show. Map of member id -> "hide" | "peek".
+async function surpriseModes(env, meId) {
+  const { results } = await env.DB.prepare(
+    `SELECT m.id, EXISTS (SELECT 1 FROM purchase_peeks p WHERE p.viewer_id = ?1 AND p.subject_id = m.id) AS peek FROM members m
+      WHERE m.managed_by IS NOT NULL AND m.just_me = 0 AND m.id != ?1
+        AND (m.managed_by = ?1 OR (m.household_id IS NOT NULL AND m.household_id = (SELECT household_id FROM members WHERE id = ?1)))`,
+  ).bind(meId).all();
+  return new Map(results.map((r) => [r.id, r.peek ? "peek" : "hide"]));
+}
+const SOMEONE = "Someone";
+// Claim or idea rows (buyer_id, buyer_name) as a viewer with this surprise mode sees them.
+function surpriseRows(rows, mode, meId) {
+  if (!mode) return rows;
+  if (mode === "hide") return rows.filter((r) => !r.buyer_id || r.buyer_id === meId);
+  return rows.map((r) => (r.buyer_id && r.buyer_id !== meId ? { ...r, buyer_name: SOMEONE } : r));
+}
+// One idea row joined with its claim: someone else's claim is dropped ("hide") or nameless ("peek").
+function surpriseIdea(r, mode, meId) {
+  if (!mode || !r.buyer_id || r.buyer_id === meId) return r;
+  return mode === "hide" ? { ...r, buyer_id: null, buyer_name: null, paid_cents: null, claim_season: null } : { ...r, buyer_name: SOMEONE };
 }
 async function sha256(textValue) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(textValue)));
@@ -1486,6 +1572,22 @@ async function adminOf(env, groupId) {
   if (id) await env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(id, groupId).run();
   return id;
 }
+// Co-admins (migration 0054): besides the main admin (adminOf), anyone in group_admins who's still in the circle.
+async function isAdmin(env, groupId, meId) {
+  if (!meId || !groupId) return false;
+  if ((await adminOf(env, groupId)) === meId) return true;
+  return !!(await env.DB.prepare(
+    "SELECT 1 FROM group_admins a JOIN group_members gm ON gm.group_id = a.group_id AND gm.member_id = a.member_id WHERE a.group_id = ? AND a.member_id = ?",
+  ).bind(groupId, meId).first());
+}
+// Everyone who runs a circle, main admin first.
+async function adminIds(env, groupId) {
+  const main = await adminOf(env, groupId);
+  const { results } = await env.DB.prepare(
+    "SELECT a.member_id FROM group_admins a JOIN group_members gm ON gm.group_id = a.group_id AND gm.member_id = a.member_id WHERE a.group_id = ? ORDER BY a.added_at",
+  ).bind(groupId).all();
+  return [...new Set([main, ...results.map((r) => r.member_id)].filter(Boolean))];
+}
 
 // Signs out (on every device) someone who's in no circle and waiting on no request: there's nothing to show them.
 // Just you, no circle (POST start without a circle name). Your personal sign-in link is made right away (link
@@ -1537,6 +1639,8 @@ async function deleteMember(env, id) {
       env.DB.prepare("UPDATE feed SET deleted_at = ? WHERE group_id = ?").bind(now(), c.group_id),
       env.DB.prepare("DELETE FROM group_households WHERE group_id = ?").bind(c.group_id),
       env.DB.prepare("DELETE FROM join_requests WHERE group_id = ?").bind(c.group_id),
+      env.DB.prepare("DELETE FROM group_admins WHERE group_id = ?").bind(c.group_id),
+      env.DB.prepare("DELETE FROM circle_invites WHERE group_id = ?").bind(c.group_id),
       env.DB.prepare("DELETE FROM group_members WHERE group_id = ?").bind(c.group_id),
       env.DB.prepare("DELETE FROM groups WHERE id = ?").bind(c.group_id),
     );
@@ -1558,9 +1662,11 @@ async function deleteMember(env, id) {
   q("DELETE FROM push_subs WHERE member_id = ?1");
   q("DELETE FROM push_later WHERE member_id = ?1");
   q("DELETE FROM list_seen WHERE viewer_id = ?1 OR owner_id = ?1");
+  q("DELETE FROM purchase_peeks WHERE viewer_id = ?1 OR subject_id = ?1");
   q("DELETE FROM household_budgets WHERE target = 'm:' || ?1");
   q("UPDATE household_budgets SET updated_by = NULL WHERE updated_by = ?1");
   q("DELETE FROM budget_skips WHERE author_id = ?1 OR target = 'm:' || ?1");
+  q("DELETE FROM shopping_done WHERE author_id = ?1 OR subject_id = ?1");
   q("DELETE FROM household_requests WHERE member_id = ?1 OR invited_by = ?1");
   q("DELETE FROM household_budget_people WHERE member_id = ?1");
   q("UPDATE household_budget_people SET updated_by = NULL WHERE updated_by = ?1");
@@ -1573,6 +1679,9 @@ async function deleteMember(env, id) {
   q("UPDATE reports SET member_id = NULL WHERE member_id = ?1");
   q("UPDATE members SET pin_cleared_by = NULL WHERE pin_cleared_by = ?1");
   q("DELETE FROM join_requests WHERE member_id = ?1");
+  q("DELETE FROM group_admins WHERE member_id = ?1");
+  q("UPDATE group_admins SET added_by = NULL WHERE added_by = ?1");
+  q("DELETE FROM circle_invites WHERE member_id = ?1 OR invited_by = ?1");
   q("DELETE FROM group_members WHERE member_id = ?1");
   q("DELETE FROM devices WHERE member_id = ?1");
   q("DELETE FROM passkeys WHERE member_id = ?1");
@@ -1717,6 +1826,8 @@ const itemOut = (r) => ({
   price_auto: !!r.price_auto,
   price_guess: r.price_auto === 2,
   price_est: r.price_est_cents > 0 ? r.price_est_cents : null, // rough guess when there's no price ("~$40")
+  price_range: r.price_range || null, // a ballpark the owner picked instead of an exact price (u25, 25-50, 50-100, 100+)
+  flex: r.flex || null, // how picky: exact, similar (something like this is fine), surprise
   est_checked: r.price_est_cents != null,
 });
 
@@ -1758,6 +1869,8 @@ const ideaOut = (r, meId) => ({
   price_guess: r.price_auto === 2,
   price_est: r.price_est_cents > 0 ? r.price_est_cents : null,
   est_checked: r.price_est_cents != null,
+  category: r.category || null, // picked by the giver (migration 0056)
+  price_range: r.price_range || null, // a ballpark instead of an exact price (u25, 25-50, 50-100, 100+)
   updated_at: r.updated_at,
   // Everyone it's for, when it's for more than one person.
   ...(r.also_for ? { for_ids: ideaFor(r) } : {}),
@@ -1810,11 +1923,18 @@ async function setIdeaClaim(env, me, ideaId, on, price, occasion) {
 }
 
 // Size, color and brand on a wish: separate UPDATEs so a save without them (the Top pick toggle) leaves them alone.
+// A ballpark price and how picky someone is about a wish (migration 0055). Absent = unchanged; anything else unknown = cleared.
+const PRICE_RANGES = new Set(["u25", "25-50", "50-100", "100+"]);
+const FLEX = new Set(["exact", "similar", "surprise"]);
+// What a range counts toward a budget when there is no price: the low end (under $25 has none, so $25).
+const RANGE_LOW = { u25: 2500, "25-50": 2500, "50-100": 5000, "100+": 10000 };
 function sizeColorRows(env, id, b) {
   const rows = [];
   if (b.brand !== undefined) rows.push(env.DB.prepare("UPDATE items SET brand = ? WHERE id = ?").bind(text(b.brand, LIMITS.brand, "Brand"), id));
   if (b.size !== undefined) rows.push(env.DB.prepare("UPDATE items SET size = ? WHERE id = ?").bind(text(b.size, LIMITS.size, "Size"), id));
   if (b.color !== undefined) rows.push(env.DB.prepare("UPDATE items SET color = ? WHERE id = ?").bind(text(b.color, LIMITS.color, "Color"), id));
+  if (b.priceRange !== undefined) rows.push(env.DB.prepare("UPDATE items SET price_range = ? WHERE id = ?").bind(PRICE_RANGES.has(b.priceRange) ? b.priceRange : null, id));
+  if (b.flex !== undefined) rows.push(env.DB.prepare("UPDATE items SET flex = ? WHERE id = ?").bind(FLEX.has(b.flex) ? b.flex : null, id));
   return rows;
 }
 
@@ -2041,7 +2161,10 @@ function jsonLdProduct(html) {
     const b = [].concat(node.brand || node.manufacturer || [])[0];
     const brand = typeof b === "string" ? decode(b) : b?.name ? decode(b.name) : null;
     const name = typeof node.name === "string" ? decode(node.name) : null;
-    const out = { title: name || null, price, currency, image, inStock, brand };
+    // The regular price a marked-down offer shows crossed out (schema.org StrikethroughPrice or ListPrice).
+    const was = flat.flatMap((o) => [].concat(o?.priceSpecification || []))
+      .filter((x) => /Strikethrough|ListPrice|MSRP|SRP/i.test(String(x?.priceType || ""))).map((x) => toPrice(x?.price)).find((x) => x != null) ?? null;
+    const out = { title: name || null, price, currency, image, inStock, brand, was };
     if (name) return unnamed && out.price == null ? { ...out, price: unnamed.price, currency: unnamed.currency, image: out.image || unnamed.image }
       : unnamed ? { ...out, image: out.image || unnamed.image } : out;
     unnamed ||= out;
@@ -2302,8 +2425,12 @@ async function shopifyProduct(url) {
     // No variant picked and the variants cost different amounts: we can't tell which price they meant.
     const prices = new Set(p.variants.map((x) => x.price));
     const cents = Number(v ? v.price : prices.size === 1 ? p.price : NaN);
+    // The store's regular price when this one is marked down (Shopify's "compare at" price), for the sale badge.
+    const olds = new Set(p.variants.map((x) => x.compare_at_price));
+    const was = Number(v ? v.compare_at_price : olds.size === 1 ? p.variants[0].compare_at_price : NaN);
     return {
       price: Number.isFinite(cents) && cents > 0 ? Math.round(cents) / 100 : null,
+      was: Number.isFinite(was) && was > 0 ? Math.round(was) / 100 : null,
       inStock: typeof (v ? v.available : p.available) === "boolean" ? (v ? v.available : p.available) : null,
     };
   } catch { return null; }
@@ -2352,7 +2479,8 @@ function amazonStock(html) {
 }
 const LIVE_TTL = 12 * 3600, LIVE_MISS_TTL = 6 * 3600;
 // v5: drops cached answers from before Amazon stock was read from the availability box only.
-const liveKey = (u) => new Request(`https://live-price.wishlist.invalid/v5/${encodeURIComponent(u)}`);
+// v6: answers also carry the store's regular price when the item is on sale.
+const liveKey = (u) => new Request(`https://live-price.wishlist.invalid/v6/${encodeURIComponent(u)}`);
 async function livePrice(env, rawUrl, { ai = true } = {}) {
   let clean;
   try { clean = cleanLink(await resolveShortLink(new URL(link(rawUrl)))); } catch { return null; }
@@ -2360,10 +2488,10 @@ async function livePrice(env, rawUrl, { ai = true } = {}) {
   try { const hit = await caches.default.match(liveKey(clean)); if (hit) return await hit.json(); } catch {}
   const url = new URL(clean);
   const site = url.hostname.replace(/^www\./, "");
-  let price = null, inStock = null, via = "page", currency = null, guess = false;
+  let price = null, inStock = null, via = "page", currency = null, guess = false, was = null;
   const shop = await shopifyProduct(url);
   if (shop && (shop.price != null || shop.inStock !== null)) {
-    price = shop.price; inStock = shop.inStock; via = "shopify";
+    price = shop.price; inStock = shop.inStock; was = shop.was; via = "shopify";
     if (price != null) currency = await shopifyCurrency(url, "");
   }
   const { html } = via === "shopify" ? { html: "" } : await readPage(url, 5000);
@@ -2374,6 +2502,10 @@ async function livePrice(env, rawUrl, { ai = true } = {}) {
       ?? toPrice(meta(html, "product:price:amount", "og:price:amount", "price"))
       ?? toPrice(html.match(/class=["']a-offscreen["'][^>]*>\s*\$?([\d,.]+)/i)?.[1]); // Amazon
     inStock = ld.inStock ?? null;
+    // Regular price while on sale: JSON-LD, then sale meta tags, then Amazon's crossed-out "List Price".
+    was = ld.was
+      ?? toPrice(meta(html, "product:original_price:amount", "og:price:standard_amount"))
+      ?? toPrice(html.match(/data-a-strike=["']true["'][^>]*>\s*<span class=["']a-offscreen["'][^>]*>\s*\$?([\d,.]+)/i)?.[1]);
     const availMeta = meta(html, "product:availability", "og:availability", "availability");
     if (inStock === null && availMeta) inStock = /out|sold|unavailable|discontinued/i.test(availMeta) ? false : /in ?stock|available|preorder/i.test(availMeta) ? true : null;
     if (inStock === null && /(^|\.)amazon\./i.test(site)) inStock = amazonStock(html);
@@ -2387,8 +2519,10 @@ async function livePrice(env, rawUrl, { ai = true } = {}) {
       if (found.opened) { price = found.price; currency = found.currency; via = "ai-page"; } else via = "search";
     }
   }
+  // On sale only when the regular price is higher, and not absurdly so (a misread or an unrelated number).
+  const ratio = price != null && was != null && was > price && was < price * 4 ? was / price : null;
   ({ price, guess } = await inUsd(price, currency));
-  const out = { price, inStock, site, via, guess, checkedAt: now() };
+  const out = { price, inStock, site, via, guess, was: ratio && price != null ? Math.round(price * ratio * 100) / 100 : null, checkedAt: now() };
   const hit = price != null || inStock !== null;
   try {
     await caches.default.put(liveKey(clean), new Response(JSON.stringify(out), { headers: { "content-type": "application/json", "cache-control": `max-age=${hit ? LIVE_TTL : LIVE_MISS_TTL}` } }));
@@ -2971,6 +3105,18 @@ async function skipsFor(env, meId) {
   return new Set(results.map((r) => r.target));
 }
 const isSkipped = (skips, p) => skips.has(`m:${p.id}`) || (!!p.household_id && skips.has(`h:${p.household_id}`));
+// "Done shopping" checks you can see (migration 0055): yours, plus those of people in your household who share theirs.
+// Never ones about you. A Map of '<subjectId>:<season>' to the ids of who checked it.
+async function doneFor(env, meId, myHh, from) {
+  const { results } = await env.DB.prepare(
+    `SELECT subject_id, season, author_id FROM shopping_done
+      WHERE season >= ?1 AND subject_id != ?2
+        AND (author_id = ?2 OR (?3 IS NOT NULL AND author_id IN (SELECT id FROM members WHERE household_id = ?3 AND done_shared = 1 AND id != ?2)))`,
+  ).bind(from, meId, myHh).all();
+  const out = new Map();
+  for (const r of results) { const k = `${r.subject_id}:${r.season}`; out.set(k, [...(out.get(k) || []), r.author_id]); }
+  return out;
+}
 
 async function circlePeople(env, memberId) {
   const { results } = await env.DB.prepare(
@@ -3038,12 +3184,15 @@ async function reminders(env, budget) {
   for (const r of await pushRecipients(env, "birthdays")) {
     const skips = await skipsFor(env, r.id);
     const people = (await circlePeople(env, r.id)).filter((p) => !isSkipped(skips, p));
+    // Done shopping for them this time (you, or someone in your household who shares their checks): no nudge.
+    const doneMarks = await doneFor(env, r.id, await householdOf(env, r.id), d);
+    const isDone = (p, code) => doneMarks.has(`${p.id}:${code}`);
     const nicks = await nicknamesFor(env, r.id);
     const nm = (p) => nicks.get(p.id) || p.name;
     for (const p of people) {
       const bday = occasionsFor(p, d).find((o) => o.birthday);
       const n = bday ? daysBetween(d, bday.code) : -1;
-      if (n !== 14 && n !== 2) continue;
+      if ((n !== 14 && n !== 2) || isDone(p, bday.code)) continue;
       if (budget.left <= 0) return sent;
       if (!(await onceOnly(env, `bday:${r.id}:${p.id}:${bday.code}:${n}`))) continue;
       const has = await hasGiftFor(env, r.id, p.id, bday.code);
@@ -3055,7 +3204,7 @@ async function reminders(env, budget) {
     }
     if (xmasIn === 24 || xmasIn === 7) {
       const need = [];
-      for (const p of people) if (!(await hasGiftFor(env, r.id, p.id, xmas))) need.push(nm(p));
+      for (const p of people) if (!isDone(p, xmas) && !(await hasGiftFor(env, r.id, p.id, xmas))) need.push(nm(p));
       if (need.length) {
         if (budget.left <= 0) return sent;
         if (await onceOnly(env, `xmas:${r.id}:${xmas}:${xmasIn}`)) {
@@ -3094,6 +3243,8 @@ async function groupGiftStarted(env, starter, item) {
   if (!(await onceOnly(env, `group:${item.id}`))) return;
   for (const r of await pushRecipients(env, "groupGifts")) {
     if (r.id === starter.id || r.id === item.owner_id) continue;
+    // Never to someone who looks after them: it says who started it (surpriseModes).
+    if ((await surpriseModes(env, r.id)).has(item.owner_id)) continue;
     const seen = await env.DB.prepare(`SELECT 1 FROM items i WHERE i.id = ? AND i.removed_at IS NULL AND ${ITEM_VISIBLE}`).bind(item.id, r.id).first();
     if (!seen) continue;
     const nicks = await nicknamesFor(env, r.id);
@@ -3162,12 +3313,14 @@ async function dashboardAuth(req, env) {
   if (!row || row.value < now()) fail(403, "Enter your PIN to open the dashboard.", { locked: true });
   return { me, until: row.value };
 }
-// People the owner shares a circle with: the only lists where the app already shows them marks.
+// People the owner shares a circle with: the only lists where the app already shows them marks. Not someone they
+// look after with purchases hidden (surpriseModes "hide").
 async function dashSeen(env, meId) {
-  const { results } = await env.DB.prepare(
-    "SELECT DISTINCT y.member_id FROM group_members x JOIN group_members y ON y.group_id = x.group_id WHERE x.member_id = ?",
-  ).bind(meId).all();
-  return new Set(results.map((r) => r.member_id));
+  const [{ results }, modes] = await Promise.all([
+    env.DB.prepare("SELECT DISTINCT y.member_id FROM group_members x JOIN group_members y ON y.group_id = x.group_id WHERE x.member_id = ?").bind(meId).all(),
+    surpriseModes(env, meId),
+  ]);
+  return new Set(results.map((r) => r.member_id).filter((id) => modes.get(id) !== "hide"));
 }
 // Whether the dashboard shows "taken" for this person's list: never your own, and only for people you can see.
 const dashMarks = (memberId, meId, seen) => memberId !== meId && seen.has(memberId);
@@ -3420,7 +3573,8 @@ const handlers = {
     const t = now();
     const code = await newUniqueJoinCode(env);
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, link_claims) VALUES (?, ?, ?, ?, 0)").bind(groupId, groupName, code, t),
+      // New circles start with Ask to join on (the admin can turn it off in Manage).
+      env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, link_claims, ask_to_join) VALUES (?, ?, ?, ?, 0, 1)").bind(groupId, groupName, code, t),
       env.DB.prepare("INSERT INTO members (id, name, last_name, pin_hash, created_at) VALUES (?, ?, ?, ?, ?)").bind(
         memberId,
         name,
@@ -3456,9 +3610,9 @@ const handlers = {
     const t = today();
     const myHh = await householdOf(env, me.id);
     const unread = await chatUnread(env, me.id);
-    for (const g of groups) g.created_by = await adminOf(env, g.id);
-    // People not on Hints yet in a circle you're the admin of: you can run their list too (canManage).
-    const adminCircles = new Set(groups.filter((g) => g.created_by === me.id).map((g) => g.id));
+    for (const g of groups) { g.created_by = await adminOf(env, g.id); g.admins = await adminIds(env, g.id); }
+    // People not on Hints yet in a circle you're an admin of: you can run their list too (canManage).
+    const adminCircles = new Set(groups.filter((g) => g.admins.includes(me.id)).map((g) => g.id));
     // For circle admins only: who's signed in somewhere and who has notifications on, so Manage can show who
     // still needs a hand getting set up. Nothing about when or how often anyone uses the app.
     const setup = new Map();
@@ -3467,8 +3621,8 @@ const handlers = {
         `SELECT DISTINCT gm.member_id AS id,
                 EXISTS (SELECT 1 FROM devices d WHERE d.member_id = gm.member_id) AS signed_in,
                 EXISTS (SELECT 1 FROM push_subs s WHERE s.member_id = gm.member_id AND ${LIVE_SUB}) AS push_on
-           FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE g.created_by = ?`,
-      ).bind(me.id).all();
+           FROM group_members gm WHERE gm.group_id IN (${[...adminCircles].map(() => "?").join(",")})`,
+      ).bind(...adminCircles).all();
       for (const r of results) setup.set(r.id, { signedIn: !!r.signed_in, push: !!r.push_on });
     }
     const adminManaged = new Set(people.filter((p) => p.managed_by && adminCircles.has(p.group_id)).map((p) => p.id));
@@ -3550,7 +3704,15 @@ const handlers = {
       const admin = a && (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(a).first());
       pending.push({ id: g.id, name: g.name, admin: admin?.name || null });
     }
-    const runIds = groups.filter((g) => g.created_by === me.id).map((g) => g.id);
+    const runIds = [...adminCircles];
+    // Circles someone asked you to join (family/add asks people who use Hints first).
+    const { results: ciRows } = await env.DB.prepare(
+      `SELECT ci.id, ci.group_id, g.name, ci.invited_by, m.name AS by_name,
+              (SELECT COUNT(*) FROM group_members x WHERE x.group_id = ci.group_id) AS people
+         FROM circle_invites ci JOIN groups g ON g.id = ci.group_id JOIN members m ON m.id = ci.invited_by
+        WHERE ci.member_id = ? ORDER BY ci.created_at`,
+    ).bind(me.id).all();
+    const circleInvites = ciRows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, by: nicks.get(r.invited_by) || r.by_name, people: r.people }));
     const { results: reqRows } = runIds.length
       ? await env.DB.prepare(
         `SELECT r.group_id, r.created_at, m.id, m.name, m.last_name FROM join_requests r JOIN members m ON m.id = r.member_id
@@ -3570,18 +3732,24 @@ const handlers = {
         ? await env.DB.prepare("SELECT id, name FROM members WHERE household_id = ? ORDER BY name COLLATE NOCASE").bind(hhId).all()
         : { results: [] };
       const hhName = hhId ? (await env.DB.prepare("SELECT name FROM households WHERE id = ?").bind(hhId).first())?.name : null;
-      const ppl = inIt.length ? inIt : [{ id: r.invited_by, name: r.by_name }];
+      // A household someone set up for others that nobody is in yet: it's the people being asked, not the asker's.
+      const { results: asked } = !inIt.length && r.household_id
+        ? await env.DB.prepare("SELECT m.id, m.name FROM household_requests q JOIN members m ON m.id = q.member_id WHERE q.household_id = ? ORDER BY m.name COLLATE NOCASE").bind(r.household_id).all()
+        : { results: [] };
+      const ppl = inIt.length ? inIt : asked.length ? asked : [{ id: r.invited_by, name: r.by_name }];
       householdInvites.push({
         id: r.id,
         by: nicks.get(r.invited_by) || r.by_name,
         label: householdLabel(hhName, ppl.map((p) => nicks.get(p.id) || p.name)),
         people: ppl.map((p) => ({ id: p.id, name: nicks.get(p.id) || p.name })),
+        fresh: !inIt.length && asked.length > 0,
       });
     }
     const { results: sentRows } = await env.DB.prepare(
       `SELECT r.id, r.member_id, r.household_id, m.name FROM household_requests r JOIN members m ON m.id = r.member_id
         WHERE r.invited_by = ?1 OR (r.household_id IS NOT NULL AND (r.household_id = ?2
-           OR r.household_id IN (SELECT gh.household_id FROM group_households gh JOIN groups g ON g.id = gh.group_id WHERE g.created_by = ?1)))
+           OR r.household_id IN (SELECT gh.household_id FROM group_households gh JOIN groups g ON g.id = gh.group_id
+             WHERE g.created_by = ?1 OR g.id IN (SELECT group_id FROM group_admins WHERE member_id = ?1))))
         ORDER BY r.created_at`,
     ).bind(me.id, myHh || "").all();
     const householdAsks = sentRows.map((r) => ({ id: r.id, memberId: r.member_id, name: nicks.get(r.member_id) || r.name, householdId: r.household_id || myHh || null }));
@@ -3589,6 +3757,11 @@ const handlers = {
       const by = me.pinClearedBy && (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(me.pinClearedBy).first());
       pinCleared = { by: (by && (nicks.get(me.pinClearedBy) || by.name)) || "Someone", at: me.pinClearedAt };
     }
+    // People only you shop for (and ones your household shares with you). Budget only; never in a circle.
+    const { results: jmRows } = await env.DB.prepare(
+      "SELECT id, name, managed_by, just_me_hh FROM members WHERE just_me = 1 AND (managed_by = ?1 OR (just_me_hh IS NOT NULL AND just_me_hh = ?2)) ORDER BY name COLLATE NOCASE",
+    ).bind(me.id, myHh || "").all();
+    const justMe = jmRows.map((r) => ({ id: r.id, name: nicks.get(r.id) || r.name, shared: !!r.just_me_hh, mine: r.managed_by === me.id }));
     return {
       me: {
         id: me.id, name: me.name, lastName: me.lastName, hasPin: me.hasPin, onboarded: me.onboarded, photo: people.find((p) => p.id === me.id)?.photo_at || (await env.DB.prepare("SELECT photo_at FROM members WHERE id = ?").bind(me.id).first())?.photo_at || null,
@@ -3597,6 +3770,7 @@ const handlers = {
         profile: await profileOf(env, me.id), household: myHousehold,
         // Requests to join a household waiting on you, and ones you can see waiting on others.
         householdInvites, householdAsks,
+        justMe,
         notify: notifyPrefs(prefsRow?.notify),
         // Year "Looks good" was tapped on the "hasn't changed since last year" card.
         staleOk: prefsRow?.stale_ok_year || null,
@@ -3624,7 +3798,8 @@ const handlers = {
         id: g.id,
         name: g.name,
         code: g.join_code,
-        createdBy: g.created_by || null, // the circle's admin
+        createdBy: g.created_by || null, // the circle's main admin
+        admins: g.admins, // everyone who runs it (co-admins, migration 0054), main admin first
         photo: g.photo_at || null,
         askToJoin: !!g.ask_to_join,
         // People waiting to be let in (only for the circle's admin).
@@ -3632,6 +3807,7 @@ const handlers = {
         members: people.filter((p) => p.group_id === g.id).map(person).sort(byName),
       })),
       pending,
+      circleInvites,
     };
   },
 
@@ -3653,7 +3829,7 @@ const handlers = {
     const rows = after ? results : results.reverse();
     if (!after || rows.length) await markChatRead(env, me.id, groupId, subjectId);
     const nicks = await nicknamesFor(env, me.id);
-    return { messages: rows.map((r) => chatOut(r, me.id, nicks)), admin: (await adminOf(env, groupId)) === me.id, now: now() };
+    return { messages: rows.map((r) => chatOut(r, me.id, nicks)), admin: (await isAdmin(env, groupId, me.id)), now: now() };
   },
 
   // { group, member, body, itemId?, ideaId? }
@@ -3696,7 +3872,7 @@ const handlers = {
     const me = await auth(req, env);
     const b = await body(req);
     const r = await chatMessageFor(env, me, b.id);
-    if (r.author_id !== me.id && (await adminOf(env, r.group_id)) !== me.id) fail(403, "You can only remove your own messages.");
+    if (r.author_id !== me.id && !(await isAdmin(env, r.group_id, me.id))) fail(403, "You can only remove your own messages.");
     await env.DB.prepare("UPDATE chat_messages SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL").bind(now(), r.id).run();
     return { ok: true };
   },
@@ -3819,6 +3995,33 @@ const handlers = {
   },
 
   // A member's wish list. Purchased marks are included only when you are not the owner.
+  // Circles home: up to 3 open wishes per person you share a circle with (top picks first), and the newest open wishes
+  // across everyone ("Fresh wishes"). Open means visible to you and not taken this season. For someone you look after
+  // with purchases hidden (surpriseModes "hide"), taken wishes still show, so the preview never gives a purchase away.
+  async "GET peeks"(req, env) {
+    const me = await auth(req, env);
+    const t = today();
+    const hide = [...(await surpriseModes(env, me.id))].filter(([, m]) => m === "hide").map(([id]) => id);
+    const { results } = await env.DB.prepare(
+      `SELECT i.id, i.owner_id, i.title, i.image_url, i.price_cents, i.price_est_cents, i.price_range, i.priority, i.category, i.category_auto, i.created_at
+         FROM items i
+        WHERE i.owner_id != ? AND i.removed_at IS NULL
+          AND ${ITEM_VISIBLE}
+          AND (i.quantity != 1 OR i.owner_id IN (SELECT value FROM json_each(?))
+               OR NOT EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ?))
+        ORDER BY i.owner_id, (i.priority = 'must') DESC, i.created_at DESC`,
+    ).bind(me.id, me.id, JSON.stringify(hide), t).all();
+    const out = (r) => ({
+      id: r.id, owner: r.owner_id, title: r.title, image_url: r.image_url || null, price_cents: r.price_cents,
+      price_est: r.price_est_cents > 0 ? r.price_est_cents : null, price_range: r.price_range || null,
+      category: r.category || r.category_auto || null, created_at: r.created_at,
+    });
+    const people = {};
+    for (const r of results) (people[r.owner_id] ||= []).length < 3 && people[r.owner_id].push(out(r));
+    const fresh = results.slice().sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 12).map(out);
+    return { people, fresh };
+  },
+
   async "GET list"(req, env, url) {
     const me = await auth(req, env);
     const memberId = url.searchParams.get("member") || me.id;
@@ -3866,17 +4069,19 @@ const handlers = {
     }
 
     const t = today();
+    const surprise = (await surpriseModes(env, me.id)).get(memberId) || null;
     // Hold anything from an occasion that just passed before anyone shops from it.
     await settleReceived(env, memberId);
     // A removed wish only stays while someone still has it marked; a hidden one only for its buyers.
+    // With purchases hidden (surpriseModes), a removed wish only stays while you have it marked.
     const { results } = await env.DB.prepare(
       `SELECT i.* FROM items i
         WHERE i.owner_id = ?
-          AND (i.removed_at IS NULL OR EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ?))
+          AND (i.removed_at IS NULL OR EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ?${surprise === "hide" ? " AND c.buyer_id = ?" : ""}))
           AND (${ITEM_VISIBLE} OR EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ? AND c.buyer_id = ?))
         ORDER BY (i.priority = 'must') DESC, i.created_at`,
     )
-      .bind(memberId, t, me.id, t, me.id)
+      .bind(memberId, t, ...(surprise === "hide" ? [me.id] : []), me.id, t, me.id)
       .all();
     // Linked wishes: one whose partner this viewer can't see (a draft, hidden from their circles) stays out,
     // unless they already marked it.
@@ -3884,11 +4089,12 @@ const handlers = {
       .bind(me.id, memberId)
       .all();
     const link = linkInfo(linkRows, new Set(linkRows.filter((r) => r.vis).map((r) => r.id)));
-    const { results: marks } = await env.DB.prepare(
+    const { results: allMarks } = await env.DB.prepare(
       `SELECT c.item_id, c.season, c.buyer_id, c.qty, c.chip_in, c.price_cents, m.name AS buyer_name
          FROM claims c JOIN items i ON i.id = c.item_id JOIN members m ON m.id = c.buyer_id
         WHERE i.owner_id = ? AND c.season >= ? ORDER BY c.created_at, c.buyer_id`,
     ).bind(memberId, t).all();
+    const marks = surpriseRows(allMarks, surprise, me.id);
     // Suggestions shared by others, plus your own ideas (shared or not) for this person.
     const { results: ideas } = await env.DB.prepare(
       `${IDEA_SELECT}
@@ -3898,11 +4104,14 @@ const handlers = {
       .bind(today(), memberId, me.id, me.id)
       .all();
     const visible = [];
-    for (const r of ideas) if (await canSeeIdea(env, me.id, r)) visible.push(ideaOut(renameRow(r, nicks), me.id));
+    const known = await knownPeople(env, me.id);
+    for (const r of hideStrangers(ideas, known)) if (await canSeeIdea(env, me.id, r)) visible.push(ideaOut(renameRow(surpriseIdea(r, surprise, me.id), nicks), me.id));
     return {
       member,
       own,
       canManage: manage,
+      // Someone you look after as their manager or household: whether you chose to see what's been bought.
+      ...(surprise ? { surprise: { show: surprise === "peek" } } : {}),
       // Someone you look after: their share link, if it's on.
       shareToken: manage ? (await env.DB.prepare("SELECT share_token FROM members WHERE id = ?").bind(memberId).first())?.share_token || null : undefined,
       // Someone you look after: their received wishes, and held ones waiting on "Did you get this?".
@@ -3910,13 +4119,13 @@ const handlers = {
         const { results: mine } = await env.DB.prepare("SELECT * FROM items WHERE owner_id = ? AND removed_at IS NULL AND (received_at IS NOT NULL OR held_season IS NOT NULL)").bind(memberId).all();
         return { received: receivedOut(mine), held: mine.filter((r) => r.held_season).map((r) => ({ id: r.id, title: r.title, held: r.held_season })) };
       })() : {}),
-      giftCards: await giftCardsFor(env, memberId, me.id),
+      giftCards: (await giftCardsFor(env, memberId, me.id)).map((c) => (surprise === "hide" ? { ...c, others: 0 } : c)),
       items: results
         .filter((r) => !link.blocked.has(r.id) || marks.some((c) => c.item_id === r.id && c.buyer_id === me.id))
         .map((r) => ({
           ...itemOut(r),
           removed: !!r.removed_at,
-          ...giftOut(r, marks.filter((c) => c.item_id === r.id), me.id, nicks),
+          ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, surprise ? new Map() : nicks),
           goesWith: link.links.get(r.id) || [],
         })),
       suggestions: visible.filter((i) => !i.mine),
@@ -3943,7 +4152,10 @@ const handlers = {
     if (b.id && !existing) fail(404, "Item not found.");
     // Top pick and how many stay the person's call.
     if (fixing) { b.priority = existing.priority; delete b.quantity; }
-    const isDraft = existing ? !!existing.draft : !forOther;
+    // publish: a new wish of your own goes straight on your list (with its Top pick) instead of starting in Maybe.
+    // On an existing Maybe wish, publish: true puts it on your list as it's saved (keeping its Top pick).
+    const publishing = !forOther && b.publish === true && (!existing || !!existing.draft);
+    const isDraft = existing ? !!existing.draft && !publishing : !forOther && !publishing;
     const fields = [
       text(b.title, LIMITS.title, "Title", true),
       link(b.url),
@@ -3982,7 +4194,10 @@ const handlers = {
       rows.push(env.DB.prepare("UPDATE items SET price_auto = ? WHERE id = ?").bind(priceAuto(b, fields), b.id));
       if (b.quantity !== undefined) rows.push(env.DB.prepare("UPDATE items SET quantity = ? WHERE id = ?").bind(quantityValue(b.quantity), b.id));
       rows.push(...wishPhotoRows(env, b.id, photo, image, t));
+      // Published as it's saved: sorts as a new wish, like item/publish.
+      if (publishing && existing.draft) rows.push(env.DB.prepare("UPDATE items SET draft = 0, created_at = ?, updated_at = ? WHERE id = ?").bind(t, t, b.id));
       await env.DB.batch(rows);
+      if (publishing && existing.draft) await feedWish(env, owner, b.id);
       await markUnfilled(env, "items", b.id, b, fields[1]);
       guessCategorySoon(env, ctx, b.id);
       return { id: b.id };
@@ -4283,7 +4498,8 @@ const handlers = {
       .bind(today(), me.id, ...(subject ? [subject] : []))
       .all();
     const nicks = await nicknamesFor(env, me.id);
-    return { ideas: results.map((r) => ideaOut(renameRow(r, nicks), me.id)) };
+    const modes = await surpriseModes(env, me.id);
+    return { ideas: results.map((r) => ideaOut(renameRow(surpriseIdea(r, modes.get(r.subject_id), me.id), nicks), me.id)) };
   },
 
   async "POST idea/save"(req, env) {
@@ -4324,6 +4540,9 @@ const handlers = {
       if (b.alsoFor) await env.DB.prepare("UPDATE private_ideas SET also_for = ? WHERE id = ?").bind(await alsoForValue(env, me.id, b.subjectId, b.alsoFor), id).run();
     }
     await env.DB.prepare("UPDATE private_ideas SET price_auto = ? WHERE id = ?").bind(priceAuto(b, fields), id).run();
+    // category and priceRange: absent = unchanged; anything unknown clears it.
+    if (b.category !== undefined) await env.DB.prepare("UPDATE private_ideas SET category = ? WHERE id = ?").bind(category(b.category), id).run();
+    if (b.priceRange !== undefined) await env.DB.prepare("UPDATE private_ideas SET price_range = ? WHERE id = ?").bind(PRICE_RANGES.has(b.priceRange) ? b.priceRange : null, id).run();
     await markUnfilled(env, "private_ideas", id, b, fields[1]);
     // "I bought this" on your own idea is the same as marking it purchased.
     if (b.bought !== undefined) await setIdeaClaim(env, me, id, !!b.bought, b.paid, b.occasion);
@@ -4491,6 +4710,33 @@ const handlers = {
       ? env.DB.prepare("INSERT INTO budget_skips (author_id, target, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(id, target, now())
       : env.DB.prepare("DELETE FROM budget_skips WHERE author_id = ? AND target = ?").bind(id, target))));
     return { ok: true, for: who.length };
+  },
+
+  // Done shopping for someone this occasion (or not): { subjectIds: [...], occasion, done: true|false }. Several ids
+  // mark a whole household at once. Only for you (and your household if you share your checks), never for them.
+  async "POST done"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const ids = [...new Set((Array.isArray(b.subjectIds) ? b.subjectIds : [b.subjectId]).map((x) => String(x || "")))].filter(Boolean);
+    if (!ids.length || ids.length > 20) fail(400, "Pick who you're done shopping for.");
+    const rows = [];
+    for (const id of ids) {
+      if (id === me.id || !(await sharesGroup(env, me.id, id))) fail(404, "Person not found.");
+      const s = await pickOccasion(env, id, b.occasion);
+      rows.push(b.done
+        ? env.DB.prepare("INSERT INTO shopping_done (author_id, subject_id, season, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(me.id, id, s, now())
+        : env.DB.prepare("DELETE FROM shopping_done WHERE author_id = ? AND subject_id = ? AND season = ?").bind(me.id, id, s));
+    }
+    await env.DB.batch(rows);
+    return { ok: true };
+  },
+
+  // Show your Done checks to your household too (on), or keep them just yours (off). The people they're about never see them.
+  async "POST done/share"(req, env) {
+    const me = await auth(req, env);
+    const { on } = await body(req);
+    await env.DB.prepare("UPDATE members SET done_shared = ? WHERE id = ?").bind(on ? 1 : 0, me.id).run();
+    return { ok: true };
   },
 
   // Set (amount) or clear (empty amount) your budget for one person for one occasion
@@ -4702,7 +4948,7 @@ const handlers = {
     for (let i = 0; i < rows.length; i += 4) {
       await Promise.all(rows.slice(i, i + 4).map(async ([key, u, row]) => {
         const p = await livePrice(env, u).catch(() => null);
-        if (p && (p.price != null || p.inStock !== null)) prices[key] = { price: p.price, inStock: p.inStock, site: p.site, guess: !!p.guess, checkedAt: p.checkedAt };
+        if (p && (p.price != null || p.inStock !== null)) prices[key] = { price: p.price, inStock: p.inStock, site: p.site, guess: !!p.guess, was: p.was ?? null, checkedAt: p.checkedAt };
         // A price that came from the link follows the store. Hand-typed prices are never touched.
         const cur = p?.price != null ? Math.round(p.price * 100) : null;
         // A jump of more than half either way is more likely a misread than a real change: say "check the price"
@@ -4879,7 +5125,7 @@ const handlers = {
         url: r.url, image_url: r.image_url, spent_cents: r.spent_cents, qty: r.qty, chipIn: !!r.chip_in,
         by: r.buyer_id === me.id ? null : nicks.get(r.buyer_id) || r.buyer_name,
       }));
-    // Gifts from before the app (migration 0053). Someone who isn't in the app counts as outside your household.
+    // Gifts from before the app (migration 0057). Someone who isn't in the app counts as outside your household.
     const inTeam = ids.map(() => "?").join(",");
     const pastSql = (table, order) =>
       `SELECT p.*, s.name AS subject_name, s.household_id, b.name AS buyer_name FROM ${table} p
@@ -4915,25 +5161,29 @@ const handlers = {
     const myHh = await householdOf(env, me.id);
     const team = await givers(env, me, myHh);
     const skips = await skipsFor(env, me.id);
+    const doneMarks = await doneFor(env, me.id, myHh, t);
     const teamIds = team.map((x) => x.id);
     const inTeam = teamIds.map(() => "?").join(",");
     const seen = await mateSees(env, me.id, myHh);
     const [people, budgets, shared, itemBuys, ideaBuys, ideas, cardGifts] = await Promise.all([
       env.DB.prepare(
-        `SELECT DISTINCT m.id, m.name, m.photo_at, m.birthday, m.household_id FROM group_members gm JOIN members m ON m.id = gm.member_id
-          WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?) AND m.id != ?
-          ORDER BY m.name COLLATE NOCASE`,
-      ).bind(me.id, me.id).all(),
+        // Plus people only you shop for (just_me), who are in no circle.
+        `SELECT DISTINCT m.id, m.name, m.photo_at, m.birthday, m.household_id, m.just_me, m.just_me_hh, m.managed_by FROM group_members gm JOIN members m ON m.id = gm.member_id
+          WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?1) AND m.id != ?1
+          UNION SELECT m.id, m.name, m.photo_at, m.birthday, m.household_id, m.just_me, m.just_me_hh, m.managed_by FROM members m
+           WHERE m.just_me = 1 AND (m.managed_by = ?1 OR (m.just_me_hh IS NOT NULL AND m.just_me_hh = ?2))
+          ORDER BY 2 COLLATE NOCASE`,
+      ).bind(me.id, myHh).all(),
       env.DB.prepare("SELECT subject_id, season, amount_cents FROM budgets WHERE author_id = ? AND season >= ?").bind(me.id, t).all(),
       myHh
         ? env.DB.prepare("SELECT target, season, amount_cents, updated_by, updated_at, split FROM household_budgets WHERE household_id = ? AND season >= ?").bind(myHh, t).all()
         : Promise.resolve({ results: [] }),
       env.DB.prepare(
-        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.price_cents AS list_cents, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.qty, c.chip_in, c.buyer_id
+        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.price_cents AS list_cents, i.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.qty, c.chip_in, c.buyer_id
            FROM claims c JOIN items i ON i.id = c.item_id WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
       ).bind(...teamIds, t).all(),
       env.DB.prepare(
-        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.price_cents AS list_cents, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.buyer_id,
+        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.price_cents AS list_cents, p.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.buyer_id,
                 p.author_id, a.name AS author_name
            FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id JOIN members a ON a.id = p.author_id
           WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
@@ -4970,7 +5220,9 @@ const handlers = {
       list_cents: r.list_cents,
       paid_cents: r.paid_cents,
       // A group gift counts only your share (nothing until you enter it). Several of one wish count each one.
-      spent_cents: r.paid_cents ?? (r.chip_in ? 0 : r.list_cents == null ? 0 : r.list_cents * (r.qty || 1)),
+      // No price but a range: count the low end (under $25 has none, so $25) and mark it as an estimate.
+      spent_cents: r.paid_cents ?? (r.chip_in ? 0 : (r.list_cents ?? RANGE_LOW[r.price_range] ?? 0) * (r.qty || 1)),
+      ...(r.paid_cents == null && !r.chip_in && r.list_cents == null && RANGE_LOW[r.price_range] ? { estimate: true } : {}),
       qty: r.qty || 1,
       chipIn: !!r.chip_in,
       date: r.created_at,
@@ -5071,6 +5323,8 @@ const handlers = {
       today: t,
       // People and households you're not doing gifts with ('m:<id>' / 'h:<id>'). Only yours.
       skips: [...skips],
+      // Whether your Done checks show to your household too.
+      doneShared: !!(await env.DB.prepare("SELECT done_shared FROM members WHERE id = ?").bind(me.id).first())?.done_shared,
       // Who shares your budgets for people outside your household (empty when you have no household).
       sharedWith: myHh ? team.filter((x) => x.id !== me.id).map((x) => ({ id: x.id, name: nicks.get(x.id) || x.name })) : [],
       households,
@@ -5095,9 +5349,22 @@ const handlers = {
           photo: p.photo_at || null,
           birthday: bdayOf(p),
           householdId: p.household_id || null,
+          // Someone only you shop for (not in any circle).
+          justMe: !!p.just_me,
+          // Shared with your household, and whether you added them (only they can remove or unshare them).
+          ...(p.just_me ? { justMeShared: !!p.just_me_hh, justMeMine: p.managed_by === me.id } : {}),
           shared: shares,
           skipped: isSkipped(skips, p),
-          occasions: occasions.map((o) => {
+          occasions: occasions.map((o) => ({ ...occOut(o), ...doneOut(p.id, o.code) })),
+          ideas: ideas.results.filter((r) => r.subject_id === p.id).map((r) => ideaOut(renameRow(r, nicks), me.id)),
+        };
+        // Done shopping: done (you or a household mate who shares checks), doneMine (you did), doneBy (their names).
+        function doneOut(id, code) {
+          const by = doneMarks.get(`${id}:${code}`) || [];
+          if (!by.length) return { done: false };
+          return { done: true, doneMine: by.includes(me.id), doneBy: by.filter((x) => x !== me.id).map((x) => names.get(x) || "Someone") };
+        }
+        function occOut(o) {
             const bought = mine(purchases).filter((x) => x.occasion === o.code);
             const ownSpent = bought.reduce((sum, x) => sum + x.spent_cents, 0);
             if (isXmasCode(o.code) && inTarget(p)) {
@@ -5115,9 +5382,7 @@ const handlers = {
             }
             const target = budgetTarget(p, o.code);
             return { ...o, shared: true, budget_cents: sharedBudget(target, o.code), ...setBy(target, o.code), spent_cents: ownSpent, own_spent_cents: ownSpent, purchases: bought };
-          }),
-          ideas: ideas.results.filter((r) => r.subject_id === p.id).map((r) => ideaOut(renameRow(r, nicks), me.id)),
-        };
+        }
       }).sort(byName),
     };
   },
@@ -5180,7 +5445,8 @@ const handlers = {
     const t = now();
     const code = await newUniqueJoinCode(env);
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, created_by, link_claims) VALUES (?, ?, ?, ?, ?, 0)").bind(id, name, code, t, me.id),
+      // New circles start with Ask to join on (the admin can turn it off in Manage).
+      env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, created_by, link_claims, ask_to_join) VALUES (?, ?, ?, ?, ?, 0, 1)").bind(id, name, code, t, me.id),
       env.DB.prepare(JOIN_DIRECT).bind(id, me.id, t),
     ]);
     return { group: { id, name, code } };
@@ -5195,7 +5461,7 @@ const handlers = {
       "SELECT g.id, g.created_by FROM groups g JOIN group_members gm ON gm.group_id = g.id WHERE g.id = ? AND gm.member_id = ?",
     ).bind(String(b.groupId || ""), me.id).first();
     if (!g) fail(404, "Circle not found.");
-    if ((await adminOf(env, g.id)) !== me.id) fail(403, "Only the circle's admin can change it.");
+    if (!(await isAdmin(env, g.id, me.id))) fail(403, "Only the circle's admin can change it.");
     const rows = [];
     if (b.name !== undefined) rows.push(env.DB.prepare("UPDATE groups SET name = ? WHERE id = ?").bind(text(b.name, LIMITS.group, "Circle name", true), g.id));
     if (b.photo !== undefined) {
@@ -5207,19 +5473,47 @@ const handlers = {
     return { ok: true };
   },
 
-  // Hand a circle's admin to someone else in it. Only the current admin.
+  // Who runs a circle. on: true makes them an admin too (co-admin), on: false takes it away (yourself included, as
+  // long as someone else still runs it). No `on`: hand the main admin over (older apps). Admins only.
   async "POST family/admin"(req, env) {
     const me = await auth(req, env);
-    const { groupId, memberId } = await body(req);
+    const { groupId, memberId, on } = await body(req);
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can pick a new admin.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can pick a new admin.");
+    if (on === false) {
+      const admins = await adminIds(env, groupId);
+      const id = String(memberId || "");
+      if (!admins.includes(id)) return { ok: true };
+      const rest = admins.filter((a) => a !== id);
+      if (!rest.length) fail(409, "A circle needs an admin. Make someone else an admin first.");
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, id),
+        // Taking away the main admin: the next one becomes the main admin.
+        ...(admins[0] === id ? [
+          env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(rest[0], groupId),
+          env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, rest[0]),
+        ] : []),
+      ]);
+      return { ok: true };
+    }
     if (!memberId || memberId === me.id) fail(400, "Pick someone else.");
     const them = await env.DB.prepare(
       "SELECT m.managed_by FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND gm.member_id = ?",
     ).bind(groupId, String(memberId)).first();
     if (!them) fail(404, "They aren't in this circle.");
     if (them.managed_by) fail(400, "Pick someone who uses the app.");
-    await env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(String(memberId), groupId).run();
+    if (on === true) {
+      await env.DB.prepare("INSERT INTO group_admins (group_id, member_id, added_by, added_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
+        .bind(groupId, String(memberId), me.id, now()).run();
+      const g = await env.DB.prepare("SELECT name FROM groups WHERE id = ?").bind(groupId).first();
+      await pushTo(env, String(memberId), { title: `${me.name} made you an admin of ${g.name}`, body: "You can let people in, add people and set up households there.", url: "/#family", tag: `admin:${groupId}` })
+        .catch((err) => console.error("admin push", err));
+      return { ok: true };
+    }
+    await env.DB.batch([
+      env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(String(memberId), groupId),
+      env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, String(memberId)),
+    ]);
     return { ok: true };
   },
 
@@ -5230,7 +5524,7 @@ const handlers = {
     const me = await auth(req, env);
     const { groupId, memberId } = await body(req);
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can take people out.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can take people out.");
     if (!memberId || memberId === me.id) fail(400, "To take yourself out, leave the circle instead.");
     const them = await env.DB.prepare(
       "SELECT m.name, m.household_id FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND m.id = ?",
@@ -5242,9 +5536,100 @@ const handlers = {
     }
     await env.DB.batch([
       env.DB.prepare("DELETE FROM group_members WHERE group_id = ? AND member_id = ?").bind(groupId, memberId),
+      env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, memberId),
       env.DB.prepare("DELETE FROM item_hidden WHERE group_id = ? AND item_id IN (SELECT id FROM items WHERE owner_id = ?)").bind(groupId, memberId),
     ]);
     return { ok: true };
+  },
+
+  // Put people from your other circles straight into this one (the admin only), so a smaller circle like
+  // "just immediate family" can be made from people already on Hints without everyone joining by code.
+  // Only people you already share a circle with. Each one is in on their own (direct), so adding Richie never
+  // brings his household along. People who use the app get a push saying who added them. { groupId, memberIds }
+  async "POST family/add"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const groupId = String(b.groupId || "");
+    const mine = await myGroupIds(env, me.id);
+    if (!mine.includes(groupId)) fail(404, "Circle not found.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can add people.");
+    const ids = [...new Set((Array.isArray(b.memberIds) ? b.memberIds : []).map(String))].filter((id) => id !== me.id);
+    if (!ids.length) fail(400, "Pick who to add.");
+    if (ids.length > ABUSE.membersPerCircle) fail(400, "That's a lot of people at once.");
+    const group = await env.DB.prepare("SELECT id, name FROM groups WHERE id = ?").bind(groupId).first();
+    const others = mine.filter((g) => g !== groupId);
+    const owner = (await appOwner(env))?.id === me.id;
+    const people = [];
+    for (const id of ids) {
+      const row = others.length
+        ? await env.DB.prepare(
+          `SELECT m.id, m.name, m.last_name, m.household_id, m.managed_by FROM members m
+            WHERE m.id = ? AND EXISTS (SELECT 1 FROM group_members gm WHERE gm.member_id = m.id AND gm.group_id IN (${others.map(() => "?").join(",")}))`,
+        ).bind(id, ...others).first()
+        : null;
+      if (!row) fail(404, "You can only add people from your other circles.");
+      const already = await env.DB.prepare("SELECT 1 FROM group_members WHERE group_id = ? AND member_id = ?").bind(groupId, id).first();
+      if (already) fail(409, `${row.name} is already in ${group.name}.`);
+      const clash = await env.DB.prepare(
+        `SELECT 1 FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND ${SAME_SLOT}`,
+      ).bind(groupId, row.name, row.last_name || null, row.household_id || null).first();
+      if (clash) fail(409, clashMsg(row.name, row.last_name, group.name));
+      const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM group_members WHERE member_id = ?").bind(id).first();
+      if (n >= ABUSE.circlesPerMember) fail(409, `${row.name} is already in ${n} circles, the most allowed.`);
+      // Someone who doesn't use the app goes where whoever looks after them decides (or whoever runs Hints).
+      if (row.managed_by && row.managed_by !== me.id && !owner) {
+        const keeper = (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(row.managed_by).first())?.name;
+        fail(403, `Only ${keeper || "whoever looks after them"} can add ${row.name} to another circle.`);
+      }
+      people.push(row);
+    }
+    // People who use Hints are asked first (Join / No thanks), unless you run Hints. People who don't go straight in.
+    const ask = owner ? [] : people.filter((p) => !p.managed_by);
+    const direct = people.filter((p) => !ask.includes(p));
+    await circleRoom(env, groupId, direct.length);
+    const t = now();
+    await env.DB.batch([
+      ...direct.map((p) => env.DB.prepare(JOIN_DIRECT).bind(groupId, p.id, t)),
+      // Anyone they'd asked to join with is simply in now.
+      ...direct.map((p) => env.DB.prepare("DELETE FROM join_requests WHERE group_id = ? AND member_id = ?").bind(groupId, p.id)),
+      ...direct.map((p) => env.DB.prepare("DELETE FROM circle_invites WHERE group_id = ? AND member_id = ?").bind(groupId, p.id)),
+      ...ask.map((p) => env.DB.prepare("INSERT INTO circle_invites (id, group_id, member_id, invited_by, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
+        .bind(newId(), groupId, p.id, me.id, t)),
+    ]);
+    for (const p of people) {
+      if (p.managed_by) continue;
+      const asked = ask.includes(p);
+      await pushTo(env, p.id, asked
+        ? { title: `${me.name} wants to add you to ${group.name}`, body: "Everyone there would see your list. Tap to answer.", url: "/", tag: `cinv:${groupId}` }
+        : { title: `${me.name} added you to ${group.name}`, body: "Tap to see everyone's lists there.", url: "/#family", tag: `joined:${groupId}` })
+        .catch((err) => console.error("add push", err));
+    }
+    return { added: direct.length, asked: ask.length };
+  },
+
+  // Answer a circle invite (family/add asked you): accept joins that circle, otherwise it's dropped.
+  async "POST family/answer"(req, env) {
+    const me = await auth(req, env);
+    const { id, accept } = await body(req);
+    const r = await env.DB.prepare("SELECT ci.group_id, g.name FROM circle_invites ci JOIN groups g ON g.id = ci.group_id WHERE ci.id = ? AND ci.member_id = ?")
+      .bind(String(id || ""), me.id).first();
+    if (!r) fail(404, "That invite is gone. They may have taken it back.");
+    if (accept) {
+      const clash = await env.DB.prepare(
+        `SELECT 1 FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND ${SAME_SLOT}`,
+      ).bind(r.group_id, me.name, me.lastName || null, await householdOf(env, me.id)).first();
+      if (clash) fail(409, clashMsg(me.name, me.lastName, r.name));
+      await circleSlot(env, me.id);
+      await circleRoom(env, r.group_id);
+    }
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM circle_invites WHERE group_id = ? AND member_id = ?").bind(r.group_id, me.id),
+      ...(accept ? [
+        env.DB.prepare(JOIN_DIRECT).bind(r.group_id, me.id, now()),
+        env.DB.prepare("DELETE FROM join_requests WHERE group_id = ? AND member_id = ?").bind(r.group_id, me.id),
+      ] : []),
+    ]);
+    return { ok: true, group: accept ? { id: r.group_id, name: r.name } : null };
   },
 
   // Leave a circle (your last one too). Your list stays; that circle just stops seeing it.
@@ -5259,6 +5644,7 @@ const handlers = {
     if (viaHousehold) fail(409, "Your whole household is in this circle. Take your household out of it in Settings, or leave your household first.");
     await env.DB.batch([
       env.DB.prepare("DELETE FROM group_members WHERE group_id = ? AND member_id = ?").bind(groupId, me.id),
+      env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, me.id),
       env.DB.prepare("DELETE FROM item_hidden WHERE group_id = ? AND item_id IN (SELECT id FROM items WHERE owner_id = ?)").bind(groupId, me.id),
     ]);
     await adminOf(env, groupId);
@@ -5359,6 +5745,7 @@ const handlers = {
     const b = await body(req);
     const name = text(b.name, LIMITS.name, "Their first name", true);
     const lastName = lastNameOf(b.lastName);
+    if (b.justMe) return addJustMe(env, me, name, lastName, b);
     const mine = await myGroupIds(env, me.id);
     // Your household only when you add them to it (joinHousehold); older apps don't send it and keep the old default.
     const hh = b.householdId ? await manageableHousehold(env, me.id, b.householdId) : b.joinHousehold === false ? null : await householdOf(env, me.id);
@@ -5389,12 +5776,74 @@ const handlers = {
     return { id };
   },
 
+  // Take someone out who only you shop for: they're gone, with their budgets, ideas and purchases.
+  // Only whoever added them can take them out or change who sees them.
+  async "POST justme/remove"(req, env) {
+    const me = await auth(req, env);
+    const { memberId } = await body(req);
+    const row = await env.DB.prepare("SELECT 1 FROM members WHERE id = ? AND just_me = 1 AND managed_by = ?").bind(String(memberId || ""), me.id).first();
+    if (!row) fail(404, "Person not found.");
+    await deleteMember(env, String(memberId));
+    return { ok: true };
+  },
+
+  // Share someone only you shop for with your household (on), or keep them just yours. { memberId, on }
+  async "POST justme/share"(req, env) {
+    const me = await auth(req, env);
+    const { memberId, on } = await body(req);
+    const row = await env.DB.prepare("SELECT 1 FROM members WHERE id = ? AND just_me = 1 AND managed_by = ?").bind(String(memberId || ""), me.id).first();
+    if (!row) fail(404, "Person not found.");
+    const hh = on ? await householdOf(env, me.id) : null;
+    if (on && !hh) fail(400, "You're not in a household yet.");
+    await env.DB.prepare("UPDATE members SET just_me_hh = ? WHERE id = ?").bind(hh, String(memberId)).run();
+    return { ok: true, shared: !!hh };
+  },
+
+  // Move someone only you shop for into circles you're in: from then on they're like anyone you look after (a list
+  // others see, Invite, households). Their budgets, ideas and purchases stay. Only whoever added them.
+  async "POST justme/circles"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const memberId = String(b.memberId || "");
+    const row = await env.DB.prepare("SELECT name, last_name FROM members WHERE id = ? AND just_me = 1 AND managed_by = ?").bind(memberId, me.id).first();
+    if (!row) fail(404, "Person not found.");
+    const mine = await myGroupIds(env, me.id);
+    const ids = [...new Set((Array.isArray(b.groupIds) ? b.groupIds : []).map(String))].filter((g) => mine.includes(g));
+    if (!ids.length) fail(400, "Pick at least one circle.");
+    for (const g of ids) {
+      const clash = await env.DB.prepare(
+        `SELECT g.name FROM group_members gm JOIN members m ON m.id = gm.member_id JOIN groups g ON g.id = gm.group_id WHERE gm.group_id = ? AND ${SAME_SLOT}`,
+      ).bind(g, row.name, row.last_name || null, null).first();
+      if (clash) fail(409, clashMsg(row.name, row.last_name, clash.name));
+      await circleRoom(env, g);
+    }
+    const t = now();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE members SET just_me = 0, just_me_hh = NULL WHERE id = ?").bind(memberId),
+      ...ids.map((g) => env.DB.prepare(JOIN_DIRECT).bind(g, memberId, t)),
+    ]);
+    return { ok: true };
+  },
+
   // Hand someone's list over to them: they can now pick their name on the sign-in screen, and from then on
   // they never see purchased marks, like everyone else. Their managers can no longer edit it.
+  // "Show what's been bought" on a list you look after (surpriseModes). show: true to see what's taken (never who
+  // took it), false to hide other people's purchases again.
+  async "POST managed/peek"(req, env) {
+    const me = await auth(req, env);
+    const { memberId, show } = await body(req);
+    const id = String(memberId || "");
+    if (!(await surpriseModes(env, me.id)).has(id)) fail(404, "Person not found.");
+    await env.DB.prepare(show
+      ? "INSERT INTO purchase_peeks (viewer_id, subject_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING"
+      : "DELETE FROM purchase_peeks WHERE viewer_id = ? AND subject_id = ?").bind(me.id, id, ...(show ? [now()] : [])).run();
+    return { ok: true, show: !!show };
+  },
   async "POST managed/release"(req, env) {
     const me = await auth(req, env);
     const { memberId } = await body(req);
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
+    if (await justMe(env, memberId)) fail(400, "This is someone only you shop for. They can't sign in to Hints.");
     await env.DB.prepare("UPDATE members SET managed_by = NULL, claim_hash = NULL, claim_expires = NULL WHERE id = ?").bind(String(memberId)).run();
     return { ok: true };
   },
@@ -5407,6 +5856,7 @@ const handlers = {
     const me = await auth(req, env);
     const { memberId, toId } = await body(req);
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
+    if (await justMe(env, memberId)) fail(400, "This is someone only you shop for. They can't sign in to Hints.");
     const id = String(memberId);
     const [them, to] = await Promise.all([
       env.DB.prepare("SELECT id, name, household_id FROM members WHERE id = ?").bind(id).first(),
@@ -5454,6 +5904,7 @@ const handlers = {
     const me = await auth(req, env);
     const { memberId } = await body(req);
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
+    if (await justMe(env, memberId)) fail(400, "This is someone only you shop for. They can't sign in to Hints.");
     await rateLimit(env, `invite:m:${me.id}`, ABUSE.invitesPerMemberDay, "That's a lot of invites today. Try again tomorrow.");
     const token = newLinkToken();
     await env.DB.prepare("UPDATE members SET claim_hash = ?, claim_expires = NULL WHERE id = ?").bind(await sha256(token), String(memberId)).run();
@@ -5614,7 +6065,7 @@ const handlers = {
     const b = await body(req);
     const groupId = b.groupId;
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can make households here.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can make households here.");
     const ids = [...new Set((Array.isArray(b.memberIds) ? b.memberIds : []).map(String))];
     if (!ids.length) fail(400, "Pick who's in the household.");
     if (ids.length > 30) fail(400, "That's a lot of people for one household.");
@@ -5628,15 +6079,15 @@ const handlers = {
     }
     const hh = newId();
     const t = now();
-    // People who use Hints (other than you) are asked first; everyone else goes straight in.
-    const ask = [], direct = [];
-    for (const id of ids) (id !== me.id && (await usesApp(env, id)) ? ask : direct).push(id);
+    // You're this circle's admin, so everyone goes straight in. People who use Hints are told, and can leave anytime.
+    const ask = [], direct = ids;
     await env.DB.batch([
       env.DB.prepare("INSERT INTO households (id, name, created_at) VALUES (?, ?, ?)").bind(hh, name, t),
       env.DB.prepare("INSERT INTO group_households (group_id, household_id, added_at) VALUES (?, ?, ?)").bind(groupId, hh, t),
       ...direct.flatMap((id) => [env.DB.prepare("UPDATE members SET household_id = ? WHERE id = ?").bind(hh, id), petsInto(env, id, hh)]),
     ]);
     for (const id of direct) await budgetsOnJoin(env, id, hh);
+    for (const id of direct) if (id !== me.id && (await usesApp(env, id))) await toldAddedToHousehold(env, me, id, hh);
     for (const id of ask) await askToJoinHousehold(env, me, id, hh);
     return { household: { id: hh }, asked: ask.length };
   },
@@ -5648,7 +6099,7 @@ const handlers = {
     const b = await body(req);
     const groupId = b.groupId;
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can set up households here.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can set up households here.");
     const hhName = text(b.name, LIMITS.household, "Household name");
     // people: [{ name, lastName? }]. It's a new household, so only two of the same name in this list clash.
     const ppl = (Array.isArray(b.people) ? b.people : [])
@@ -5688,6 +6139,7 @@ const handlers = {
     const memberId = b.memberId;
     if (!memberId) fail(400, "Pick someone to add.");
     if (!(await sharesGroup(env, me.id, memberId))) fail(404, "Person not found.");
+    if (await justMe(env, memberId)) fail(400, "People only you shop for stay out of households.");
     const them = await env.DB.prepare("SELECT name, household_id, managed_by FROM members WHERE id = ?").bind(memberId).first();
     if (!them) fail(404, "Person not found.");
     const myHh = await householdOf(env, me.id);
@@ -5700,8 +6152,10 @@ const handlers = {
       const others = await env.DB.prepare("SELECT 1 FROM members WHERE household_id = ? AND managed_by IS NULL LIMIT 1").bind(hh).first();
       if (others) fail(403, "Ask someone in that household to add you.");
     }
-    // Someone who uses Hints says yes first (they'd share budgets and purchases with this household).
-    if (memberId !== me.id && !them.managed_by) {
+    // Someone who uses Hints says yes first (they'd share budgets and purchases with this household), unless you're
+    // the admin of a circle they're in: then they go straight in, are told, and can leave in Settings > Household.
+    const told = memberId !== me.id && !them.managed_by && (await adminOver(env, me.id, memberId));
+    if (memberId !== me.id && !them.managed_by && !told) {
       const asked = await askToJoinHousehold(env, me, memberId, hh || null);
       return { ok: true, asked: true, again: !asked };
     }
@@ -5714,6 +6168,7 @@ const handlers = {
       ]);
     }
     await joinHousehold(env, memberId, hh);
+    if (told) await toldAddedToHousehold(env, me, memberId, hh);
     return { ok: true };
   },
 
@@ -5834,10 +6289,22 @@ const handlers = {
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
     // Someone else's household (managed as a circle's admin) can only be moved in or out of a circle you're the admin of,
     // so an admin of one circle can't pull other people into a different circle.
-    if (hh !== (await householdOf(env, me.id)) && (await adminOf(env, groupId)) !== me.id) fail(403, "Only that circle's admin can do that.");
+    if (hh !== (await householdOf(env, me.id)) && !(await isAdmin(env, groupId, me.id))) fail(403, "Only that circle's admin can do that.");
     const { results: ppl } = await env.DB.prepare("SELECT id FROM members WHERE household_id = ?").bind(hh).all();
     const ids = ppl.map((p) => p.id);
     const t = now();
+    // Bringing your household into a circle you don't run asks its admins: everyone not in it yet waits under
+    // "Waiting to join", like Ask to join. Whoever runs Hints doesn't need to ask.
+    if (on && !(await isAdmin(env, groupId, me.id)) && (await appOwner(env))?.id !== me.id) {
+      const { results: out } = await env.DB.prepare(
+        "SELECT id, name FROM members WHERE household_id = ? AND id NOT IN (SELECT member_id FROM group_members WHERE group_id = ?)",
+      ).bind(hh, groupId).all();
+      if (!out.length) return { ok: true };
+      await env.DB.batch(out.map((p) => env.DB.prepare("INSERT OR IGNORE INTO join_requests (group_id, member_id, created_at) VALUES (?, ?, ?)").bind(groupId, p.id, t)));
+      const group = await env.DB.prepare("SELECT id, name FROM groups WHERE id = ?").bind(groupId).first();
+      await askedToJoin(env, group, me.name, `${me.name} wants to bring ${out.map((p) => p.name).join(" and ")} into ${group.name}`);
+      return { ok: true, asked: out.map((p) => p.name) };
+    }
     if (on) {
       const { n: already } = await env.DB.prepare(
         "SELECT COUNT(*) AS n FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND m.household_id = ?",
@@ -6059,7 +6526,7 @@ const handlers = {
         "SELECT a.group_id FROM group_members a JOIN group_members b ON b.group_id = a.group_id WHERE a.member_id = ? AND b.member_id = ?",
       ).bind(id, me.id).all();
       if (!results.length) fail(404, "Person not found.");
-      for (const r of results) if ((await adminOf(env, r.group_id)) === me.id) { ok = true; break; }
+      for (const r of results) if ((await isAdmin(env, r.group_id, me.id))) { ok = true; break; }
     }
     if (!ok) fail(403, "Only someone in their household or their circle's admin can clear their PIN.");
     if (!them.pin_hash) return { ok: true };
@@ -6364,7 +6831,7 @@ const handlers = {
     const me = await auth(req, env);
     const { groupId } = await body(req);
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can reset its invite link.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can reset its invite link.");
     await rateLimit(env, `code:m:${me.id}`, ABUSE.invitesPerMemberDay, "That's a lot of new links today. Try again tomorrow.");
     const code = await newUniqueJoinCode(env);
     await env.DB.prepare("UPDATE groups SET join_code = ? WHERE id = ?").bind(code, groupId).run();
@@ -6376,7 +6843,7 @@ const handlers = {
     const me = await auth(req, env);
     const { groupId, memberId, allow } = await body(req);
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can let people in.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can let people in.");
     const r = await env.DB.prepare("SELECT r.member_id, m.name, g.name AS group_name FROM join_requests r JOIN members m ON m.id = r.member_id JOIN groups g ON g.id = r.group_id WHERE r.group_id = ? AND r.member_id = ?")
       .bind(groupId, String(memberId || "")).first();
     if (!r) fail(404, "That request is gone. Someone may have answered it already.");

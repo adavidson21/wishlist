@@ -9,13 +9,15 @@ const hhOf = (w, p) => w.sql("SELECT household_id AS h FROM members WHERE id = ?
 function setup() {
   const w = world();
   const c = w.circle("Family");
-  const alexis = w.person("Alexis", { circle: c }); // admin
+  const alexis = w.person("Alexis", { circle: c });
   const mike = w.person("Mike", { circle: c });
   const olivia = w.person("Olivia", { circle: c });
   const maria = w.person("Maria", { circle: c });
   const nolan = w.person("Nolan", { circle: c });
   const davidsons = w.household([alexis, mike]);
   const garcias = w.household([maria, nolan]);
+  // Mike runs the circle, so Alexis is a regular member who has to ask (a circle's admin adds people straight in).
+  w.run("UPDATE groups SET created_by = ? WHERE id = ?", mike.id, c);
   return { w, c, alexis, mike, olivia, maria, nolan, davidsons, garcias };
 }
 
@@ -54,8 +56,8 @@ test("whoever asked can take it back", async () => {
 test("someone with no household asking starts one together when they say yes", async () => {
   const w = world();
   const c = w.circle();
+  const jo = w.person("Jo", { circle: c }); // the admin, so Sam has to ask
   const sam = w.person("Sam", { circle: c });
-  const jo = w.person("Jo", { circle: c });
   await w.api(sam, "POST household/add", { memberId: jo.id });
   assert.equal(hhOf(w, sam), null, "Sam isn't put in a household of one while waiting");
   const id = (await w.api(jo, "GET me")).me.householdInvites[0].id;
@@ -73,48 +75,61 @@ test("people who don't use the app are still added straight away", async () => {
 });
 
 test("a circle admin can't move themselves into someone else's household", async () => {
-  const { w, alexis, garcias } = setup();
-  await w.api(alexis, "POST household/remove", { memberId: alexis.id });
-  const r = await w.call(alexis, "POST household/add", { householdId: garcias, memberId: alexis.id });
+  const { w, mike, garcias } = setup();
+  await w.api(mike, "POST household/remove", { memberId: mike.id });
+  const r = await w.call(mike, "POST household/add", { householdId: garcias, memberId: mike.id });
   assert.equal(r.status, 403);
-  assert.equal(hhOf(w, alexis), null);
+  assert.equal(hhOf(w, mike), null);
 });
 
-test("a circle admin adding an app user to another household asks them too", async () => {
-  const { w, alexis, olivia, garcias } = setup();
-  const r = await w.api(alexis, "POST household/add", { householdId: garcias, memberId: olivia.id });
-  assert.equal(r.asked, true);
-  assert.equal(hhOf(w, olivia), null);
-  const inv = (await w.api(olivia, "GET me")).me.householdInvites[0];
-  assert.match(inv.label, /Maria/);
-  await w.api(olivia, "POST household/answer", { id: inv.id, accept: true });
+test("a circle admin puts an app user straight into another household, and they can leave", async () => {
+  const { w, mike, olivia, garcias } = setup();
+  const r = await w.api(mike, "POST household/add", { householdId: garcias, memberId: olivia.id });
+  assert.ok(!r.asked, "no request, the admin's word is enough");
   assert.equal(hhOf(w, olivia), garcias);
+  assert.equal((await w.api(olivia, "GET me")).me.householdInvites.length, 0);
+  await w.api(olivia, "POST household/remove", { memberId: olivia.id });
+  assert.equal(hhOf(w, olivia), null, "she can undo it herself");
 });
 
-test("an admin grouping people asks the app users and adds the rest", async () => {
+test("a circle admin adding someone to their own household skips the request too", async () => {
+  const { w, mike, olivia, davidsons } = setup();
+  await w.api(mike, "POST household/add", { memberId: olivia.id });
+  assert.equal(hhOf(w, olivia), davidsons);
+});
+
+test("a pending request is cleared when the admin adds them straight in", async () => {
+  const { w, alexis, mike, olivia, garcias } = setup();
+  await w.api(alexis, "POST household/add", { memberId: olivia.id });
+  assert.equal((await w.api(olivia, "GET me")).me.householdInvites.length, 1);
+  await w.api(mike, "POST household/add", { householdId: garcias, memberId: olivia.id });
+  assert.equal(hhOf(w, olivia), garcias);
+  assert.equal((await w.api(olivia, "GET me")).me.householdInvites.length, 0);
+});
+
+test("an admin grouping people puts everyone straight in", async () => {
   const w = world();
   const c = w.circle();
   const admin = w.person("Admin", { circle: c });
   const ann = w.person("Ann", { circle: c });
   const kid = w.person("Kid", { circle: c, managedBy: admin });
   const r = await w.api(admin, "POST household/create", { groupId: c, memberIds: [ann.id, kid.id] });
-  assert.equal(r.asked, 1);
+  assert.equal(r.asked, 0);
   assert.equal(hhOf(w, kid), r.household.id);
-  assert.equal(hhOf(w, ann), null);
-  const id = (await w.api(ann, "GET me")).me.householdInvites[0].id;
-  await w.api(ann, "POST household/answer", { id, accept: true });
   assert.equal(hhOf(w, ann), r.household.id);
 });
 
-test("a household made only of people who say no goes away", async () => {
+test("only an admin of a circle they're in skips the request", async () => {
   const w = world();
-  const c = w.circle();
-  const admin = w.person("Admin", { circle: c });
-  const ann = w.person("Ann", { circle: c });
-  const r = await w.api(admin, "POST household/create", { groupId: c, memberIds: [ann.id] });
-  const id = (await w.api(ann, "GET me")).me.householdInvites[0].id;
-  await w.api(ann, "POST household/answer", { id, accept: false });
-  assert.equal(w.sql("SELECT COUNT(*) AS n FROM households WHERE id = ?", r.household.id)[0].n, 0);
+  const a = w.circle("A"), b = w.circle("B");
+  const adminA = w.person("AdminA", { circle: a });
+  w.person("AdminB", { circle: b });
+  const both = w.person("Both", { circles: [a, b] });
+  const onlyB = w.person("OnlyB", { circle: b });
+  // AdminA shares no circle with OnlyB, so can't add them at all; Both is in A, so goes straight in.
+  assert.equal((await w.call(adminA, "POST household/add", { memberId: onlyB.id })).status, 404);
+  await w.api(adminA, "POST household/add", { memberId: both.id });
+  assert.ok(hhOf(w, both));
 });
 
 test("households that already exist are untouched", async () => {
