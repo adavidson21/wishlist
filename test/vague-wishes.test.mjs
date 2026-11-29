@@ -95,3 +95,21 @@ test("saving a Maybe wish with publish puts it on the list with its Top pick", a
   await A.api("item/save", { id, title: "Pottery class", priority: "must", publish: true });
   assert.equal((await theirs(M, A, id)).priority, "must");
 });
+
+test("a gift with no price but a range counts the low end toward the budget, marked as an estimate", async () => {
+  const { A, M } = await setup();
+  const { id } = await A.api("item/save", { title: "Cozy socks", priceRange: "50-100", publish: true });
+  await M.api("claim", { itemId: id, on: true });
+  await M.api("idea/save", { subjectId: A.id, title: "Spa day", priceRange: "u25", bought: true });
+  await M.api("idea/save", { subjectId: A.id, title: "Mug", price: "12", priceRange: "100+", bought: true });
+  const t = await M.api("tracker");
+  const buys = t.people.find((p) => p.id === A.id).occasions.flatMap((o) => o.purchases);
+  const socks = buys.find((x) => x.title === "Cozy socks");
+  assert.equal(socks.spent_cents, 5000);
+  assert.equal(socks.estimate, true);
+  assert.equal(buys.find((x) => x.title === "Spa day").spent_cents, 2500);
+  // A real price always wins, and isn't an estimate.
+  const mug = buys.find((x) => x.title === "Mug");
+  assert.equal(mug.spent_cents, 1200);
+  assert.equal(mug.estimate, undefined);
+});
