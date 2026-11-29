@@ -36,9 +36,13 @@ public/og-invite.png  Link preview image for invite links
 4. `npm run migrate` (applies any migrations not yet applied to the `wishlist` D1 database)
 5. `npm run deploy`. The custom domains in `wrangler.jsonc` attach themselves.
 
-**After that:** connect the repo in Cloudflare (Workers > wishlist > Settings > Build, root directory `/`) to deploy on every push to `main`, or run `npm run migrate && npm run deploy` by hand.
-- Deploy command: `npm run migrate && npm run deploy`, so new migrations are applied before the new code goes live and merging is all it takes.
-- Build token: needs Account > D1 > Write (Edit) for the migrate step. The token Workers Builds makes by default doesn't have it.
+**After that:** merging to `main` deploys, but only after you approve it (`.github/workflows/deploy.yml`).
+- Each push to `main` runs the checks, then waits on the `production` environment. GitHub emails the reviewer; open the run (Actions > deploy) and tap **Review deployments > Approve and deploy**. Until then the live app and database are untouched.
+- On approval it runs `npm run migrate` then `npm run deploy`, so new migrations are applied before the new code goes live.
+- Setup (once): Settings > Environments > New environment `production`, Required reviewers (you; leave "Prevent self-review" off), Deployment branches: `main` only. The workflow refuses to deploy if the environment is missing or has no reviewer, since GitHub would otherwise run it unprotected.
+- Cloudflare Workers Builds must stay disconnected (Workers > wishlist > Settings > Build), or it deploys `main` on its own without asking. PR previews come from the preview workflow, not Workers Builds.
+- Token: the `CLOUDFLARE_API_TOKEN` secret needs Workers Scripts Edit, D1 Edit, and Workers Routes Edit on the domain's zone (for the custom domains).
+- Redeploy main: Actions > deploy > Run workflow (still needs approval). By hand: `npm run migrate && npm run deploy`.
 
 **Optional secrets** (each turns a protection on; see Abuse limits):
 - `npx wrangler secret put PIN_PEPPER`: a long random string (e.g. `openssl rand -hex 32`). Keep a copy in a password manager. Never change or remove it once set.
@@ -48,6 +52,7 @@ public/og-invite.png  Link preview image for invite links
 
 **Previews:** every pull request gets its own URL to try before merging, like `https://pr-12-wishlist-preview.<subdomain>.workers.dev` (`.github/workflows/preview.yml`, posted as a PR comment and updated on each push).
 - It runs on a separate Worker, `wishlist-preview` (`env.preview` in `wrangler.jsonc`), with its own D1 database, `wishlist-preview`. The workflow finds (or creates) that database and refuses to run if it's the live one. No custom domains, no hourly notifications, lower Gemini caps. Production versions have preview URLs turned off (`preview_urls: false`), so no preview can reach live data.
+- **Staging:** a pull request from a `release/...` branch is also uploaded as `staging`, so `https://staging-wishlist-preview.<subdomain>.workers.dev` always shows the current release (same preview database, same rules). Bookmark that one for release testing.
 - The preview database starts empty and is shared by all PRs: start a test circle there. Migrations from the PR are applied to it first.
 - To try it on a phone, open the URL and add it to the Home Screen. It installs as a separate app from the real Hints, with its own sign-in. Delete it when done.
 - Optional: `npx wrangler secret put GEMINI_API_KEY --env preview` for autofill and photo search in previews.

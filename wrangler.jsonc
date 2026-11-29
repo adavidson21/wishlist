@@ -32,6 +32,19 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "wishlist", "database_id": "7b96cbbb-eb6e-4720-9b3a-4bce9f2e2d78", "migrations_dir": "migrations" }
   ],
+  // Cloudflare Workers Builds previews of non-main branches (the "Workers Builds: wishlist" check). Wrangler requires
+  // this block and it must never point at live resources: it uses the wishlist-preview database, the preview Worker's
+  // rate-limit namespace and its lower Gemini caps, same as env.preview below.
+  "previews": {
+    "vars": { "GEMINI_MODEL": "gemini-3.5-flash-lite", "GEMINI_DAILY_CAP": "100", "GEMINI_GROUNDED_CAP": "10" },
+    "d1_databases": [
+      { "binding": "DB", "database_name": "wishlist-preview", "database_id": "a182c19f-74f7-4b89-be3a-8733bab1e750" }
+    ],
+    "ratelimits": [
+      { "name": "BURST", "namespace_id": "4822", "simple": { "limit": 240, "period": 60 } }
+    ],
+    "version_metadata": { "binding": "CF_VERSION_METADATA" }
+  },
   // Previews (.github/workflows/preview.yml, docs/DEVELOPERS.md "Previews"): a separate Worker, wishlist-preview,
   // with its own empty D1 database, so nothing a preview does can touch the live app or its data.
   // Bindings and vars aren't inherited, so everything the Worker reads is listed again here.
