@@ -1123,7 +1123,15 @@
   .pf-counts span { font-size: 13px; color: var(--muted); font-weight: 600; }
   button.pf-pill { border: 0; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
   .pf-pill.soft { background: var(--soft); color: var(--soft-ink, var(--brand)); font-weight: 600; }
-  .pf-styles { margin-top: 8px; }
+  .pf-bday { margin: 10px 0 0; color: var(--muted); font-size: 15px; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+  .pf-bday b { color: var(--ink); font-weight: 700; }
+  .pf-bday .soon { padding: 1px 9px; border-radius: 999px; background: var(--gold-soft); color: var(--gold-ink); font-size: 13px; font-weight: 700; }
+  .pf-sizes { width: 100%; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 16px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: none; font: inherit; color: inherit; cursor: pointer; overflow: hidden; }
+  .pf-sizes > span { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 9px 6px; min-width: 0; }
+  .pf-sizes > span + span { border-left: 1px solid var(--line); }
+  .pf-sizes small { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .pf-sizes b { font-size: 16px; font-weight: 700; line-height: 1.2; text-align: center; overflow-wrap: normal; word-break: normal; }
+  .pf-sizes:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   body.no-hero main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
   .pf { position: relative; }
   .pf-acts { position: absolute; top: 10px; right: 10px; z-index: 1; display: flex; gap: 8px; }
@@ -10207,6 +10215,12 @@ function hintsCard(p, self = false) {
     ${p.owns?.length ? `<h3 class="hcard-h owns"><span class="ico">${CHECK_I}</span>Already has</h3>${tagList(p.owns, "owns")}` : ""}
   </section>`;
 }
+// The profile card's birthday: plain words, gold when it's close.
+function birthdayLine(b) {
+  const n = bdayIn(b);
+  const soon = n === 0 ? "Today!" : n === 1 ? "Tomorrow" : n <= 45 ? `In ${n} days` : "";
+  return `<p class="pf-bday">Birthday <b>${esc(bdayText(b))}</b>${soon ? `<span class="soon">${soon}</span>` : ""}</p>`;
+}
 function birthdayPill(p) {
   if (!p.birthday) return "";
   const n = bdayIn(p.birthday);
@@ -10214,19 +10228,20 @@ function birthdayPill(p) {
   return `<span class="pf-pill${soon ? " gold" : ""}"><span aria-hidden="true">🎂</span>${esc(bdayText(p.birthday))}${soon ? ` · ${soon}` : ""}</span>`;
 }
 // Sizes, brands, gift style and colors. Used on your profile and on other people's pages.
-function detailsHtml(p) {
-  const sizes = SIZE_LABELS.filter(([k]) => p.sizes?.[k]);
+// noSizes: your own page, where the card already shows them.
+function detailsHtml(p, { noSizes = false } = {}) {
+  const sizes = noSizes ? [] : SIZE_LABELS.filter(([k]) => p.sizes?.[k]);
   const chip = (inner, cls = "") => `<span class="gk${cls}">${inner}</span>`;
   const rows = [];
   if (sizes.length) rows.push(["Sizes", sizes.map(([k, l]) => chip(`<small>${l.replace(" / top", "")}</small>${esc(p.sizes[k])}`)).join("")]);
-  if (p.giftStyle?.length) rows.push(["Gift style", p.giftStyle.filter((k) => STYLE_LABEL[k]).map((k) => chip(esc(STYLE_LABEL[k]).replace(/^(\S+) /, '<span aria-hidden="true">$1</span>'))).join("")]);
+  if (p.giftStyle?.length) rows.push(["Gift style", p.giftStyle.filter((k) => STYLE_LABEL[k]).map((k) => chip(esc(STYLE_LABEL[k].replace(/^\S+ /, "")))).join("")]);
   if (p.brands?.length) rows.push(["Brands", p.brands.map((x) => chip(esc(x))).join("")]);
   const colors = (keys) => keys.filter((k) => COLOR_OF[k]).map((k) => chip(`<i style="--c:${COLOR_OF[k].c}"></i>${COLOR_OF[k].l}`));
   if (p.colors?.length) rows.push(["Colors", colors(p.colors).join("")]);
   if (p.colorsNo?.length) rows.push(["Skip colors", p.colorsNo.filter((k) => COLOR_OF[k]).map((k) => chip(`<i style="--c:${COLOR_OF[k].c}"></i>${COLOR_OF[k].l}`, " no")).join("")]);
   if (p.metals?.length || p.mixedMetals) rows.push(["Metals", [...(p.metals || []).filter((k) => METAL_OF[k]).map((k) => chip(`<i style="--c:${METAL_OF[k].c}"></i>${METAL_OF[k].l}`)),
     ...(p.mixedMetals ? [chip(`<i style="--c:conic-gradient(#C9A227 0 33%,#BFC4C9 0 66%,#D99A85 0)"></i>${p.metals?.length ? "Mixing is fine" : "Mixed metals are fine"}`)] : [])].join("")]);
-  const stale = sizes.length && p.sizesAt && daysSince(p.sizesAt) >= SIZES_STALE_DAYS;
+  const stale = SIZE_LABELS.some(([k]) => p.sizes?.[k]) && p.sizesAt && daysSince(p.sizesAt) >= SIZES_STALE_DAYS;
   return `${rows.length ? `<div class="gk-rows">${rows.map(([t, d]) => `<div class="gk-row"><span class="gk-l">${t}</span><div class="gk-v">${d}</div></div>`).join("")}</div>` : ""}
     ${stale ? `<p class="sz-age">Sizes updated ${monthsAgo(p.sizesAt)}${p.kid ? ". Kids grow fast, so check with their family." : ""}</p>` : ""}`;
 }
@@ -10356,12 +10371,11 @@ async function renderProfile() {
   profileHero();
   const todo = profileTodo(p), left = todo.filter((t) => !t[3]);
   const showTodo = left.length > 0 && !todoHidden();
-  const details = detailsHtml(p);
+  const details = detailsHtml(p, { noSizes: true });
   const edit = (focus, label = "Edit") => `<button class="hc-ib" type="button" data-edit="${focus}" aria-label="${esc(label)}" title="${esc(label)}">${PENCIL}</button>`;
   const hh = myHouseholdId();
   // The card's quick facts: sizes in one line, up to 3 gift styles, and counts (wishes, loves, circles).
-  const sizeLine = SIZE_LABELS.filter(([k]) => p.sizes?.[k]).map(([k, l]) => `${l.replace(" / top", "")} ${p.sizes[k]}`).join(" · ");
-  const styles = (p.giftStyle || []).filter((k) => STYLE_LABEL[k]).slice(0, 3).map((k) => STYLE_LABEL[k]);
+  const sizes = SIZE_LABELS.filter(([k]) => p.sizes?.[k]);
   const wishN = everyone().find((m) => m.id === state.me.id)?.itemCount ?? null;
   const v = $("#view");
   v.innerHTML = `${strip}<div class="pf-layout">
@@ -10373,8 +10387,9 @@ async function renderProfile() {
         ${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}
         <h2 class="pf-name">${esc(state.me.name)}</h2>
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="linkbtn" type="button" data-edit="about" style="padding:0">Add a line about you</button></p>`}
-        ${p.birthday || sizeLine ? `<div class="pf-meta">${birthdayPill(p)}${sizeLine ? `<button class="pf-pill" type="button" data-edit="sizes">${esc(sizeLine)}</button>` : ""}</div>` : ""}
-        ${styles.length ? `<div class="pf-meta pf-styles">${styles.map((l) => `<span class="pf-pill soft">${esc(l)}</span>`).join("")}</div>` : ""}
+        ${p.birthday ? birthdayLine(p.birthday) : ""}
+        ${sizes.length ? `<button class="pf-sizes" type="button" data-edit="sizes" aria-label="Your sizes. Edit" style="--n:${sizes.length}">${sizes.map(([k, l]) =>
+          `<span><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</button>` : ""}
         <div class="pf-counts">
           <button type="button" id="pfWishes"><b>${wishN ?? "–"}</b><span>${wishN === 1 ? "wish" : "wishes"}</span></button>
           <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
