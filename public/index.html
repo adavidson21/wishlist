@@ -9241,21 +9241,15 @@ function renderPeopleTab(t, v) {
   const skippedN = t.people.filter((p) => p.skipped).length;
   const cards = budgetCards(t, view);
   const noBday = view === "birthday" ? t.people.filter((p) => !p.skipped && !viewOcc(p, view)) : [];
-  // In a household, the big number is what you plan together; your own (gifts for each other, people only you
-  // know) gets one line under it.
+  // In a household, the big number is only what you plan together (your own gifts for each other and people only
+  // you know stay on their rows).
   const together = sharedNames().length > 0;
   const ours = together ? cards.filter((c) => c.o.shared) : cards;
-  const solo = together ? cards.filter((c) => !c.o.shared) : [];
   const sum = (list, f) => list.reduce((n, c) => n + (f(c) || 0), 0);
   const totalBudget = sum(ours, (c) => c.o.budget_cents);
   const totalSpent = sum(ours, (c) => c.o.spent_cents);
   // How much of what's spent is a guess (a price range with no price yet).
   const guessed = sum(ours, (c) => cardBuys(c).filter((x) => x.estimate).reduce((n, x) => n + x.spent_cents, 0));
-  const soloBudget = sum(solo, (c) => c.o.budget_cents);
-  const soloSpent = sum(solo, (c) => c.o.spent_cents);
-  const soloLine = !solo.length || (!soloBudget && !soloSpent) ? ""
-    : soloBudget ? `Just you: ${soloSpent > soloBudget ? `${money(soloSpent - soloBudget)} over` : `${money(soloBudget - soloSpent)} left`} of ${money(soloBudget)}`
-    : `Just you: ${money(soloSpent)} spent`;
   const left = totalBudget - totalSpent;
   const hasBudget = totalBudget > 0;
   const shown = hasBudget ? Math.abs(left) : totalSpent;
@@ -9264,7 +9258,7 @@ function renderPeopleTab(t, v) {
   const spentLine = `${money(totalSpent)} spent${guessed ? ` (${money(guessed)} of it estimated)` : ""}`;
   // The header is the same compact one as every other tab; the money is one slim summary under the picker.
   setHero(budgetTitle());
-  const extra = [hasBudget ? spentLine : guessed ? `~${money(guessed)} of it estimated` : "", soloLine].filter(Boolean).join(" · ");
+  const extra = [hasBudget ? spentLine : guessed ? `~${money(guessed)} of it estimated` : ""].filter(Boolean).join(" · ");
   const sumHtml = cards.length ? `<div class="b-sum">
       <div class="b-sum-top"><span><b class="${left < 0 ? "over" : ""}">${money(shown)} ${hasBudget ? (left < 0 ? "over" : "left") : "spent"}</b>${hasBudget ? ` of ${money(totalBudget)}` : ""}</span>
         <button class="iconbtn b-sum-edit" type="button" id="setBudgets" aria-label="Set budgets" title="Set budgets">${PENCIL}</button></div>
