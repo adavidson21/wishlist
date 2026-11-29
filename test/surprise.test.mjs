@@ -194,6 +194,9 @@ async function aliceView(x) {
     await post(`move ${name} along as me`, "POST purchase/progress", "purchase/progress", { kind: "item", id, occasion: xmas, status: "wrapped" });
     await post(`copy ${name} as if I bought it`, "POST purchase/copy", "purchase/copy", { kind: "item", id, occasion: xmas, toIds: [P.id] });
     await post(`tag ${name} in a chat about me`, "POST chat/send", "chat/send", { group, member: A.id, body: "hi", itemId: id });
+    await post(`hand off a group gift on ${name}`, "POST group/buyer", "group/buyer", { itemId: id, to: S.id });
+    await post(`mark a group gift on ${name} bought`, "POST group/bought", "group/bought", { itemId: id, on: true });
+    await post(`check someone off on ${name}`, "POST group/paid", "group/paid", { itemId: id, memberId: S.id, on: true });
   }
   await post("write in the chat about me", "POST chat/send", "chat/send", { group, member: A.id, body: "hi" });
   await post("edit a message about me", "POST chat/edit", "chat/edit", { id: secret.message, body: "hi" });
@@ -316,6 +319,10 @@ const ROUTES = {
   "POST item/unreceive": "Received wishes only (already given). Answers ok.",
   "POST item/remove": "Answers ok whether or not it was marked (the build step removes a marked and an unmarked wish).",
   "POST claim": "probe",
+  "POST group/buyer": "probe",
+  "POST group/bought": "probe",
+  "POST group/paid": "probe",
+  "POST me/pay": "Only changes your own pay handle. Answers with what you sent.",
   "POST giftcards/save": "Your own gift cards. Answers with the brands you sent.",
   "POST giftcard/give": "probe",
   "GET ideas": "probe",
