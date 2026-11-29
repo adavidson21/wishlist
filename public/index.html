@@ -9377,7 +9377,7 @@ function renderIdeasTab(t, v) {
       ${foldBody(`i:${p.id}`, `<div class="stack">${p.ideas.map(ideaRow).join("")}</div>`)}`).join("")}
     ${!ideas.length ? `<p class="subtle g-empty">Jot one down whenever it comes to you. Only you see it unless you share it.</p>` : ""}
     <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addIdea">${PLUS} Gift idea</button></div>
-    ${without.length ? `${foldHead("i:none", "No ideas yet for", { n: without.length })}
+    ${without.length ? `${foldHead("i:none", "No ideas yet", { n: without.length })}
       ${foldBody("i:none", `<div class="still-need">${without.map((p) => `<button class="chip" type="button" data-for="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(p.name)}</button>`).join("")}</div>`)}` : ""}`;
   $("#addIdea").addEventListener("click", () => addThing(null));
   v.querySelectorAll("[data-for]").forEach((b) => (b.onclick = () => addThing(b.dataset.for)));
