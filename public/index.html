@@ -9161,15 +9161,16 @@ function histRow(g, showWho = true, when = "") {
 }
 // The History view everyone without imported years sees (unchanged from before imports): by year, then occasion.
 const histOcc = (g) => (g.season % 10000 === 1225 ? `Christmas ${Math.floor(g.season / 10000)}` : `${g.subjectName}'s birthday ${Math.floor(g.season / 10000)}`);
+// History's one-line summary above the list (the header stays the compact Budget title, like People and Gifts).
+const histSumLine = (n, total, years) => `<p class="b-sum-line">${plural(n, "gift", "gifts")} given · ${money(total)} across ${years === 1 ? "one year" : `${years} years`}</p>`;
 function renderHistoryClassic(v, gifts) {
-  $("#histNum") && ($("#histNum").textContent = gifts.length);
   const total = gifts.reduce((n, g) => n + (g.spent_cents || 0), 0);
-  if ($("#histSub")) $("#histSub").textContent = gifts.length ? `${money(total)} across ${new Set(gifts.map((g) => Math.floor(g.season / 10000))).size === 1 ? "one year" : `${new Set(gifts.map((g) => Math.floor(g.season / 10000))).size} years`}` : "";
+  const nYears = new Set(gifts.map((g) => Math.floor(g.season / 10000))).size;
   if (!gifts.length) {
     v.innerHTML = `<div class="empty"><strong>Nothing here yet</strong><p>After each Christmas and birthday, what you gave shows up here, so you never repeat a gift.</p></div>`;
     return;
   }
-  v.innerHTML = `<input class="input" type="search" id="histQ" placeholder="Search by name or gift" aria-label="Search gift history" value="${esc(state.histQ || "")}" style="margin-bottom:4px"><div id="histList"></div>`;
+  v.innerHTML = `${histSumLine(gifts.length, total, nYears)}<input class="input" type="search" id="histQ" placeholder="Search by name or gift" aria-label="Search gift history" value="${esc(state.histQ || "")}" style="margin-bottom:4px"><div id="histList"></div>`;
   const paint = () => {
     const q = (state.histQ || "").trim().toLowerCase();
     const shown = q ? gifts.filter((g) => `${g.title} ${g.subjectName} ${g.by || ""}`.toLowerCase().includes(q)) : gifts;
@@ -9214,7 +9215,7 @@ function histPerson(e, label) {
     ${e.gifts.map((g) => histRow({ ...g, by: null }, false)).join("")}</div>`;
 }
 async function renderHistoryTab(v) {
-  setHero(`${budgetTitle()}<div class="hero-stat"><p class="kicker">Gifts you've given</p><span class="big-num" id="histNum">…</span><p class="hero-sub" id="histSub"></p></div>`);
+  setHero(budgetTitle());
   v.innerHTML = `<p class="subtle" style="margin:0 0 10px">Loading…</p>`;
   let gifts, totals;
   try { ({ gifts, totals } = await api("history")); } catch (e) { v.innerHTML = `<p class="subtle">${esc(e.message)}</p>`; return; }
@@ -9223,16 +9224,14 @@ async function renderHistoryTab(v) {
   if (!totals?.length && !gifts.some((g) => g.kind === "past")) return renderHistoryClassic(v, gifts);
   const all = histEntries(gifts, totals);
   const years = [...new Set(all.map((e) => histYear(e.season)))];
-  $("#histNum") && ($("#histNum").textContent = gifts.length);
   const total = all.reduce((n, e) => n + (e.spent || 0), 0);
-  if ($("#histSub")) $("#histSub").textContent = all.length ? `${money(total)} across ${years.length === 1 ? "one year" : `${years.length} years`}` : "";
   if (!all.length) {
     v.innerHTML = `<div class="empty"><strong>Nothing here yet</strong><p>After each Christmas and birthday, what you gave shows up here, so you never repeat a gift.</p></div>`;
     return;
   }
   if (!years.includes(state.histYear)) state.histYear = null;
   const view = state.histView === "person" ? "person" : "year";
-  v.innerHTML = `<div class="seg two" role="radiogroup" aria-label="Show history">
+  v.innerHTML = `${histSumLine(gifts.length, total, years.length)}<div class="seg two" role="radiogroup" aria-label="Show history">
       ${[["year", "By year"], ["person", "By person"]].map(([k, l]) => `<button type="button" role="radio" data-hview="${k}" aria-checked="${k === view}">${l}</button>`).join("")}</div>
     ${years.length > 1 ? `<div class="chips mchips" role="group" aria-label="Year"><button type="button" class="chip" data-hyear="" aria-pressed="${!state.histYear}">All years</button>${years.map((y) =>
       `<button type="button" class="chip" data-hyear="${y}" aria-pressed="${state.histYear === y}">${y}</button>`).join("")}</div>` : ""}
@@ -9301,7 +9300,7 @@ function budgetTour(force = false) {
   const names = sharedNames();
   const hasHh = !!$('.brow[data-card^="h:"]');
   const steps = [
-    { sel: "#hero .hero-stat", title: "Your gift budget",
+    { sel: ".b-sum", title: "Your gift budget",
       text: `This adds up what you plan to spend and shows what's left. ${names.length ? `${peopleNames(names)} ${names.length > 1 ? "see" : "sees"} the same numbers, so you plan together.` : "Only you see it."} The people you're shopping for never do.` },
     { sel: ".brow", title: "Everyone you're shopping for",
       text: `Tap someone to see what you got them, your ideas, and their budget.${hasHh ? " People in the same household share one row and one budget at Christmas." : ""}` },
