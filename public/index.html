@@ -822,10 +822,15 @@
   .c-controls { display: grid; gap: 10px; margin-top: 10px; }
   /* Circles tab: search and the circle picker on one row, then the New faces, then everyone. */
   .c-toprow { display: flex; gap: 8px; align-items: stretch; }
-  .c-toprow .c-search { flex: 1; min-width: 0; }
+  .c-toprow .c-search { flex: 1; min-width: 0; display: none; }
+  .c-toprow .c-stoggle { flex: none; width: 40px; height: 40px; margin-left: auto; border: 0; background: none; }
+  .c-toprow.searching .c-search { min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; }
+  .c-toprow.searching .c-search { display: block; }
+  .c-toprow.searching :is(.c-pick, .c-spacer) { display: none; }
   .c-spacer { flex: 1; }
-  .c-pick { flex: none; max-width: 52%; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; min-height: 48px; border-radius: 14px;
-    border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-weight: 800; font-size: 15px; }
+  .c-toprow { align-items: center; }
+  .c-pick { flex: none; max-width: 70%; display: inline-flex; align-items: center; gap: 6px; padding: 0 2px; min-height: 40px; border: 0; border-radius: 10px;
+    background: none; color: var(--ink); font-weight: 800; font-size: 17px; }
   .c-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .c-pick svg { flex: none; color: var(--muted); }
   .c-lbl { display: flex; align-items: center; justify-content: space-between; margin: 18px 2px 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -842,15 +847,16 @@
   /* Circles home: countdown, Fresh wishes, Still need a gift for, then Everyone (rows show up to 3 wish previews). */
   .c-count { width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: var(--r); text-align: left;
     background: linear-gradient(120deg, color-mix(in srgb, var(--hero) 80%, #c2385a), var(--hero)); color: var(--hero-ink); box-shadow: var(--shadow); }
-  .cc-n { flex: none; min-width: 44px; font-family: var(--display); font-size: 36px; font-weight: 700; line-height: 1; text-align: center; }
-  .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .cc-txt strong { font-size: 16px; }
+  .cc-days { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 16px;
+    background: color-mix(in srgb, var(--hero-ink) 14%, transparent); line-height: 1; }
+  .cc-days b { font-family: var(--display); font-size: 28px; font-weight: 700; }
+  .cc-days small { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .06em; }
+  .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .cc-txt strong { font-family: var(--display); font-size: 20px; font-weight: 700; }
   .cc-txt small { color: var(--hero-muted); font-size: 14px; font-weight: 600; }
   .cc-bar { height: 6px; margin-top: 6px; border-radius: 3px; background: color-mix(in srgb, var(--hero-ink) 22%, transparent); overflow: hidden; }
   .cc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
   .c-count .chev { color: var(--hero-muted); }
-  .cc-next { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .cc-next span { padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--hero-ink) 14%, transparent); font-size: 13px; font-weight: 700; }
   .c-fresh, .c-need { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 2px 18px 4px; scroll-snap-type: x proximity; scroll-padding-inline: 18px; }
   .c-fresh::-webkit-scrollbar, .c-need::-webkit-scrollbar { display: none; }
   .fw { flex: none; width: 112px; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; text-align: left; color: var(--ink); scroll-snap-align: start; }
@@ -1939,6 +1945,9 @@
     #view .stack > * + * { margin-top: 0; }
     #view .stack > :is(.add, .btn.wide, .hh, .nomatch, .footnote) { grid-column: 1 / -1; }
     #view .stack:has(> .member, > .hh) { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    /* Circles people: masonry columns, so a one-person card keeps its own height next to a tall household card. */
+    #view .stack.c-units { display: block; columns: 300px; column-gap: 16px; }
+    #view .stack.c-units > * { break-inside: avoid; margin: 0 0 16px; }
     .hh { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
     .hh-name { grid-column: 1 / -1; margin-bottom: 2px; }
     .hh .member + .member { margin-top: 0; }
@@ -6629,7 +6638,9 @@ async function renderFamily() {
   // One row: search (from 5 people) and, in 2+ circles, the circle picker (a sheet with every circle).
   const searchHtml = all.length > 4 ? `<input class="input c-search" type="search" placeholder="Search ${all.length} people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
   const pickHtml = multi() ? `<button class="c-pick" type="button" data-circle-pick aria-haspopup="dialog">${cg ? `${tileAvatar(cg.name, `g:${cg.id}`, "xs")}<span>${esc(cg.name)}</span>` : "<span>All circles</span>"}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "";
-  const topRow = searchHtml || pickHtml ? `<div class="c-toprow">${searchHtml || '<span class="c-spacer"></span>'}${pickHtml}</div>` : "";
+  // Search stays tucked behind an icon until tapped, so it takes no room; while open it takes the picker's place.
+  const toggleHtml = searchHtml ? `<button class="iconbtn c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${SEARCH_I}</button>` : "";
+  const topRow = searchHtml || pickHtml ? `<div class="c-toprow">${pickHtml || '<span class="c-spacer"></span>'}${searchHtml}${toggleHtml}</div>` : "";
   const controls = topRow;
 
   // The home sections above everyone (docs/DEVELOPERS.md, "Circles home"): a countdown to Christmas (or a birthday
@@ -6642,30 +6653,17 @@ async function renderFamily() {
   const xCards = [];
   for (const x of xmas) { const h = hhOf(x.o); if (!h || !xCards.some((c) => c.h === h)) xCards.push({ h, o: x.o }); }
   const xBudget = xCards.reduce((n, c) => n + (c.o.budget_cents || 0), 0), xSpent = xCards.reduce((n, c) => n + (c.o.spent_cents || 0), 0);
-  // Every event coming up: Christmas, and the birthdays of people on your gift list. The soonest leads the card.
-  const events = [];
-  if (xmas.length) events.push({ kind: "xmas", d: daysUntil(xmas[0].o) });
-  for (const m of all) {
-    if (off(m)) continue;
-    const o = (m.occasions || []).find((x) => x.birthday && !x.christmas);
-    if (o && daysUntil(o) >= 0) events.push({ kind: "bday", m, d: daysUntil(o) });
-  }
-  events.sort((a, b) => a.d - b.d || (a.kind === "xmas" ? -1 : 1));
-  const lead = events.find((e) => e.d <= 60);
-  const evName = (e) => (e.kind === "xmas" ? "Christmas" : `${e.m.name}'s birthday`);
-  const evWhen = (e) => (e.d === 0 ? "today" : e.d === 1 ? "tomorrow" : `in ${e.d} days`);
+  // The countdown: Christmas only (within 60 days), with gift progress and money spent of the budget. Opens Budget.
+  const xDays = xmas.length ? daysUntil(xmas[0].o) : -1;
   let countHtml = "";
-  if (lead) {
+  if (xDays >= 0 && xDays <= 60) {
     const got = xmas.filter((x) => x.o.done || x.o.purchases.length).length;
-    const next = events.filter((e) => e !== lead && e.d <= 45).slice(0, 2);
-    const sub = lead.kind === "xmas"
-      ? `${got === xmas.length ? "You've got a gift for everyone" : `Gifts for ${got} of ${plural(xmas.length, "person", "people")}`}${xBudget ? ` · ${money(xSpent)} of ${money(xBudget)}` : xSpent ? ` · ${money(xSpent)} spent` : ""}`
-      : `${plural(lead.m.itemCount || 0, "wish", "wishes")} on their list`;
-    const pct = lead.kind === "xmas" ? Math.round((xBudget ? Math.min(1, xSpent / xBudget) : got / xmas.length) * 100) : null;
-    countHtml = `<button class="c-count c-home" type="button" data-count="${lead.kind === "xmas" ? "budget" : esc(lead.m.id)}"><span class="cc-n">${lead.d || (lead.kind === "xmas" ? "🎄" : "🎂")}</span>
-      <span class="cc-txt"><strong>${lead.d === 0 ? `${esc(evName(lead))} is today!` : `${lead.d === 1 ? "day" : "days"} to ${esc(evName(lead))}`}</strong>
-      <small>${sub}</small>${pct != null ? `<span class="cc-bar"><i style="width:${pct}%"></i></span>` : ""}
-      ${next.length ? `<span class="cc-next">${next.map((e) => `<span>${e.kind === "xmas" ? "🎄" : "🎂"} ${esc(e.kind === "xmas" ? "Christmas" : e.m.name)} ${evWhen(e)}</span>`).join("")}</span>` : ""}</span>${CHEV}</button>`;
+    const pct = Math.round((xBudget ? Math.min(1, xSpent / xBudget) : got / xmas.length) * 100);
+    countHtml = `<button class="c-count c-home" type="button" data-count="budget">
+      <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>🎄</b><small>today</small>`}</span>
+      <span class="cc-txt"><strong>Christmas</strong>
+        <small>${got === xmas.length ? "A gift for everyone" : `Gifts for ${got} of ${xmas.length}`}${xBudget ? ` · ${money(xSpent)} of ${money(xBudget)}` : xSpent ? ` · ${money(xSpent)} spent` : ""}</small>
+        <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
   }
   const wishTile = (x) => (x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id));
   const priceOf = (x) => (x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "");
@@ -6809,6 +6807,16 @@ async function renderFamily() {
     v.querySelectorAll(".cgroup").forEach((gr) => (gr.hidden = !gr.querySelector(".member:not([hidden])")));
     v.querySelectorAll(".c-home, .c-everyone").forEach((e) => (e.hidden = !!q));
     $(".c-nomatch", v).hidden = any || !q;
+  };
+  const stoggle = v.querySelector(".c-stoggle");
+  if (stoggle && search) stoggle.onclick = () => {
+    const row = stoggle.parentElement, open = !row.classList.contains("searching");
+    row.classList.toggle("searching", open);
+    stoggle.setAttribute("aria-expanded", String(open));
+    stoggle.setAttribute("aria-label", open ? "Close search" : "Search people");
+    stoggle.innerHTML = open ? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' : SEARCH_I;
+    if (open) search.focus();
+    else { search.value = ""; search.oninput(); }
   };
   if (g && !multi()) wireInviteCard(v, g);
   v.querySelectorAll("[data-share]").forEach((b) => (b.onclick = () => openInvite(state.groups.find((x) => x.id === b.dataset.share))));
