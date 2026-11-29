@@ -899,23 +899,24 @@
   .offapp-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--line, currentColor); color: var(--muted); font-size: 14px; }
   /* Circles tab: catch-up tiles, filter row and search under the heading, household cards. */
   .c-controls { display: grid; gap: 10px; margin-top: 10px; }
-  /* Circles tab: search and the circle picker on one row, then the New faces, then everyone. */
-  .c-toprow { display: flex; gap: 8px; align-items: stretch; }
-  .c-toprow .c-search { flex: 1; min-width: 0; display: none; }
+  /* Circles tab: the circle picker is the header's kicker line and search is a header pill (see renderFamily).
+     The search box shows as a row under the header only while it's open. */
+  .c-toprow { display: flex; }
+  .c-toprow[hidden] { display: none; }
+  .c-toprow .c-search { flex: 1; min-width: 0; min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; }
   .stoggle { flex: none; width: 40px; height: 40px; border: 0; background: none; }
-  .c-toprow .stoggle { margin-left: auto; }
-  .c-toprow.searching .c-search { min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; }
-  .c-toprow.searching .c-search { display: block; }
-  .c-toprow.searching :is(.c-pick, .c-spacer) { display: none; }
-  .c-spacer { flex: 1; }
-  .c-toprow { align-items: center; }
-  .c-pick { flex: none; max-width: 70%; display: inline-flex; align-items: center; gap: 6px; padding: 0 2px; min-height: 40px; border: 0; border-radius: 10px;
-    background: none; color: var(--ink); font-weight: 800; font-size: 17px; }
-  .c-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .c-pick svg { flex: none; color: var(--muted); }
+  .c-hpick { position: relative; display: flex; align-items: center; gap: 5px; max-width: 100%; margin: 0 0 0 -6px; padding: 0 6px;
+    border: 0; border-radius: 10px; background: none; font: inherit; color: var(--hero-muted); font-size: 15px; font-weight: 600; line-height: 20px; cursor: pointer; }
+  .c-hpick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-hpick svg { flex: none; }
+  .c-hpick::after { content: ""; position: absolute; inset: -12px 0; } /* a 44px tap target without changing the line */
+  .c-hpick:hover { color: var(--hero-ink); }
+  .c-hpick:focus-visible { outline: 3px solid var(--gold); outline-offset: -2px; }
+  .hero-gear.icon { width: 36px; padding: 0; justify-content: center; }
+  .hero-in:has(.hero-gear.icon) :is(h1, .kicker) { padding-right: 48px; }
   .c-lbl { display: flex; align-items: center; justify-content: space-between; margin: 18px 2px 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   #view > .c-lbl:first-child { margin-top: 0; }
-  .c-toprow + .c-headcard { margin-top: 10px; }
+  .c-toprow:not([hidden]) + :is(.c-headcard, .c-count) { margin-top: 12px; }
   .c-lbl .linkbtn { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0; letter-spacing: 0; text-transform: none; font-size: 15px; }
   .c-lbl .linkbtn .chev { width: 14px; height: 14px; color: currentColor; }
   .cnew { margin-top: 0; gap: 12px; padding: 4px 2px 2px; }
@@ -925,16 +926,16 @@
   .cnew .cu-why { font-size: 12px; font-weight: 800; color: var(--brand); white-space: nowrap; }
   .cnew .cu-post .avatar { background: var(--soft); color: var(--brand); box-shadow: none; }
   /* Circles home: countdown, Fresh wishes, Still need a gift for, then Everyone (rows show up to 3 wish previews). */
-  .c-count { width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: var(--r); text-align: left;
+  .c-count { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 0; padding: 10px 12px 10px 10px; border: 0; border-radius: var(--r); text-align: left;
     background: linear-gradient(120deg, color-mix(in srgb, var(--hero) 80%, #c2385a), var(--hero)); color: var(--hero-ink); box-shadow: var(--shadow); }
-  .cc-days { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 16px;
+  .cc-days { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 14px;
     background: color-mix(in srgb, var(--hero-ink) 14%, transparent); line-height: 1; }
-  .cc-days b { font-family: var(--display); font-size: 28px; font-weight: 700; }
-  .cc-days small { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .06em; }
-  .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .cc-txt strong { font-family: var(--display); font-size: 20px; font-weight: 700; }
-  .cc-txt small { color: var(--hero-muted); font-size: 14px; font-weight: 600; }
-  .cc-bar { height: 6px; margin-top: 6px; border-radius: 3px; background: color-mix(in srgb, var(--hero-ink) 22%, transparent); overflow: hidden; }
+  .cc-days b { font-family: var(--display); font-size: 30px; font-weight: 700; }
+  .cc-days small { margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .06em; }
+  .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .cc-txt strong { font-family: var(--display); font-size: 18px; font-weight: 700; line-height: 1.2; }
+  .cc-txt small { color: var(--hero-muted); font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cc-bar { height: 5px; margin-top: 6px; border-radius: 3px; background: color-mix(in srgb, var(--hero-ink) 22%, transparent); overflow: hidden; }
   .cc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
   .c-count .chev { color: var(--hero-muted); }
   .c-fresh, .c-need { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 2px 18px 4px; scroll-snap-type: x proximity; scroll-padding-inline: 18px; }
@@ -972,7 +973,6 @@
   @media (max-width: 1023px) {
     body:has(#tabs:not([hidden])) .hero:not(.tall) { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 14px; }
     body:has(#tabs:not([hidden])) .hero:not(.tall) h1 { font-size: 28px; }
-    body[data-view="family"] .c-hero-size { margin-top: 4px; font-size: 14px; }
     .c-units { margin-top: 0; }
     .c-units > * + * { margin-top: 10px; }
     .c-units > * { border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
@@ -1019,6 +1019,10 @@
   .fam-label + .c-size + .cgroup > .sublabel, .fam-label + .cgroup > .sublabel { margin-top: 16px; }
   .member.is-off { opacity: .62; }
   .c-add { margin-top: 24px; }
+  .sz-more { margin-top: 10px; }
+  .sz-more > summary { cursor: pointer; font-size: 14px; font-weight: 700; color: var(--brand); padding: 4px 0; }
+  .sz-more > summary small { font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .sz-more > .two { margin-top: 8px; }
   .sz-age { margin: 8px 0 0; color: var(--warn); font-size: 14px; font-weight: 600; }
   .mg-nudge { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--gold-ink); font-size: 15px; }
   .mg-nudge .linkbtn { padding: 0; margin-left: 4px; }
@@ -1182,10 +1186,15 @@
   .pf-sec:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .pf-sec-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .pf-sec-h svg { width: 14px; height: 14px; color: var(--brand); }
-  .pf-sizes { display: flex; margin-top: 8px; }
+  .pf-sizes { display: flex; flex-wrap: wrap; row-gap: 10px; margin-top: 8px; }
   .pf-sizes > span { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 8px; min-width: 0; }
   .pf-sizes > span + span { border-left: 1px solid var(--line); }
   .pf-sizes > span:first-child { padding-left: 0; } .pf-sizes > span:last-child { padding-right: 0; }
+  /* More than four sizes: a tidy grid instead of one row. */
+  .pf-sizes.many { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+  .pf-sizes.many > span { padding: 0; border: 0; }
+  .pf-sizes.many b { white-space: normal; text-align: center; }
+  .pf-sizes.many > .wide { grid-column: span 2; }
   .pf-sizes small { font-size: 12px; font-weight: 600; color: var(--muted); }
   .pf-sizes b { font-size: 15px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .pf-styles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -2408,7 +2417,6 @@
   .ctab .avatar { flex: none; }
   .ctab-all { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--soft); color: var(--brand); font-size: 14px; }
   .c-howto { margin: 0 0 18px; color: var(--muted); font-size: 14px; font-weight: 600; }
-  .c-hero-size { margin: 8px 0 0; color: var(--hero-muted); font-weight: 700; font-size: 15px; }
   /* How circles work (first time in a second circle). */
   .ci-tiles { display: flex; gap: 8px; margin: 4px 0 10px; }
   .ci-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); }
@@ -6683,7 +6691,7 @@ function openCirclesIntro() {
     ${step(DI("bag", 24), "Purchases are shared too", `When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.`)}
     ${step(DI("hidden", 24), "Names stay in their circle", `If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
     ${step(DI("chat", 24), "Each circle has its own chat", `Chats about a person stay in the circle they were started in.`)}
-    ${step(DI("swap", 24), "Switch circles anytime", `At the top of Circles, tap <em>All circles</em> to pick one circle and see just its people.`)}
+    ${step(DI("swap", 24), "Switch circles anytime", `At the top of Circles, tap the circle names above the title to pick one circle and see just its people.`)}
     <button class="btn primary wide" type="button" id="ciDone" style="margin-top:16px">Got it</button>`, (el) => {
     $("#ciDone", el).onclick = closeSheet;
   });
@@ -7103,9 +7111,12 @@ async function renderMyPeople() {
   const plan = new Map((t?.people || []).map((p) => [p.id, p]));
   const ids = new Set(jm.map((m) => m.id));
   const shared = jm.some((m) => m.shared);
-  setHero(`${heroTitle(solo ? "" : "Private", "My people")}<p class="c-hero-size">${plural(jm.length, "person", "people")}</p>`);
+  // Like Circles, the kicker line is the picker when there's more than one place to pick.
+  const kicker = hasPicker()
+    ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>Private</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
+    : solo ? "" : `<p class="kicker">Private</p>`;
+  setHero(`${kicker}<h1>My people</h1>${SQUIGGLE}<p class="c-hero-size">${plural(jm.length, "person", "people")}</p>`);
   const v = $("#view");
-  const pickHtml = hasPicker() ? `<div class="c-toprow"><button class="c-pick" type="button" data-circle-pick aria-haspopup="dialog">${myPeopleTile(" xs")}<span>My people</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>` : "";
   const who = shared ? "Only you and your household see these people." : "Only you see these people.";
   const headHtml = `<div class="c-headcard">${myPeopleTile()}<span class="c-hc-txt"><strong>${who}</strong><small>${solo ? "They don't need Hints. Plan budgets, ideas and gifts for them here." : "Nobody in your circles does. They don't need Hints."}</small></span></div>`;
   const lbl = (name) => `<div class="c-lbl c-home"><span>${name}</span></div>`;
@@ -7121,11 +7132,11 @@ async function renderMyPeople() {
   const circleHtml = solo ? `<div class="starter slide" style="margin-top:18px"><strong>Swap lists with family or friends?</strong>
       <p>Start a circle and everyone keeps a list, quietly marks what they're getting, and never sees what's for them.</p>
       <div class="btns" style="margin-top:10px"><button class="btn primary small" type="button" data-start-circle>${PLUS} Start a circle</button><button class="btn quiet small" type="button" data-circle-new>Join with a code</button></div></div>` : "";
-  v.innerHTML = `${pickHtml}${headHtml}${xmasCountdown(t, (id) => ids.has(id))}${needHtml}${listHtml}
+  v.innerHTML = `${headHtml}${xmasCountdown(t, (id) => ids.has(id))}${needHtml}${listHtml}
     <button class="add soft c-add" type="button" data-add-jm>${PLUS} Add a person</button>${circleHtml}`;
   wireGiftBox(v, () => addJustMe());
   wireJmRows(v, t);
-  v.querySelector("[data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
+  $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll("[data-count]").forEach((b) => (b.onclick = () => setTab("notes")));
   $("[data-add-jm]", v).onclick = () => addJustMe();
   v.querySelector("[data-start-circle]")?.addEventListener("click", () => startCircleSheet());
@@ -7151,11 +7162,18 @@ async function renderFamily() {
   const cv = pickedCircle();
   const cg = cv && state.groups.find((x) => x.id === cv);
   const viewGroups = cg ? [cg] : state.groups;
-  if (cg) setHero(`${heroTitle("Circle", cg.name)}<p class="c-hero-size">${plural(cg.members.length, "person", "people")}</p>`, "", circleColor(cg.id));
-  else setHero(heroTitle(state.groups.map((x) => x.name).join(" · "), "Circles"));
   const v = $("#view");
   // Everyone you share a circle with (or the picked circle), once each.
   const all = [...new Map(viewGroups.flatMap((x) => x.members).filter((m) => m.id !== state.me.id).map((m) => [m.id, m])).values()];
+  // The header holds the controls, so nothing sits between it and the countdown: in 2+ circles (or one plus My people)
+  // the kicker line is the circle picker (a sheet with every circle), and from 5 people a search pill sits top right. Search opens a row
+  // under the header only while it's in use.
+  const kickerTxt = cg ? "Circle" : state.groups.map((x) => x.name).join(" · ");
+  const kicker = hasPicker()
+    ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>${esc(kickerTxt)}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
+    : `<p class="kicker">${esc(kickerTxt)}</p>`;
+  const searchPill = all.length > 4 ? `<button class="hero-gear icon c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${SEARCH_I}</button>` : "";
+  setHero(`${searchPill}${kicker}<h1>${esc(cg ? cg.name : "Circles")}</h1>${SQUIGGLE}`, "", cg ? circleColor(cg.id) : "");
   const mineHh = myHouseholdId();
   const hhName = (id) => (id === mineHh ? "My household" : householdLabel(id));
   // A household counts in a circle only when 2+ of its people are in it (you included). Someone added on their own
@@ -7166,12 +7184,9 @@ async function renderFamily() {
     if (mineHh) n.set(mineHh, (n.get(mineHh) || 0) + 1);
     return new Set([...n].filter(([, c]) => c > 1).map(([id]) => id));
   };
-  // One row: search (from 5 people) and, in 2+ circles, the circle picker (a sheet with every circle).
+  // Search (from 5 people): a row under the header, shown only after the header's search pill is tapped.
   const searchHtml = all.length > 4 ? `<input class="input c-search" type="search" placeholder="Search ${all.length} people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
-  const pickHtml = hasPicker() ? `<button class="c-pick" type="button" data-circle-pick aria-haspopup="dialog">${cg ? `${tileAvatar(cg.name, `g:${cg.id}`, "xs")}<span>${esc(cg.name)}</span>` : "<span>All circles</span>"}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "";
-  // Search stays tucked behind an icon until tapped, so it takes no room; while open it takes the picker's place.
-  const toggleHtml = searchHtml ? `<button class="iconbtn stoggle c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${SEARCH_I}</button>` : "";
-  const topRow = searchHtml || pickHtml ? `<div class="c-toprow">${pickHtml || '<span class="c-spacer"></span>'}${searchHtml}${toggleHtml}</div>` : "";
+  const topRow = searchHtml ? `<div class="c-toprow" hidden>${searchHtml}</div>` : "";
   const controls = topRow;
 
   // The home sections above everyone (docs/DEVELOPERS.md, "Circles home"): a countdown to Christmas (or a birthday
@@ -7300,7 +7315,7 @@ async function renderFamily() {
   v.querySelectorAll("[data-activity]").forEach((b) => (b.onclick = () => setTab("activity")));
   v.querySelectorAll("[data-count]").forEach((b) => b.addEventListener("click", (e) => { const to = e.currentTarget.dataset.count; to === "budget" ? setTab("notes") : setTab("family", to); }));
   v.querySelectorAll("[data-fw]").forEach((b) => (b.onclick = () => { const [owner, item] = b.dataset.fw.split(":"); setTab("family", owner); flashWhenReady(item); }));
-  v.querySelector("[data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
+  $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll(".member[data-id]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.id)));
   v.querySelectorAll("[data-cu]").forEach((b) => (b.onclick = () => {
     if (b.hasAttribute("data-cu-chat")) state.chatOnLoad = true;
@@ -7333,10 +7348,10 @@ async function renderFamily() {
     v.querySelectorAll(".c-home, .c-everyone").forEach((e) => (e.hidden = !!q));
     $(".c-nomatch", v).hidden = any || !q;
   };
-  const stoggle = v.querySelector(".c-stoggle");
+  const stoggle = $("#hero .c-stoggle");
   if (stoggle && search) stoggle.onclick = () => {
-    const row = stoggle.parentElement, open = !row.classList.contains("searching");
-    row.classList.toggle("searching", open);
+    const row = search.parentElement, open = row.hidden;
+    row.hidden = !open;
     stoggle.setAttribute("aria-expanded", String(open));
     stoggle.setAttribute("aria-label", open ? "Close search" : "Search people");
     stoggle.innerHTML = open ? CLOSE_I : SEARCH_I;
@@ -8591,7 +8606,7 @@ function editManagedProfile(member, name) {
       <div class="two"><label class="field"><span>Birthday month</span><select class="input" name="bm"><option value="">None</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${bm === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select></label>
         <label class="field"><span>Day</span><select class="input" name="bd"><option value=""></option>${Array.from({ length: 31 }, (_, k) => `<option${bd === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></label></div>
       <label class="check"><span>${esc(name)} is a kid<small>Shows a Kid tag and reminds you to keep their sizes up to date</small></span><input type="checkbox" name="kid"${p.kid ? " checked" : ""}></label>
-      <div class="two">${SIZE_LABELS.map(([k, l]) => `<label class="field"><span>${l}</span><input class="input" name="size_${k}" maxlength="30" value="${esc(p.sizes?.[k] || "")}"></label>`).join("")}</div>
+      ${sizeFieldsHtml(p.sizes || {})}
       <label class="field"><span>Loves <em style="font-weight:600;color:var(--muted)">(commas between)</em></span><input class="input" name="likes" value="${esc((p.likes || []).join(", "))}" placeholder="Things they're into"></label>
       <label class="field"><span>Nopes</span><input class="input" name="dislikes" value="${esc((p.dislikes || []).join(", "))}" placeholder="Things to skip"></label>
       <label class="field"><span>Already has</span><input class="input" name="owns" value="${esc((p.owns || []).join(", "))}" placeholder="So nobody buys a second one"></label>
@@ -8606,7 +8621,7 @@ function editManagedProfile(member, name) {
           as: member.id, name: d.name, lastName: d.lastName,
           birthday: d.bm ? `${String(d.bm).padStart(2, "0")}-${String(d.bd).padStart(2, "0")}` : "",
           kid: !!d.kid,
-          sizes: Object.fromEntries(SIZE_LABELS.map(([k]) => [k, d[`size_${k}`].trim()])), sizesChecked: true,
+          sizes: Object.fromEntries(SIZE_ALL.map(([k]) => [k, (d[`size_${k}`] || "").trim()])), sizesChecked: true,
           likes: tags(d.likes), dislikes: tags(d.dislikes), owns: tags(d.owns), avoid: d.avoid,
         });
         closeSheet();
@@ -10498,6 +10513,17 @@ async function exportExcel(t, view) {
 // ---------- profile (birthday, sizes, please no) ----------
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SIZE_LABELS = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"]];
+// Optional extra sizes, tucked under "More sizes" in the editors. Keys must match SIZE_KEYS in src/wishlist.js.
+const SIZE_MORE = [["tshirt", "T-shirt"], ["sweater", "Sweater"], ["jacket", "Jacket / coat"], ["dress", "Dress"], ["bra", "Bra"], ["hat", "Hat"], ["gloves", "Gloves"], ["socks", "Socks"]];
+const SIZE_ALL = [...SIZE_LABELS, ...SIZE_MORE];
+const SIZE_EG = { shirt: "Medium", pants: "32 x 30", shoe: "8.5", ring: "7", tshirt: "Large", sweater: "Medium", jacket: "Medium", dress: "8", bra: "34C", hat: "7 1/4", gloves: "Medium", socks: "Large" };
+// The size inputs for an editor: the basics, then the extras in a "More sizes" fold (open when any is filled).
+function sizeFieldsHtml(sizes = {}, labelStyle = "") {
+  const field = ([k, l]) => `<label class="field"><span${labelStyle ? ` style="${labelStyle}"` : ""}>${l}</span><input class="input" name="size_${k}" maxlength="30" value="${esc(sizes[k] || "")}" placeholder="${SIZE_EG[k]}"></label>`;
+  const anyMore = SIZE_MORE.some(([k]) => sizes[k]);
+  return `<div class="two">${SIZE_LABELS.map(field).join("")}</div>
+    <details class="sz-more"${anyMore ? " open" : ""}><summary>More sizes <small>optional</small></summary><div class="two">${SIZE_MORE.map(field).join("")}</div></details>`;
+}
 function bdayText(b) {
   const [m, d] = b.split("-").map(Number);
   return `${MONTHS[m - 1]} ${d}`;
@@ -10627,7 +10653,7 @@ function birthdayPill(p) {
 // Sizes, brands, gift style and colors. Used on your profile and on other people's pages.
 // noSizes / noStyle: your own page, where the card already shows them.
 function detailsHtml(p, { noSizes = false, noStyle = false } = {}) {
-  const sizes = noSizes ? [] : SIZE_LABELS.filter(([k]) => p.sizes?.[k]);
+  const sizes = noSizes ? [] : SIZE_ALL.filter(([k]) => p.sizes?.[k]);
   const chip = (inner, cls = "") => `<span class="gk${cls}">${inner}</span>`;
   const rows = [];
   if (sizes.length) rows.push(["Sizes", sizes.map(([k, l]) => chip(`<small>${l.replace(" / top", "")}</small>${esc(p.sizes[k])}`)).join("")]);
@@ -10638,7 +10664,7 @@ function detailsHtml(p, { noSizes = false, noStyle = false } = {}) {
   if (p.colorsNo?.length) rows.push(["Skip colors", p.colorsNo.filter((k) => COLOR_OF[k]).map((k) => chip(`<i style="--c:${COLOR_OF[k].c}"></i>${COLOR_OF[k].l}`, " no")).join("")]);
   if (p.metals?.length || p.mixedMetals) rows.push(["Metals", [...(p.metals || []).filter((k) => METAL_OF[k]).map((k) => chip(`<i style="--c:${METAL_OF[k].c}"></i>${METAL_OF[k].l}`)),
     ...(p.mixedMetals ? [chip(`<i style="--c:conic-gradient(#C9A227 0 33%,#BFC4C9 0 66%,#D99A85 0)"></i>${p.metals?.length ? "Mixing is fine" : "Mixed metals are fine"}`)] : [])].join("")]);
-  const stale = SIZE_LABELS.some(([k]) => p.sizes?.[k]) && p.sizesAt && daysSince(p.sizesAt) >= SIZES_STALE_DAYS;
+  const stale = SIZE_ALL.some(([k]) => p.sizes?.[k]) && p.sizesAt && daysSince(p.sizesAt) >= SIZES_STALE_DAYS;
   return `${rows.length ? `<div class="gk-rows">${rows.map(([t, d]) => `<div class="gk-row"><span class="gk-l">${t}</span><div class="gk-v">${d}</div></div>`).join("")}</div>` : ""}
     ${stale ? `<p class="sz-age">Sizes updated ${monthsAgo(p.sizesAt)}${p.kid ? ". Kids grow fast, so check with their family." : ""}</p>` : ""}`;
 }
@@ -10772,7 +10798,7 @@ async function renderProfile() {
   const edit = (focus, label = "Edit") => `<button class="hc-ib" type="button" data-edit="${focus}" aria-label="${esc(label)}" title="${esc(label)}">${PENCIL}</button>`;
   const hh = myHouseholdId();
   // The card's quick facts: sizes in one line, up to 3 gift styles, and counts (wishes, loves, circles).
-  const sizes = SIZE_LABELS.filter(([k]) => p.sizes?.[k]);
+  const sizes = SIZE_ALL.filter(([k]) => p.sizes?.[k]);
   const styles = (p.giftStyle || []).filter((k) => STYLE_LABEL[k]);
   const wishN = everyone().find((m) => m.id === state.me.id)?.itemCount ?? null;
   const v = $("#view");
@@ -10786,12 +10812,12 @@ async function renderProfile() {
         <h2 class="pf-name">${esc(state.me.name)}</h2>
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="pf-addbio" type="button" data-edit="about">${PLUS}Add a line about you</button></p>`}
         ${p.birthday ? birthdayLine(p.birthday) : ""}
-        ${sizes.length ? `<button class="pf-sec pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
-          <span class="pf-sec-h">${SHIRT_I}Sizes</span>
-          <span class="pf-sizes">${sizes.map(([k, l]) => `<span><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
         ${styles.length ? `<button class="pf-sec" type="button" data-edit="style" aria-label="Your gift style. Edit">
           <span class="pf-sec-h">${GIFT_I}Gift style</span>
           <span class="pf-styles">${styles.map((k) => styleChip(k, "pf-style")).join("")}</span></button>` : ""}
+        ${sizes.length ? `<button class="pf-sec pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
+          <span class="pf-sec-h">${SHIRT_I}Sizes</span>
+          <span class="pf-sizes${sizes.length > 4 ? " many" : ""}">${sizes.map(([k, l]) => `<span${p.sizes[k].length > 8 ? ' class="wide"' : ""}><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
         <div class="pf-counts">
           <button type="button" id="pfWishes"><b>${wishN ?? "–"}</b><span>${wishN === 1 ? "wish" : "wishes"}</span></button>
           <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
@@ -10945,7 +10971,6 @@ function openProfileSection(focus) {
   const prof = state.me.profile || { sizes: {} };
   const sec = { "tags-nope": "tags", birthday: "about", photo: "about" }[focus] || (PF_SECTIONS[focus] ? focus : "about");
   const [bm, bd] = prof.birthday ? prof.birthday.split("-").map(Number) : [0, 0];
-  const SIZE_EG = { shirt: "Medium", pants: "32 x 30", shoe: "8.5", ring: "7" };
   // Photos save right away; anything saved repaints the page when the sheet closes.
   let changed = false;
   sheet.addEventListener("close", () => { if (changed) { state.stale = true; render(); } }, { once: true });
@@ -11000,7 +11025,7 @@ function openProfileSection(focus) {
 
     <div class="set-card" id="ed-sizes"${sec === "sizes" ? "" : " hidden"}>
       <h4>Sizes</h4>
-      <div class="two">${SIZE_LABELS.map(([k, l]) => `<label class="field"><span style="font-size:14px;color:var(--muted);margin-bottom:4px">${l}</span><input class="input" name="size_${k}" maxlength="30" value="${esc(prof.sizes?.[k] || "")}" placeholder="${SIZE_EG[k]}"></label>`).join("")}</div>
+      ${sizeFieldsHtml(prof.sizes || {}, "font-size:14px;color:var(--muted);margin-bottom:4px")}
       <label class="field" style="margin-top:10px"><span style="font-size:14px;color:var(--muted);margin-bottom:4px">Already have <em style="font-weight:600">(commas between)</em></span><input class="input" name="owns" maxlength="400" value="${esc((prof.owns || []).join(", "))}" placeholder="So nobody buys you a second one"></label>
     </div>
 
@@ -11201,7 +11226,7 @@ function openProfileSection(focus) {
       lastName: f.lastName,
       bio: f.bio,
       birthday: f.bmonth ? `${pad(f.bmonth)}-${pad(f.bday)}` : "",
-      sizes: Object.fromEntries(SIZE_LABELS.map(([k]) => [k, f[`size_${k}`]])),
+      sizes: Object.fromEntries(SIZE_ALL.map(([k]) => [k, f[`size_${k}`] || ""])),
       avoid: f.avoid,
       brands,
       giftStyle: picked("data-style"),

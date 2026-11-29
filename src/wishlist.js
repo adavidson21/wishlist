@@ -484,7 +484,8 @@ async function auth(request, env) {
 
 // Profile details shown to family on your list (migration 0008). Reads with SELECT * so a missing column
 // just means an empty profile.
-const SIZE_KEYS = ["shirt", "pants", "shoe", "ring"];
+// The four basic sizes, then optional extras (all optional; nobody has to fill any). Keys must match SIZE_ALL in public/index.html.
+const SIZE_KEYS = ["shirt", "pants", "shoe", "ring", "tshirt", "sweater", "jacket", "dress", "bra", "hat", "gloves", "socks"];
 // Keys only; labels and colors live in public/index.html. Never rename a key (they're stored).
 const GIFT_STYLES = ["surprise", "experiences", "practical", "homemade", "consumable", "books", "together", "giftcards",
   "list", "sentimental", "funny", "thrifted", "cash"];
@@ -739,7 +740,8 @@ const shareToken = () => {
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 };
 const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const SHARE_SIZES = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"]];
+const SHARE_SIZES = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"], ["tshirt", "T-shirt"], ["sweater", "Sweater"],
+  ["jacket", "Jacket / coat"], ["dress", "Dress"], ["bra", "Bra"], ["hat", "Hat"], ["gloves", "Gloves"], ["socks", "Socks"]];
 export async function sharePage(env, token, url) {
   const html = (status, body, title = "Hints") => new Response(`<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
@@ -6394,7 +6396,7 @@ const handlers = {
   // Change your name, PIN, photo and/or profile. pin: "1234" sets it, "" removes it, absent leaves it alone.
   // photo: a small JPEG data URL (the app resizes it to a square first), "" removes it, absent leaves it alone.
   // cover: a wide JPEG data URL for the profile card's cover (the app crops it to 3:1), "" removes it, absent leaves it alone.
-  // birthday: "MM-DD" or "" to clear (no year; ages are never kept). sizes: { shirt, pants, shoe, ring }. avoid: free text.
+  // birthday: "MM-DD" or "" to clear (no year; ages are never kept). sizes: { shirt, pants, shoe, ring, plus optional tshirt, sweater, jacket, dress, bra, hat, gloves, socks }. avoid: free text.
   // brands: favorite brand names (free text). giftStyle: up to 5 keys ("surprise" and "list" not together). colors, colorsNo: any color keys (favorites and
   // colors to skip; one color can't be both, favorites win). loves: short free text (old).
   // likes, dislikes: lists of short tags (Loves and Nopes). bio: one short line.
