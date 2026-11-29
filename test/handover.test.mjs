@@ -1,6 +1,6 @@
 // Surprises that started before someone was on Hints. Alexis sets up Gran's list (Gran doesn't use the app yet), and
 // the circle marks Gran's wishes, chats about her and shares a suggestion. While Gran is looked after, her managers
-// see those marks (there's nobody to surprise). The moment Gran takes her list over, by her personal link or by
+// can choose to see those marks. The moment Gran takes her list over, by her personal link or by
 // tapping her name on the circle link, she must see none of it.
 // Plus: a phone handed from one person to another never shows the new person a notification meant for the old one.
 import { test } from "node:test";
@@ -55,7 +55,8 @@ test("a list handed over by personal link keeps its surprises", async () => {
   const w = await world();
   try {
     const { A, S, group, gran, scarf } = await setUp(w);
-    // While she's looked after, her manager sees the marks (nobody to surprise yet).
+    // While she's looked after, her manager sees the marks only after choosing to (kid-surprise.test.mjs).
+    await A.api("managed/peek", { memberId: gran, show: true });
     const managed = await A.api(`list?member=${gran}`);
     assert.ok(managed.canManage);
     assert.ok(managed.items.find((i) => i.id === scarf).claim, "Alexis (her manager) sees Sam's mark");

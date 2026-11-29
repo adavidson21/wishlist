@@ -753,6 +753,7 @@
   .mg-hh .avatar { width: 32px; height: 32px; font-size: 14px; }
   .mg-hh .mg-txt { flex: 1; min-width: 0; }
   .mg-hh .linkbtn { display: block; padding: 0; margin-top: 2px; font-size: 14px; }
+  .mg-peek { margin: 0 0 14px; }
   .mg-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .mg-btns .btn { width: 100%; }
   .mg-btns #mgAdd { grid-column: 1 / -1; }
@@ -7398,10 +7399,12 @@ function manageCard(list, name) {
   const mineHh = hhId && hhId === state.me.household?.id;
   return `<section class="set-card manage-card">
     <h4>You look after ${esc(name)}'s list</h4>
-    <p class="sub">${who} ${esc(name)}, who doesn't use the app. You can still see what's been bought.</p>
+    <p class="sub">${who} ${esc(name)}, who doesn't use the app.${list.surprise ? "" : " You can still see what's been bought."}</p>
     <div class="mg-hh">${hhId ? `${tileAvatar(householdLabel(hhId), `h:${hhId}`, "sm")}<span class="mg-txt">Household: <strong>${esc(householdLabel(hhId))}</strong>${mineHh ? '<button class="linkbtn" type="button" id="mgOut">Not in our household?</button>' : ""}</span>`
       : `<span class="mg-txt">Not part of a household</span>`}</div>
     ${sizesNudge(list.member, name)}
+    ${list.surprise ? `<div class="mg-peek">${swRow("mgPeek", "Show what's been bought",
+      list.surprise.show ? "You see what's taken, never who got it." : "Off, so it's a surprise for you too. You still see what you're getting.", list.surprise.show)}</div>` : ""}
     <div class="mg-btns">
       ${list.items.length ? `<button class="btn primary small" type="button" id="mgAdd">${PLUS} Add a wish for ${esc(name)}</button>` : ""}
       <button class="btn small" type="button" id="mgProfile">${PENCIL} Profile</button>
@@ -7416,6 +7419,11 @@ function wireManageCard(v, list, name, id) {
   $("#firstWish", v)?.addEventListener("click", add);
   $("#mgProfile", v).onclick = () => editManagedProfile(list.member, name);
   $("[data-mg-sizes]", v)?.addEventListener("click", () => editManagedProfile(list.member, name));
+  // Purchases by others stay hidden from a kid's parents unless they turn this on (never who bought it).
+  $("#mgPeek", v)?.addEventListener("click", async () => {
+    const show = !list.surprise.show;
+    try { await api("managed/peek", { memberId: id, show }); toast(show ? "Showing what's been bought" : "Purchases hidden"); render(); } catch (e) { oops(e.message); }
+  });
   $("#mgCards", v).onclick = () => pickGiftCards((list.giftCards || []).filter((c) => !c.removed), id, name);
   v.querySelectorAll("[data-edit-wish]").forEach((b) => (b.onclick = () => {
     const item = list.items.find((x) => x.id === b.dataset.editWish);
