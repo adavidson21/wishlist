@@ -335,11 +335,11 @@ async function setFirstPin(env, request, member, pinIn) {
     .bind(await hashPin(env, member.id, pin), member.id).run();
 }
 // Someone asked to join a circle with Ask to join on: tell its admin.
-async function askedToJoin(env, group, name) {
-  const admin = await adminOf(env, group.id);
-  if (!admin) return;
-  await pushTo(env, admin, { title: `${name} wants to join ${group.name}`, body: "Tap to let them in.", url: "/#family", tag: `join:${group.id}` })
-    .catch((err) => console.error("join push", err));
+async function askedToJoin(env, group, name, title) {
+  for (const admin of await adminIds(env, group.id)) {
+    await pushTo(env, admin, { title: title || `${name} wants to join ${group.name}`, body: "Tap to let them in.", url: "/#family", tag: `join:${group.id}` })
+      .catch((err) => console.error("join push", err));
+  }
 }
 
 function text(value, max, field, required = false) {
@@ -1401,7 +1401,7 @@ async function askToJoinHousehold(env, me, memberId, hh) {
 // asking (they're told, and can leave in Settings > Household anytime).
 async function adminOver(env, meId, memberId) {
   const { results } = await env.DB.prepare("SELECT group_id FROM group_members WHERE member_id = ?").bind(memberId).all();
-  for (const r of results) if ((await adminOf(env, r.group_id)) === meId) return true;
+  for (const r of results) if ((await isAdmin(env, r.group_id, meId))) return true;
   return false;
 }
 
@@ -1434,7 +1434,7 @@ async function manageableHousehold(env, meId, householdId) {
       WHERE m.household_id = ? AND b.member_id = ?`,
   ).bind(hh, meId).all();
   if (!results.length) fail(404, "Household not found.");
-  for (const r of results) if ((await adminOf(env, r.group_id)) === meId) return hh;
+  for (const r of results) if ((await isAdmin(env, r.group_id, meId))) return hh;
   fail(403, "Only the circle's admin can change someone else's household.");
 }
 
@@ -1486,7 +1486,7 @@ async function canManage(env, meId, memberId) {
   const { results } = await env.DB.prepare(
     "SELECT a.group_id FROM group_members a JOIN group_members b ON b.group_id = a.group_id WHERE a.member_id = ? AND b.member_id = ?",
   ).bind(String(memberId), meId).all();
-  for (const r of results) if ((await adminOf(env, r.group_id)) === meId) return true;
+  for (const r of results) if ((await isAdmin(env, r.group_id, meId))) return true;
   return false;
 }
 async function sha256(textValue) {
@@ -1545,6 +1545,22 @@ async function adminOf(env, groupId) {
   if (id) await env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(id, groupId).run();
   return id;
 }
+// Co-admins (migration 0054): besides the main admin (adminOf), anyone in group_admins who's still in the circle.
+async function isAdmin(env, groupId, meId) {
+  if (!meId || !groupId) return false;
+  if ((await adminOf(env, groupId)) === meId) return true;
+  return !!(await env.DB.prepare(
+    "SELECT 1 FROM group_admins a JOIN group_members gm ON gm.group_id = a.group_id AND gm.member_id = a.member_id WHERE a.group_id = ? AND a.member_id = ?",
+  ).bind(groupId, meId).first());
+}
+// Everyone who runs a circle, main admin first.
+async function adminIds(env, groupId) {
+  const main = await adminOf(env, groupId);
+  const { results } = await env.DB.prepare(
+    "SELECT a.member_id FROM group_admins a JOIN group_members gm ON gm.group_id = a.group_id AND gm.member_id = a.member_id WHERE a.group_id = ? ORDER BY a.added_at",
+  ).bind(groupId).all();
+  return [...new Set([main, ...results.map((r) => r.member_id)].filter(Boolean))];
+}
 
 // Signs out (on every device) someone who's in no circle and waiting on no request: there's nothing to show them.
 // Just you, no circle (POST start without a circle name). Your personal sign-in link is made right away (link
@@ -1596,6 +1612,8 @@ async function deleteMember(env, id) {
       env.DB.prepare("UPDATE feed SET deleted_at = ? WHERE group_id = ?").bind(now(), c.group_id),
       env.DB.prepare("DELETE FROM group_households WHERE group_id = ?").bind(c.group_id),
       env.DB.prepare("DELETE FROM join_requests WHERE group_id = ?").bind(c.group_id),
+      env.DB.prepare("DELETE FROM group_admins WHERE group_id = ?").bind(c.group_id),
+      env.DB.prepare("DELETE FROM circle_invites WHERE group_id = ?").bind(c.group_id),
       env.DB.prepare("DELETE FROM group_members WHERE group_id = ?").bind(c.group_id),
       env.DB.prepare("DELETE FROM groups WHERE id = ?").bind(c.group_id),
     );
@@ -1628,6 +1646,9 @@ async function deleteMember(env, id) {
   q("UPDATE reports SET member_id = NULL WHERE member_id = ?1");
   q("UPDATE members SET pin_cleared_by = NULL WHERE pin_cleared_by = ?1");
   q("DELETE FROM join_requests WHERE member_id = ?1");
+  q("DELETE FROM group_admins WHERE member_id = ?1");
+  q("UPDATE group_admins SET added_by = NULL WHERE added_by = ?1");
+  q("DELETE FROM circle_invites WHERE member_id = ?1 OR invited_by = ?1");
   q("DELETE FROM group_members WHERE member_id = ?1");
   q("DELETE FROM devices WHERE member_id = ?1");
   q("DELETE FROM passkeys WHERE member_id = ?1");
@@ -3489,7 +3510,8 @@ const handlers = {
     const t = now();
     const code = await newUniqueJoinCode(env);
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, link_claims) VALUES (?, ?, ?, ?, 0)").bind(groupId, groupName, code, t),
+      // New circles start with Ask to join on (the admin can turn it off in Manage).
+      env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, link_claims, ask_to_join) VALUES (?, ?, ?, ?, 0, 1)").bind(groupId, groupName, code, t),
       env.DB.prepare("INSERT INTO members (id, name, last_name, pin_hash, created_at) VALUES (?, ?, ?, ?, ?)").bind(
         memberId,
         name,
@@ -3525,9 +3547,9 @@ const handlers = {
     const t = today();
     const myHh = await householdOf(env, me.id);
     const unread = await chatUnread(env, me.id);
-    for (const g of groups) g.created_by = await adminOf(env, g.id);
-    // People not on Hints yet in a circle you're the admin of: you can run their list too (canManage).
-    const adminCircles = new Set(groups.filter((g) => g.created_by === me.id).map((g) => g.id));
+    for (const g of groups) { g.created_by = await adminOf(env, g.id); g.admins = await adminIds(env, g.id); }
+    // People not on Hints yet in a circle you're an admin of: you can run their list too (canManage).
+    const adminCircles = new Set(groups.filter((g) => g.admins.includes(me.id)).map((g) => g.id));
     // For circle admins only: who's signed in somewhere and who has notifications on, so Manage can show who
     // still needs a hand getting set up. Nothing about when or how often anyone uses the app.
     const setup = new Map();
@@ -3536,8 +3558,8 @@ const handlers = {
         `SELECT DISTINCT gm.member_id AS id,
                 EXISTS (SELECT 1 FROM devices d WHERE d.member_id = gm.member_id) AS signed_in,
                 EXISTS (SELECT 1 FROM push_subs s WHERE s.member_id = gm.member_id AND ${LIVE_SUB}) AS push_on
-           FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE g.created_by = ?`,
-      ).bind(me.id).all();
+           FROM group_members gm WHERE gm.group_id IN (${[...adminCircles].map(() => "?").join(",")})`,
+      ).bind(...adminCircles).all();
       for (const r of results) setup.set(r.id, { signedIn: !!r.signed_in, push: !!r.push_on });
     }
     const adminManaged = new Set(people.filter((p) => p.managed_by && adminCircles.has(p.group_id)).map((p) => p.id));
@@ -3619,7 +3641,15 @@ const handlers = {
       const admin = a && (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(a).first());
       pending.push({ id: g.id, name: g.name, admin: admin?.name || null });
     }
-    const runIds = groups.filter((g) => g.created_by === me.id).map((g) => g.id);
+    const runIds = [...adminCircles];
+    // Circles someone asked you to join (family/add asks people who use Hints first).
+    const { results: ciRows } = await env.DB.prepare(
+      `SELECT ci.id, ci.group_id, g.name, ci.invited_by, m.name AS by_name,
+              (SELECT COUNT(*) FROM group_members x WHERE x.group_id = ci.group_id) AS people
+         FROM circle_invites ci JOIN groups g ON g.id = ci.group_id JOIN members m ON m.id = ci.invited_by
+        WHERE ci.member_id = ? ORDER BY ci.created_at`,
+    ).bind(me.id).all();
+    const circleInvites = ciRows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, by: nicks.get(r.invited_by) || r.by_name, people: r.people }));
     const { results: reqRows } = runIds.length
       ? await env.DB.prepare(
         `SELECT r.group_id, r.created_at, m.id, m.name, m.last_name FROM join_requests r JOIN members m ON m.id = r.member_id
@@ -3655,7 +3685,8 @@ const handlers = {
     const { results: sentRows } = await env.DB.prepare(
       `SELECT r.id, r.member_id, r.household_id, m.name FROM household_requests r JOIN members m ON m.id = r.member_id
         WHERE r.invited_by = ?1 OR (r.household_id IS NOT NULL AND (r.household_id = ?2
-           OR r.household_id IN (SELECT gh.household_id FROM group_households gh JOIN groups g ON g.id = gh.group_id WHERE g.created_by = ?1)))
+           OR r.household_id IN (SELECT gh.household_id FROM group_households gh JOIN groups g ON g.id = gh.group_id
+             WHERE g.created_by = ?1 OR g.id IN (SELECT group_id FROM group_admins WHERE member_id = ?1))))
         ORDER BY r.created_at`,
     ).bind(me.id, myHh || "").all();
     const householdAsks = sentRows.map((r) => ({ id: r.id, memberId: r.member_id, name: nicks.get(r.member_id) || r.name, householdId: r.household_id || myHh || null }));
@@ -3704,7 +3735,8 @@ const handlers = {
         id: g.id,
         name: g.name,
         code: g.join_code,
-        createdBy: g.created_by || null, // the circle's admin
+        createdBy: g.created_by || null, // the circle's main admin
+        admins: g.admins, // everyone who runs it (co-admins, migration 0054), main admin first
         photo: g.photo_at || null,
         askToJoin: !!g.ask_to_join,
         // People waiting to be let in (only for the circle's admin).
@@ -3712,6 +3744,7 @@ const handlers = {
         members: people.filter((p) => p.group_id === g.id).map(person).sort(byName),
       })),
       pending,
+      circleInvites,
     };
   },
 
@@ -3733,7 +3766,7 @@ const handlers = {
     const rows = after ? results : results.reverse();
     if (!after || rows.length) await markChatRead(env, me.id, groupId, subjectId);
     const nicks = await nicknamesFor(env, me.id);
-    return { messages: rows.map((r) => chatOut(r, me.id, nicks)), admin: (await adminOf(env, groupId)) === me.id, now: now() };
+    return { messages: rows.map((r) => chatOut(r, me.id, nicks)), admin: (await isAdmin(env, groupId, me.id)), now: now() };
   },
 
   // { group, member, body, itemId?, ideaId? }
@@ -3776,7 +3809,7 @@ const handlers = {
     const me = await auth(req, env);
     const b = await body(req);
     const r = await chatMessageFor(env, me, b.id);
-    if (r.author_id !== me.id && (await adminOf(env, r.group_id)) !== me.id) fail(403, "You can only remove your own messages.");
+    if (r.author_id !== me.id && !(await isAdmin(env, r.group_id, me.id))) fail(403, "You can only remove your own messages.");
     await env.DB.prepare("UPDATE chat_messages SET deleted_at = ?, body = '' WHERE id = ? AND deleted_at IS NULL").bind(now(), r.id).run();
     return { ok: true };
   },
@@ -5242,7 +5275,8 @@ const handlers = {
     const t = now();
     const code = await newUniqueJoinCode(env);
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, created_by, link_claims) VALUES (?, ?, ?, ?, ?, 0)").bind(id, name, code, t, me.id),
+      // New circles start with Ask to join on (the admin can turn it off in Manage).
+      env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, created_by, link_claims, ask_to_join) VALUES (?, ?, ?, ?, ?, 0, 1)").bind(id, name, code, t, me.id),
       env.DB.prepare(JOIN_DIRECT).bind(id, me.id, t),
     ]);
     return { group: { id, name, code } };
@@ -5257,7 +5291,7 @@ const handlers = {
       "SELECT g.id, g.created_by FROM groups g JOIN group_members gm ON gm.group_id = g.id WHERE g.id = ? AND gm.member_id = ?",
     ).bind(String(b.groupId || ""), me.id).first();
     if (!g) fail(404, "Circle not found.");
-    if ((await adminOf(env, g.id)) !== me.id) fail(403, "Only the circle's admin can change it.");
+    if (!(await isAdmin(env, g.id, me.id))) fail(403, "Only the circle's admin can change it.");
     const rows = [];
     if (b.name !== undefined) rows.push(env.DB.prepare("UPDATE groups SET name = ? WHERE id = ?").bind(text(b.name, LIMITS.group, "Circle name", true), g.id));
     if (b.photo !== undefined) {
@@ -5269,19 +5303,47 @@ const handlers = {
     return { ok: true };
   },
 
-  // Hand a circle's admin to someone else in it. Only the current admin.
+  // Who runs a circle. on: true makes them an admin too (co-admin), on: false takes it away (yourself included, as
+  // long as someone else still runs it). No `on`: hand the main admin over (older apps). Admins only.
   async "POST family/admin"(req, env) {
     const me = await auth(req, env);
-    const { groupId, memberId } = await body(req);
+    const { groupId, memberId, on } = await body(req);
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can pick a new admin.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can pick a new admin.");
+    if (on === false) {
+      const admins = await adminIds(env, groupId);
+      const id = String(memberId || "");
+      if (!admins.includes(id)) return { ok: true };
+      const rest = admins.filter((a) => a !== id);
+      if (!rest.length) fail(409, "A circle needs an admin. Make someone else an admin first.");
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, id),
+        // Taking away the main admin: the next one becomes the main admin.
+        ...(admins[0] === id ? [
+          env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(rest[0], groupId),
+          env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, rest[0]),
+        ] : []),
+      ]);
+      return { ok: true };
+    }
     if (!memberId || memberId === me.id) fail(400, "Pick someone else.");
     const them = await env.DB.prepare(
       "SELECT m.managed_by FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND gm.member_id = ?",
     ).bind(groupId, String(memberId)).first();
     if (!them) fail(404, "They aren't in this circle.");
     if (them.managed_by) fail(400, "Pick someone who uses the app.");
-    await env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(String(memberId), groupId).run();
+    if (on === true) {
+      await env.DB.prepare("INSERT INTO group_admins (group_id, member_id, added_by, added_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
+        .bind(groupId, String(memberId), me.id, now()).run();
+      const g = await env.DB.prepare("SELECT name FROM groups WHERE id = ?").bind(groupId).first();
+      await pushTo(env, String(memberId), { title: `${me.name} made you an admin of ${g.name}`, body: "You can let people in, add people and set up households there.", url: "/#family", tag: `admin:${groupId}` })
+        .catch((err) => console.error("admin push", err));
+      return { ok: true };
+    }
+    await env.DB.batch([
+      env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(String(memberId), groupId),
+      env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, String(memberId)),
+    ]);
     return { ok: true };
   },
 
@@ -5292,7 +5354,7 @@ const handlers = {
     const me = await auth(req, env);
     const { groupId, memberId } = await body(req);
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can take people out.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can take people out.");
     if (!memberId || memberId === me.id) fail(400, "To take yourself out, leave the circle instead.");
     const them = await env.DB.prepare(
       "SELECT m.name, m.household_id FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND m.id = ?",
@@ -5304,6 +5366,7 @@ const handlers = {
     }
     await env.DB.batch([
       env.DB.prepare("DELETE FROM group_members WHERE group_id = ? AND member_id = ?").bind(groupId, memberId),
+      env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, memberId),
       env.DB.prepare("DELETE FROM item_hidden WHERE group_id = ? AND item_id IN (SELECT id FROM items WHERE owner_id = ?)").bind(groupId, memberId),
     ]);
     return { ok: true };
@@ -5319,12 +5382,13 @@ const handlers = {
     const groupId = String(b.groupId || "");
     const mine = await myGroupIds(env, me.id);
     if (!mine.includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can add people.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can add people.");
     const ids = [...new Set((Array.isArray(b.memberIds) ? b.memberIds : []).map(String))].filter((id) => id !== me.id);
     if (!ids.length) fail(400, "Pick who to add.");
     if (ids.length > ABUSE.membersPerCircle) fail(400, "That's a lot of people at once.");
     const group = await env.DB.prepare("SELECT id, name FROM groups WHERE id = ?").bind(groupId).first();
     const others = mine.filter((g) => g !== groupId);
+    const owner = (await appOwner(env))?.id === me.id;
     const people = [];
     for (const id of ids) {
       const row = others.length
@@ -5342,21 +5406,60 @@ const handlers = {
       if (clash) fail(409, clashMsg(row.name, row.last_name, group.name));
       const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM group_members WHERE member_id = ?").bind(id).first();
       if (n >= ABUSE.circlesPerMember) fail(409, `${row.name} is already in ${n} circles, the most allowed.`);
+      // Someone who doesn't use the app goes where whoever looks after them decides (or whoever runs Hints).
+      if (row.managed_by && row.managed_by !== me.id && !owner) {
+        const keeper = (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(row.managed_by).first())?.name;
+        fail(403, `Only ${keeper || "whoever looks after them"} can add ${row.name} to another circle.`);
+      }
       people.push(row);
     }
-    await circleRoom(env, groupId, people.length);
+    // People who use Hints are asked first (Join / No thanks), unless you run Hints. People who don't go straight in.
+    const ask = owner ? [] : people.filter((p) => !p.managed_by);
+    const direct = people.filter((p) => !ask.includes(p));
+    await circleRoom(env, groupId, direct.length);
     const t = now();
     await env.DB.batch([
-      ...people.map((p) => env.DB.prepare(JOIN_DIRECT).bind(groupId, p.id, t)),
+      ...direct.map((p) => env.DB.prepare(JOIN_DIRECT).bind(groupId, p.id, t)),
       // Anyone they'd asked to join with is simply in now.
-      ...people.map((p) => env.DB.prepare("DELETE FROM join_requests WHERE group_id = ? AND member_id = ?").bind(groupId, p.id)),
+      ...direct.map((p) => env.DB.prepare("DELETE FROM join_requests WHERE group_id = ? AND member_id = ?").bind(groupId, p.id)),
+      ...direct.map((p) => env.DB.prepare("DELETE FROM circle_invites WHERE group_id = ? AND member_id = ?").bind(groupId, p.id)),
+      ...ask.map((p) => env.DB.prepare("INSERT INTO circle_invites (id, group_id, member_id, invited_by, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
+        .bind(newId(), groupId, p.id, me.id, t)),
     ]);
     for (const p of people) {
       if (p.managed_by) continue;
-      await pushTo(env, p.id, { title: `${me.name} added you to ${group.name}`, body: "Tap to see everyone's lists there.", url: "/#family", tag: `joined:${groupId}` })
+      const asked = ask.includes(p);
+      await pushTo(env, p.id, asked
+        ? { title: `${me.name} wants to add you to ${group.name}`, body: "Everyone there would see your list. Tap to answer.", url: "/", tag: `cinv:${groupId}` }
+        : { title: `${me.name} added you to ${group.name}`, body: "Tap to see everyone's lists there.", url: "/#family", tag: `joined:${groupId}` })
         .catch((err) => console.error("add push", err));
     }
-    return { added: people.length };
+    return { added: direct.length, asked: ask.length };
+  },
+
+  // Answer a circle invite (family/add asked you): accept joins that circle, otherwise it's dropped.
+  async "POST family/answer"(req, env) {
+    const me = await auth(req, env);
+    const { id, accept } = await body(req);
+    const r = await env.DB.prepare("SELECT ci.group_id, g.name FROM circle_invites ci JOIN groups g ON g.id = ci.group_id WHERE ci.id = ? AND ci.member_id = ?")
+      .bind(String(id || ""), me.id).first();
+    if (!r) fail(404, "That invite is gone. They may have taken it back.");
+    if (accept) {
+      const clash = await env.DB.prepare(
+        `SELECT 1 FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND ${SAME_SLOT}`,
+      ).bind(r.group_id, me.name, me.lastName || null, await householdOf(env, me.id)).first();
+      if (clash) fail(409, clashMsg(me.name, me.lastName, r.name));
+      await circleSlot(env, me.id);
+      await circleRoom(env, r.group_id);
+    }
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM circle_invites WHERE group_id = ? AND member_id = ?").bind(r.group_id, me.id),
+      ...(accept ? [
+        env.DB.prepare(JOIN_DIRECT).bind(r.group_id, me.id, now()),
+        env.DB.prepare("DELETE FROM join_requests WHERE group_id = ? AND member_id = ?").bind(r.group_id, me.id),
+      ] : []),
+    ]);
+    return { ok: true, group: accept ? { id: r.group_id, name: r.name } : null };
   },
 
   // Leave a circle (your last one too). Your list stays; that circle just stops seeing it.
@@ -5371,6 +5474,7 @@ const handlers = {
     if (viaHousehold) fail(409, "Your whole household is in this circle. Take your household out of it in Settings, or leave your household first.");
     await env.DB.batch([
       env.DB.prepare("DELETE FROM group_members WHERE group_id = ? AND member_id = ?").bind(groupId, me.id),
+      env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, me.id),
       env.DB.prepare("DELETE FROM item_hidden WHERE group_id = ? AND item_id IN (SELECT id FROM items WHERE owner_id = ?)").bind(groupId, me.id),
     ]);
     await adminOf(env, groupId);
@@ -5753,7 +5857,7 @@ const handlers = {
     const b = await body(req);
     const groupId = b.groupId;
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can make households here.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can make households here.");
     const ids = [...new Set((Array.isArray(b.memberIds) ? b.memberIds : []).map(String))];
     if (!ids.length) fail(400, "Pick who's in the household.");
     if (ids.length > 30) fail(400, "That's a lot of people for one household.");
@@ -5787,7 +5891,7 @@ const handlers = {
     const b = await body(req);
     const groupId = b.groupId;
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can set up households here.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can set up households here.");
     const hhName = text(b.name, LIMITS.household, "Household name");
     // people: [{ name, lastName? }]. It's a new household, so only two of the same name in this list clash.
     const ppl = (Array.isArray(b.people) ? b.people : [])
@@ -5977,10 +6081,22 @@ const handlers = {
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
     // Someone else's household (managed as a circle's admin) can only be moved in or out of a circle you're the admin of,
     // so an admin of one circle can't pull other people into a different circle.
-    if (hh !== (await householdOf(env, me.id)) && (await adminOf(env, groupId)) !== me.id) fail(403, "Only that circle's admin can do that.");
+    if (hh !== (await householdOf(env, me.id)) && !(await isAdmin(env, groupId, me.id))) fail(403, "Only that circle's admin can do that.");
     const { results: ppl } = await env.DB.prepare("SELECT id FROM members WHERE household_id = ?").bind(hh).all();
     const ids = ppl.map((p) => p.id);
     const t = now();
+    // Bringing your household into a circle you don't run asks its admins: everyone not in it yet waits under
+    // "Waiting to join", like Ask to join. Whoever runs Hints doesn't need to ask.
+    if (on && !(await isAdmin(env, groupId, me.id)) && (await appOwner(env))?.id !== me.id) {
+      const { results: out } = await env.DB.prepare(
+        "SELECT id, name FROM members WHERE household_id = ? AND id NOT IN (SELECT member_id FROM group_members WHERE group_id = ?)",
+      ).bind(hh, groupId).all();
+      if (!out.length) return { ok: true };
+      await env.DB.batch(out.map((p) => env.DB.prepare("INSERT OR IGNORE INTO join_requests (group_id, member_id, created_at) VALUES (?, ?, ?)").bind(groupId, p.id, t)));
+      const group = await env.DB.prepare("SELECT id, name FROM groups WHERE id = ?").bind(groupId).first();
+      await askedToJoin(env, group, me.name, `${me.name} wants to bring ${out.map((p) => p.name).join(" and ")} into ${group.name}`);
+      return { ok: true, asked: out.map((p) => p.name) };
+    }
     if (on) {
       const { n: already } = await env.DB.prepare(
         "SELECT COUNT(*) AS n FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND m.household_id = ?",
@@ -6202,7 +6318,7 @@ const handlers = {
         "SELECT a.group_id FROM group_members a JOIN group_members b ON b.group_id = a.group_id WHERE a.member_id = ? AND b.member_id = ?",
       ).bind(id, me.id).all();
       if (!results.length) fail(404, "Person not found.");
-      for (const r of results) if ((await adminOf(env, r.group_id)) === me.id) { ok = true; break; }
+      for (const r of results) if ((await isAdmin(env, r.group_id, me.id))) { ok = true; break; }
     }
     if (!ok) fail(403, "Only someone in their household or their circle's admin can clear their PIN.");
     if (!them.pin_hash) return { ok: true };
@@ -6507,7 +6623,7 @@ const handlers = {
     const me = await auth(req, env);
     const { groupId } = await body(req);
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can reset its invite link.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can reset its invite link.");
     await rateLimit(env, `code:m:${me.id}`, ABUSE.invitesPerMemberDay, "That's a lot of new links today. Try again tomorrow.");
     const code = await newUniqueJoinCode(env);
     await env.DB.prepare("UPDATE groups SET join_code = ? WHERE id = ?").bind(code, groupId).run();
@@ -6519,7 +6635,7 @@ const handlers = {
     const me = await auth(req, env);
     const { groupId, memberId, allow } = await body(req);
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
-    if ((await adminOf(env, groupId)) !== me.id) fail(403, "Only the circle's admin can let people in.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can let people in.");
     const r = await env.DB.prepare("SELECT r.member_id, m.name, g.name AS group_name FROM join_requests r JOIN members m ON m.id = r.member_id JOIN groups g ON g.id = r.group_id WHERE r.group_id = ? AND r.member_id = ?")
       .bind(groupId, String(memberId || "")).first();
     if (!r) fail(404, "That request is gone. Someone may have answered it already.");
