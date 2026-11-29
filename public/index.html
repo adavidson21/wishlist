@@ -1109,6 +1109,14 @@
   .pf-edits { margin-left: auto; display: inline-flex; gap: 14px; font-family: var(--sans); }
   .pf-edits .linkbtn, .hcard-h .pf-edits .linkbtn { margin-left: 0; }
   .careful > .linkbtn { margin-left: auto; align-self: flex-start; }
+  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px -4px; }
+  .pf-counts button { border: 0; background: none; padding: 4px 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; border-radius: 12px; }
+  .pf-counts button + button { border-left: 1px solid var(--line); border-radius: 0; }
+  .pf-counts b { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.1; }
+  .pf-counts span { font-size: 13px; color: var(--muted); font-weight: 600; }
+  button.pf-pill { border: 0; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .pf-pill.soft { background: var(--soft); color: var(--soft-ink, var(--brand)); font-weight: 600; }
+  .pf-styles { margin-top: 8px; }
   body.no-hero main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
   .pf { position: relative; }
   .pf-gear { position: absolute; top: 10px; right: 10px; z-index: 1; height: 38px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px 0 11px; border: 0; border-radius: 999px;
@@ -10316,6 +10324,10 @@ async function renderProfile() {
   const details = detailsHtml(p);
   const edit = (focus, label = "Edit") => `<button class="linkbtn" type="button" data-edit="${focus}">${label}</button>`;
   const hh = myHouseholdId();
+  // The card's quick facts: sizes in one line, up to 3 gift styles, and counts (wishes, loves, circles).
+  const sizeLine = SIZE_LABELS.filter(([k]) => p.sizes?.[k]).map(([k, l]) => `${l.replace(" / top", "")} ${p.sizes[k]}`).join(" · ");
+  const styles = (p.giftStyle || []).filter((k) => STYLE_LABEL[k]).slice(0, 3).map((k) => STYLE_LABEL[k]);
+  const wishN = everyone().find((m) => m.id === state.me.id)?.itemCount ?? null;
   const v = $("#view");
   v.innerHTML = `${strip}<div class="pf-layout">
     <section class="pf">
@@ -10325,8 +10337,14 @@ async function renderProfile() {
         ${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}
         <h2 class="pf-name">${esc(state.me.name)}</h2>
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="linkbtn" type="button" data-edit="about" style="padding:0">Add a line about you</button></p>`}
-        ${p.birthday ? `<div class="pf-meta">${birthdayPill(p)}</div>` : ""}
-        <button class="btn wide" type="button" data-edit="about" style="margin-top:16px">${PENCIL} Edit profile</button>
+        ${p.birthday || sizeLine ? `<div class="pf-meta">${birthdayPill(p)}${sizeLine ? `<button class="pf-pill" type="button" data-edit="sizes">${esc(sizeLine)}</button>` : ""}</div>` : ""}
+        ${styles.length ? `<div class="pf-meta pf-styles">${styles.map((l) => `<span class="pf-pill soft">${esc(l)}</span>`).join("")}</div>` : ""}
+        <div class="pf-counts">
+          <button type="button" id="pfWishes"><b>${wishN ?? "–"}</b><span>${wishN === 1 ? "wish" : "wishes"}</span></button>
+          <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
+          <button type="button" id="pfCirclesN"><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></button>
+        </div>
+        <button class="btn wide" type="button" data-edit="about">${PENCIL} Edit profile</button>
       </div>
     </section>
     <div class="pf-main">
@@ -10354,7 +10372,9 @@ async function renderProfile() {
         ${owns.length ? `<h3 class="hcard-h owns" style="margin-top:14px"><span class="ico">${CHECK_I}</span>Already have</h3>${tagList(owns, "owns")}` : ""}
       </section>` : ""}
       ${p.avoid ? `<div class="careful">${CAREFUL_I}<div><strong>Allergies and hard nos</strong><p>${esc(p.avoid)}</p></div>${edit("careful")}</div>` : ""}
-      ${petsCard(pets, { edit: true, title: hh ? "Our pets" : "Pets" })}
+      ${pets.length ? petsCard(pets, { edit: true, title: hh ? "Our pets" : "Pets" })
+        : `<button class="hh-link" type="button" id="pfPetAdd"><span class="pf-circ-ico" style="background:var(--gold-soft);font-size:18px" aria-hidden="true">🐾</span>
+          <span class="mg-txt"><strong>Got pets?</strong><small>Add them so your people can spoil them too</small></span>${PLUS}</button>`}
       <button class="hh-link" type="button" id="pfCircles"><span class="pf-circ-ico" aria-hidden="true">${PEOPLE_I}</span>
         <span class="mg-txt"><strong>${state.groups.length ? plural(state.groups.length, "circle", "circles") : "Start or join a circle"}${hh ? ` · ${esc(householdLabel(hh))}` : ""}</strong>${state.groups.length ? `<small>${esc(state.groups.map((g) => g.name).join(", "))}</small>` : ""}</span>${CHEV}</button>
       ${state.groups.length ? `<p class="pf-seen">Everyone in ${circlesSeeing()} sees this page. <button class="linkbtn" type="button" id="pfPreview">Preview</button></p>` : ""}
@@ -10366,6 +10386,9 @@ async function renderProfile() {
   v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => openProfileSection(b.dataset.edit)));
   $("#todoHide", v)?.addEventListener("click", () => { try { localStorage.setItem(PF_TODO_KEY, state.me.id); } catch {} render(); });
   $("#pfPreview", v)?.addEventListener("click", () => { state.profilePreview = true; window.scrollTo(0, 0); render(); });
+  $("#pfWishes", v).onclick = () => setTab("mine");
+  $("#pfPetAdd", v)?.addEventListener("click", () => editPet(null, petOwner));
+  $("#pfCirclesN", v).onclick = () => $("#pfCircles", v).click();
   $("#pfCircles", v).onclick = () => {
     if (!state.groups.length) return setTab("family");
     openSheet(`<h3>Your circles</h3>${myCirclesCard().replace(/<h3 class="hcard-h"[\s\S]*?<\/h3>/, "")}`, (el) => {
