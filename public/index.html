@@ -1588,14 +1588,18 @@
   .hero-link { border: 0; background: none; padding: 0; color: var(--hero-ink); font: inherit; font-weight: 600; opacity: .8; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 32px; }
   .b-hero-foot .hero-link { margin-left: auto; }
   /* Someone's sheet from Budget */
-  .bs-money p { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; color: var(--muted); }
-  .bs-money b { color: var(--ink); font-family: var(--display); font-size: 20px; }
-  .bs-money .pill { margin-left: auto; }
+  .bs-money-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bs-money-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .bs-money-t b { font-family: var(--display); font-size: 24px; line-height: 1.15; }
+  .bs-money-t b.over { color: var(--warn); }
+  .bs-money-t small { color: var(--muted); font-size: 14px; }
+  .bs-edit { flex: none; display: inline-flex; align-items: center; gap: 6px; }
   .bs-label { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
   .bs-label .chip-n { background: var(--panel); color: var(--muted); }
-  .bs-actions { margin-top: 16px; }
-  .bs-budget { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
-  .bs-budget .linkbtn { padding: 0; color: var(--muted); font-weight: 600; }
+  .bs-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .bs-actions .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .bs-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; margin: 12px 0 0; }
+  .bs-links .linkbtn { padding: 0; font-weight: 600; }
   /* Set budgets sheet */
   .sb-last { margin: -8px 0 8px; }
   .sb-last .linkbtn { padding: 0; }
@@ -8635,12 +8639,16 @@ function wireBudgetRow(el, c, t, view) {
   });
 }
 
-// The money line at the top of someone's sheet: "$40 of $100 for Christmas 2026" and a meter.
+// The money block at the top of someone's sheet: what's left (or spent), "$40 of $100 · Christmas 2026", a meter,
+// and one Edit button for the budget (a household's sheet has its Split per person switch in there too).
 function sheetMoney(o, label) {
   const budget = o.budget_cents;
   const over = budget != null && o.spent_cents > budget;
   const pct = budget ? Math.min(100, Math.round((o.spent_cents / budget) * 100)) : 100;
-  return `<div class="bs-money"><p><b>${money(o.spent_cents)}</b>${budget != null ? ` of ${money(budget)}` : " spent"} for ${esc(label)}${budget != null ? `<span class="pill${over ? " over" : ""}">${over ? `${money(o.spent_cents - budget)} over` : `${money(budget - o.spent_cents)} left`}</span>` : ""}</p>
+  const big = budget == null ? `${money(o.spent_cents)} spent` : over ? `${money(o.spent_cents - budget)} over` : `${money(budget - o.spent_cents)} left`;
+  return `<div class="bs-money"><div class="bs-money-top"><span class="bs-money-t"><b class="${over ? "over" : ""}">${big}</b>
+      <small>${budget != null ? `${money(o.spent_cents)} of ${money(budget)} · ` : "No budget · "}${esc(label)}</small></span>
+      <button class="btn small quiet bs-edit" type="button" id="bsEdit">${PENCIL} ${budget != null ? "Edit budget" : "Add budget"}</button></div>
     ${budget != null ? `<span class="meter${over ? " over" : ""}"><i style="width:${over ? 100 : pct}%"></i></span>` : ""}</div>`;
 }
 const buyLi = (x, k, forLine = "") => `<li><button type="button" data-sbuy="${k}" aria-label="${esc(x.title)}, ${STAGES[stageAt(x.status)][1]}. Edit">
@@ -8655,19 +8663,15 @@ function openPersonSheet(p, o, view) {
     ${o.purchases.length ? `<ul class="buys">${o.purchases.map((x, k) => buyLi(x, k)).join("")}</ul>` : '<p class="subtle">Nothing yet.</p>'}
     <div class="label bs-label">Ideas<span class="chip-n">${p.ideas.length}</span></div>
     ${p.ideas.length ? `<div class="stack">${p.ideas.map(ideaRow).join("")}</div>` : '<p class="subtle">No ideas yet.</p>'}
-    <div class="pcard-actions bs-actions">
-      <button class="btn small" type="button" id="psBought">${PLUS} I bought a gift</button>
-      <button class="btn small" type="button" id="psIdea">${PLUS} Gift idea</button>
-      ${p.justMe ? `<button class="btn small quiet" type="button" id="psJm">Who sees ${esc(p.name)}</button>` : `<button class="btn small quiet" type="button" id="psList">${esc(p.name)}'s list</button>`}
-    </div>
-    <p class="hint bs-budget"><button class="linkbtn" type="button" id="psBudget">${o.budget_cents != null ? "Change budget" : "Set a budget"}</button></p>`, (el) => {
+    <div class="bs-actions"><button class="btn" type="button" id="psBought">${PLUS} I bought a gift</button><button class="btn" type="button" id="psIdea">${PLUS} Gift idea</button></div>
+    <p class="bs-links">${p.justMe ? `<button class="linkbtn" type="button" id="psJm">Who sees ${esc(p.name)}</button>` : `<button class="linkbtn" type="button" id="psList">See ${esc(p.name)}'s list</button>`}</p>`, (el) => {
     el.querySelectorAll("[data-sbuy]").forEach((b) => (b.onclick = () => editPurchase(o.purchases[+b.dataset.sbuy], p, o)));
     wireIdeaRows(el, p.ideas);
     $("#psBought", el).onclick = () => editIdea(null, p.id, { purchase: true, view });
     $("#psIdea", el).onclick = () => addThing(p.id);
     $("#psJm", el)?.addEventListener("click", () => openJustMe(p));
     $("#psList", el)?.addEventListener("click", () => { closeSheet(); setTab("family", p.id); });
-    $("#psBudget", el).onclick = () => editBudget(p, o);
+    $("#bsEdit", el).onclick = () => editBudget(p, o);
   });
 }
 
@@ -8686,18 +8690,14 @@ function openHhSheet(c) {
     ${o.unseen ? `<p class="subtle unseen-line">${plural(o.unseen.count, "gift", "gifts")} for someone in their household you're not in a circle with · ${money(o.unseen.cents)}</p>` : ""}
     <div class="label bs-label">Ideas<span class="chip-n">${ideas.length}</span></div>
     ${ideas.length ? `<div class="stack">${ideas.map(ideaRow).join("")}</div>` : '<p class="subtle">No ideas yet.</p>'}
-    <div class="pcard-actions bs-actions">
-      <button class="btn small" type="button" id="hsBought">${PLUS} I bought a gift</button>
-      ${members.map((m) => `<button class="btn small quiet" type="button" data-open="${esc(m.p.id)}">${esc(m.p.name)}'s list</button>`).join("")}
-    </div>
-    <p class="hint bs-budget"><button class="linkbtn" type="button" id="hsBudget">${o.budget_cents != null ? "Change budget" : "Set a budget"}</button>
-      ${o.shared && members.length > 1 ? `<button class="linkbtn" type="button" id="hsPer">${per ? "Change each person's budget" : "Set a budget per person"}</button>` : ""}</p>`, (el) => {
+    <div class="bs-actions"><button class="btn" type="button" id="hsBought">${PLUS} I bought a gift</button><button class="btn" type="button" id="hsIdea">${PLUS} Gift idea</button></div>
+    <p class="bs-links">${members.map((m) => `<button class="linkbtn" type="button" data-open="${esc(m.p.id)}">${esc(m.p.name)}'s list</button>`).join("")}</p>`, (el) => {
     el.querySelectorAll("[data-sbuy]").forEach((b) => (b.onclick = () => { const { x, m } = buys[+b.dataset.sbuy]; editPurchase(x, m.p, m.o); }));
     wireIdeaRows(el, ideas);
     $("#hsBought", el).onclick = () => editIdea(null, null, { purchase: true, view: "christmas" });
     el.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { closeSheet(); setTab("family", b.dataset.open); }));
-    $("#hsBudget", el).onclick = () => editBudget(members[0].p, o, members);
-    $("#hsPer", el)?.addEventListener("click", () => editBudget(members[0].p, o, members, true));
+    $("#hsIdea", el).onclick = () => addThing(null);
+    $("#bsEdit", el).onclick = () => editBudget(members[0].p, o, members);
   });
 }
 
