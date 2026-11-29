@@ -5229,6 +5229,20 @@ const handlers = {
     const purchases = [...itemBuys.results.map(purchase("item")), ...ideaBuys.results.map(purchase("idea")), ...cardGifts.results.map(cardBuy)]
       .flatMap(each).filter((x) => counts({ buyer_id: x.buyerId, subject_id: x.subject_id }))
       .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    // Last year's budgets (a year before each occasion), as a starting point in the app's Set budgets sheet.
+    const lastFrom = t - 10000;
+    const [lastOwn, lastShared, lastSplit] = await Promise.all([
+      env.DB.prepare("SELECT subject_id, season, amount_cents FROM budgets WHERE author_id = ? AND season >= ? AND season < ?").bind(me.id, lastFrom, t).all(),
+      myHh ? env.DB.prepare("SELECT target, season, amount_cents FROM household_budgets WHERE household_id = ? AND season >= ? AND season < ?").bind(myHh, lastFrom, t).all() : { results: [] },
+      myHh ? env.DB.prepare("SELECT target, season, member_id, amount_cents FROM household_budget_people WHERE household_id = ? AND season >= ? AND season < ?").bind(myHh, lastFrom, t).all() : { results: [] },
+    ]);
+    // Your budget for someone a year before occasion `code`: the shared one if there is one, else your own.
+    const lastBudget = (p, code) => {
+      const c = code - 10000;
+      const sh = lastShared.results.find((b) => b.season === c && (b.target === budgetTarget(p, c) || b.target === `m:${p.id}`));
+      return sh?.amount_cents ?? lastOwn.results.find((b) => b.season === c && b.subject_id === p.id)?.amount_cents ?? null;
+    };
+    const lastPer = (hh, id, code) => lastSplit.results.find((b) => b.season === code - 10000 && b.target === `h:${hh}` && b.member_id === id)?.amount_cents ?? null;
     const sharedRow = (target, code) => shared.results.find((b) => b.target === target && b.season === code) || null;
     const sharedBudget = (target, code) => sharedRow(target, code)?.amount_cents ?? null;
     const names = new Map(team.map((x) => [x.id, nicks.get(x.id) || x.name]));
@@ -5256,6 +5270,7 @@ const handlers = {
           budget_cents: r ? r.amount_cents : null,
           spent_cents: everyBuy.filter((x) => x.occasion === code && x.subject_id === id).reduce((n, x) => n + x.spent_cents, 0),
           ...(r ? { budget_by: r.updated_by && r.updated_by !== me.id ? names.get(r.updated_by) || "Someone" : null, budget_at: r.updated_at || null } : {}),
+          last_budget_cents: lastPer(hh, id, code),
         };
       }
       return { split: true, people: out };
@@ -5325,7 +5340,7 @@ const handlers = {
           ...(p.just_me ? { justMeShared: !!p.just_me_hh, justMeMine: p.managed_by === me.id } : {}),
           shared: shares,
           skipped: isSkipped(skips, p),
-          occasions: occasions.map((o) => ({ ...occOut(o), ...doneOut(p.id, o.code) })),
+          occasions: occasions.map((o) => ({ ...occOut(o), ...doneOut(p.id, o.code), last_budget_cents: lastBudget(p, o.code) })),
           ideas: ideas.results.filter((r) => r.subject_id === p.id).map((r) => ideaOut(renameRow(r, nicks), me.id)),
         };
         // Done shopping: done (you or a household mate who shares checks), doneMine (you did), doneBy (their names).
