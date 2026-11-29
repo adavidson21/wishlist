@@ -105,3 +105,15 @@ test("deleting a recipient keeps the gift as a name; deleting the buyer removes 
   assert.equal(w.sql("SELECT COUNT(*) AS n FROM past_gifts")[0].n, 0);
   assert.equal(w.sql("SELECT COUNT(*) AS n FROM past_totals")[0].n, 0);
 });
+
+test("Spent on several rows of one person adds up", async () => {
+  const { w, alexis, map } = family();
+  w.db.exec(run("sql", alexis.id, map, `Year,Occasion,Person,Gift,Price,Note,Budget,Spent
+2021,Christmas,Rob,Nespresso,80,,125,80
+2021,Christmas,Rob,Pods,20,,,20
+2021,Christmas,Rob,Mug,6,,,6
+`));
+  const t = (await w.api(alexis, "GET history")).totals.find((x) => x.subjectName === "Rob");
+  assert.equal(t.spent_cents, 10600);
+  assert.equal(t.budget_cents, 12500);
+});
