@@ -4120,7 +4120,9 @@ const handlers = {
     // Top pick and how many stay the person's call.
     if (fixing) { b.priority = existing.priority; delete b.quantity; }
     // publish: a new wish of your own goes straight on your list (with its Top pick) instead of starting in Maybe.
-    const isDraft = existing ? !!existing.draft : !forOther && b.publish !== true;
+    // On an existing Maybe wish, publish: true puts it on your list as it's saved (keeping its Top pick).
+    const publishing = !forOther && b.publish === true && (!existing || !!existing.draft);
+    const isDraft = existing ? !!existing.draft && !publishing : !forOther && !publishing;
     const fields = [
       text(b.title, LIMITS.title, "Title", true),
       link(b.url),
@@ -4159,7 +4161,10 @@ const handlers = {
       rows.push(env.DB.prepare("UPDATE items SET price_auto = ? WHERE id = ?").bind(priceAuto(b, fields), b.id));
       if (b.quantity !== undefined) rows.push(env.DB.prepare("UPDATE items SET quantity = ? WHERE id = ?").bind(quantityValue(b.quantity), b.id));
       rows.push(...wishPhotoRows(env, b.id, photo, image, t));
+      // Published as it's saved: sorts as a new wish, like item/publish.
+      if (publishing && existing.draft) rows.push(env.DB.prepare("UPDATE items SET draft = 0, created_at = ?, updated_at = ? WHERE id = ?").bind(t, t, b.id));
       await env.DB.batch(rows);
+      if (publishing && existing.draft) await feedWish(env, owner, b.id);
       await markUnfilled(env, "items", b.id, b, fields[1]);
       guessCategorySoon(env, ctx, b.id);
       return { id: b.id };

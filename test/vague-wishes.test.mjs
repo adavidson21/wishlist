@@ -82,3 +82,16 @@ test("a gift idea for someone keeps its category and price range; the person nev
   const theirs = await M.api(`list?member=${M.id}`).catch(() => ({}));
   assert.ok(!JSON.stringify(theirs).includes("Spa day"));
 });
+
+test("saving a Maybe wish with publish puts it on the list with its Top pick", async () => {
+  const { A, M } = await setup();
+  const { id } = await A.api("item/save", { title: "Pottery class", category: "experiences" });
+  assert.equal(await theirs(M, A, id), undefined);
+  await A.api("item/save", { id, title: "Pottery class", priority: "must", publish: true });
+  const item = await theirs(M, A, id);
+  assert.equal(item.draft, false);
+  assert.equal(item.priority, "must");
+  // publish on a wish that's already published changes nothing else.
+  await A.api("item/save", { id, title: "Pottery class", priority: "must", publish: true });
+  assert.equal((await theirs(M, A, id)).priority, "must");
+});
