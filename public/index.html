@@ -6944,7 +6944,11 @@ async function renderFamily() {
   const lbl = (name, link, cls = "") => `<div class="c-lbl${cls}"><span>${name}</span>${link ? `<button class="linkbtn" type="button" data-activity>${link} ${CHEV}</button>` : ""}</div>`;
   const ids = new Set(all.map((m) => m.id));
   const byId = new Map(all.map((m) => [m.id, m]));
-  const xmas = (t?.people || []).filter((p) => ids.has(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
+  // People only you (or your household) shop for are in no circle, but they're on your gift list. With All circles
+  // picked, count them like Budget does, so "Gifts for X of Y" matches "Buying for"; a picked circle counts only its people.
+  const jmIds = cg ? new Set() : new Set(justMePeople().map((m) => m.id));
+  const onList = (id) => ids.has(id) || jmIds.has(id);
+  const xmas = (t?.people || []).filter((p) => onList(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
   // Christmas money, one card per household you plan for together (the way Budget adds it up).
   const xCards = [];
   for (const x of xmas) { const h = hhOf(x.o); if (!h || !xCards.some((c) => c.h === h)) xCards.push({ h, o: x.o }); }
@@ -6968,9 +6972,12 @@ async function renderFamily() {
     <div class="c-fresh c-home">${fresh.map((x) => `<button class="fw" type="button" data-fw="${esc(x.owner)}:${esc(x.id)}">
       <span class="fw-pic">${wishTile(x)}${avatar(byId.get(x.owner)?.name || "", x.owner)}</span>
       <strong>${esc(x.title)}</strong><small>${esc(byId.get(x.owner)?.name || "")}${priceOf(x) ? ` · ${priceOf(x)}` : ""}</small></button>`).join("")}</div>` : "";
-  const need = all.filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; });
+  const need = [...all, ...justMePeople().filter((m) => jmIds.has(m.id))].filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; });
+  // Someone only you shop for has no list to open, so their tile opens Budget instead.
   const needHtml = need.length ? `${lbl("Still need a gift for", "", " c-home")}
-    <div class="c-need c-home">${need.map((m) => `<button class="cn" type="button" data-cu="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong>
+    <div class="c-need c-home">${need.map((m) => jmIds.has(m.id)
+      ? `<button class="cn" type="button" data-count="budget">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong><small>${LOCK} Not in a circle</small></button>`
+      : `<button class="cn" type="button" data-cu="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong>
       <small>${m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No list yet"}</small></button>`).join("")}</div>` : "";
   const catchUpHtml = `${countHtml}${freshHtml}${needHtml}`;
 
@@ -7070,7 +7077,7 @@ async function renderFamily() {
       <p class="footnote">In another circle too, like friends or your partner's family? <button class="linkbtn" type="button" data-circle-new>Start or join one</button> and keep one list for both.</p>`;
   }
   v.querySelectorAll("[data-activity]").forEach((b) => (b.onclick = () => setTab("activity")));
-  v.querySelector("[data-count]")?.addEventListener("click", (e) => { const to = e.currentTarget.dataset.count; to === "budget" ? setTab("notes") : setTab("family", to); });
+  v.querySelectorAll("[data-count]").forEach((b) => b.addEventListener("click", (e) => { const to = e.currentTarget.dataset.count; to === "budget" ? setTab("notes") : setTab("family", to); }));
   v.querySelectorAll("[data-fw]").forEach((b) => (b.onclick = () => { const [owner, item] = b.dataset.fw.split(":"); setTab("family", owner); flashWhenReady(item); }));
   v.querySelector("[data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll(".member[data-id]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.id)));
