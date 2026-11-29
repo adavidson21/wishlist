@@ -33,6 +33,7 @@ async function build(spoiled, worlds) {
   const S = await w.join(code, "Sam", "3333");
   const P = await w.join(code, "Pat", "4444");
   const friends = (await A.api("family/start", { groupName: "Friends" })).group; // a second circle, with just Sam
+  await (await w.db()).prepare("UPDATE groups SET ask_to_join = 0").run(); // new circles start with Ask to join on
   await S.api("family/join", { code: friends.code });
   for (const x of [A, M, S, P]) await x.subscribe();
   // Chat notifications with the message itself in them, for Pat and (if anything ever reached her) Alexis.
@@ -341,9 +342,10 @@ const ROUTES = {
   "POST family/join": "Joins a circle. Answers with its name.",
   "POST family/start": "Starts a circle. Answers with its name and code.",
   "POST family/edit": "Circle name and photo. Answers ok.",
-  "POST family/admin": "Hands over admin. Answers ok.",
+  "POST family/admin": "Hands over admin, or adds or removes a co-admin. Answers ok.",
   "POST family/remove": "Takes someone out. Answers ok.",
-  "POST family/add": "Puts people from your other circles in. Answers with a count.",
+  "POST family/add": "Puts people from your other circles in, or asks them. Answers with counts.",
+  "POST family/answer": "Answers your own circle invite. Answers ok and the circle's name.",
   "POST family/leave": "Answers ok.",
   "GET push/key": "The app's public push key.",
   "POST push/subscribe": "Answers ok.",
@@ -354,6 +356,7 @@ const ROUTES = {
   "POST stale/ok": "Answers ok.",
   "POST managed/add": "Answers with the new person's id.",
   "POST managed/release": "Answers ok. Covered in handover.test.mjs.",
+  "POST managed/peek": "Answers ok, or 404 for anyone you don't look after. Covered in kid-surprise.test.mjs.",
   "POST justme/remove": "Deletes someone only you shop for. Answers ok.",
   "POST justme/share": "Answers ok and whether they are shared.",
   "POST managed/handoff": "Answers with a name.",

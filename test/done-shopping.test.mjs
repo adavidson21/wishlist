@@ -1,4 +1,4 @@
-// "Done shopping" checks (migration 0054): per occasion, private to the shopper, optionally shown to their household,
+// "Done shopping" checks (migration 0055): per occasion, private to the shopper, optionally shown to their household,
 // never to the person they're about.
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -753,6 +753,7 @@
   .mg-hh .avatar { width: 32px; height: 32px; font-size: 14px; }
   .mg-hh .mg-txt { flex: 1; min-width: 0; }
   .mg-hh .linkbtn { display: block; padding: 0; margin-top: 2px; font-size: 14px; }
+  .mg-peek { margin: 0 0 14px; }
   .mg-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .mg-btns .btn { width: 100%; }
   .mg-btns #mgAdd { grid-column: 1 / -1; }
@@ -765,6 +766,8 @@
     background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.2; }
   .pchip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pchip.kid-chip { background: var(--t3); color: var(--t3-ink); font-weight: 700; }
+  .pchip.off-chip { background: transparent; border: 1px dashed var(--line, currentColor); color: var(--muted); font-weight: 600; }
+  .offapp-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--line, currentColor); color: var(--muted); font-size: 14px; }
   .circle-filter { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   /* Fades the edge that has more chips past it (--fl/--fr set from script). */
   .circle-filter { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
@@ -2890,6 +2893,10 @@ function dupeTag(m) {
   return m.lastName || "";
 }
 const dupeHtml = (m) => { const t = dupeTag(m); return t ? `<span class="dupe-tag">${esc(t)}</span>` : ""; };
+// People who don't use the app (someone looks after their list). Kids already get a Kid chip, so the tag is for adults.
+const offApp = (m) => !!(m && m.managedBy);
+const offAppTag = (m) => (offApp(m) && !m.kid ? `<span class="pchip off-chip">Not on Hints</span>` : "");
+const keeperName = (m) => (m.managedBy === state.me?.id ? "You" : everyone().some((x) => x.id === m.managedBy) ? personName(m.managedBy) : "Someone in your circle");
 // First and last name inputs side by side. The last name is optional; it's only needed when someone in the same
 // circle (and same household, or both in none) already has that first name. The server says so when it is.
 const nameFields = (label, first = "", last = "", firstName = "name", lastName = "lastName") => `<div class="two">
@@ -2956,6 +2963,7 @@ async function refreshMe() {
   state.me.owner = data.owner || null; // whoever runs Hints (Settings > Questions or problems, and their Inbox)
   state.groups = data.groups;
   state.pending = data.pending || []; // circles you asked to join (Ask to join) and are waiting on
+  state.circleInvites = data.circleInvites || []; // circles an admin asked you to join (family/add)
   state.households = data.households || {};
   state.pets = data.pets || {};
   for (const g of data.groups) notePhotos(g.members);
@@ -4255,7 +4263,7 @@ async function renderMine() {
       <p>So your people can tell you apart from anyone else named ${esc(state.me.name)}.</p><div class="err" hidden></div>
       <label class="field"><span>Last name</span><input class="input" name="lastName" maxlength="40" required></label>
       <div class="actions" style="margin:0"><button class="btn primary" type="submit">Save</button></div></form>`;
-  v.innerHTML = hhInviteCards() + '<div id="installSlot"></div><div id="pushSlot"></div>' + lastNotice + (data.items.length ? switcher + `<div id="mPanel" role="tabpanel" aria-labelledby="${view === "maybe" ? "msMaybe" : "msList"}">` + (view === "maybe" ? maybeSection : liveSection + myGiftCards(data.giftCards) + receivedSection(data.received) + shareRow()) + "</div>" : `
+  v.innerHTML = circleInviteCards() + hhInviteCards() + '<div id="installSlot"></div><div id="pushSlot"></div>' + lastNotice + (data.items.length ? switcher + `<div id="mPanel" role="tabpanel" aria-labelledby="${view === "maybe" ? "msMaybe" : "msList"}">` + (view === "maybe" ? maybeSection : liveSection + myGiftCards(data.giftCards) + receivedSection(data.received) + shareRow()) + "</div>" : `
     <div class="empty">
       ${giftBox("Drop your first hint")}
       <strong>Let's start your list</strong>
@@ -4270,6 +4278,7 @@ async function renderMine() {
   paintPushNudge();
   oneNudge();
   wireHhInvites(v);
+  wireCircleInvites(v);
   $("#addFirst")?.addEventListener("click", () => addThing());
   $("#listAdd")?.addEventListener("click", () => addThing());
   $("#maybeAdd")?.addEventListener("click", () => addThing());
@@ -6256,7 +6265,10 @@ async function renderFamily() {
   const personBtn = (m, hhId, inHh) => {
     const skipped = off(m);
     const p = plan.get(m.id);
-    const getting = p && !skipped ? p.occasions.reduce((n, o) => n + o.purchases.length, 0) : 0;
+    const buys = p && !skipped ? p.occasions.flatMap((o) => o.purchases) : [];
+    const getting = buys.length;
+    // Shared household purchases count here too, so only say "you" when every one is yours.
+    const gettingLine = !getting ? "" : buys.every((x) => !x.buyerId || x.buyerId === state.me.id) ? ` · you're getting ${getting}` : ` · your household is getting ${getting}`;
     const wishes = m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No wishes yet";
     const bday = (m.occasions || []).find((o) => o.birthday);
     const soon = !skipped && bday && daysUntil(bday) <= 30 ? `<span class="pchip occ-chip">🎂 Birthday ${inDays(bday)}</span>` : "";
@@ -6272,7 +6284,7 @@ async function renderFamily() {
     const delay = inHh ? "" : ` style="animation-delay:${Math.min(i++, 12) * 0.05}s"`;
     return `<button class="${cls}"${delay} type="button" data-id="${esc(m.id)}" data-q="${esc(q)}">
       ${avatar(m.name, m.id)}
-      <span class="who"><strong>${esc(m.name)}${dupe}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${getting ? ` · you're getting ${getting}` : ""}</small>${petLine}${age}${doneHtml || soon}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
+      <span class="who"><strong>${esc(m.name)}${dupe}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${doneHtml || soon}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
     </button>`;
   };
   // Each household is one card holding its people; someone not in a household gets their own card right alongside,
@@ -6933,9 +6945,12 @@ async function renderPerson(id) {
       ${filtering ? `<p class="showing">Showing ${items.length} of ${plural(all.length, "wish", "wishes")} <button class="linkbtn" type="button" id="clearFilters">Clear filters</button></p>` : ""}
     </div>`;
 
+  const offline = !manage && offApp(everyone().find((m) => m.id === id));
+  const keeper = offline ? keeperName(everyone().find((m) => m.id === id)) : "";
   const v = $("#view");
   v.innerHTML = `<div class="person-layout"><div class="person-side">
     ${manage ? manageCard(list, name) + heldCard(list.held, id, name) : ""}
+    ${!manage && offApp(everyone().find((m) => m.id === id)) ? `<p class="offapp-note">${esc(name)} isn't on Hints. ${esc(keeperName(everyone().find((m) => m.id === id)))} looks after ${esc(name)}'s list.</p>` : ""}
     ${chatBar(id, name)}
     ${homeCard(everyone().find((m) => m.id === id), manage)}
     ${hintsCard(list.member.profile)}
@@ -6951,9 +6966,12 @@ async function renderPerson(id) {
       : `<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : `
       <div class="empty">
         ${giftBox(`Add your own idea for ${name}`)}
-        <strong>${esc(name)} ${manage ? "doesn't have any wishes yet" : "hasn't added any wishes yet"}</strong>
-        <p>${manage ? `Add what ${esc(name)} would love, so everyone can see it.` : `Give ${esc(name)} a little nudge, or jot down your own idea. ${esc(name)} will never see your ideas.`}</p>
+        <strong>${esc(name)} ${manage || offline ? "doesn't have any wishes yet" : "hasn't added any wishes yet"}</strong>
+        <p>${manage ? `Add what ${esc(name)} would love, so everyone can see it.`
+          : offline ? `${esc(name)} isn't on Hints, so ${esc(keeper)} adds wishes for ${esc(name)}. Ask in the chat, or jot down your own idea.`
+          : `Give ${esc(name)} a little nudge, or jot down your own idea. ${esc(name)} will never see your ideas.`}</p>
         <div class="stack">${manage ? `<button class="add" type="button" id="firstWish">${PLUS} Add the first wish for ${esc(name)}</button>`
+          : offline ? (chatCircles(id).length ? `<button class="add" type="button" id="askChat">${MSG} Ask in the chat</button>` : "")
           : `<button class="add" type="button" id="nudge">${MSG} Send ${esc(name)} a reminder</button>`}</div>
       </div>`}
     ${theirGiftCards(list.giftCards, name, id)}
@@ -6978,6 +6996,7 @@ async function renderPerson(id) {
     if (x) openChat(id, { tag: { kind, id: itemId, title: x.title } });
   }));
   $("#nudge")?.addEventListener("click", () => shareInvite(group(), name));
+  $("#askChat")?.addEventListener("click", () => openChat(id));
   if (manage) { wireManageCard(v, list, name, id); wireReceived(v, id); }
   else if (state.fixList) v.querySelectorAll("[data-edit-wish]").forEach((b) => (b.onclick = () => {
     const item = all.find((x) => x.id === b.dataset.editWish);
@@ -7459,10 +7478,12 @@ function manageCard(list, name) {
   const mineHh = hhId && hhId === state.me.household?.id;
   return `<section class="set-card manage-card">
     <h4>You look after ${esc(name)}'s list</h4>
-    <p class="sub">${who} ${esc(name)}, who doesn't use the app. You can still see what's been bought.</p>
+    <p class="sub">${who} ${esc(name)}, who doesn't use the app.${list.surprise ? "" : " You can still see what's been bought."}</p>
     <div class="mg-hh">${hhId ? `${tileAvatar(householdLabel(hhId), `h:${hhId}`, "sm")}<span class="mg-txt">Household: <strong>${esc(householdLabel(hhId))}</strong>${mineHh ? '<button class="linkbtn" type="button" id="mgOut">Not in our household?</button>' : ""}</span>`
       : `<span class="mg-txt">Not part of a household</span>`}</div>
     ${sizesNudge(list.member, name)}
+    ${list.surprise ? `<div class="mg-peek">${swRow("mgPeek", "Show what's been bought",
+      list.surprise.show ? "You see what's taken, never who got it." : "Off, so it's a surprise for you too. You still see what you're getting.", list.surprise.show)}</div>` : ""}
     <div class="mg-btns">
       ${list.items.length ? `<button class="btn primary small" type="button" id="mgAdd">${PLUS} Add a wish for ${esc(name)}</button>` : ""}
       <button class="btn small" type="button" id="mgProfile">${PENCIL} Profile</button>
@@ -7477,6 +7498,11 @@ function wireManageCard(v, list, name, id) {
   $("#firstWish", v)?.addEventListener("click", add);
   $("#mgProfile", v).onclick = () => editManagedProfile(list.member, name);
   $("[data-mg-sizes]", v)?.addEventListener("click", () => editManagedProfile(list.member, name));
+  // Purchases by others stay hidden from a kid's parents unless they turn this on (never who bought it).
+  $("#mgPeek", v)?.addEventListener("click", async () => {
+    const show = !list.surprise.show;
+    try { await api("managed/peek", { memberId: id, show }); toast(show ? "Showing what's been bought" : "Purchases hidden"); render(); } catch (e) { oops(e.message); }
+  });
   $("#mgCards", v).onclick = () => pickGiftCards((list.giftCards || []).filter((c) => !c.removed), id, name);
   v.querySelectorAll("[data-edit-wish]").forEach((b) => (b.onclick = () => {
     const item = list.items.find((x) => x.id === b.dataset.editWish);
@@ -8421,7 +8447,7 @@ function personCard(p, o, view, n = 0, still = false) {
   return `<div class="pcard${isOpen ? " is-open" : ""}${o.done ? " is-done" : ""}${still ? "" : " slide"}" style="animation-delay:${n * 0.06}s" data-person="${esc(p.id)}">
     <button class="pcard-head" type="button" data-toggle="${esc(p.id)}" aria-expanded="${isOpen}">
       <span class="pcard-top">${avatar(p.name, p.id)}
-        <span class="pcard-who"><strong>${esc(p.name)}${p.justMe ? `<span class="jm-tag">${LOCK} ${p.justMeShared ? "Household only" : "Just you"}</span>` : ""}</strong>${when}<small>${o.done ? `<span class="done-txt">${esc(doneLabel(o))}</span> · ` : ""}${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small></span>
+        <span class="pcard-who"><strong>${esc(p.name)}${offAppTag(everyone().find((m) => m.id === p.id))}${p.justMe ? `<span class="jm-tag">${LOCK} ${p.justMeShared ? "Household only" : "Just you"}</span>` : ""}</strong>${when}<small>${o.done ? `<span class="done-txt">${esc(doneLabel(o))}</span> · ` : ""}${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small></span>
         ${doneToggle(o, p.name)}${pill}${CHEV_D}</span>
       ${sharedMeter(o, o.purchases, still)}
       ${o.shared ? recentLine(o.purchases) : ""}
@@ -10399,7 +10425,9 @@ async function resetInvite(g, reload) {
 }
 
 // Manage a circle (Circles tab, admin only; the API checks too): photo, name, its households, and who's admin.
-const isAdmin = (g) => !!g && g.createdBy === state.me.id;
+// Co-admins: everyone in g.admins runs the circle (older servers only send createdBy).
+const isAdmin = (g) => !!g && (g.admins || [g.createdBy]).includes(state.me.id);
+const adminsOf = (g) => (g?.admins || [g?.createdBy]).filter(Boolean);
 // "Clear PIN" buttons (circle Manage, Settings > Household): for someone who forgot theirs. They'll see who cleared it.
 function wireClearPin(el, reload) {
   el.querySelectorAll("[data-clear-pin]").forEach((b) => (b.onclick = async () => {
@@ -10430,7 +10458,7 @@ function openCircleManage(gid) {
     <h4>Households${tip("A household is people who live or gift together, like Mom & Dad, shown as one group in the circle. Everyone can manage their own household; as admin you can manage any of them here. With Bring the whole household on, everyone in it joins this circle, including people added later.")}</h4>
     <button class="btn wide" type="button" id="cmHh" style="margin-top:8px">Manage households</button>
     <hr class="set-div">
-    <h4>People${tip("Add from your other circles puts people you already share a circle with straight in, no code needed. Taking someone out stops them seeing this circle's lists, and this circle seeing theirs. They can come back with the invite code. Clear PIN lets someone who forgot theirs sign in again.")}</h4>
+    <h4>People${tip("Add from your other circles asks people you already share a circle with to join (they tap Join), no code needed. People who aren't on Hints go straight in, but only the person who looks after them can add them. Taking someone out stops them seeing this circle's lists, and this circle seeing theirs. They can come back with the invite code. Clear PIN lets someone who forgot theirs sign in again.")}</h4>
     <button class="btn primary wide" type="button" id="cmAddPerson" style="margin:8px 0 0">${PLUS} Add a person</button>
     ${addFromCandidates(g).length ? `<button class="btn wide" type="button" id="cmAddFrom" style="margin:8px 0">${PLUS} Add from your other circles</button>` : ""}
     <p class="subtle" style="margin-top:6px">People who use Hints can also join with the Invite link. Nobody needs to be in a household.</p>
@@ -10443,13 +10471,14 @@ function openCircleManage(gid) {
     }).join("") || `<p class="subtle">Just you so far.</p>`}</div>
     ${others.some((m) => m.householdId && state.households[m.householdId]?.circles.includes(g.id)) ? `<p class="subtle" style="margin-top:6px">People who came in with their household come out through Manage households.</p>` : ""}
     <hr class="set-div">
-    <h4>Admin${tip("The admin manages the circle's name, photo and households. There's one at a time.")}</h4>
-    <p class="subtle" style="margin-top:4px">You're the admin. Hand it to someone else and you'll be a regular member.</p>
-    ${others.some((m) => !m.managedBy) ? `<form id="adminForm" autocomplete="off"><div class="err" hidden></div>
-      <label class="field"><span>New admin</span><select class="input" name="memberId" required>
-        <option value="">Pick someone</option>${others.filter((m) => !m.managedBy).map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</select></label>
+    <h4>Admins${tip("Admins manage the circle's name, photo, who can join, people and households. A circle can have more than one, like a couple running it together.")}</h4>
+    <div style="margin-top:6px">${adminsOf(g).map((id) => `<div class="hh-row">${avatar(id === state.me.id ? state.me.name : personName(id), id)}<strong>${esc(id === state.me.id ? state.me.name : personName(id))}${id === state.me.id ? " <small>(you)</small>" : ""}</strong>
+      ${adminsOf(g).length > 1 ? hhActs(`<button class="btn small quiet danger" type="button" data-unadmin="${esc(id)}">${id === state.me.id ? "Step down" : "Remove"}</button>`) : ""}</div>`).join("")}</div>
+    ${others.some((m) => !m.managedBy && !adminsOf(g).includes(m.id)) ? `<form id="adminForm" autocomplete="off" style="margin-top:8px"><div class="err" hidden></div>
+      <label class="field"><span>Add an admin</span><select class="input" name="memberId" required>
+        <option value="">Pick someone</option>${others.filter((m) => !m.managedBy && !adminsOf(g).includes(m.id)).map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</select></label>
       <button class="btn wide" type="submit">Make admin</button></form>`
-      : `<p class="subtle">Once someone else has joined, you can hand it to them.</p>`}`, (el) => {
+      : adminsOf(g).length > 1 ? "" : `<p class="subtle">Once someone else has joined, you can make them an admin too.</p>`}`, (el) => {
     wireInviteBtns(el);
     wirePhotoRow(el, async (photo) => { await api("family/edit", { groupId: gid, photo }); await reload(photo ? "Circle photo saved" : "Circle photo removed"); });
     wireForm($("#circleForm", el), async ({ name }) => { await api("family/edit", { groupId: gid, name }); await reload("Circle renamed"); });
@@ -10480,10 +10509,17 @@ function openCircleManage(gid) {
     const af = $("#adminForm", el);
     if (af) wireForm(af, async ({ memberId }) => {
       const who = personName(memberId);
-      if (!(await ask(`Make ${who} the admin of ${g.name}? You won't be able to manage it anymore unless they hand it back.`, { yes: "Make admin" }))) return;
-      await api("family/admin", { groupId: gid, memberId });
-      await reload(`${who} is now the admin`);
+      if (!(await ask(`Make ${who} an admin of ${g.name}? You'll both be able to manage it.`, { yes: "Make admin" }))) return;
+      await api("family/admin", { groupId: gid, memberId, on: true });
+      await reload(`${who} is an admin of ${g.name} now`);
     });
+    el.querySelectorAll("[data-unadmin]").forEach((b) => (b.onclick = async () => {
+      const id = b.dataset.unadmin, self = id === state.me.id, who = self ? "you" : personName(id);
+      if (!(await ask(self ? `Step down as an admin of ${g.name}? You'll stay in the circle.` : `Take away ${who}'s admin rights in ${g.name}? They'll stay in the circle.`, { yes: self ? "Step down" : "Remove admin", danger: true }))) return;
+      b.disabled = true;
+      try { await api("family/admin", { groupId: gid, memberId: id, on: false }); await reload(self ? `You're not an admin of ${g.name} anymore` : `${who} isn't an admin anymore`); }
+      catch (e) { toast(e.message); b.disabled = false; }
+    }));
   });
 }
 
@@ -10496,6 +10532,8 @@ function addFromCandidates(g) {
     if (o.id === g.id) continue;
     for (const m of o.members) {
       if (m.id === state.me.id || inIt.has(m.id)) continue;
+      // Someone who doesn't use the app goes where whoever looks after them decides (or whoever runs Hints).
+      if (m.managedBy && m.managedBy !== state.me.id && !state.me.owner?.you) continue;
       if (!found.has(m.id)) found.set(m.id, { m, circles: [] });
       found.get(m.id).circles.push(o.name);
     }
@@ -10532,7 +10570,7 @@ function openAddFrom(gid) {
     <p class="subtle">Tick who should be in ${esc(g.name)}. They stay in ${esc(fromName)} too. Anyone you leave out isn't affected, even if their partner is added.</p>
     <div class="err" hidden></div>
     ${blocksHtml}
-    <p class="subtle" style="margin-top:14px">They'll see ${esc(g.name)}'s lists, and everyone in ${esc(g.name)} will see theirs. People who use Hints get a notification that you added them.</p>
+    <p class="subtle" style="margin-top:14px">They'll see ${esc(g.name)}'s lists, and everyone in ${esc(g.name)} will see theirs. People who use Hints get asked first and join when they tap Join.</p>
     <div class="actions" style="margin-top:12px"><button class="btn" type="button" id="afCancel">Cancel</button><button class="btn primary" type="button" id="afAdd" disabled>Add</button></div>`, (el) => {
     const back = () => openCircleManage(gid);
     $("#afBack", el).onclick = back;
@@ -10550,10 +10588,15 @@ function openAddFrom(gid) {
     add.onclick = async () => {
       const ids = picked();
       add.disabled = true;
-      try { await api("family/add", { groupId: gid, memberIds: ids }); }
+      let res;
+      try { res = await api("family/add", { groupId: gid, memberIds: ids }); }
       catch (e) { const err = $(".err", el); err.textContent = e.message; err.hidden = false; add.disabled = false; return; }
       closeSheet();
-      toast(ids.length === 1 ? `${personName(ids[0])} is in ${g.name}` : `Added ${ids.length} people to ${g.name}`);
+      // People who use Hints are asked first; people someone looks after go straight in.
+      const asked = res?.asked || 0, added = res?.added ?? ids.length;
+      toast(asked && !added ? (ids.length === 1 ? `Asked ${personName(ids[0])} to join ${g.name}` : `Asked ${asked} people to join ${g.name}`)
+        : asked ? `Added ${added}, and asked ${asked} to join ${g.name}`
+        : ids.length === 1 ? `${personName(ids[0])} is in ${g.name}` : `Added ${ids.length} people to ${g.name}`);
       await refreshMe();
       render();
     };
@@ -10564,9 +10607,35 @@ function openAddFrom(gid) {
 // Joining a household shares gift budgets and purchases both ways, so people who use Hints say yes first (unless a
 // circle admin they're under adds them: then they're told and can leave in Settings > Household)
 // (src/wishlist.js household/answer). The card shows on My list and in Settings > Household until answered.
+// ---------- circle invites ----------
+// An admin asked you to join another circle (family/add asks people who use Hints first). Join or No thanks.
+function circleInviteCards() {
+  return (state.circleInvites || []).map((r) => `<div class="starter slide hh-invite" data-circle-invite="${esc(r.id)}">
+    <div class="hh-invite-top">${tileAvatar(r.name, `g:${r.groupId}`)}<div><strong>${esc(r.by)} wants to add you to ${esc(r.name)}</strong>
+      <p>${esc(r.name)} has ${plural(r.people, "person", "people")}. Everyone there would see your wish list, and you'd see theirs.</p></div></div>
+    <div class="err" hidden></div>
+    <div class="actions" style="margin:0"><button class="btn quiet" type="button" data-ci-no>No thanks</button><button class="btn primary" type="button" data-ci-yes>Join</button></div></div>`).join("");
+}
+function wireCircleInvites(root) {
+  root.querySelectorAll("[data-circle-invite]").forEach((card) => {
+    const id = card.dataset.circleInvite;
+    const answer = async (accept, btn) => {
+      btn.disabled = true;
+      try {
+        const r = await api("family/answer", { id, accept });
+        await refreshMe();
+        if (accept) { buzz(); party(); toast(`You're in ${r.group?.name || "the circle"}`); } else toast("Okay, you're not joining.");
+        render();
+      } catch (e) { const err = $(".err", card); err.textContent = e.message; err.hidden = false; btn.disabled = false; }
+    };
+    $("[data-ci-yes]", card).onclick = (e) => answer(true, e.currentTarget);
+    $("[data-ci-no]", card).onclick = (e) => answer(false, e.currentTarget);
+  });
+}
+
 function hhInviteCards() {
   return (state.me?.householdInvites || []).map((r) => `<div class="starter slide hh-invite" data-hh-invite="${esc(r.id)}">
-    <div class="hh-invite-top">${tileAvatar(r.label, `hhinv:${r.id}`, undefined, r.people.map((p) => p.id))}<div><strong>${esc(r.by)} wants to add you to ${esc(r.label === `${r.by}'s household` ? "their household" : r.label)}</strong>
+    <div class="hh-invite-top">${tileAvatar(r.label, `hhinv:${r.id}`, undefined, r.people.map((p) => p.id))}<div><strong>${r.fresh ? `${esc(r.by)} wants to make ${esc(r.label)} a household` : `${esc(r.by)} wants to add you to ${esc(r.label === `${r.by}'s household` ? "their household" : r.label)}`}</strong>
       <p>You'd share gift budgets and see what each other buys for everyone outside it. Ideas, and gifts for each other, stay private.</p></div></div>
     <div class="err" hidden></div>
     <div class="actions" style="margin:0"><button class="btn quiet" type="button" data-hh-no>No thanks</button><button class="btn primary" type="button" data-hh-yes>Join</button></div></div>`).join("");
@@ -10699,7 +10768,12 @@ function wireHousehold(v, reload) {
     const g = groupName(b.dataset.hhCircle);
     if (!on && !(await ask(`Take your household out of ${g}? Anyone who's only in ${g} through your household will leave it.`, { yes: "Take out", danger: true }))) return;
     b.disabled = true;
-    try { await api("household/circle", { groupId: b.dataset.hhCircle, on }); buzz(); reload(on ? `Your household is in ${g}` : `Your household is out of ${g}`); }
+    try {
+      const res = await api("household/circle", { groupId: b.dataset.hhCircle, on });
+      buzz();
+      // In a circle you don't run, the admin lets them in (they wait under Waiting to join).
+      reload(res?.asked?.length ? `Asked ${g}'s admin to let ${res.asked.join(" and ")} in` : on ? `Your household is in ${g}` : `Your household is out of ${g}`);
+    }
     catch (e) { oops(e.message); b.disabled = false; }
   }));
   $("#hhLeave", v).onclick = async () => {
