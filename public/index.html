@@ -1615,10 +1615,7 @@
   .sb-row .money-in { width: 110px; flex: none; }
   .sb-row input::placeholder { color: var(--muted); opacity: .55; }
   /* Budget > Gifts: Bought, then Ideas */
-  .g-jump { display: flex; gap: 8px; margin: 0 0 6px; }
-  .g-jump a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink); font-weight: 700; text-decoration: none; font-size: 15px; }
-  .g-head { font-family: var(--display); font-size: 22px; margin: 22px 0 4px; display: flex; flex-direction: column; scroll-margin-top: 70px; }
-  .g-head small { font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--muted); }
+  .g-sum { margin: 0 0 10px; }
   .g-empty { margin: 6px 0 0; }
   /* Budget tabs: People / Gifts / History */
   /* Gift history: Budget > History, and "You've given" on someone's page. */
@@ -1637,6 +1634,7 @@
   .btabs button { flex: 1; min-height: 48px; border: 0; background: none; font-weight: 700; font-size: 16px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     border-bottom: 3px solid transparent; margin-bottom: -1.5px; white-space: nowrap; padding: 0 8px; }
   .btabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
+  @media (max-width: 420px) { .btabs { gap: 0; } .btabs button { font-size: 15px; padding: 0 4px; gap: 5px; } }
   .btabs button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; border-radius: 8px; }
   .btabs .chip-n { background: var(--panel); color: var(--muted); }
   .btabs button[aria-selected="true"] .chip-n { background: var(--soft); color: var(--brand); }
@@ -8403,13 +8401,13 @@ function markPurchased(kind, x, name, personId, opts = {}) {
 }
 
 // ---------- budget: per person budgets, purchases, ideas (private) ----------
-// Three tabs: People (everyone as one checklist, Christmas or Birthdays), Gifts (every gift you've bought for an
-// upcoming occasion and how it's coming along, then your open ideas by person), and History.
+// Four tabs: People (everyone as one checklist, Christmas or Birthdays), Bought (every gift you've bought for an
+// upcoming occasion and how it's coming along), Ideas (your open ideas by person), and History.
 const BUDGET_VIEW_KEY = "wishlist-budget-view";
 const BUDGET_TAB_KEY = "wishlist-budget-tab";
 function budgetView() { try { return localStorage.getItem(BUDGET_VIEW_KEY) === "birthday" ? "birthday" : "christmas"; } catch { return "christmas"; } }
 function setBudgetView(v) { try { v === "birthday" ? localStorage.setItem(BUDGET_VIEW_KEY, v) : localStorage.removeItem(BUDGET_VIEW_KEY); } catch {} }
-function budgetTab() { try { const v = localStorage.getItem(BUDGET_TAB_KEY); return v === "ideas" ? "gifts" : v === "gifts" || v === "history" ? v : "people"; } catch { return "people"; } }
+function budgetTab() { try { const v = localStorage.getItem(BUDGET_TAB_KEY); return v === "gifts" ? "bought" : ["bought", "ideas", "history"].includes(v) ? v : "people"; } catch { return "people"; } }
 function setBudgetTab(v) { try { v === "people" ? localStorage.removeItem(BUDGET_TAB_KEY) : localStorage.setItem(BUDGET_TAB_KEY, v); } catch {} }
 // The occasion a person's card shows in a view (null: no birthday yet).
 const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.birthday : o.christmas)) || null;
@@ -8458,12 +8456,12 @@ const budgetTitle = () => {
 };
 
 // Draws the tab strip and the chosen tab, from the tracker already loaded (switching tabs doesn't refetch).
-// People (everyone as one checklist), Gifts (what you bought, then your ideas) and History.
+// People (everyone as one checklist), Bought, Ideas and History.
 function renderBudgetTab(t) {
   const tab = budgetTab();
   const buys = allBuys(t);
-  const giftCount = buys.length + t.people.reduce((n, p) => n + p.ideas.length, 0);
-  const tabs = [["people", "People", ""], ["gifts", "Gifts", giftCount], ["history", "History", ""]];
+  const ideaCount = t.people.reduce((n, p) => n + p.ideas.length, 0);
+  const tabs = [["people", "People", ""], ["bought", "Bought", buys.length], ["ideas", "Ideas", ideaCount], ["history", "History", ""]];
   const v = $("#view");
   v.innerHTML = `<div class="btabs" role="tablist" aria-label="Budget sections">${tabs.map(([k, l, n]) =>
     `<button type="button" role="tab" data-btab="${k}" aria-selected="${k === tab}">${l}${n ? `<span class="chip-n">${n}</span>` : ""}</button>`).join("")}</div>
@@ -8476,7 +8474,8 @@ function renderBudgetTab(t) {
     renderBudgetTab(t);
   }));
   const body = $("#btabBody");
-  if (tab === "gifts") renderGiftsTab(t, body, buys);
+  if (tab === "bought") renderBoughtTab(t, body, buys);
+  else if (tab === "ideas") renderIdeasTab(t, body);
   else if (tab === "history") renderHistoryTab(body);
   else renderPeopleTab(t, body);
 }
@@ -8874,16 +8873,13 @@ function openBudgetWho(t, after = () => { state.lastLeft = null; renderTracker()
   });
 }
 
-// Gifts: everything you've bought for anyone's upcoming occasions (grouped by occasion, with where each gift is: on
-// the way, have it, wrapped, given, and where you hid it; filter chips by stage), then your ideas by person.
-function renderGiftsTab(t, v, buys, still = false) {
+// Bought: everything you've bought for anyone's upcoming occasions, grouped by occasion, with where each gift is (on
+// the way, have it, wrapped, given, and where you hid it). Filter chips by stage.
+function renderBoughtTab(t, v, buys, still = false) {
   const counts = STAGES.map((s, n) => buys.filter((b) => stageAt(b.x.status) === n).length);
   const ready = counts[2] + counts[3];
   const spent = buys.reduce((n, b) => n + b.x.spent_cents, 0);
   const next = [counts[0] ? `${counts[0]} on the way` : "", counts[1] ? `${counts[1]} to wrap` : ""].filter(Boolean).join(" · ");
-  const withIdeas = t.people.filter((p) => p.ideas.length);
-  const without = t.people.filter((p) => !p.ideas.length && !p.skipped);
-  const ideas = t.people.flatMap((p) => p.ideas);
   setHero(budgetTitle());
   const f = state.giftFilter ?? "all";
   const filter = f !== "all" && counts[+f] ? +f : null;
@@ -8899,43 +8895,50 @@ function renderGiftsTab(t, v, buys, still = false) {
   const ordered = groups.flatMap((g) => g.list);
   let k = 0;
   v.innerHTML = `
-    <nav class="g-jump" aria-label="Jump to"><a href="#gBought" data-jump="gBought">Bought<span class="chip-n">${buys.length}</span></a><a href="#gIdeas" data-jump="gIdeas">Ideas<span class="chip-n">${ideas.length}</span></a></nav>
-    <h2 class="g-head" id="gBought">Bought<small>${buys.length ? esc([`${money(spent)} spent`, `${ready} of ${buys.length} wrapped or given`, next].filter(Boolean).join(" · ")) : "Follow each gift from ordered to given"}</small></h2>
     ${buys.length ? `
-    <div class="chips" role="group" aria-label="Filter by how it's going" style="margin-top:4px">
-      <button class="chip" type="button" data-gf="all" aria-pressed="${filter == null}">All<span class="chip-n">${buys.length}</span></button>
-      ${STAGES.map((s, n) => counts[n] ? `<button class="chip" type="button" data-gf="${n}" aria-pressed="${filter === n}">${s[2]}<span class="chip-n">${counts[n]}</span></button>` : "").join("")}
-    </div>
+    <p class="subtle g-sum">${esc([`${money(spent)} spent`, `${ready} of ${buys.length} wrapped or given`, next].filter(Boolean).join(" · "))}</p>
+    ${filterChips(counts, buys.length, filter)}
     ${groups.map((g) => `<div class="label occ-label"><span>${esc(occLabel(g.p, g.o))}</span><small>${esc(inDays(g.o))}</small></div>
       <div class="stack">${g.list.map((b) => buyRow(b, k++, still)).join("")}</div>`).join("")}`
-    : `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here.</p>`}
-    <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button></div>
-    <h2 class="g-head" id="gIdeas">Ideas<small>Gift ideas you haven't bought yet</small></h2>
-    ${withIdeas.map((p) => `<div class="label occ-label"><span>${esc(p.name)}</span><button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button></div>
-      <div class="stack">${p.ideas.map(ideaRow).join("")}</div>`).join("")}
-    ${!ideas.length ? `<p class="subtle g-empty">Jot one down whenever it comes to you. Only you see it unless you share it.</p>` : ""}
-    ${without.length ? `<div class="label" style="margin-top:18px">No ideas yet for</div>
-      <div class="still-need">${without.map((p) => `<button class="chip" type="button" data-for="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(p.name)}</button>`).join("")}</div>` : ""}
-    <div class="stack" style="margin-top:18px"><button class="btn wide" type="button" id="addIdea">${PLUS} Gift idea</button></div>`;
+    : `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`}
+    <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button></div>`;
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
-  $("#addIdea").addEventListener("click", () => addThing(null));
-  v.querySelectorAll("[data-for]").forEach((b) => (b.onclick = () => addThing(b.dataset.for)));
-  v.querySelectorAll("[data-jump]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); $(`#${a.dataset.jump}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
-  wireIdeaRows(v, ideas);
-  v.querySelectorAll("[data-gf]").forEach((b) => (b.onclick = () => { state.giftFilter = b.dataset.gf; renderGiftsTab(t, v, buys, true); }));
+  v.querySelectorAll("[data-gf]").forEach((b) => (b.onclick = () => { state.giftFilter = b.dataset.gf; renderBoughtTab(t, v, buys, true); }));
   v.querySelectorAll('.chip[aria-pressed="true"]').forEach((c) => c.scrollIntoView({ block: "nearest", inline: "nearest" }));
   v.querySelectorAll("[data-buy]").forEach((el) => {
     const b = ordered[+el.dataset.buy];
     el.onclick = (e) => {
       if (e.target.closest("a")) return;
       const adv = e.target.closest("[data-advance]");
-      if (adv) advancePurchase(b, t, () => { const y = scrollY; renderGiftsTab(t, v, buys, true); scrollTo(0, y); });
+      if (adv) advancePurchase(b, t, () => { const y = scrollY; renderBoughtTab(t, v, buys, true); scrollTo(0, y); });
       else editPurchase(b.x, b.p, b.o);
     };
     el.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); editPurchase(b.x, b.p, b.o); } };
   });
-  // Opened from an old "Ideas" link: go straight there.
-  if (state.giftJump) { const id = state.giftJump; state.giftJump = null; setTimeout(() => $(`#${id}`)?.scrollIntoView({ block: "start" }), 50); }
+}
+// Stage filter chips for the Bought tab. Only shown when there's more than one stage to pick between.
+const filterChips = (counts, total, filter) => counts.filter(Boolean).length < 2 ? "" : `
+    <div class="chips" role="group" aria-label="Filter by how it's going">
+      <button class="chip" type="button" data-gf="all" aria-pressed="${filter == null}">All<span class="chip-n">${total}</span></button>
+      ${STAGES.map((s, n) => counts[n] ? `<button class="chip" type="button" data-gf="${n}" aria-pressed="${filter === n}">${s[2]}<span class="chip-n">${counts[n]}</span></button>` : "").join("")}
+    </div>`;
+
+// Ideas: gift ideas you haven't bought yet, by person, and who you have none for.
+function renderIdeasTab(t, v) {
+  const withIdeas = t.people.filter((p) => p.ideas.length);
+  const without = t.people.filter((p) => !p.ideas.length && !p.skipped);
+  const ideas = t.people.flatMap((p) => p.ideas);
+  setHero(budgetTitle());
+  v.innerHTML = `
+    ${withIdeas.map((p) => `<div class="label occ-label"><span>${esc(p.name)}</span><button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button></div>
+      <div class="stack">${p.ideas.map(ideaRow).join("")}</div>`).join("")}
+    ${!ideas.length ? `<p class="subtle g-empty">Jot one down whenever it comes to you. Only you see it unless you share it.</p>` : ""}
+    <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addIdea">${PLUS} Gift idea</button></div>
+    ${without.length ? `<div class="label" style="margin-top:22px">No ideas yet for</div>
+      <div class="still-need">${without.map((p) => `<button class="chip" type="button" data-for="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(p.name)}</button>`).join("")}</div>` : ""}`;
+  $("#addIdea").addEventListener("click", () => addThing(null));
+  v.querySelectorAll("[data-for]").forEach((b) => (b.onclick = () => addThing(b.dataset.for)));
+  wireIdeaRows(v, ideas);
 }
 
 function buyRow({ x, p }, n, still) {
