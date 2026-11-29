@@ -5,6 +5,7 @@
 # Needs: the "production" environment (Settings > Environments) with a required reviewer and main as its only branch,
 # and Cloudflare Workers Builds disconnected so it doesn't also deploy main on its own. Uses the same
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets as the preview and backup workflows.
+# Every push to main also goes to staging (preview Worker, preview database) right away, with no approval.
 # Actions > deploy > Run workflow (on main) redeploys main, also only after approval.
 name: deploy
 on:
@@ -19,6 +20,48 @@ concurrency:
   cancel-in-progress: false
 jobs:
   checks:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+  # Staging: main goes to the preview Worker's fixed "staging" alias straight away, no approval, so
+  # https://staging-wishlist-preview.<subdomain>.workers.dev always shows main on the preview database.
+  # Never touches the live Worker or the live database.
+  staging:
+    needs: checks
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Point at the wishlist-preview database
+        run: |
+          id=$(npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const db=JSON.parse(s).find(d=>d.name==="wishlist-preview");process.stdout.write(db?db.uuid:"")})')
+          live=$(node -e 'const s=require("fs").readFileSync("wrangler.jsonc","utf8");console.log(s.match(/"database_name": "wishlist", "database_id": "([^"]+)"/)[1])')
+          if [ -z "$id" ] || [ "$id" = "$live" ]; then
+            echo "::error::Couldn't find a separate wishlist-preview database."
+            exit 1
+          fi
+          sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.jsonc
+          grep -q "$id" wrangler.jsonc
+      - name: Apply migrations to the preview database
+        run: npx wrangler d1 migrations apply wishlist-preview --env preview --remote
+      - name: Upload main as staging
+        run: |
+          npx wrangler versions upload --env preview --preview-alias staging --message "staging: main ${GITHUB_SHA::7}" | tee staging.log
+          url=$(grep -o 'Version Preview Alias URL: https://[^ ]*' staging.log | sed 's/.*: //')
+          echo "Staging: $url" >> "$GITHUB_STEP_SUMMARY"
+  gate:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
@@ -41,14 +84,8 @@ jobs:
               return;
             }
             core.info(`Approval needed from: ${reviewers.reviewers.map((r) => r.reviewer?.login || r.reviewer?.name).join(", ")}`);
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --no-audit --no-fund
-      - run: npm run check
   deploy:
-    needs: checks
+    needs: [checks, gate]
     runs-on: ubuntu-latest
     environment:
       name: production

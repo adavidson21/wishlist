@@ -52,7 +52,7 @@ public/og-invite.png  Link preview image for invite links
 
 **Previews:** every pull request gets its own URL to try before merging, like `https://pr-12-wishlist-preview.<subdomain>.workers.dev` (`.github/workflows/preview.yml`, posted as a PR comment and updated on each push).
 - It runs on a separate Worker, `wishlist-preview` (`env.preview` in `wrangler.jsonc`), with its own D1 database, `wishlist-preview`. The workflow finds (or creates) that database and refuses to run if it's the live one. No custom domains, no hourly notifications, lower Gemini caps. Production versions have preview URLs turned off (`preview_urls: false`), so no preview can reach live data.
-- **Staging:** a pull request from a `release/...` branch is also uploaded as `staging`, so `https://staging-wishlist-preview.<subdomain>.workers.dev` always shows the current release (same preview database, same rules). Bookmark that one for release testing.
+- **Staging:** every push to `main` is uploaded to the preview Worker as `staging` right away, no approval (`deploy.yml`, staging job), so `https://staging-wishlist-preview.<subdomain>.workers.dev` always shows `main` on the preview database. Main is everything merged; the live app is whatever was last approved. Bookmark staging for testing before you approve a production deploy.
 - The preview database starts empty and is shared by all PRs: start a test circle there. Migrations from the PR are applied to it first.
 - To try it on a phone, open the URL and add it to the Home Screen. It installs as a separate app from the real Hints, with its own sign-in. Delete it when done.
 - Optional: `npx wrangler secret put GEMINI_API_KEY --env preview` for autofill and photo search in previews.
