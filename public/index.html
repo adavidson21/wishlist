@@ -1626,7 +1626,7 @@
   .buys li > button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; display: flex; gap: 10px; align-items: center; padding: 10px 0; }
   .buys li > button > span:first-child { flex: 1; min-width: 0; }
   .buys li > button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
-  /* Budget > People: one checklist, grouped Still to shop / Started / Done. */
+  /* Budget > People: one checklist, grouped Still to shop / Started / Done (Birthdays: Coming up, in date order / Done). */
   .b-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 4px; }
   .occ-pick { position: relative; display: inline-flex; align-items: center; }
   .occ-pick select { appearance: none; -webkit-appearance: none; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700;
@@ -1675,7 +1675,7 @@
   .b-sum-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 15px; }
   .b-sum-top b { color: var(--ink); font-family: var(--display); font-size: 18px; font-variant-numeric: tabular-nums; }
   .b-sum-top b.over { color: var(--warn); }
-  .b-sum-top .linkbtn { flex: none; padding: 0; font-weight: 600; min-height: 28px; }
+  .b-sum-edit { width: 36px; height: 36px; color: var(--brand); }
   .b-sum-meter { height: 5px; }
   .b-sum small { color: var(--muted); font-size: 13px; }
   .b-sum-line { margin: 0 2px 10px; color: var(--muted); font-size: 14px; font-weight: 600; }
@@ -8655,11 +8655,13 @@ function renderPeopleTab(t, v) {
   const extra = [hasBudget ? spentLine : guessed ? `~${money(guessed)} of it estimated` : "", soloLine].filter(Boolean).join(" · ");
   const sumHtml = cards.length ? `<div class="b-sum">
       <div class="b-sum-top"><span><b class="${left < 0 ? "over" : ""}">${money(shown)} ${hasBudget ? (left < 0 ? "over" : "left") : "spent"}</b>${hasBudget ? ` of ${money(totalBudget)}` : ""}</span>
-        <button class="linkbtn" type="button" id="setBudgets">Set budgets</button></div>
+        <button class="iconbtn b-sum-edit" type="button" id="setBudgets" aria-label="Set budgets" title="Set budgets">${PENCIL}</button></div>
       ${hasBudget ? `<span class="meter b-sum-meter${left < 0 ? " over" : ""}"><i style="width:${left < 0 ? 100 : pct}%"></i></span>` : ""}
       ${extra ? `<small>${esc(extra)}</small>` : ""}</div>` : "";
 
-  const groups = [["todo", "Still to shop"], ["started", "Started"], ["done", "Done"]].map(([k, l]) => ({ k, l, list: cards.filter((c) => cardStage(c) === k) }));
+  // Birthdays stay in date order, soonest first, whether or not you've started; only Done is set apart.
+  const groups = (view === "birthday" ? [["open", "Coming up"], ["done", "Done"]] : [["todo", "Still to shop"], ["started", "Started"], ["done", "Done"]])
+    .map(([k, l]) => ({ k, l, list: cards.filter((c) => (k === "open" ? cardStage(c) !== "done" : cardStage(c) === k)) }));
   const doneOpen = !!state.budgetDoneOpen;
   let n = 0;
   const groupHtml = (g) => {
