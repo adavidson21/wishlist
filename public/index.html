@@ -1584,9 +1584,15 @@
   .b-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
   .b-quiet { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
   .b-quiet .linkbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; text-decoration: none; font-size: 15px; }
-  .b-hero-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-weight: 700; }
-  .hero-link { border: 0; background: none; padding: 0; color: var(--hero-ink); font: inherit; font-weight: 600; opacity: .8; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 32px; }
-  .b-hero-foot .hero-link { margin-left: auto; }
+  /* The money summary under the picker: one slim line, a thin meter, and the details in small print. */
+  .b-sum { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .b-sum-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 15px; }
+  .b-sum-top b { color: var(--ink); font-family: var(--display); font-size: 18px; font-variant-numeric: tabular-nums; }
+  .b-sum-top b.over { color: var(--warn); }
+  .b-sum-top .linkbtn { flex: none; padding: 0; font-weight: 600; min-height: 28px; }
+  .b-sum-meter { height: 5px; }
+  .b-sum small { color: var(--muted); font-size: 13px; }
+  .b-sum-line { margin: 0 2px 10px; color: var(--muted); font-size: 14px; font-weight: 600; }
   /* Someone's sheet from Budget */
   .bs-money-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
   .bs-money-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -8521,20 +8527,15 @@ function renderPeopleTab(t, v) {
   const shown = hasBudget ? Math.abs(left) : totalSpent;
   const pct = hasBudget ? Math.min(100, Math.round((totalSpent / totalBudget) * 100)) : 0;
   const what = view === "birthday" ? "upcoming birthdays" : `Christmas ${xmasYear(t)}`;
-  const doneN = cards.filter(cardDone).length;
   const spentLine = `${money(totalSpent)} spent${guessed ? ` (${money(guessed)} of it estimated)` : ""}`;
-  setHero(`${budgetTitle()}
-    <div class="hero-stat">
-      <p class="kicker">${hasBudget ? (left < 0 ? `Over budget for ${esc(what)} by` : `Left to spend for ${esc(what)}`) : `Spent so far for ${esc(what)}`}</p>
-      <span class="big-num" id="bigNum">${money(shown)}</span>
-      <p class="hero-sub">${hasBudget ? `of ${money(totalBudget)} · ${esc(spentLine)}` : guessed ? `${money(guessed)} of it estimated` : "Budgets are optional"}</p>
-      ${hasBudget ? `<div class="hero-meter" style="margin-top:12px"><span class="bar"><i style="width:${pct}%"></i></span></div>` : ""}
-      ${soloLine ? `<p class="hero-sub solo-line">${LOCK} ${esc(soloLine)}</p>` : ""}
-      <p class="hero-sub b-hero-foot">${cards.length ? `<span>Done with ${doneN} of ${cards.length}</span>` : ""}${cards.length ? `<button class="hero-link" type="button" id="setBudgets">Set budgets</button>` : ""}</p>
-    </div>`);
-  const from = state.lastLeft ?? (hasBudget ? totalBudget : 0);
-  countUp($("#bigNum"), from, shown);
-  state.lastLeft = shown;
+  // The header is the same compact one as every other tab; the money is one slim summary under the picker.
+  setHero(budgetTitle());
+  const extra = [hasBudget ? spentLine : guessed ? `~${money(guessed)} of it estimated` : "", soloLine].filter(Boolean).join(" · ");
+  const sumHtml = cards.length ? `<div class="b-sum">
+      <div class="b-sum-top"><span><b class="${left < 0 ? "over" : ""}">${money(shown)} ${hasBudget ? (left < 0 ? "over" : "left") : "spent"}</b>${hasBudget ? ` of ${money(totalBudget)}` : ""}</span>
+        <button class="linkbtn" type="button" id="setBudgets">Set budgets</button></div>
+      ${hasBudget ? `<span class="meter b-sum-meter${left < 0 ? " over" : ""}"><i style="width:${left < 0 ? 100 : pct}%"></i></span>` : ""}
+      ${extra ? `<small>${esc(extra)}</small>` : ""}</div>` : "";
 
   const groups = [["todo", "Still to shop"], ["started", "Started"], ["done", "Done"]].map(([k, l]) => ({ k, l, list: cards.filter((c) => cardStage(c) === k) }));
   const doneOpen = !!state.budgetDoneOpen;
@@ -8558,6 +8559,7 @@ function renderPeopleTab(t, v) {
         <option value="birthday"${view === "birthday" ? " selected" : ""}>Birthdays</option></select>${CHEV_D}</label>
       <button class="linkbtn who-link" type="button" id="whoIn">Buying for ${t.people.length - skippedN} of ${t.people.length}</button>
     </div>
+    ${sumHtml}
     ${partnerCardDue() ? `<div class="starter slide partner-card" id="partnerCard" style="margin:12px 0 0"><strong>Shop with a partner?</strong>
       <p>Add them to your household and you'll share one budget per family and see what each other bought.</p>
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="partnerLater">Not now</button><button class="btn primary" type="button" id="partnerAdd">Add someone</button></div></div>` : ""}
@@ -8882,14 +8884,7 @@ function renderGiftsTab(t, v, buys, still = false) {
   const withIdeas = t.people.filter((p) => p.ideas.length);
   const without = t.people.filter((p) => !p.ideas.length && !p.skipped);
   const ideas = t.people.flatMap((p) => p.ideas);
-  setHero(`${budgetTitle()}
-    <div class="hero-stat">
-      <p class="kicker">Gifts bought for what's coming up</p>
-      <span class="big-num">${buys.length}</span>
-      <p class="hero-sub">${buys.length ? `${money(spent)} spent · ${ready} of ${buys.length} wrapped or given` : "Nothing bought yet"}</p>
-      ${buys.length ? `<div class="hero-meter" style="margin-top:12px"><span class="bar"><i style="width:${Math.round((ready / buys.length) * 100)}%"></i></span></div>` : ""}
-      ${next ? `<p class="hero-sub" style="margin-top:10px;font-weight:700">${esc(next)}</p>` : ""}
-    </div>`);
+  setHero(budgetTitle());
   const f = state.giftFilter ?? "all";
   const filter = f !== "all" && counts[+f] ? +f : null;
   const shown = filter == null ? buys : buys.filter((b) => stageAt(b.x.status) === filter);
@@ -8905,7 +8900,7 @@ function renderGiftsTab(t, v, buys, still = false) {
   let k = 0;
   v.innerHTML = `
     <nav class="g-jump" aria-label="Jump to"><a href="#gBought" data-jump="gBought">Bought<span class="chip-n">${buys.length}</span></a><a href="#gIdeas" data-jump="gIdeas">Ideas<span class="chip-n">${ideas.length}</span></a></nav>
-    <h2 class="g-head" id="gBought">Bought<small>Follow each gift from ordered to given</small></h2>
+    <h2 class="g-head" id="gBought">Bought<small>${buys.length ? esc([`${money(spent)} spent`, `${ready} of ${buys.length} wrapped or given`, next].filter(Boolean).join(" · ")) : "Follow each gift from ordered to given"}</small></h2>
     ${buys.length ? `
     <div class="chips" role="group" aria-label="Filter by how it's going" style="margin-top:4px">
       <button class="chip" type="button" data-gf="all" aria-pressed="${filter == null}">All<span class="chip-n">${buys.length}</span></button>
@@ -9066,19 +9061,19 @@ function histRow(g, showWho = true, when = "") {
 }
 // Budget > History: everything given for occasions that have passed, by year then occasion. Searchable.
 async function renderHistoryTab(v) {
-  setHero(`${budgetTitle()}<div class="hero-stat"><p class="kicker">Gifts you've given</p><span class="big-num" id="histNum">…</span><p class="hero-sub" id="histSub"></p></div>`);
+  setHero(budgetTitle());
   v.innerHTML = `<p class="subtle" style="margin:0 0 10px">Loading…</p>`;
   let gifts;
   try { ({ gifts } = await api("history")); } catch (e) { v.innerHTML = `<p class="subtle">${esc(e.message)}</p>`; return; }
   if (budgetTab() !== "history" || !v.isConnected) return;
-  $("#histNum") && ($("#histNum").textContent = gifts.length);
   const total = gifts.reduce((n, g) => n + (g.spent_cents || 0), 0);
-  if ($("#histSub")) $("#histSub").textContent = gifts.length ? `${money(total)} across ${new Set(gifts.map((g) => Math.floor(g.season / 10000))).size === 1 ? "one year" : `${new Set(gifts.map((g) => Math.floor(g.season / 10000))).size} years`}` : "";
+  const years = new Set(gifts.map((g) => Math.floor(g.season / 10000))).size;
+  const histLine = `${plural(gifts.length, "gift", "gifts")} given · ${money(total)} across ${years === 1 ? "one year" : `${years} years`}`;
   if (!gifts.length) {
     v.innerHTML = `<div class="empty"><strong>Nothing here yet</strong><p>After each Christmas and birthday, what you gave shows up here, so you never repeat a gift.</p></div>`;
     return;
   }
-  v.innerHTML = `<input class="input" type="search" id="histQ" placeholder="Search by name or gift" aria-label="Search gift history" value="${esc(state.histQ || "")}" style="margin-bottom:4px"><div id="histList"></div>`;
+  v.innerHTML = `<p class="b-sum-line">${esc(histLine)}</p><input class="input" type="search" id="histQ" placeholder="Search by name or gift" aria-label="Search gift history" value="${esc(state.histQ || "")}" style="margin-bottom:4px"><div id="histList"></div>`;
   const paint = () => {
     const q = (state.histQ || "").trim().toLowerCase();
     const shown = q ? gifts.filter((g) => `${g.title} ${g.subjectName} ${g.by || ""}`.toLowerCase().includes(q)) : gifts;
