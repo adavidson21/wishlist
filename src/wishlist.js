@@ -1789,8 +1789,10 @@ async function fixGroupBuyer(env, itemId) {
 }
 // The upcoming group gift on a wish that you're in: { item, group (its rows, oldest first), mine (your row) }.
 async function myGroup(env, me, itemId) {
+  // One answer whether the wish exists or not: a removed wish only still exists if someone bought it, so a
+  // different answer would tell its owner (surprise.test.mjs).
   const item = await env.DB.prepare("SELECT id, owner_id, title FROM items WHERE id = ?").bind(String(itemId || "")).first();
-  if (!item) fail(404, "Item not found.");
+  if (!item) fail(404, "You're not in this group gift.");
   await fixGroupBuyer(env, item.id);
   const { results } = await env.DB.prepare(
     "SELECT buyer_id, season, price_cents, lead, bought_at, paid_at FROM claims WHERE item_id = ? AND season >= ? AND chip_in = 1 ORDER BY created_at, buyer_id",
