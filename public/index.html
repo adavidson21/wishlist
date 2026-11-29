@@ -1404,6 +1404,7 @@
   .pcard.is-done .pcard-top > :not(.done-tog), .pcard.is-done .meter { opacity: .62; }
   .done-txt { color: var(--ok); font-weight: 700; }
   /* Household card: one tappable name per person, checked when you're done with them. */
+  .per-link { margin-top: 0; align-self: flex-start; }
   .hh-people { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
   .hh-person { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 4px 5px 4px 4px; border-radius: 999px;
     background: var(--card, #fff); box-shadow: inset 0 0 0 1.5px var(--line); cursor: pointer; }
@@ -8869,6 +8870,7 @@ function hhBudgetCard(c, n = 0, still = false) {
         const over = pp && pp.budget_cents != null && pp.spent_cents > pp.budget_cents;
         const sub = per ? `${money(pp?.spent_cents || 0)}${pp?.budget_cents != null ? ` of ${money(pp.budget_cents)}` : ""}` : m.o.done ? "Done" : has ? "Has a gift" : "Needs a gift";
         return `<span class="hh-person${m.o.done ? " on" : ""}" role="button" tabindex="0" data-done-m="${esc(m.p.id)}" aria-pressed="${!!m.o.done}" aria-label="Done shopping for ${esc(m.p.name)}">${avatar(m.p.name, m.p.id, "xs")}<span class="hp-name">${esc(m.p.name)}<small class="${over ? "over" : ""}">${sub}</small></span><span class="hp-check">${CHECK_SM}</span></span>`; }).join("")}</span>
+      ${o.shared && members.length > 1 ? `<span class="split-nudge per-link" role="button" tabindex="0" data-perperson>${per ? "Change each person's budget" : "Set a budget per person"}</span>` : ""}
       ${sharedMeter(o, buys.map((b) => (b.x.total_cents != null ? { ...b.x, spent_cents: b.x.total_cents } : b.x)), still)}
       ${recentLine(buys.map((b) => b.x))}
     </button>
@@ -8891,6 +8893,11 @@ function wireHhBudgetCard(card, c) {
   const key = `hh:${c.h.id}`;
   const buys = dedupeBuys(c.members.flatMap((m) => m.o.purchases.map((x) => ({ x, m }))));
   wireSetBudget(card, () => editBudget(c.members[0].p, c.o, c.members));
+  card.querySelectorAll("[data-perperson]").forEach((el) => {
+    const go = (e) => { e.preventDefault(); e.stopPropagation(); editBudget(c.members[0].p, c.o, c.members, true); };
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") go(e); });
+  });
   wireDone(card, () => toggleDone(state.tracker, c.members, c.h.label));
   // One person in the household: tap their name.
   card.querySelectorAll("[data-done-m]").forEach((el) => {
@@ -8900,7 +8907,7 @@ function wireHhBudgetCard(card, c) {
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") go(e); });
   });
   card.querySelector("[data-toggle]").onclick = (e) => {
-    if (e.target.closest("[data-setbudget], [data-done], [data-done-m]")) return;
+    if (e.target.closest("[data-setbudget], [data-done], [data-done-m], [data-perperson]")) return;
     if (state.openPeople.has(key)) state.openPeople.delete(key); else state.openPeople.add(key);
     card.outerHTML = hhBudgetCard(c, 0, true);
     wireHhBudgetCard($(`.pcard[data-household="${CSS.escape(c.h.id)}"]`), c);
@@ -8977,11 +8984,21 @@ function editSplitBudget(p, o, members) {
   });
 }
 
-function editBudget(p, o, members = null) {
+// Turn on "Split per person" for a household's Christmas and open the per-person sheet.
+async function startSplit(p, o, members) {
+  await api("budget/split", { subjectId: p.id, occasion: o.code, on: true });
+  const t = await load("tracker");
+  state.tracker = t;
+  const rows = members.map((m) => { const q = t.people.find((x) => x.id === m.p.id); return { p: q, o: q.occasions.find((x) => x.code === o.code) }; });
+  editSplitBudget(rows[0].p, rows[0].o, rows);
+  render();
+}
+function editBudget(p, o, members = null, perPerson = false) {
   const h = hhOf(o);
   // A household's Christmas you plan together can be split per person.
   const canSplit = !!(h && o.shared && members?.length > 1);
   if (canSplit && o.split) return editSplitBudget(p, o, members);
+  if (canSplit && perPerson) return startSplit(p, o, members).catch((e) => oops(e.message));
   const forWhat = o.christmas && !o.birthday ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} (${occDay(o)})`;
   openSheet(`
     <h3>${o.shared && sharedNames().length ? "Our budget" : "Budget"} for ${esc(h ? h.label : p.name)}${lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, h ? " They never see it." : ` ${p.name} never sees it.`)} Resets after ${o.christmas && !o.birthday ? "Christmas" : "the big day"}.`)}</h3>
@@ -9003,14 +9020,7 @@ function editBudget(p, o, members = null) {
       $("#splitSw", el)?.addEventListener("click", async (e) => {
         const btn = e.currentTarget;
         btn.disabled = true;
-        try {
-          await api("budget/split", { subjectId: p.id, occasion: o.code, on: true });
-          const t = await load("tracker");
-          state.tracker = t;
-          const rows = members.map((m) => { const q = t.people.find((x) => x.id === m.p.id); return { p: q, o: q.occasions.find((x) => x.code === o.code) }; });
-          editSplitBudget(rows[0].p, rows[0].o, rows);
-          render();
-        } catch (err) { oops(err.message); btn.disabled = false; }
+        try { await startSplit(p, o, members); } catch (err) { oops(err.message); btn.disabled = false; }
       });
       // was: what this sheet showed. If someone else in your household changed it meanwhile, ask before replacing it.
       const save = async (amount) => { const ok = await saveBudget(p.id, amount, o.code, o.budget_cents ?? null); if (!ok) render(); return ok; };
