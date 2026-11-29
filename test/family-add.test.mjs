@@ -79,3 +79,12 @@ test("a buyer's name only shows to people who share a circle with them", async (
   const pat = w.person("Pat", { circles: [work, crew] });
   assert.equal(await seen(pat), "Jen", "someone in Jen's circle sees her name");
 });
+
+test("the admin adds one new person to just one circle, with no household", async () => {
+  const { w, crew, fam, alexis, olivia } = setup();
+  w.household([alexis, olivia]);
+  const { id } = await w.api(alexis, "POST managed/add", { name: "Grandpa", groupIds: [fam], joinHousehold: false });
+  assert.equal(w.sql("SELECT household_id FROM members WHERE id = ?", id)[0].household_id, null, "not put in Alexis's household");
+  assert.ok(inCircle(w, fam).includes(id), "in Fam Squad");
+  assert.ok(!inCircle(w, crew).includes(id), "not in Holiday Crew");
+});
