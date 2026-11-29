@@ -812,6 +812,9 @@
   .mg-nudge { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--gold-ink); font-size: 15px; }
   .mg-nudge .linkbtn { padding: 0; margin-left: 4px; }
   .pchip.occ-chip { background: var(--soft); color: var(--soft-ink); }
+  /* Done shopping for someone: dimmed and sorted last, with a green check. */
+  .member.is-done { opacity: .72; }
+  .pchip.done-chip { background: var(--ok-soft); color: var(--ok); font-weight: 700; }
   .set-div { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
   .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
   .mode { border: 2px solid var(--line); background: var(--card); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 10px; text-align: left;
@@ -1353,6 +1356,12 @@
   .who-in-go { color: var(--brand); font-weight: 700; }
   .pill.set { flex: none; background: var(--soft); color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); cursor: pointer; }
   .pcard-top .pill { flex: none; }
+  .done-tog { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--line); box-shadow: inset 0 0 0 2px var(--line); cursor: pointer; }
+  .done-tog.on { background: var(--ok); color: #fff; box-shadow: none; }
+  .done-tog:active { transform: scale(.92); }
+  .pcard.is-done .pcard-top > :not(.done-tog), .pcard.is-done .meter { opacity: .62; }
+  .done-txt { color: var(--ok); font-weight: 700; }
+  .done-share { display: block; margin: 8px 4px 0; text-align: left; }
   .pcard-who strong { overflow-wrap: anywhere; }
   .pill.set:active { transform: scale(.96); }
   .amt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
@@ -6232,7 +6241,7 @@ async function renderFamily() {
   // top as small tiles. Hidden when there's nothing, and while a filter is on.
   const catchUp = state.circleFilter ? [] : all.map((m) => {
     const n = newCount(m), c = m.chatUnread || 0;
-    const bday = off(m) ? null : (m.occasions || []).find((o) => o.birthday && daysUntil(o) <= 14);
+    const bday = off(m) || isDoneFor(plan.get(m.id)) ? null : (m.occasions || []).find((o) => o.birthday && daysUntil(o) <= 14);
     return n || c || bday ? { m, n, c, bday, d: bday ? daysUntil(bday) : 99 } : null;
   }).filter(Boolean).sort((a, b) => (b.n + b.c > 0) - (a.n + a.c > 0) || a.d - b.d || b.n + b.c - (a.n + a.c));
   const catchUpHtml = catchUp.length ? `<div class="label" style="margin-top:0">Catch up</div>
@@ -6257,15 +6266,18 @@ async function renderFamily() {
     const petLine = pets.length ? `<small class="row-pets">${petNames(pets)}</small>` : "";
     const dupe = hhId && dupeTag(m) === householdLabel(hhId) ? "" : dupeHtml(m);
     const q = [m.name, m.fullName, m.lastName].filter(Boolean).join(" ").toLowerCase();
-    const cls = `member${inHh ? " in-hh" : " slide"}${skipped ? " is-off" : ""}`;
+    const done = !skipped && isDoneFor(p);
+    const doneHtml = done ? `<span class="pchip done-chip">${CHECK_SM} Done shopping</span>` : "";
+    const cls = `member${inHh ? " in-hh" : " slide"}${skipped ? " is-off" : ""}${done ? " is-done" : ""}`;
     const delay = inHh ? "" : ` style="animation-delay:${Math.min(i++, 12) * 0.05}s"`;
     return `<button class="${cls}"${delay} type="button" data-id="${esc(m.id)}" data-q="${esc(q)}">
       ${avatar(m.name, m.id)}
-      <span class="who"><strong>${esc(m.name)}${dupe}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${getting ? ` · you're getting ${getting}` : ""}</small>${petLine}${age}${soon}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
+      <span class="who"><strong>${esc(m.name)}${dupe}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${getting ? ` · you're getting ${getting}` : ""}</small>${petLine}${age}${doneHtml || soon}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
     </button>`;
   };
   // Each household is one card holding its people; someone not in a household gets their own card right alongside,
-  // sorted together by name (yours first), so nobody reads as left over. Anyone you turned off in Budget goes last.
+  // sorted together by name (yours first), so nobody reads as left over. Anyone you're done shopping for comes after the
+  // rest, and anyone you turned off in Budget goes last.
   const sub = (label, extra = "") => `<div class="sublabel">${label}${extra}</div>`;
   const groupsHtml = (list) => {
     const vis = list.filter(shows);
@@ -6279,9 +6291,9 @@ async function renderFamily() {
       <button class="hh-head" type="button" data-open-hh="${esc(id)}">${tileAvatar(householdLabel(id), `h:${id}`)}<span class="hh-txt"><strong>${esc(hhName(id))}</strong>${petsOf(`h:${id}`).length ? `<small>${petNames(petsOf(`h:${id}`))}</small>` : ""}</span>${CHEV}</button>
       ${by.get(id).map((m) => personBtn(m, id, true)).join("")}</div>`;
     const units = [
-      ...[...by.keys()].map((id) => ({ key: householdLabel(id), mine: id === mineHh, html: () => hhCard(id) })),
-      ...loose.map((m) => ({ key: m.name, mine: false, html: () => personBtn(m) })),
-    ].sort((a, b) => b.mine - a.mine || a.key.localeCompare(b.key));
+      ...[...by.keys()].map((id) => ({ key: householdLabel(id), mine: id === mineHh, done: by.get(id).every((m) => isDoneFor(plan.get(m.id))), html: () => hhCard(id) })),
+      ...loose.map((m) => ({ key: m.name, mine: false, done: isDoneFor(plan.get(m.id)), html: () => personBtn(m) })),
+    ].sort((a, b) => b.mine - a.mine || a.done - b.done || a.key.localeCompare(b.key));
     const out = units.length ? [`<div class="stack c-units">${units.map((u) => u.html()).join("")}</div>`] : [];
     if (skipped.length) out.push(`<div class="cgroup">${sub("<span>Not on your gift list</span>", `<button class="linkbtn" type="button" data-who-change>Change</button>`)}
       <div class="stack">${skipped.map((m) => personBtn(m)).join("")}</div></div>`);
@@ -6567,6 +6579,55 @@ function budgetMini(p) {
   const tag = h ? `, ${h.label}` : p.occasions.length > 1 ? `, ${occName(o)}` : "";
   return `<span class="mini${over ? " over" : ""}"><span class="bar"><i style="width:${over ? 100 : pct}%"></i></span>
     <span>${over ? `${money(o.spent_cents - o.budget_cents)} over` : `${money(o.spent_cents)} of ${money(o.budget_cents)}`}${tag}</span></span>`;
+}
+
+// ---------- done shopping ----------
+// A check per person per occasion: you're done shopping for them. Yours, or from someone in your household who shares
+// their checks (doneBy). The person it's about never sees it. Other tabs go by their next occasion.
+const isDoneFor = (p) => !!p?.occasions?.[0]?.done;
+const doneLabel = (o) => (o.doneMine || !o.doneBy?.length ? "Done shopping" : `${o.doneBy[0]} is done`);
+// The round check on a Budget card (it sits inside the card's expand button, so it's a span like the + Budget pill).
+const doneToggle = (o, name) => `<span class="done-tog${o.done ? " on" : ""}" role="button" tabindex="0" data-done aria-pressed="${!!o.done}" aria-label="Done shopping for ${esc(name)}">${CHECK}</span>`;
+// Check or uncheck people (a whole household at Christmas) for occasion o, then redraw Budget so they re-sort.
+// A check only someone else in your household made is theirs to undo.
+async function toggleDone(t, rows, name) {
+  const o = rows[0].o;
+  const done = !rows.every((r) => r.o.done);
+  if (!done && !rows.some((r) => r.o.doneMine)) return toast(`${o.doneBy?.[0] || "Someone in your household"} checked off ${name}. Only they can undo it.`);
+  try {
+    await api("done", { subjectIds: rows.map((r) => r.p.id), occasion: o.code, done });
+    for (const r of rows) {
+      r.o.doneMine = done;
+      r.o.done = done || !!r.o.doneBy?.length;
+    }
+    buzz();
+    if (done) toast(`Done shopping for ${name}`, async () => { await toggleDone(t, rows, name); });
+    state.lastLeft = null;
+    const body = $("#btabBody");
+    if (body) renderPeopleTab(t, body);
+  } catch (e) { oops(e.message); }
+}
+function wireDone(card, open) {
+  card.querySelectorAll("[data-done]").forEach((el) => {
+    el.addEventListener("click", (e) => { e.stopPropagation(); open(); });
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); open(); } });
+  });
+}
+// Who sees your checks: just you, or your household too (never the people they're about).
+function openDoneShare(t) {
+  const hh = state.me?.household;
+  openSheet(`<h3>Done shopping checks</h3>
+    <p class="subtle">Check someone off when you've finished shopping for them. They move to the bottom and drop off "Still need a gift for" and reminders. It starts fresh each Christmas and birthday. The people you check off never see it.</p>
+    ${swRow("doneSw", "Show my checks to my household", `${hh ? hh.label : "Your household"} sees who you're done with`, !!t.doneShared)}`, (el) => {
+    $("#doneSw", el).addEventListener("click", async (e) => {
+      const btn = e.currentTarget, on = btn.getAttribute("aria-checked") !== "true";
+      btn.disabled = true;
+      try { await api("done/share", { on }); t.doneShared = on; btn.setAttribute("aria-checked", String(on)); buzz();
+        const line = $("#doneShare"); if (line) line.lastChild.textContent = line.lastChild.textContent.replace(/·.*$/, `· ${on ? "Your household sees your checks" : "Only you see your checks"}`); toast(on ? "Your household sees your checks now" : "Your checks are just yours now"); }
+      catch (err) { oops(err.message); }
+      btn.disabled = false;
+    });
+  });
 }
 
 // ---------- gifts for several people ----------
@@ -7883,6 +7944,9 @@ function renderPeopleTab(t, v) {
     if (!c) cards.push((c = { h, o: r.o, members: [] }));
     c.members.push(r);
   }
+  // Done shopping goes last (the order otherwise stays).
+  const cardDone = (c) => (c.h ? c.members.every((m) => m.o.done) : !!c.o.done);
+  cards.sort((a, b) => cardDone(a) - cardDone(b));
   // In a household, the big number is what you plan together; your own (gifts for each other, people only you
   // know) gets one line under it.
   const together = sharedNames().length > 0;
@@ -7906,7 +7970,8 @@ function renderPeopleTab(t, v) {
   const countdown = daysLeft == null ? "" : view === "birthday"
     ? `Next birthday ${inDays(soonest)}`
     : daysLeft <= 0 ? "Merry Christmas!" : `${plural(daysLeft, "day", "days")} until Christmas`;
-  const needGift = shownRows.filter((r) => !r.o.purchases.length);
+  const needGift = shownRows.filter((r) => !r.o.purchases.length && !r.o.done);
+  const doneN = shownRows.filter((r) => r.o.doneMine).length;
   setHero(`${budgetTitle()}
     <div class="hero-stat">
       <p class="kicker">${hasBudget ? (left < 0 ? `Over budget for ${esc(what)} by` : `Left to spend for ${esc(what)}`) : `Spent so far for ${esc(what)}`}</p>
@@ -7924,6 +7989,7 @@ function renderPeopleTab(t, v) {
   v.innerHTML = `<div class="budget-layout">
     <div id="viewSeg">${segHtml}</div>
     <button class="who-in" type="button" id="whoIn"><span>Shopping for <strong>${t.people.length - skippedN} of ${t.people.length}</strong> ${t.people.length === 1 ? "person" : "people"}</span><span class="who-in-go">Change</span></button>
+    ${doneN && sharedNames().length ? `<button class="linkbtn done-share" type="button" id="doneShare">${CHECK_SM} ${doneN} done · ${t.doneShared ? "Your household sees your checks" : "Only you see your checks"}</button>` : ""}
     ${needGift.length && needGift.length < shownRows.length ? `<div class="b-need"><div class="label" style="margin-top:18px">Still need a gift for</div>
       <div class="still-need">${needGift.map((r) => `<button class="chip" type="button" data-need="${esc(r.p.id)}">${avatar(r.p.name, r.p.id, "sm")}${esc(r.p.name)}</button>`).join("")}</div></div>` : ""}
     <div class="b-main">
@@ -7943,6 +8009,7 @@ function renderPeopleTab(t, v) {
       <p class="subtle" style="margin:2px 4px 0">A teacher, the bus driver, coworkers: people you buy for who aren't in your circles. Nobody in your circles sees them.</p>
     </div></div>`;
   $("#whoIn").addEventListener("click", () => openBudgetWho(t));
+  $("#doneShare")?.addEventListener("click", () => openDoneShare(t));
   $("#partnerLater")?.addEventListener("click", () => { try { localStorage.setItem(PARTNER_KEY, "1"); } catch {} $("#partnerCard")?.remove(); });
   $("#partnerAdd")?.addEventListener("click", () => {
     state.setSec = "household";
@@ -8327,8 +8394,9 @@ function wireTrackerCard(card, t, view) {
   const p = t.people.find((x) => x.id === card.dataset.person);
   const o = viewOcc(p, view);
   wireSetBudget(card, () => editBudget(p, o));
+  wireDone(card, () => toggleDone(t, [{ p, o }], p.name));
   card.querySelector("[data-toggle]").onclick = (e) => {
-    if (e.target.closest("[data-setbudget]")) return;
+    if (e.target.closest("[data-setbudget], [data-done]")) return;
     const id = card.dataset.person;
     if (state.openPeople.has(id)) state.openPeople.delete(id); else state.openPeople.add(id);
     card.outerHTML = personCard(p, o, view, 0, true);
@@ -8350,11 +8418,11 @@ function personCard(p, o, view, n = 0, still = false) {
   const pill = budget == null ? `<span class="pill set" role="button" tabindex="0" data-setbudget aria-label="Set a budget for ${esc(p.name)}">+ Budget</span>`
     : over ? `<span class="pill over">${money(o.spent_cents - budget)} over</span>` : `<span class="pill">${money(budget - o.spent_cents)} left</span>`;
   const when = view === "birthday" ? `<small class="occ-when">${occDay(o)}, ${inDays(o)}</small>` : "";
-  return `<div class="pcard${isOpen ? " is-open" : ""}${still ? "" : " slide"}" style="animation-delay:${n * 0.06}s" data-person="${esc(p.id)}">
+  return `<div class="pcard${isOpen ? " is-open" : ""}${o.done ? " is-done" : ""}${still ? "" : " slide"}" style="animation-delay:${n * 0.06}s" data-person="${esc(p.id)}">
     <button class="pcard-head" type="button" data-toggle="${esc(p.id)}" aria-expanded="${isOpen}">
       <span class="pcard-top">${avatar(p.name, p.id)}
-        <span class="pcard-who"><strong>${esc(p.name)}${p.justMe ? `<span class="jm-tag">${LOCK} ${p.justMeShared ? "Household only" : "Just you"}</span>` : ""}</strong>${when}<small>${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small></span>
-        ${pill}${CHEV_D}</span>
+        <span class="pcard-who"><strong>${esc(p.name)}${p.justMe ? `<span class="jm-tag">${LOCK} ${p.justMeShared ? "Household only" : "Just you"}</span>` : ""}</strong>${when}<small>${o.done ? `<span class="done-txt">${esc(doneLabel(o))}</span> · ` : ""}${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small></span>
+        ${doneToggle(o, p.name)}${pill}${CHEV_D}</span>
       ${sharedMeter(o, o.purchases, still)}
       ${o.shared ? recentLine(o.purchases) : ""}
     </button>
@@ -8388,6 +8456,7 @@ function budgetTour(force = false) {
     { sel: ".pcard [data-setbudget], .pcard", title: "Set a budget for each person",
       text: `Tap + Budget next to a name and pick how much to spend on them.${hasHh ? " People in the same household share one budget at Christmas." : ""}` },
     { sel: "#viewSeg", title: "Christmas and birthdays", text: "Switch here to plan birthdays. Each birthday gets its own budget." },
+    { sel: ".pcard .done-tog", title: "Done shopping for someone?", text: "Tap the check next to their name. They move to the bottom and off your reminders, and it starts fresh next time. They never see it." },
     { sel: "#whoIn", title: "Not doing gifts with someone?", text: "Tap Change to turn people off. They come off your budget and gift reminders. Only you see this." },
     { sel: "#addPurchase", title: "Bought something?", text: "Add it here. It comes out of their budget, and you can tap a name to see what you got them." },
   ];
@@ -8471,16 +8540,17 @@ function hhBudgetCard(c, n = 0, still = false) {
   // Split per person: each face shows "$40 of $100"; anyone with no amount yet gets a nudge.
   const per = o.split ? o.people || {} : null;
   const unset = per ? members.filter((m) => per[m.p.id]?.budget_cents == null) : [];
-  return `<div class="pcard${isOpen ? " is-open" : ""}${still ? "" : " slide"}" style="animation-delay:${n * 0.06}s" data-household="${esc(h.id)}">
+  const allDone = members.every((m) => m.o.done);
+  return `<div class="pcard${isOpen ? " is-open" : ""}${allDone ? " is-done" : ""}${still ? "" : " slide"}" style="animation-delay:${n * 0.06}s" data-household="${esc(h.id)}">
     <button class="pcard-head" type="button" data-toggle aria-expanded="${isOpen}">
       <span class="pcard-top">${tileAvatar(h.label, `h:${h.id}`)}
-        <span class="pcard-who"><strong>${esc(h.label)}</strong><small>${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small>
+        <span class="pcard-who"><strong>${esc(h.label)}</strong><small>${allDone ? `<span class="done-txt">${esc(doneLabel(members.find((m) => m.o.doneMine)?.o || o))}</span> · ` : ""}${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small>
           <span class="hh-who${per ? " split" : ""}">${members.map((m) => { const has = m.o.purchases.length > 0; const pp = per?.[m.p.id];
             const over = pp && pp.budget_cents != null && pp.spent_cents > pp.budget_cents;
             return `<span class="who-dot${has ? " has" : ""}" title="${esc(has ? `${m.p.name} has a gift` : `${m.p.name} still needs one`)}">${avatar(m.p.name, m.p.id, "xs")}${has ? `<i>${CHECK}</i>` : ""}${per ? `<small class="${over ? "over" : ""}">${esc(m.p.name)} ${money(pp?.spent_cents || 0)}${pp?.budget_cents != null ? ` of ${money(pp.budget_cents)}` : ""}</small>` : ""}</span>`; }).join("")}
             ${!per && members.some((m) => !m.o.purchases.length) && members.some((m) => m.o.purchases.length) ? `<em>${esc(peopleNames(members.filter((m) => !m.o.purchases.length).map((m) => m.p.name)))} still ${members.filter((m) => !m.o.purchases.length).length === 1 ? "needs" : "need"} one</em>` : ""}</span>
           ${unset.length ? `<span class="split-nudge" role="button" tabindex="0" data-setbudget>Set an amount for ${esc(peopleNames(unset.map((m) => m.p.name)))}</span>` : ""}</span>
-        ${pill}${CHEV_D}</span>
+        ${doneToggle({ done: allDone }, h.label)}${pill}${CHEV_D}</span>
       ${sharedMeter(o, buys.map((b) => (b.x.total_cents != null ? { ...b.x, spent_cents: b.x.total_cents } : b.x)), still)}
       ${recentLine(buys.map((b) => b.x))}
     </button>
@@ -8503,8 +8573,9 @@ function wireHhBudgetCard(card, c) {
   const key = `hh:${c.h.id}`;
   const buys = dedupeBuys(c.members.flatMap((m) => m.o.purchases.map((x) => ({ x, m }))));
   wireSetBudget(card, () => editBudget(c.members[0].p, c.o, c.members));
+  wireDone(card, () => toggleDone(state.tracker, c.members, c.h.label));
   card.querySelector("[data-toggle]").onclick = (e) => {
-    if (e.target.closest("[data-setbudget]")) return;
+    if (e.target.closest("[data-setbudget], [data-done]")) return;
     if (state.openPeople.has(key)) state.openPeople.delete(key); else state.openPeople.add(key);
     card.outerHTML = hhBudgetCard(c, 0, true);
     wireHhBudgetCard($(`.pcard[data-household="${CSS.escape(c.h.id)}"]`), c);
