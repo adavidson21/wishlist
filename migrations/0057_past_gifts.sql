@@ -2,6 +2,7 @@
 -- Shown with gift_history in Budget > History, to the buyer and their household (same rule as gift_history).
 -- Unlike gift_history, the person can be someone who isn't in the app: `person` is their name as written, and
 -- member_id links them when they are. Each import replaces the rows of its `source`, so re-running is safe.
+-- IF NOT EXISTS: this was numbered 0053 before, and some preview databases already have the tables.
 
 -- One row per person per occasion: the budget and what was spent in total.
 CREATE TABLE IF NOT EXISTS past_totals (
