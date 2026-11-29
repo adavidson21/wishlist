@@ -818,10 +818,6 @@
   .pchip.kid-chip { background: var(--t3); color: var(--t3-ink); font-weight: 700; }
   .pchip.off-chip { background: transparent; border: 1px dashed var(--line, currentColor); color: var(--muted); font-weight: 600; }
   .offapp-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--line, currentColor); color: var(--muted); font-size: 14px; }
-  .circle-filter { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  /* Fades the edge that has more chips past it (--fl/--fr set from script). */
-  .circle-filter { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); }
   /* Circles tab: catch-up tiles, filter row and search under the heading, household cards. */
   .c-controls { display: grid; gap: 10px; margin-top: 10px; }
   /* Circles tab: search and the circle picker on one row, then the New faces, then everyone. */
@@ -901,9 +897,6 @@
   .fam-label + .c-size + .cgroup > .sublabel, .fam-label + .cgroup > .sublabel { margin-top: 16px; }
   .member.is-off { opacity: .62; }
   .c-add { margin-top: 24px; }
-  .circle-filter::-webkit-scrollbar { display: none; }
-  .circle-filter .chip { flex: none; gap: 6px; }
-  .circle-filter .avatar.xs { width: 22px; height: 22px; font-size: 10px; }
   .sz-age { margin: 8px 0 0; color: var(--warn); font-size: 14px; font-weight: 600; }
   .mg-nudge { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--gold-ink); font-size: 15px; }
   .mg-nudge .linkbtn { padding: 0; margin-left: 4px; }
@@ -6565,7 +6558,7 @@ function openCirclePicker() {
     </div>
     <button class="btn wide" type="button" id="cpNew" style="margin-top:14px">${PLUS} Start or join a circle</button>
     <p class="hint" style="text-align:center;margin-top:12px"><button class="linkbtn" type="button" id="cpHow">How circles work</button></p>`, (el) => {
-    el.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.cp); state.circleFilter = ""; buzz(); closeSheet(); renderFamily(); }));
+    el.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.cp); buzz(); closeSheet(); renderFamily(); }));
     $("#cpNew", el).onclick = () => { closeSheet(); setTimeout(circleNewSheet, 200); };
     $("#cpHow", el).onclick = () => { closeSheet(); setTimeout(openCirclesIntro, 200); };
   });
@@ -6590,9 +6583,8 @@ async function renderFamily() {
   if (cg) setHero(`${heroTitle("Circle", cg.name)}<p class="c-hero-size">${plural(cg.members.length, "person", "people")}</p>`, "", circleColor(cg.id));
   else setHero(heroTitle(state.groups.map((x) => x.name).join(" · "), "Circles"));
   const v = $("#view");
-  // Filter chips: Everyone and Kids (when there are any). Households already group people below, so no chip each.
+  // Everyone you share a circle with (or the picked circle), once each.
   const all = [...new Map(viewGroups.flatMap((x) => x.members).filter((m) => m.id !== state.me.id).map((m) => [m.id, m])).values()];
-  const kidsN = all.filter((m) => m.kid).length;
   const mineHh = myHouseholdId();
   const hhName = (id) => (id === mineHh ? "My household" : householdLabel(id));
   // A household counts in a circle only when 2+ of its people are in it (you included). Someone added on their own
@@ -6603,20 +6595,15 @@ async function renderFamily() {
     if (mineHh) n.set(mineHh, (n.get(mineHh) || 0) + 1);
     return new Set([...n].filter(([, c]) => c > 1).map(([id]) => id));
   };
-  if (state.circleFilter !== "kids" || !kidsN) state.circleFilter = "";
-  const shows = (m) => state.circleFilter !== "kids" || m.kid;
-  const chip = (val, html) => `<button class="chip" type="button" data-cf="${esc(val)}" aria-pressed="${(state.circleFilter || "") === val}">${html}</button>`;
-  const chipsHtml = kidsN ? `<div class="chips circle-filter" role="group" aria-label="Show">
-      ${chip("", "Everyone")}${chip("kids", `Kids<span class="chip-n">${kidsN}</span>`)}</div>` : "";
   // One row: search (from 5 people) and, in 2+ circles, the circle picker (a sheet with every circle).
   const searchHtml = all.length > 4 ? `<input class="input c-search" type="search" placeholder="Search ${all.length} people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
   const pickHtml = multi() ? `<button class="c-pick" type="button" data-circle-pick aria-haspopup="dialog">${cg ? `${tileAvatar(cg.name, `g:${cg.id}`, "xs")}<span>${esc(cg.name)}</span>` : "<span>All circles</span>"}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : "";
   const topRow = searchHtml || pickHtml ? `<div class="c-toprow">${searchHtml || '<span class="c-spacer"></span>'}${pickHtml}</div>` : "";
-  const controls = `${topRow}${chipsHtml ? `<div class="c-controls">${chipsHtml}</div>` : ""}`;
+  const controls = topRow;
 
   // "New": the reasons people open this tab (new wishes, unread chat, a birthday in the next 2 weeks), as a row of
   // faces above the list, ending with Post. Hidden when there's nothing, and while a filter is on.
-  const catchUp = state.circleFilter ? [] : all.map((m) => {
+  const catchUp = all.map((m) => {
     const n = newCount(m), c = m.chatUnread || 0;
     const bday = off(m) || isDoneFor(plan.get(m.id)) ? null : (m.occasions || []).find((o) => o.birthday && daysUntil(o) <= 14);
     return n || c || bday ? { m, n, c, bday, d: bday ? daysUntil(bday) : 99 } : null;
@@ -6663,8 +6650,7 @@ async function renderFamily() {
   // rest, and anyone you turned off in Budget goes last.
   const sub = (label, extra = "") => `<div class="sublabel">${label}${extra}</div>`;
   const groupsHtml = (list) => {
-    const vis = list.filter(shows);
-    if (!vis.length) return `<p class="footnote" style="margin-top:12px">No one matches this filter.</p>`;
+    const vis = list;
     const on = vis.filter((m) => !off(m)), skipped = vis.filter(off);
     const real = hhIn(list);
     const by = new Map(), loose = [];
@@ -6747,20 +6733,7 @@ async function renderFamily() {
     catch (e) { oops(e.message); b.disabled = false; }
   }));
   v.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
-  v.querySelectorAll("[data-cf]").forEach((b) => (b.onclick = () => { state.circleFilter = b.dataset.cf; renderFamily(); }));
   v.querySelectorAll("[data-who-change]").forEach((b) => (b.onclick = () => t && openBudgetWho(t, () => renderFamily())));
-  // Chip row: keep the picked chip in view (it re-renders scrolled to the start), and fade whichever edge has more.
-  const row = v.querySelector(".circle-filter");
-  if (row) {
-    const picked = row.querySelector('[aria-pressed="true"]');
-    if (picked && state.circleFilter) row.scrollLeft = picked.offsetLeft - 16;
-    const fade = () => {
-      row.style.setProperty("--fl", row.scrollLeft > 2 ? "28px" : "0px");
-      row.style.setProperty("--fr", row.scrollLeft + row.clientWidth < row.scrollWidth - 2 ? "28px" : "0px");
-    };
-    row.addEventListener("scroll", fade, { passive: true });
-    requestAnimationFrame(fade);
-  }
   // Search: hides cards (and then empty groups and circles) as you type. Catch up hides while searching.
   const search = v.querySelector(".c-search");
   if (search) search.oninput = () => {
@@ -9921,7 +9894,7 @@ function myCirclesCard() {
   </section>`;
 }
 function wireMyCircles(v) {
-  v.querySelectorAll("[data-mc-open]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.mcOpen); state.circleFilter = ""; setTab("family"); }));
+  v.querySelectorAll("[data-mc-open]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.mcOpen); setTab("family"); }));
   v.querySelectorAll("[data-mc-share]").forEach((b) => (b.onclick = () => openInvite(state.groups.find((g) => g.id === b.dataset.mcShare))));
   v.querySelectorAll("[data-mc-manage]").forEach((b) => (b.onclick = () => openCircleManage(b.dataset.mcManage)));
   v.querySelectorAll("[data-mc-new]").forEach((b) => (b.onclick = () => (state.groups.length ? circleNewSheet() : setTab("family"))));
