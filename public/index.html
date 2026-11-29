@@ -839,6 +839,36 @@
   .cnew .cu > strong { font-size: 13px; }
   .cnew .cu-why { font-size: 12px; font-weight: 800; color: var(--brand); white-space: nowrap; }
   .cnew .cu-post .avatar { background: var(--soft); color: var(--brand); box-shadow: none; }
+  /* Circles home: countdown, Fresh wishes, Still need a gift for, then Everyone (rows show up to 3 wish previews). */
+  .c-count { width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: var(--r); text-align: left;
+    background: linear-gradient(120deg, color-mix(in srgb, var(--hero) 80%, #c2385a), var(--hero)); color: var(--hero-ink); box-shadow: var(--shadow); }
+  .cc-n { flex: none; min-width: 44px; font-family: var(--display); font-size: 36px; font-weight: 700; line-height: 1; text-align: center; }
+  .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .cc-txt strong { font-size: 16px; }
+  .cc-txt small { color: var(--hero-muted); font-size: 14px; font-weight: 600; }
+  .cc-bar { height: 6px; margin-top: 6px; border-radius: 3px; background: color-mix(in srgb, var(--hero-ink) 22%, transparent); overflow: hidden; }
+  .cc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
+  .c-count .chev { color: var(--hero-muted); }
+  .cc-next { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .cc-next span { padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--hero-ink) 14%, transparent); font-size: 13px; font-weight: 700; }
+  .c-fresh, .c-need { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 2px 18px 4px; scroll-snap-type: x proximity; scroll-padding-inline: 18px; }
+  .c-fresh::-webkit-scrollbar, .c-need::-webkit-scrollbar { display: none; }
+  .fw { flex: none; width: 112px; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; text-align: left; color: var(--ink); scroll-snap-align: start; }
+  .fw-pic { position: relative; display: block; }
+  .fw-pic .tile { width: 112px; height: 112px; border-radius: 16px; }
+  .fw-pic .tile svg { width: 44px; height: 44px; }
+  .fw-pic .avatar { position: absolute; left: 6px; bottom: 6px; width: 28px; height: 28px; font-size: 12px; box-shadow: 0 0 0 2px var(--card); }
+  .fw strong { margin-top: 4px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fw small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cn { flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0 0; border: 0; background: none; color: var(--ink); scroll-snap-align: start; }
+  .cn .avatar { width: 56px; height: 56px; box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 5px var(--gold); }
+  .cn strong { margin-top: 4px; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cn small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .m-pv { flex: none; display: flex; gap: 4px; }
+  .m-pv .tile { width: 30px; height: 30px; border-radius: 8px; padding: 0; box-shadow: none; }
+  .m-pv .tile svg { width: 16px; height: 16px; }
+  .m-pv .tile.photo { padding: 2px; box-shadow: inset 0 0 0 1px var(--line); }
+  @media (max-width: 380px) { .m-pv .tile:nth-child(3) { display: none; } }
   .cp-list { display: grid; gap: 8px; }
   .cp-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); text-align: left; }
   .cp-row[aria-pressed="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
@@ -6569,7 +6599,8 @@ async function renderFamily() {
   // Fresh wish counts (and "new" badges) every time, not the ones from when the app opened.
   // render() may have just fetched it; skip a second /me call right after.
   const isLive = renderLive();
-  const [t] = await Promise.all([loadTracker(), Date.now() - meAt > 3000 ? refreshMe().catch(() => {}) : null]);
+  const [t, pk] = await Promise.all([loadTracker(), api("peeks").catch(() => state.peeks || null), Date.now() - meAt > 3000 ? refreshMe().catch(() => {}) : null]);
+  if (pk) state.peeks = pk;
   if (!isLive()) return;
   const g = group();
   const people = others();
@@ -6601,19 +6632,53 @@ async function renderFamily() {
   const topRow = searchHtml || pickHtml ? `<div class="c-toprow">${searchHtml || '<span class="c-spacer"></span>'}${pickHtml}</div>` : "";
   const controls = topRow;
 
-  // "New": the reasons people open this tab (new wishes, unread chat, a birthday in the next 2 weeks), as a row of
-  // faces above the list, ending with Post. Hidden when there's nothing, and while a filter is on.
-  const catchUp = all.map((m) => {
-    const n = newCount(m), c = m.chatUnread || 0;
-    const bday = off(m) || isDoneFor(plan.get(m.id)) ? null : (m.occasions || []).find((o) => o.birthday && daysUntil(o) <= 14);
-    return n || c || bday ? { m, n, c, bday, d: bday ? daysUntil(bday) : 99 } : null;
-  }).filter(Boolean).sort((a, b) => (b.n + b.c > 0) - (a.n + a.c > 0) || a.d - b.d || b.n + b.c - (a.n + a.c));
-  const lbl = (name, link) => `<div class="c-lbl"><span>${name}</span>${link ? `<button class="linkbtn" type="button" data-activity>${link} ${CHEV}</button>` : ""}</div>`;
-  const catchUpHtml = catchUp.length ? `${lbl("New", "All activity")}
-    <div class="catchup cnew">${catchUp.map(({ m, n, c, bday }) => `<button class="cu" type="button" data-cu="${esc(m.id)}"${!n && !bday && c ? " data-cu-chat" : ""}>
-      ${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong>
-      <span class="cu-why">${n ? `${n} new` : c ? `💬 ${c}` : `🎂 ${inDays(bday)}`}</span>
-    </button>`).join("")}<button class="cu cu-post" type="button" data-post><span class="avatar" aria-hidden="true">${PLUS}</span><strong>Post</strong><span class="cu-why">&nbsp;</span></button></div>` : "";
+  // The home sections above everyone (docs/DEVELOPERS.md, "Circles home"): a countdown to Christmas (or a birthday
+  // in the next 2 weeks), Fresh wishes (the newest open wishes), and Still need a gift for. All hide while searching.
+  const lbl = (name, link, cls = "") => `<div class="c-lbl${cls}"><span>${name}</span>${link ? `<button class="linkbtn" type="button" data-activity>${link} ${CHEV}</button>` : ""}</div>`;
+  const ids = new Set(all.map((m) => m.id));
+  const byId = new Map(all.map((m) => [m.id, m]));
+  const xmas = (t?.people || []).filter((p) => ids.has(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
+  // Christmas money, one card per household you plan for together (the way Budget adds it up).
+  const xCards = [];
+  for (const x of xmas) { const h = hhOf(x.o); if (!h || !xCards.some((c) => c.h === h)) xCards.push({ h, o: x.o }); }
+  const xBudget = xCards.reduce((n, c) => n + (c.o.budget_cents || 0), 0), xSpent = xCards.reduce((n, c) => n + (c.o.spent_cents || 0), 0);
+  // Every event coming up: Christmas, and the birthdays of people on your gift list. The soonest leads the card.
+  const events = [];
+  if (xmas.length) events.push({ kind: "xmas", d: daysUntil(xmas[0].o) });
+  for (const m of all) {
+    if (off(m)) continue;
+    const o = (m.occasions || []).find((x) => x.birthday && !x.christmas);
+    if (o && daysUntil(o) >= 0) events.push({ kind: "bday", m, d: daysUntil(o) });
+  }
+  events.sort((a, b) => a.d - b.d || (a.kind === "xmas" ? -1 : 1));
+  const lead = events.find((e) => e.d <= 60);
+  const evName = (e) => (e.kind === "xmas" ? "Christmas" : `${e.m.name}'s birthday`);
+  const evWhen = (e) => (e.d === 0 ? "today" : e.d === 1 ? "tomorrow" : `in ${e.d} days`);
+  let countHtml = "";
+  if (lead) {
+    const got = xmas.filter((x) => x.o.done || x.o.purchases.length).length;
+    const next = events.filter((e) => e !== lead && e.d <= 45).slice(0, 2);
+    const sub = lead.kind === "xmas"
+      ? `${got === xmas.length ? "You've got a gift for everyone" : `Gifts for ${got} of ${plural(xmas.length, "person", "people")}`}${xBudget ? ` · ${money(xSpent)} of ${money(xBudget)}` : xSpent ? ` · ${money(xSpent)} spent` : ""}`
+      : `${plural(lead.m.itemCount || 0, "wish", "wishes")} on their list`;
+    const pct = lead.kind === "xmas" ? Math.round((xBudget ? Math.min(1, xSpent / xBudget) : got / xmas.length) * 100) : null;
+    countHtml = `<button class="c-count c-home" type="button" data-count="${lead.kind === "xmas" ? "budget" : esc(lead.m.id)}"><span class="cc-n">${lead.d || (lead.kind === "xmas" ? "🎄" : "🎂")}</span>
+      <span class="cc-txt"><strong>${lead.d === 0 ? `${esc(evName(lead))} is today!` : `${lead.d === 1 ? "day" : "days"} to ${esc(evName(lead))}`}</strong>
+      <small>${sub}</small>${pct != null ? `<span class="cc-bar"><i style="width:${pct}%"></i></span>` : ""}
+      ${next.length ? `<span class="cc-next">${next.map((e) => `<span>${e.kind === "xmas" ? "🎄" : "🎂"} ${esc(e.kind === "xmas" ? "Christmas" : e.m.name)} ${evWhen(e)}</span>`).join("")}</span>` : ""}</span>${CHEV}</button>`;
+  }
+  const wishTile = (x) => (x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id));
+  const priceOf = (x) => (x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "");
+  const fresh = (state.peeks?.fresh || []).filter((x) => ids.has(x.owner)).slice(0, 10);
+  const freshHtml = fresh.length ? `${lbl("Fresh wishes", "All activity", " c-home")}
+    <div class="c-fresh c-home">${fresh.map((x) => `<button class="fw" type="button" data-fw="${esc(x.owner)}:${esc(x.id)}">
+      <span class="fw-pic">${wishTile(x)}${avatar(byId.get(x.owner)?.name || "", x.owner)}</span>
+      <strong>${esc(x.title)}</strong><small>${esc(byId.get(x.owner)?.name || "")}${priceOf(x) ? ` · ${priceOf(x)}` : ""}</small></button>`).join("")}</div>` : "";
+  const need = all.filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; });
+  const needHtml = need.length ? `${lbl("Still need a gift for", "", " c-home")}
+    <div class="c-need c-home">${need.map((m) => `<button class="cn" type="button" data-cu="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong>
+      <small>${m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No list yet"}</small></button>`).join("")}</div>` : "";
+  const catchUpHtml = `${countHtml}${freshHtml}${needHtml}`;
 
   // One card per person: name and badges, then wishes and what you're getting, Kid and birthday chips, budget bar.
   // Inside a household card the card's header names the household, so the row doesn't repeat it.
@@ -6642,7 +6707,7 @@ async function renderFamily() {
     const dots = multi() && !cg ? `<span class="c-dots">${state.groups.filter((x) => x.members.some((y) => y.id === m.id)).map((x) => tileAvatar(x.name, `g:${x.id}`, "xs")).join("")}</span>` : "";
     return `<button class="${cls}"${delay} type="button" data-id="${esc(m.id)}" data-q="${esc(q)}">
       ${avatar(m.name, m.id)}
-      <span class="who"><strong>${esc(m.name)}${dupe}${dots}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${doneHtml || soon}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
+      <span class="who"><strong>${esc(m.name)}${dupe}${dots}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${doneHtml || soon}</span>${skipped ? "" : budgetMini(p)}</span>${(state.peeks?.people?.[m.id] || []).length ? `<span class="m-pv" aria-hidden="true">${state.peeks.people[m.id].map(wishTile).join("")}</span>` : ""}${CHEV}
     </button>`;
   };
   // Each household is one card holding its people; someone not in a household gets their own card right alongside,
@@ -6693,7 +6758,7 @@ async function renderFamily() {
       <button class="btn small primary" type="button" data-req="${esc(r.g.id)}:${esc(r.id)}" data-allow="1">Let in</button></span></div>`).join("")}</div>` : "";
 
   // People heading, with the way into Activity when the New row isn't showing it already.
-  const peopleLbl = all.length ? lbl("People", catchUpHtml ? "" : "Activity") : "";
+  const peopleLbl = all.length ? lbl("Everyone", freshHtml ? "" : "Activity", " c-everyone") : "";
   if (multi()) {
     // In more than one circle: All circles is one list with everyone once (tiles say which circles they're in).
     // A picked circle shows just its people, under a card with who runs it and Manage / Invite.
@@ -6711,7 +6776,8 @@ async function renderFamily() {
       <p class="footnote">In another circle too, like friends or your partner's family? <button class="linkbtn" type="button" data-circle-new>Start or join one</button> and keep one list for both.</p>`;
   }
   v.querySelectorAll("[data-activity]").forEach((b) => (b.onclick = () => setTab("activity")));
-  v.querySelector("[data-post]")?.addEventListener("click", () => { state.composeOnLoad = true; setTab("activity"); });
+  v.querySelector("[data-count]")?.addEventListener("click", (e) => { const to = e.currentTarget.dataset.count; to === "budget" ? setTab("notes") : setTab("family", to); });
+  v.querySelectorAll("[data-fw]").forEach((b) => (b.onclick = () => { const [owner, item] = b.dataset.fw.split(":"); setTab("family", owner); flashWhenReady(item); }));
   v.querySelector("[data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll(".member[data-id]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.id)));
   v.querySelectorAll("[data-cu]").forEach((b) => (b.onclick = () => {
@@ -6741,10 +6807,7 @@ async function renderFamily() {
     let any = false;
     v.querySelectorAll(".member[data-q]").forEach((c) => { c.hidden = !!q && !c.dataset.q.includes(q); any ||= !c.hidden; });
     v.querySelectorAll(".cgroup").forEach((gr) => (gr.hidden = !gr.querySelector(".member:not([hidden])")));
-    const cu = v.querySelector(".catchup");
-    if (cu) { cu.hidden = !!q; cu.previousElementSibling.hidden = !!q; }
-    const pl = v.querySelector(".c-lbl:not(:has(+ .catchup))");
-    if (pl) pl.hidden = !!q;
+    v.querySelectorAll(".c-home, .c-everyone").forEach((e) => (e.hidden = !!q));
     $(".c-nomatch", v).hidden = any || !q;
   };
   if (g && !multi()) wireInviteCard(v, g);

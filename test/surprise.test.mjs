@@ -155,6 +155,7 @@ async function aliceView(x) {
   await get("my list", "GET list", "list");
   await get("my list by id", "GET list", `list?member=${A.id}`);
   for (const p of [M, S, P]) await get(`${p.name}'s list`, "GET list", `list?member=${p.id}`);
+  await get("circles home wish previews", "GET peeks", "peeks");
   const feed = (await A.api("feed")).cards;
   await get("feed", "GET feed", "feed");
   for (const c of feed) {
@@ -296,6 +297,7 @@ const ROUTES = {
   "POST chat/edit": "probe",
   "POST chat/delete": "probe",
   "GET feed": "probe",
+  "GET peeks": "probe",
   "POST feed/post": "Answers with your own new card (same as GET feed).",
   "POST feed/edit": "Answers with your own card (same as GET feed).",
   "POST feed/delete": "Your own cards only. Answers ok.",
