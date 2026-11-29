@@ -1945,6 +1945,9 @@
     #view .stack > * + * { margin-top: 0; }
     #view .stack > :is(.add, .btn.wide, .hh, .nomatch, .footnote) { grid-column: 1 / -1; }
     #view .stack:has(> .member, > .hh) { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+    /* Circles people: masonry columns, so a one-person card keeps its own height next to a tall household card. */
+    #view .stack.c-units { display: block; columns: 300px; column-gap: 16px; }
+    #view .stack.c-units > * { break-inside: avoid; margin: 0 0 16px; }
     .hh { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
     .hh-name { grid-column: 1 / -1; margin-bottom: 2px; }
     .hh .member + .member { margin-top: 0; }
