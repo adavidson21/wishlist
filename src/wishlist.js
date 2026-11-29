@@ -484,7 +484,8 @@ async function auth(request, env) {
 
 // Profile details shown to family on your list (migration 0008). Reads with SELECT * so a missing column
 // just means an empty profile.
-const SIZE_KEYS = ["shirt", "pants", "shoe", "ring"];
+// The four basic sizes, then optional extras (all optional; nobody has to fill any). Keys must match SIZE_ALL in public/index.html.
+const SIZE_KEYS = ["shirt", "pants", "shoe", "ring", "tshirt", "sweater", "jacket", "dress", "bra", "hat", "gloves", "socks"];
 // Keys only; labels and colors live in public/index.html. Never rename a key (they're stored).
 const GIFT_STYLES = ["surprise", "experiences", "practical", "homemade", "consumable", "books", "together", "giftcards",
   "list", "sentimental", "funny", "thrifted", "cash"];
@@ -739,7 +740,8 @@ const shareToken = () => {
   return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 };
 const escHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const SHARE_SIZES = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"]];
+const SHARE_SIZES = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"], ["tshirt", "T-shirt"], ["sweater", "Sweater"],
+  ["jacket", "Jacket / coat"], ["dress", "Dress"], ["bra", "Bra"], ["hat", "Hat"], ["gloves", "Gloves"], ["socks", "Socks"]];
 export async function sharePage(env, token, url) {
   const html = (status, body, title = "Hints") => new Response(`<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow">
@@ -781,13 +783,13 @@ footer{text-align:center;color:var(--muted);padding:10px 16px 40px;font-size:14p
   const linkLine = (i) => {
     const l = link.links.get(i.id) || [];
     const names = (k) => l.filter((x) => x.kind === k).map((x) => escHtml(x.title)).join(", ");
-    return [names("together") && `together with ${names("together")}`, names("needs") && `only with ${names("needs")}`, names("pairs") && `goes with ${names("pairs")}`].filter(Boolean).map((t) => `<small class="lk">🔗 ${t}</small>`).join("");
+    return [names("together") && `together with ${names("together")}`, names("needs") && `only with ${names("needs")}`, names("pairs") && `goes with ${names("pairs")}`].filter(Boolean).map((t) => `<small class="lk"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg> ${t}</small>`).join("");
   };
   const { results: cards } = await env.DB.prepare("SELECT brand FROM gift_cards WHERE member_id = ? ORDER BY created_at, brand").bind(m.id).all();
   const name = m.name;
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
   const wish = (i) => {
-    const inner = `<span class="im">${i.image_url ? `<img src="${escHtml(i.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : "🎁"}</span>
+    const inner = `<span class="im">${i.image_url ? `<img src="${escHtml(i.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g fill="#F0B5C4" stroke="#F0B5C4" stroke-width="3.4" transform="translate(1.3 1.5)" opacity=".9"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12h14v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/></g><g stroke="currentColor" stroke-width="1.75"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12h14v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M12 8v13M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></g></svg>`}</span>
       <span>${i.priority === "must" ? `<span class="top">★ Top pick</span>` : ""}<b>${escHtml(i.title)}</b>
       ${i.price_cents ? `<span class="pr">$${(i.price_cents / 100).toFixed(i.price_cents % 100 ? 2 : 0)}</span> ` : ""}${i.url ? `<small>${escHtml(host(i.url))}</small>` : ""}
       ${(i.quantity ?? 1) !== 1 ? `<small> · ${i.quantity ? `wants ${i.quantity}` : "as many as you like"}</small>` : ""}${linkLine(i)}</span>`;
@@ -6394,7 +6396,7 @@ const handlers = {
   // Change your name, PIN, photo and/or profile. pin: "1234" sets it, "" removes it, absent leaves it alone.
   // photo: a small JPEG data URL (the app resizes it to a square first), "" removes it, absent leaves it alone.
   // cover: a wide JPEG data URL for the profile card's cover (the app crops it to 3:1), "" removes it, absent leaves it alone.
-  // birthday: "MM-DD" or "" to clear (no year; ages are never kept). sizes: { shirt, pants, shoe, ring }. avoid: free text.
+  // birthday: "MM-DD" or "" to clear (no year; ages are never kept). sizes: { shirt, pants, shoe, ring, plus optional tshirt, sweater, jacket, dress, bra, hat, gloves, socks }. avoid: free text.
   // brands: favorite brand names (free text). giftStyle: up to 5 keys ("surprise" and "list" not together). colors, colorsNo: any color keys (favorites and
   // colors to skip; one color can't be both, favorites win). loves: short free text (old).
   // likes, dislikes: lists of short tags (Loves and Nopes). bio: one short line.
