@@ -5667,6 +5667,32 @@ const handlers = {
     return { ok: true, shared: !!hh };
   },
 
+  // Move someone only you shop for into circles you're in: from then on they're like anyone you look after (a list
+  // others see, Invite, households). Their budgets, ideas and purchases stay. Only whoever added them.
+  async "POST justme/circles"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const memberId = String(b.memberId || "");
+    const row = await env.DB.prepare("SELECT name, last_name FROM members WHERE id = ? AND just_me = 1 AND managed_by = ?").bind(memberId, me.id).first();
+    if (!row) fail(404, "Person not found.");
+    const mine = await myGroupIds(env, me.id);
+    const ids = [...new Set((Array.isArray(b.groupIds) ? b.groupIds : []).map(String))].filter((g) => mine.includes(g));
+    if (!ids.length) fail(400, "Pick at least one circle.");
+    for (const g of ids) {
+      const clash = await env.DB.prepare(
+        `SELECT g.name FROM group_members gm JOIN members m ON m.id = gm.member_id JOIN groups g ON g.id = gm.group_id WHERE gm.group_id = ? AND ${SAME_SLOT}`,
+      ).bind(g, row.name, row.last_name || null, null).first();
+      if (clash) fail(409, clashMsg(row.name, row.last_name, clash.name));
+      await circleRoom(env, g);
+    }
+    const t = now();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE members SET just_me = 0, just_me_hh = NULL WHERE id = ?").bind(memberId),
+      ...ids.map((g) => env.DB.prepare(JOIN_DIRECT).bind(g, memberId, t)),
+    ]);
+    return { ok: true };
+  },
+
   // Hand someone's list over to them: they can now pick their name on the sign-in screen, and from then on
   // they never see purchased marks, like everyone else. Their managers can no longer edit it.
   // "Show what's been bought" on a list you look after (surpriseModes). show: true to see what's taken (never who

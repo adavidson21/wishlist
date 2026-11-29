@@ -6306,7 +6306,7 @@ async function renderFamily() {
     return ppl.length ? `<p class="c-size">${plural(fam.members.length, "person", "people")}${hh ? ` · ${plural(hh, "household", "households")}` : ""}</p>` : "";
   };
   const head = (fam, first) => `<div class="label fam-label"${first ? ' style="margin-top:0"' : ""}><span>${tileAvatar(fam.name, `g:${fam.id}`)}${esc(fam.name)}</span><span class="btns">${isAdmin(fam) ? `<button class="btn quiet small" type="button" data-manage="${esc(fam.id)}">Manage</button>` : ""}<button class="btn quiet small" type="button" data-share="${esc(fam.id)}">Invite</button></span></div>${sizeLine(fam)}`;
-  const addRow = `<button class="add soft c-add" type="button" data-add-managed>${PLUS} Add someone who doesn't use the app</button>`;
+  const addRow = `<button class="add soft c-add" type="button" data-add-managed>${PLUS} Add a person who isn't on Hints</button>`;
   // Ask to join: people waiting on you (circles you run).
   const reqs = state.groups.filter(isAdmin).flatMap((fam) => (fam.requests || []).map((r) => ({ ...r, g: fam })));
   const requestsHtml = reqs.length ? `<div class="label" style="margin-top:0">Waiting to join</div>
@@ -7506,31 +7506,60 @@ function handOff(id, name) {
   });
 }
 
-// Add someone who doesn't use the app, or isn't on it yet (a kid, a grandparent, a cousin). They're added on their
-// own; "Add to my household" is opt-in. only: a circle id to tick by itself (Manage, or a circle picked on Circles).
-function addManaged(only = "") {
+// Add a person who isn't on Hints (a kid, a grandparent, a teacher, "Coworkers"). One sheet with one question,
+// Who can see them: a circle (others see their list and can buy for them; you add their wishes, and can invite them
+// later), my household, or just me (no list, only budgets, ideas and purchases). Nobody needs a household.
+// only: a circle id to tick by itself (Manage, or a circle picked on Circles). see: "circle" | "household" | "me".
+function addManaged(only = "", { see } = {}) {
   const hh = state.me.household;
+  const inCircles = state.groups.length > 0;
+  let mode = see || (inCircles ? "circle" : "me");
+  if (mode === "household" && !hh) mode = "me";
+  if (mode === "circle" && !inCircles) mode = "me";
   const tick = (g) => !only || !state.groups.some((x) => x.id === only) || g.id === only;
+  const opts = [...(inCircles ? [["circle", "A circle"]] : []), ...(hh ? [["household", "My household"]] : []), ["me", "Just me"]];
+  const why = {
+    circle: "Everyone in the circles you pick sees their list and can buy for them. You add their wishes, and you can send them their own invite link anytime.",
+    household: `Only ${hh ? esc(hh.label) : "your household"} can see them. You plan budgets, ideas and purchases together. Nobody in your circles sees them.`,
+    me: "Only you can see them. You get a budget, ideas and purchases for them, like a teacher, the bus driver or Coworkers. Nobody in your circles sees them.",
+  };
   openSheet(`
-    <h3>Add a person</h3>
-    <p class="subtle">Someone who isn't on Hints yet, or would rather not use it, like a kid or a grandparent. You'll add their wishes for them, and you can send them their own invite link anytime. They don't need to be in a household.</p>
+    <h3>Add a person who isn't on Hints</h3>
     <form id="mgForm" autocomplete="off">
       <div class="err" hidden></div>
       ${nameFields("Their")}
+      <h4 class="fsec-h" style="margin-top:12px">Who can see them?</h4>
+      ${opts.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Who can see them" id="mgSee">${opts.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === mode}">${l}</button>`).join("")}</div>` : ""}
+      <p class="subtle" id="mgWhy" style="margin-top:8px">${why[mode]}</p>
+      <div id="mgCircle"${mode === "circle" ? "" : " hidden"}>
+        ${multi() ? `<fieldset class="fsec"><h4 class="fsec-h">Which circles?</h4>
+          ${state.groups.map((g) => `<label class="check"><span>${esc(g.name)}</span><input type="checkbox" name="g:${esc(g.id)}"${tick(g) ? " checked" : ""}></label>`).join("")}</fieldset>` : ""}
+        ${hh ? `<label class="check"><span>Add to my household<small>Joins ${esc(hh.label)}, so everyone in it can help with their list</small></span><input type="checkbox" name="liveWithMe"></label>` : ""}
+      </div>
       <label class="check"><span>They're a kid<small>Shows a Kid tag and reminds you about their sizes</small></span><input type="checkbox" name="kid"></label>
-      ${hh ? `<label class="check"><span>Add to my household<small>Joins ${esc(hh.label)}, so everyone in it can help with their list</small></span><input type="checkbox" name="liveWithMe"></label>` : ""}
-      ${multi() ? `<fieldset class="fsec"><h4 class="fsec-h">Which circles?</h4>
-        ${state.groups.map((g) => `<label class="check"><span>${esc(g.name)}</span><input type="checkbox" name="g:${esc(g.id)}"${tick(g) ? " checked" : ""}></label>`).join("")}</fieldset>` : ""}
-      <button class="btn primary wide" type="submit">Add them</button>
+      <button class="btn primary wide" type="submit" style="margin-top:12px">Add them</button>
     </form>`, (el) => {
       setTimeout(() => $("#mgForm", el).elements.name.focus(), 300);
+      el.querySelectorAll("#mgSee [data-v]").forEach((b) => (b.onclick = () => {
+        mode = b.dataset.v;
+        el.querySelectorAll("#mgSee [data-v]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+        $("#mgWhy", el).innerHTML = why[mode];
+        $("#mgCircle", el).hidden = mode !== "circle";
+        buzz();
+      }));
       wireForm($("#mgForm", el), async (d) => {
+        const name = d.name.trim();
+        if (mode !== "circle") {
+          await api("managed/add", { name: d.name, lastName: d.lastName, justMe: true, household: mode === "household", kid: !!d.kid });
+          await afterJustMe(mode === "household" ? `${name} is on your household's budget` : `${name} is on your budget`);
+          return;
+        }
         const groupIds = multi() ? state.groups.filter((g) => d[`g:${g.id}`]).map((g) => g.id) : undefined;
         if (groupIds && !groupIds.length) throw new Error("Pick at least one circle.");
         const { id } = await api("managed/add", { name: d.name, lastName: d.lastName, groupIds, joinHousehold: !!d.liveWithMe, kid: !!d.kid });
         closeSheet();
         buzz();
-        toast(`Added ${d.name.trim()}. Now add what they'd love.`);
+        toast(`Added ${name}. Now add what they'd love.`);
         state.stale = true;
         setTab("family", id);
       });
@@ -7965,8 +7994,8 @@ function renderPeopleTab(t, v) {
     <div class="stack b-actions" style="margin-top:18px">
       <button class="add" type="button" id="addPurchase">${PLUS} Add a purchase</button>
       <button class="btn wide" type="button" id="addIdea">${PLUS} Gift idea</button>
-      <button class="btn wide quiet" type="button" id="addJustMe">${LOCK} Add someone just for me</button>
-      <p class="subtle" style="margin:2px 4px 0">A teacher, the bus driver, coworkers: people you buy for who aren't in your circles. Nobody in your circles sees them.</p>
+      <button class="btn wide quiet" type="button" id="addJustMe">${PLUS} Add a person who isn't on Hints</button>
+      <p class="subtle" style="margin:2px 4px 0">A teacher, the bus driver, coworkers: just for you or your household, or in a circle.</p>
     </div></div>`;
   $("#whoIn").addEventListener("click", () => openBudgetWho(t));
   $("#partnerLater")?.addEventListener("click", () => { try { localStorage.setItem(PARTNER_KEY, "1"); } catch {} $("#partnerCard")?.remove(); });
@@ -7997,29 +8026,15 @@ function renderPeopleTab(t, v) {
 
 // People only you shop for (Budget > People): a name, and whether your household sees them too.
 const afterJustMe = async (msg) => { closeSheet(); toast(msg); await refreshMe(); state.lastLeft = null; renderTracker().catch(() => {}); };
-function addJustMe() {
-  const hh = state.me?.household;
-  openSheet(`<h3>Add someone just for me</h3>
-    <p class="subtle">For people you buy for who aren't on Hints and aren't in your circles, like a teacher, the bus driver or "Coworkers". You get a budget, ideas and purchases for them. Nobody in your circles sees them.</p>
-    <form id="jmForm" autocomplete="off"><div class="err" hidden></div>
-      <label class="field"><span>Name</span><input class="input" name="name" maxlength="40" placeholder="Ms. Rivera, Coworkers" required></label>
-      ${hh ? swRow("jmHh", "Share with my household", `${hh.label} can budget and buy for them too`, false) : ""}
-      <button class="btn primary wide" type="submit" style="margin-top:12px">Add</button>
-    </form>`, (el) => {
-    const sw = $("#jmHh", el);
-    sw?.addEventListener("click", () => { sw.setAttribute("aria-checked", String(sw.getAttribute("aria-checked") !== "true")); buzz(); });
-    wireForm($("#jmForm", el), async ({ name }) => {
-      await api("managed/add", { name, justMe: true, household: sw?.getAttribute("aria-checked") === "true" });
-      await afterJustMe(`${name} is on your budget`);
-    });
-  });
-}
+const addJustMe = () => addManaged("", { see: "me" });
 function openJustMe(p) {
   const jm = justMePeople().find((x) => x.id === p.id) || { mine: p.justMeMine, shared: p.justMeShared };
   const hh = state.me?.household;
   openSheet(`<h3>${esc(p.name)}</h3>
     <p class="subtle">${jm.shared ? "Only your household sees them. Nobody in your circles does." : "Only you see them. Nobody in your circles or household does."}</p>
     ${jm.mine ? `${hh ? swRow("jmShare", "Share with my household", "They can budget and buy for them too", !!jm.shared) : ""}
+      ${state.groups.length ? `<button class="btn wide" type="button" id="jmCircle" style="margin-top:14px">Put ${esc(p.name)} in a circle</button>
+        <p class="subtle" style="margin-top:4px">Everyone there would see their list and could buy for them. Their budget, ideas and purchases stay.</p>` : ""}
       <button class="btn wide quiet danger" type="button" id="jmDel" style="margin-top:14px">Remove ${esc(p.name)}</button>`
       : `<p class="subtle">Someone in your household added them, so only they can change this.</p>`}`, (el) => {
     $("#jmShare", el)?.addEventListener("click", async (e) => {
@@ -8027,6 +8042,25 @@ function openJustMe(p) {
       btn.disabled = true;
       try { await api("justme/share", { memberId: p.id, on }); await afterJustMe(on ? `Your household can see ${p.name} now` : `${p.name} is just yours now`); }
       catch (err) { oops(err.message); btn.disabled = false; }
+    });
+    $("#jmCircle", el)?.addEventListener("click", () => {
+      const one = state.groups.length === 1;
+      openSheet(`<h3>Put ${esc(p.name)} in a circle</h3>
+        <p class="subtle">Everyone in the circles you pick sees ${esc(p.name)}'s list and can buy for them. You'll add their wishes, and can invite them later.</p>
+        <form id="jmCForm" autocomplete="off"><div class="err" hidden></div>
+          ${state.groups.map((g) => `<label class="check"><span>${esc(g.name)}</span><input type="checkbox" name="g:${esc(g.id)}"${one ? " checked" : ""}></label>`).join("")}
+          <button class="btn primary wide" type="submit" style="margin-top:12px">Put them in</button></form>`, (el2) => {
+        wireForm($("#jmCForm", el2), async (d) => {
+          const groupIds = state.groups.filter((g) => d[`g:${g.id}`]).map((g) => g.id);
+          if (!groupIds.length) throw new Error("Pick at least one circle.");
+          await api("justme/circles", { memberId: p.id, groupIds });
+          closeSheet();
+          toast(`${p.name} is in ${groupIds.map(groupName).join(" and ")} now`);
+          await refreshMe();
+          state.stale = true;
+          setTab("family", p.id);
+        });
+      });
     });
     $("#jmDel", el)?.addEventListener("click", async () => {
       if (!(await ask(`Remove ${p.name}? Their budget, ideas and purchases go too.`, { yes: "Remove", danger: true }))) return;
