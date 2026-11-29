@@ -766,6 +766,8 @@
     background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 700; line-height: 1.2; }
   .pchip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pchip.kid-chip { background: var(--t3); color: var(--t3-ink); font-weight: 700; }
+  .pchip.off-chip { background: transparent; border: 1px dashed var(--line, currentColor); color: var(--muted); font-weight: 600; }
+  .offapp-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--line, currentColor); color: var(--muted); font-size: 14px; }
   .circle-filter { margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   /* Fades the edge that has more chips past it (--fl/--fr set from script). */
   .circle-filter { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%);
@@ -2882,6 +2884,10 @@ function dupeTag(m) {
   return m.lastName || "";
 }
 const dupeHtml = (m) => { const t = dupeTag(m); return t ? `<span class="dupe-tag">${esc(t)}</span>` : ""; };
+// People who don't use the app (someone looks after their list). Kids already get a Kid chip, so the tag is for adults.
+const offApp = (m) => !!(m && m.managedBy);
+const offAppTag = (m) => (offApp(m) && !m.kid ? `<span class="pchip off-chip">Not on Hints</span>` : "");
+const keeperName = (m) => (m.managedBy === state.me?.id ? "You" : everyone().some((x) => x.id === m.managedBy) ? personName(m.managedBy) : "Someone in your circle");
 // First and last name inputs side by side. The last name is optional; it's only needed when someone in the same
 // circle (and same household, or both in none) already has that first name. The server says so when it is.
 const nameFields = (label, first = "", last = "", firstName = "name", lastName = "lastName") => `<div class="two">
@@ -6248,7 +6254,10 @@ async function renderFamily() {
   const personBtn = (m, hhId, inHh) => {
     const skipped = off(m);
     const p = plan.get(m.id);
-    const getting = p && !skipped ? p.occasions.reduce((n, o) => n + o.purchases.length, 0) : 0;
+    const buys = p && !skipped ? p.occasions.flatMap((o) => o.purchases) : [];
+    const getting = buys.length;
+    // Shared household purchases count here too, so only say "you" when every one is yours.
+    const gettingLine = !getting ? "" : buys.every((x) => !x.buyerId || x.buyerId === state.me.id) ? ` · you're getting ${getting}` : ` · your household is getting ${getting}`;
     const wishes = m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No wishes yet";
     const bday = (m.occasions || []).find((o) => o.birthday);
     const soon = !skipped && bday && daysUntil(bday) <= 30 ? `<span class="pchip occ-chip">🎂 Birthday ${inDays(bday)}</span>` : "";
@@ -6262,7 +6271,7 @@ async function renderFamily() {
     const delay = inHh ? "" : ` style="animation-delay:${Math.min(i++, 12) * 0.05}s"`;
     return `<button class="${cls}"${delay} type="button" data-id="${esc(m.id)}" data-q="${esc(q)}">
       ${avatar(m.name, m.id)}
-      <span class="who"><strong>${esc(m.name)}${dupe}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${getting ? ` · you're getting ${getting}` : ""}</small>${petLine}${age}${soon}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
+      <span class="who"><strong>${esc(m.name)}${dupe}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${soon}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
     </button>`;
   };
   // Each household is one card holding its people; someone not in a household gets their own card right alongside,
@@ -6873,9 +6882,12 @@ async function renderPerson(id) {
       ${filtering ? `<p class="showing">Showing ${items.length} of ${plural(all.length, "wish", "wishes")} <button class="linkbtn" type="button" id="clearFilters">Clear filters</button></p>` : ""}
     </div>`;
 
+  const offline = !manage && offApp(everyone().find((m) => m.id === id));
+  const keeper = offline ? keeperName(everyone().find((m) => m.id === id)) : "";
   const v = $("#view");
   v.innerHTML = `<div class="person-layout"><div class="person-side">
     ${manage ? manageCard(list, name) + heldCard(list.held, id, name) : ""}
+    ${!manage && offApp(everyone().find((m) => m.id === id)) ? `<p class="offapp-note">${esc(name)} isn't on Hints. ${esc(keeperName(everyone().find((m) => m.id === id)))} looks after ${esc(name)}'s list.</p>` : ""}
     ${chatBar(id, name)}
     ${homeCard(everyone().find((m) => m.id === id), manage)}
     ${hintsCard(list.member.profile)}
@@ -6891,9 +6903,12 @@ async function renderPerson(id) {
       : `<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : `
       <div class="empty">
         ${giftBox(`Add your own idea for ${name}`)}
-        <strong>${esc(name)} ${manage ? "doesn't have any wishes yet" : "hasn't added any wishes yet"}</strong>
-        <p>${manage ? `Add what ${esc(name)} would love, so everyone can see it.` : `Give ${esc(name)} a little nudge, or jot down your own idea. ${esc(name)} will never see your ideas.`}</p>
+        <strong>${esc(name)} ${manage || offline ? "doesn't have any wishes yet" : "hasn't added any wishes yet"}</strong>
+        <p>${manage ? `Add what ${esc(name)} would love, so everyone can see it.`
+          : offline ? `${esc(name)} isn't on Hints, so ${esc(keeper)} adds wishes for ${esc(name)}. Ask in the chat, or jot down your own idea.`
+          : `Give ${esc(name)} a little nudge, or jot down your own idea. ${esc(name)} will never see your ideas.`}</p>
         <div class="stack">${manage ? `<button class="add" type="button" id="firstWish">${PLUS} Add the first wish for ${esc(name)}</button>`
+          : offline ? (chatCircles(id).length ? `<button class="add" type="button" id="askChat">${MSG} Ask in the chat</button>` : "")
           : `<button class="add" type="button" id="nudge">${MSG} Send ${esc(name)} a reminder</button>`}</div>
       </div>`}
     ${theirGiftCards(list.giftCards, name, id)}
@@ -6918,6 +6933,7 @@ async function renderPerson(id) {
     if (x) openChat(id, { tag: { kind, id: itemId, title: x.title } });
   }));
   $("#nudge")?.addEventListener("click", () => shareInvite(group(), name));
+  $("#askChat")?.addEventListener("click", () => openChat(id));
   if (manage) { wireManageCard(v, list, name, id); wireReceived(v, id); }
   else if (state.fixList) v.querySelectorAll("[data-edit-wish]").forEach((b) => (b.onclick = () => {
     const item = all.find((x) => x.id === b.dataset.editWish);
@@ -8361,7 +8377,7 @@ function personCard(p, o, view, n = 0, still = false) {
   return `<div class="pcard${isOpen ? " is-open" : ""}${still ? "" : " slide"}" style="animation-delay:${n * 0.06}s" data-person="${esc(p.id)}">
     <button class="pcard-head" type="button" data-toggle="${esc(p.id)}" aria-expanded="${isOpen}">
       <span class="pcard-top">${avatar(p.name, p.id)}
-        <span class="pcard-who"><strong>${esc(p.name)}${p.justMe ? `<span class="jm-tag">${LOCK} ${p.justMeShared ? "Household only" : "Just you"}</span>` : ""}</strong>${when}<small>${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small></span>
+        <span class="pcard-who"><strong>${esc(p.name)}${offAppTag(everyone().find((m) => m.id === p.id))}${p.justMe ? `<span class="jm-tag">${LOCK} ${p.justMeShared ? "Household only" : "Just you"}</span>` : ""}</strong>${when}<small>${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small></span>
         ${pill}${CHEV_D}</span>
       ${sharedMeter(o, o.purchases, still)}
       ${o.shared ? recentLine(o.purchases) : ""}
@@ -10503,7 +10519,7 @@ function openAddFrom(gid) {
 // (src/wishlist.js household/answer). The card shows on My list and in Settings > Household until answered.
 function hhInviteCards() {
   return (state.me?.householdInvites || []).map((r) => `<div class="starter slide hh-invite" data-hh-invite="${esc(r.id)}">
-    <div class="hh-invite-top">${tileAvatar(r.label, `hhinv:${r.id}`, undefined, r.people.map((p) => p.id))}<div><strong>${esc(r.by)} wants to add you to ${esc(r.label === `${r.by}'s household` ? "their household" : r.label)}</strong>
+    <div class="hh-invite-top">${tileAvatar(r.label, `hhinv:${r.id}`, undefined, r.people.map((p) => p.id))}<div><strong>${r.fresh ? `${esc(r.by)} wants to make ${esc(r.label)} a household` : `${esc(r.by)} wants to add you to ${esc(r.label === `${r.by}'s household` ? "their household" : r.label)}`}</strong>
       <p>You'd share gift budgets and see what each other buys for everyone outside it. Ideas, and gifts for each other, stay private.</p></div></div>
     <div class="err" hidden></div>
     <div class="actions" style="margin:0"><button class="btn quiet" type="button" data-hh-no>No thanks</button><button class="btn primary" type="button" data-hh-yes>Join</button></div></div>`).join("");

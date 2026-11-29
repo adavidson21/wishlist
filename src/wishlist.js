@@ -3671,12 +3671,17 @@ const handlers = {
         ? await env.DB.prepare("SELECT id, name FROM members WHERE household_id = ? ORDER BY name COLLATE NOCASE").bind(hhId).all()
         : { results: [] };
       const hhName = hhId ? (await env.DB.prepare("SELECT name FROM households WHERE id = ?").bind(hhId).first())?.name : null;
-      const ppl = inIt.length ? inIt : [{ id: r.invited_by, name: r.by_name }];
+      // A household someone set up for others that nobody is in yet: it's the people being asked, not the asker's.
+      const { results: asked } = !inIt.length && r.household_id
+        ? await env.DB.prepare("SELECT m.id, m.name FROM household_requests q JOIN members m ON m.id = q.member_id WHERE q.household_id = ? ORDER BY m.name COLLATE NOCASE").bind(r.household_id).all()
+        : { results: [] };
+      const ppl = inIt.length ? inIt : asked.length ? asked : [{ id: r.invited_by, name: r.by_name }];
       householdInvites.push({
         id: r.id,
         by: nicks.get(r.invited_by) || r.by_name,
         label: householdLabel(hhName, ppl.map((p) => nicks.get(p.id) || p.name)),
         people: ppl.map((p) => ({ id: p.id, name: nicks.get(p.id) || p.name })),
+        fresh: !inIt.length && asked.length > 0,
       });
     }
     const { results: sentRows } = await env.DB.prepare(
