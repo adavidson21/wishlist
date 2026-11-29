@@ -6512,6 +6512,7 @@ function openHouseholds(gid) {
     }));
     // Pick people: one for adding to a household, several for a new one.
     const picker = (title, many, onDone, hhId) => openSheet(`<h3>${esc(title)}</h3>
+      <p class="subtle">As the admin you can add people straight in. They get a notification and can leave anytime in Settings &gt; Household.</p>
       <div class="err" hidden></div>
       ${hhId ? `<button class="btn primary wide" type="button" id="pickNew" style="margin-bottom:12px">${PLUS} Someone not on Hints yet</button><div class="label">Or someone already here</div>` : ""}
       ${many ? `<label class="field"><span>Household name <em style="font-weight:600;color:var(--muted)">(optional)</em></span><input class="input" id="hhNewName" maxlength="40" placeholder="Uses first names if empty"></label>` : ""}
@@ -10489,7 +10490,8 @@ function openAddFrom(gid) {
 }
 
 // ---------- household requests ----------
-// Joining a household shares gift budgets and purchases both ways, so people who use Hints say yes first
+// Joining a household shares gift budgets and purchases both ways, so people who use Hints say yes first (unless a
+// circle admin they're under adds them: then they're told and can leave in Settings > Household)
 // (src/wishlist.js household/answer). The card shows on My list and in Settings > Household until answered.
 function hhInviteCards() {
   return (state.me?.householdInvites || []).map((r) => `<div class="starter slide hh-invite" data-hh-invite="${esc(r.id)}">

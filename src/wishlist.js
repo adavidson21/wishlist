@@ -1378,7 +1378,8 @@ async function budgetsOnJoin(env, memberId, hh) {
 
 // ---------- household requests (migration 0044) ----------
 // Joining a household shares its budgets and purchases both ways, so someone who uses Hints is asked first.
-// People who don't use the app (managed) are added directly.
+// People who don't use the app (managed) are added directly, and so is anyone a circle admin of theirs adds
+// (Alexis's call: they're told, and can leave in Settings > Household).
 const usesApp = async (env, memberId) => !!(await env.DB.prepare("SELECT 1 FROM members WHERE id = ? AND managed_by IS NULL").bind(memberId).first());
 
 // Asks `memberId` to join household `hh` (null: start one with `meId`). Returns false if they were already asked.
@@ -1394,6 +1395,24 @@ async function askToJoinHousehold(env, me, memberId, hh) {
     url: "/", tag: `hhreq:${me.id}`,
   }).catch((err) => console.error("household request push", err));
   return true;
+}
+
+// Is `meId` the admin of a circle `memberId` is in? A circle's admin can put its people in households without
+// asking (they're told, and can leave in Settings > Household anytime).
+async function adminOver(env, meId, memberId) {
+  const { results } = await env.DB.prepare("SELECT group_id FROM group_members WHERE member_id = ?").bind(memberId).all();
+  for (const r of results) if ((await adminOf(env, r.group_id)) === meId) return true;
+  return false;
+}
+
+// Tell someone a circle admin put them in household `hh`, and how to undo it.
+async function toldAddedToHousehold(env, me, memberId, hh) {
+  const nick = (await env.DB.prepare("SELECT nickname FROM nicknames WHERE author_id = ? AND subject_id = ?").bind(memberId, me.id).first())?.nickname;
+  await pushTo(env, memberId, {
+    title: `${nick || me.name} added you to a household`,
+    body: "You'll plan gifts together for everyone outside it. Not right? Leave it in Settings > Household.",
+    url: "/#settings/household", tag: `hhadd:${hh}`,
+  }).catch((err) => console.error("household added push", err));
 }
 
 // A household nobody is in and nobody is still being asked to join (made by household/create) goes away.
@@ -5743,15 +5762,15 @@ const handlers = {
     }
     const hh = newId();
     const t = now();
-    // People who use Hints (other than you) are asked first; everyone else goes straight in.
-    const ask = [], direct = [];
-    for (const id of ids) (id !== me.id && (await usesApp(env, id)) ? ask : direct).push(id);
+    // You're this circle's admin, so everyone goes straight in. People who use Hints are told, and can leave anytime.
+    const ask = [], direct = ids;
     await env.DB.batch([
       env.DB.prepare("INSERT INTO households (id, name, created_at) VALUES (?, ?, ?)").bind(hh, name, t),
       env.DB.prepare("INSERT INTO group_households (group_id, household_id, added_at) VALUES (?, ?, ?)").bind(groupId, hh, t),
       ...direct.flatMap((id) => [env.DB.prepare("UPDATE members SET household_id = ? WHERE id = ?").bind(hh, id), petsInto(env, id, hh)]),
     ]);
     for (const id of direct) await budgetsOnJoin(env, id, hh);
+    for (const id of direct) if (id !== me.id && (await usesApp(env, id))) await toldAddedToHousehold(env, me, id, hh);
     for (const id of ask) await askToJoinHousehold(env, me, id, hh);
     return { household: { id: hh }, asked: ask.length };
   },
@@ -5816,8 +5835,10 @@ const handlers = {
       const others = await env.DB.prepare("SELECT 1 FROM members WHERE household_id = ? AND managed_by IS NULL LIMIT 1").bind(hh).first();
       if (others) fail(403, "Ask someone in that household to add you.");
     }
-    // Someone who uses Hints says yes first (they'd share budgets and purchases with this household).
-    if (memberId !== me.id && !them.managed_by) {
+    // Someone who uses Hints says yes first (they'd share budgets and purchases with this household), unless you're
+    // the admin of a circle they're in: then they go straight in, are told, and can leave in Settings > Household.
+    const told = memberId !== me.id && !them.managed_by && (await adminOver(env, me.id, memberId));
+    if (memberId !== me.id && !them.managed_by && !told) {
       const asked = await askToJoinHousehold(env, me, memberId, hh || null);
       return { ok: true, asked: true, again: !asked };
     }
@@ -5830,6 +5851,7 @@ const handlers = {
       ]);
     }
     await joinHousehold(env, memberId, hh);
+    if (told) await toldAddedToHousehold(env, me, memberId, hh);
     return { ok: true };
   },
 

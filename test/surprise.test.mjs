@@ -86,9 +86,11 @@ async function build(spoiled, worlds) {
   await w.vars({ PUSH_DEV_HOUR: "8" });
   await w.cron();
   await w.vars({ PUSH_DEV_HOUR: "12" });
-  // Alexis and Mike become a household (he says yes to her request) and give together from here on.
+  // Alexis and Mike become a household and give together from here on. She runs the circle, so he goes straight in
+  // (anyone else would ask and he'd say yes).
   await A.api("household/add", { memberId: M.id });
-  await M.api("household/answer", { id: (await M.api("me")).me.householdInvites[0].id, accept: true });
+  const invite = (await M.api("me")).me.householdInvites[0];
+  if (invite) await M.api("household/answer", { id: invite.id, accept: true });
   if (spoiled) {
     await M.api("giftcard/give", { memberId: A.id, brand: "panera", amount: 30 }); // from inside her household
     await M.api("budget", { subjectId: A.id, amount: 80 });

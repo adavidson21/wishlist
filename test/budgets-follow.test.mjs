@@ -24,6 +24,8 @@ function family() {
   const freddy = w.person("Freddy", { circle: c });
   const davidsons = w.household([alexis, mike]);
   const garcias = w.household([maria, nolan]);
+  // Freddy runs the circle, so joining goes through a request and its answer (an admin adds people straight in).
+  w.run("UPDATE groups SET created_by = ? WHERE id = ?", freddy.id, c);
   return { w, c, alexis, mike, maria, nolan, olivia, freddy, davidsons, garcias };
 }
 
