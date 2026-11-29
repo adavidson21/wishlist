@@ -1105,6 +1105,11 @@
   .pf-edits { margin-left: auto; display: inline-flex; gap: 14px; font-family: var(--sans); }
   .pf-edits .linkbtn, .hcard-h .pf-edits .linkbtn { margin-left: 0; }
   .careful > .linkbtn { margin-left: auto; align-self: flex-start; }
+  body.no-hero main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+  .pf { position: relative; }
+  .pf-gear { position: absolute; top: 10px; right: 10px; z-index: 1; height: 38px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px 0 11px; border: 0; border-radius: 999px;
+    background: color-mix(in srgb, #000 38%, transparent); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .pf-gear svg { width: 18px; height: 18px; }
   .pf-circ-ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--soft); color: var(--brand); }
   .pf-seen { margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
   .pf-note { margin: 0; color: var(--ink); line-height: 1.45; overflow-wrap: anywhere; }
@@ -3008,9 +3013,12 @@ function buzz() { try { navigator.vibrate?.(12); } catch {} }
 // tint: a colour for the hero instead of the app's (Circles shows the picked circle's colour). Every other screen resets it.
 function setHero(html, cover = "", tint = "") {
   const h = $("#hero");
+  h.hidden = false; document.body.classList.remove("no-hero");
   h.innerHTML = DOODLE + cover + `<div class="hero-in">${html}</div>`;
   h.style.background = tint ? `color-mix(in srgb, ${tint} 62%, #12060B)` : "";
 }
+// Profile has no header band (its card is the header); the page starts right under the status bar.
+function noHero() { const h = $("#hero"); h.innerHTML = ""; h.hidden = true; document.body.classList.add("no-hero"); }
 const heroTitle = (kicker, title) => `${kicker ? `<p class="kicker">${esc(kicker)}</p>` : ""}<h1>${esc(title)}</h1>${SQUIGGLE}`;
 
 // ---------- sheet (bottom drawer) ----------
@@ -3318,6 +3326,7 @@ async function render() {
     if (!state.groups.length && state.pending.length) return renderWaiting();
     $("#tabs").hidden = false;
     fillNavMe();
+    if (state.tab !== "profile" || state.person || state.household) { $("#hero").hidden = false; document.body.classList.remove("no-hero"); }
     // Your own list always opens on My list, which is the only place Maybe wishes show.
     if (state.person && state.person === state.me?.id) { state.person = null; state.tab = "mine"; }
     if (state.person) await renderPerson(state.person);
@@ -10244,8 +10253,8 @@ function profileStrip(looked, pets, who) {
 function wireProfileStrip(v) {
   v.querySelectorAll("[data-pf-who]").forEach((b) => (b.onclick = () => { state.profileWho = b.dataset.pfWho; window.scrollTo(0, 0); render(); }));
 }
-const profileHero = (kicker) => setHero(`<button class="hero-gear" type="button" id="gearBtn">${GEAR}<span>Settings</span></button>${heroTitle(kicker, "Profile")}`);
-const wireGear = () => ($("#gearBtn").onclick = () => { state.setSec = "app"; setTab("settings"); });
+const profileHero = () => noHero();
+const wireGear = () => $("#gearBtn")?.addEventListener("click", () => { state.setSec = "app"; setTab("settings"); });
 // "Holiday Crew and Fam Squad", or "your 3 circles".
 function circlesSeeing() {
   const n = state.groups.map((g) => g.name);
@@ -10278,7 +10287,7 @@ async function renderProfile() {
 
   const p = state.me.profile || { sizes: {} };
   const likes = p.likes || [], nopes = p.dislikes || [], owns = p.owns || [];
-  profileHero("What your people see");
+  profileHero();
   const todo = profileTodo(p), left = todo.filter((t) => !t[3]);
   const showTodo = left.length > 0 && !todoHidden();
   const details = detailsHtml(p);
@@ -10288,6 +10297,7 @@ async function renderProfile() {
   v.innerHTML = `${strip}<div class="pf-layout">
     <section class="pf">
       ${coverHtml(p)}
+      <button class="pf-gear" type="button" id="gearBtn">${GEAR}<span>Settings</span></button>
       <div class="pf-body">
         ${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}
         <h2 class="pf-name">${esc(state.me.name)}</h2>
@@ -10366,7 +10376,7 @@ function renderProfilePreview() {
 // (add wishes, hand it over, remove them).
 async function renderLookedAfterProfile(m, strip) {
   const name = m.name;
-  profileHero(`What ${name}'s people see`);
+  profileHero();
   const v = $("#view");
   const list = await load(`list?member=${encodeURIComponent(m.id)}`);
   if (state.tab !== "profile" || state.profileWho !== `m:${m.id}`) return;
@@ -10400,7 +10410,7 @@ async function renderLookedAfterProfile(m, strip) {
 
 // A pet's page: photo, kind, birthday, favorite things and notes.
 function renderPetProfile(pet, strip, owner) {
-  profileHero("What your people see");
+  profileHero();
   const favs = petFavs(pet);
   const v = $("#view");
   v.innerHTML = `${strip}<div class="pf-layout">
