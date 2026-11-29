@@ -823,12 +823,14 @@
   /* Circles tab: search and the circle picker on one row, then the New faces, then everyone. */
   .c-toprow { display: flex; gap: 8px; align-items: stretch; }
   .c-toprow .c-search { flex: 1; min-width: 0; display: none; }
-  .c-toprow .c-stoggle { flex: none; width: 48px; height: 48px; margin-left: auto; }
+  .c-toprow .c-stoggle { flex: none; width: 40px; height: 40px; margin-left: auto; border: 0; background: none; }
+  .c-toprow.searching .c-search { min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; }
   .c-toprow.searching .c-search { display: block; }
   .c-toprow.searching :is(.c-pick, .c-spacer) { display: none; }
   .c-spacer { flex: 1; }
-  .c-pick { flex: none; max-width: 52%; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; min-height: 48px; border-radius: 14px;
-    border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font-weight: 800; font-size: 15px; }
+  .c-toprow { align-items: center; }
+  .c-pick { flex: none; max-width: 70%; display: inline-flex; align-items: center; gap: 6px; padding: 0 2px; min-height: 40px; border: 0; border-radius: 10px;
+    background: none; color: var(--ink); font-weight: 800; font-size: 17px; }
   .c-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .c-pick svg { flex: none; color: var(--muted); }
   .c-lbl { display: flex; align-items: center; justify-content: space-between; margin: 18px 2px 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
