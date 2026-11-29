@@ -406,8 +406,8 @@
   .mf-chips { flex-wrap: wrap; overflow: visible; margin: 0; gap: 6px; }
   .mf-chips .chip { min-height: 38px; padding: 0 13px; font-size: 14px; gap: 6px; border-width: 1px; }
   .mf-chips .chip svg { width: 15px; height: 15px; }
-  .mf-layout { margin: 0; }
-  .mf-layout button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .seg.mf-layout { margin: 0; grid-template-columns: repeat(4, 1fr); }
+  .mf-layout button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; font-size: 13px; }
   /* The X next to the box closes and clears, so the browser's own clear button would be a second X. */
   :is(.msearch input, .c-search)::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .msearch svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
@@ -438,6 +438,42 @@
   .gsub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gbody .brand-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gbody .publish-btn { margin-top: auto; align-self: flex-start; }
+  /* Simple list: plain text rows in one card, split by hairlines. Name and a quiet store line on the left, price on the right. */
+  .vtoggle { flex: none; width: 40px; height: 40px; border: 0; background: none; }
+  .vtoggle[aria-pressed="true"] { background: var(--soft); color: var(--soft-ink); }
+  .vtoggle:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .lbar { justify-content: space-between; margin: 22px 0 8px; }
+  .lbar > span { flex: 1; min-width: 0; }
+  .person-main > .lbar:first-child { margin-top: 0; }
+  .clist { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+  .clist .row.crow { display: flex; align-items: center; gap: 10px; min-height: 58px; margin: 0; padding: 9px 8px 9px 16px; border-radius: 0;
+    background: transparent; box-shadow: none; outline: 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .clist .row.crow:first-child { border-top: 0; }
+  .clist .row.crow:hover { background: color-mix(in srgb, var(--panel) 60%, transparent); }
+  .clist .row.crow:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+  .clist .row.wish.crow { padding-right: 16px; }
+  .crow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .crow-title { font-weight: 700; font-size: 15px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow-title b { font-weight: 800; color: var(--soft-ink); }
+  .crow-sub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--muted); }
+  .crow-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crow .side-price { flex: none; min-height: 24px; font-size: 14px; }
+  .crow .side-price:empty { display: none; }
+  .crow-act { flex: none; display: flex; align-items: center; }
+  .crow-act .star-btn.icon { width: 40px; height: 40px; }
+  .cbadge { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px; border-radius: 999px; background: var(--panel);
+    color: var(--muted); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .cbadge svg { width: 11px; height: 11px; }
+  .cbadge.gold { background: var(--gold-soft); color: var(--gold-ink); }
+  .cbadge.gold svg path { fill: var(--gold); stroke: var(--gold-ink); }
+  .cbadge.ok { background: var(--ok-soft); color: var(--ok); }
+  .crow .live { flex: none; font-size: 12px; margin: 0; }
+  .crow .live:not(.sale) { display: none; }
+  .clist .crow.taken .crow-title, .clist .crow.taken .side-price { color: var(--muted); }
+  .clist .crow.taken .crow-title b { color: inherit; }
+  .clist .crow.taken .side-price { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .clist .crow.draft .crow-title { font-weight: 600; }
+  .maybe-zone .clist { box-shadow: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
   .gbody .gsub + .publish-btn, .gbody .gtitle + .publish-btn, .gbody .gshop + .publish-btn { margin-top: 8px; }
   /* The store link on a gallery card: opens the wish's page without opening Edit. */
   .gshop { margin-top: auto; align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px;
@@ -4397,13 +4433,18 @@ const LINK_I = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stro
 const MAYBE_NOTE = `<p class="maybe-note">${LOCK}<span><strong>Only you can see this.</strong></span></p>`;
 
 // Filters, sort and layout for My list. Shared by both sides; layout and sort are remembered per device.
+const SIMPLE_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
 const MINE_PREFS_KEY = "wishlist-mine-view";
 const MINE_SORTS = [["top", "Top picks first"], ["new", "Newest"], ["low", "Lowest price"], ["high", "Highest price"], ["az", "A to Z"], ["store", "By store"]];
 const MINE_LAYOUTS = [
   ["list", "List", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><rect x="3" y="4.5" width="3" height="3" rx="1"/><rect x="3" y="10.5" width="3" height="3" rx="1"/><rect x="3" y="16.5" width="3" height="3" rx="1"/></svg>'],
   ["grid", "Gallery", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>'],
   ["shelves", "Shelves", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18M3 20h18"/><rect x="5" y="3" width="4" height="6" rx="1"/><rect x="11" y="5" width="3" height="4" rx="1"/><rect x="6" y="13" width="5" height="7" rx="1"/><rect x="14" y="14" width="4" height="6" rx="1"/></svg>'],
+  ["compact", "Simple", SIMPLE_I],
 ];
+// The small "Simple list" switch: one icon button that swaps pictures for plain text rows (name, store, price).
+// pressed: the simple list is showing. Used on My list and on other people's lists.
+const simpleBtn = (id, pressed) => `<button class="iconbtn vtoggle" type="button" id="${id}" aria-pressed="${pressed}" aria-label="Simple list" title="${pressed ? "Show pictures" : "Show as a simple list"}">${SIMPLE_I}</button>`;
 const CLOSE_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const SEARCH_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
 function mineFilter() {
@@ -4415,7 +4456,9 @@ function mineFilter() {
       // Top picks first (then newest) by default, like everyone else sees your list. Kept as sortV2 so a sort saved
       // before this became the default doesn't keep Newest.
       sort: MINE_SORTS.some(([k]) => k === saved.sortV2) ? saved.sortV2 : "top",
-      layout: MINE_LAYOUTS.some(([k]) => k === saved[layoutPref()]) ? saved[layoutPref()] : onPhone() ? "grid" : "list",
+      layout: MINE_LAYOUTS.some(([k]) => k === saved[layoutPref()]) ? saved[layoutPref()] : picDefault(),
+      // The picture layout the Simple list switch goes back to.
+      pics: MINE_LAYOUTS.some(([k]) => k !== "compact" && k === saved[layoutPref() + "Pics"]) ? saved[layoutPref() + "Pics"] : picDefault(),
     };
   }
   return state.mineF;
@@ -4424,11 +4467,12 @@ function mineFilter() {
 // so everyone's phone starts on Gallery once, whatever it was set to before.
 const onPhone = () => !matchMedia("(min-width: 1024px)").matches;
 const layoutPref = () => (onPhone() ? "layoutPhone" : "layout");
+const picDefault = () => (onPhone() ? "grid" : "list");
 function saveMinePrefs() {
   const f = mineFilter();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(MINE_PREFS_KEY) || "{}"); } catch {}
-  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sortV2: f.sort, [layoutPref()]: f.layout })); } catch {}
+  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sortV2: f.sort, [layoutPref()]: f.layout, [layoutPref() + "Pics"]: f.pics })); } catch {}
 }
 function mineVisible(items) {
   const f = mineFilter();
@@ -4471,7 +4515,11 @@ function mineFacets(items, side) {
 function mineToolbar(items, side) {
   const f = mineFilter();
   // Short lists don't need search, sort or filters (and a leftover filter would hide wishes with no way to clear it).
-  if (items.length < MINE_TOOLS_AT) { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); return ""; }
+  // They still get the Simple list switch, with how many.
+  if (items.length < MINE_TOOLS_AT) {
+    Object.assign(f, { q: "", cat: "all", price: "all", top: false });
+    return `<div class="mtools"><div class="mtools-row"><span class="mcount" id="mCount">${plural(items.length, side === "maybe" ? "maybe" : "wish", side === "maybe" ? "maybes" : "wishes")}</span>${simpleBtn("mSimple", f.layout === "compact")}</div></div>`;
+  }
   const { catCount } = mineFacets(items, side);
   const what = side === "maybe" ? "maybes" : "wishes";
   const searching = !!f.q;
@@ -4494,6 +4542,7 @@ function mineToolbar(items, side) {
       <span class="mcount" id="mCount">${count}</span>
       <label class="msearch">${SEARCH_I}<span class="vh">Search your ${what}</span>
         <input type="search" id="mSearch" placeholder="Search ${items.length} ${what}" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>
+      ${simpleBtn("mSimple", f.layout === "compact")}
       <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label="${searching ? "Close search" : `Search your ${what}`}" aria-expanded="${searching}">${searching ? CLOSE_I : SEARCH_I}</button>
       <button class="mfilter" type="button" id="mFilter" aria-haspopup="dialog">${FILTER_I}<span>Filter</span>${on ? `<span class="chip-n">${on}</span>` : ""}</button>
     </div>
@@ -4517,7 +4566,7 @@ function openMineFilter(items, side, apply) {
   const wire = (el) => {
     const redo = () => { apply(); $("#sheetBody").querySelectorAll(":scope > :not(.grab):not(.sheet-close)").forEach((n) => n.remove()); $("#sheetBody").insertAdjacentHTML("beforeend", body()); wire($("#sheetBody")); };
     el.querySelectorAll("[data-fsort]").forEach((b) => (b.onclick = () => { f.sort = b.dataset.fsort; saveMinePrefs(); redo(); }));
-    el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; saveMinePrefs(); redo(); }));
+    el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; if (f.layout !== "compact") f.pics = f.layout; saveMinePrefs(); redo(); }));
     el.querySelectorAll("[data-fprice]").forEach((b) => (b.onclick = () => { f.price = f.price === b.dataset.fprice ? "all" : b.dataset.fprice; redo(); }));
     $("#mfReset", el).onclick = () => { Object.assign(f, { price: "all", sort: "top" }); saveMinePrefs(); redo(); };
     $("#mfDone", el).onclick = closeSheet;
@@ -4542,6 +4591,7 @@ function mineItemsHtml(items, all, anim) {
         <div class="shelf-row">${g.map((i) => galleryCard(i, anim ? n++ : -1)).join("")}</div></section>`;
     }).join("");
   }
+  if (f.layout === "compact") return `<div class="clist">${items.map((i, k) => simpleRow(i, anim ? k : -1)).join("")}</div>`;
   return `<div class="stack mlist">${items.map((i, k) => itemRow(i, anim ? k : -1)).join("")}</div>`;
 }
 
@@ -4976,6 +5026,11 @@ function wireMineTools(v, sideItems, all) {
   const clear = () => { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); repaint(); };
   const wireBar = () => {
     $("#mFilter", v)?.addEventListener("click", () => openMineFilter(sideItems, side, repaint));
+    $("#mSimple", v)?.addEventListener("click", () => {
+      f.layout = f.layout === "compact" ? f.pics || picDefault() : "compact";
+      saveMinePrefs();
+      repaint();
+    });
     v.querySelectorAll("[data-mcat]").forEach((b) => (b.onclick = () => { f.cat = b.dataset.mcat; if (f.cat === "all") f.top = false; repaint(); }));
     v.querySelectorAll("[data-mtop]").forEach((b) => (b.onclick = () => { f.top = !f.top; repaint(); }));
     v.querySelectorAll("[data-moff]").forEach((b) => (b.onclick = () => {
@@ -5056,6 +5111,26 @@ function itemRow(i, n = 0) {
     <div class="mrow-act">${action}</div>
     ${state.burst === "pub:" + i.id && !reduceMotion() ? `<span class="burst" aria-hidden="true">${CONFETTI}</span>` : ""}
   </div>`;
+}
+// Simple list row for My list: no picture, just the name, store and details on one quiet line, the price, and the
+// same small action as the card (Top pick star, or Publish in Maybe). Tapping it edits, like a card.
+function simpleRow(i, n = 0) {
+  const anim = state.flash === i.id ? " drop" : n < 0 ? "" : " slide";
+  const action = i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : starBtn(i);
+  return `<div class="row crow${i.draft ? " draft" : ""}${anim}" style="${anim === " slide" ? `animation-delay:${Math.min(n, 12) * 0.02}s` : ""}" role="button" tabindex="0" data-id="${esc(i.id)}" aria-label="Edit ${esc(i.title)}">
+    ${simpleText(i)}
+    ${sidePrice(i, "item")}
+    <span class="crow-act">${action}</span>
+  </div>`;
+}
+// Name (with the brand in front, once) and one line of store, size and color, plus any small badges.
+function simpleText(i, badges = []) {
+  const brand = brandOf(i);
+  let title = i.title;
+  if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
+  const sub = [i.url ? esc(host(i.url)) : "", i.size ? `Size ${esc(i.size)}` : "", i.color ? esc(i.color) : ""].filter(Boolean).join(" · ");
+  return `<span class="crow-main"><span class="crow-title">${brand ? `<b>${esc(brand)}</b> ` : ""}${esc(title)}</span>
+    ${badges.length || sub ? `<span class="crow-sub">${badges.join("")}${sub ? `<span class="crow-meta">${sub}</span>` : ""}</span>` : ""}</span>`;
 }
 const starBtn = (i) => {
   const top = i.priority === "must";
@@ -7461,6 +7536,13 @@ async function shareInvite(g, nudgeName) {
 // ---------- someone else's list ----------
 // Filters and sort for someone's list. Reset when you open a different person.
 const PRICE_BUCKETS = [["u25", "Under $25", 0, 2500], ["25-50", "$25 to $50", 2500, 5000], ["50-100", "$50 to $100", 5000, 10000], ["100", "$100+", 10000, Infinity]];
+// Simple list on other people's lists, remembered on this device (separately from My list's layout).
+const PEOPLE_SIMPLE_KEY = "wishlist-people-simple";
+function peopleSimple(set) {
+  if (set !== undefined) { try { set ? localStorage.setItem(PEOPLE_SIMPLE_KEY, "1") : localStorage.removeItem(PEOPLE_SIMPLE_KEY); } catch {} state.peopleSimple = set; }
+  if (state.peopleSimple === undefined) { try { state.peopleSimple = localStorage.getItem(PEOPLE_SIMPLE_KEY) === "1"; } catch { state.peopleSimple = false; } }
+  return state.peopleSimple;
+}
 const SORTS = [["top", "Top picks first"], ["low", "Lowest price"], ["high", "Highest price"], ["new", "Newest"]];
 const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, top: false });
 const inBucket = (c, k) => { const b = PRICE_BUCKETS.find((x) => x[0] === k); return c != null && c >= b[2] && c < b[3]; };
@@ -7564,6 +7646,7 @@ async function renderPerson(id) {
     </div>`;
 
   const offline = !manage && offApp(everyone().find((m) => m.id === id));
+  const simple = peopleSimple();
   const keeper = offline ? keeperName(everyone().find((m) => m.id === id)) : "";
   const v = $("#view");
   v.innerHTML = `<div class="person-layout"><div class="person-side">
@@ -7580,7 +7663,8 @@ async function renderPerson(id) {
         : statBtn("top", topN, topN === 1 ? "top pick" : "top picks", topN ? "gold" : "")}
     </div>` : ""}
     ${toolbar}</div><div class="person-main">
-    ${all.length ? `<div class="stack">${items.length ? items.map((i, n) => personRow(i, "item", n)).join("")
+    ${all.length ? `<div class="label lbar"><span>${manage ? "Wishes" : "Wish list"}</span>${simpleBtn("pSimple", simple)}</div>
+    <div class="${simple && items.length ? "clist" : "stack"}">${items.length ? items.map((i, n) => personRow(i, "item", n, simple)).join("")
       : `<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : `
       <div class="empty">
         ${giftBox(`Add your own idea for ${name}`)}
@@ -7623,6 +7707,7 @@ async function renderPerson(id) {
   paintGivenCard($("#givenSlot", v), id, name);
   wireGiftBox(v, () => addThing(id));
   const redo = () => render();
+  $("#pSimple", v)?.addEventListener("click", () => { peopleSimple(!simple); redo(); });
   v.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { view.cat = b.dataset.cat; redo(); }));
   v.querySelectorAll("[data-price]").forEach((b) => (b.onclick = () => { view.price = b.dataset.price; redo(); }));
   $("#sortSel")?.addEventListener("change", (e) => { view.sort = e.target.value; redo(); });
@@ -8313,7 +8398,7 @@ function editPerson(member, plan) {
     });
 }
 
-function personRow(i, kind, n = 0) {
+function personRow(i, kind, n = 0, simple = false) {
   const key = `${kind}:${i.id}`;
   const fresh = state.burst === key;
   let foot = "", cls = "", sub = "";
@@ -8370,6 +8455,23 @@ function personRow(i, kind, n = 0) {
     (i.claim || i.removed) && i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : "",
   ].filter(Boolean).join('<span class="dot" aria-hidden="true"></span>');
   const whose = kind === "idea" ? `${esc(i.author_name)}'s note` : `${esc(personName(state.person))}'s note`;
+  // Simple list: one text row. Who's getting it (or Top pick) shows as a small badge; the card's buttons stay
+  // in the row, hidden, so tapping it opens the details sheet with the same actions.
+  if (simple) {
+    const badges = [
+      i.removed ? `<span class="cbadge">Removed</span>`
+        : i.claim?.mine ? `<span class="cbadge ok">${CHECK}You're getting this</span>`
+        : i.claim ? `<span class="cbadge">${esc(i.claim.buyerName)} ${i.claim.many ? "are" : "is"} getting this</span>`
+        : grp ? `<span class="cbadge">Group gift</span>` : "",
+      top ? `<span class="cbadge gold">${STAR}Top pick</span>` : "",
+      i.url && !i.claim && !i.removed ? `<span class="live" data-live="${esc(key)}" data-listed="${i.price_cents ?? ""}" data-short hidden></span>` : "",
+    ].filter(Boolean);
+    return `<article class="row wish crow${cls} ${fresh ? "" : "slide"}" data-key="${esc(key)}" tabindex="0" aria-label="Details for ${esc(i.title)}" style="animation-delay:${Math.min(n, 12) * 0.02}s">
+      ${simpleText(i, badges)}
+      ${sidePrice(i, kind, paid)}
+      <div class="row-foot" hidden>${foot}</div>
+    </article>`;
+  }
   return `<article class="row wish${cls}${top ? " is-top" : ""} ${fresh ? "" : "slide"}" data-key="${esc(key)}" tabindex="0" aria-label="Details for ${esc(i.title)}" style="animation-delay:${n * 0.05}s">
     ${top ? `<span class="top-ribbon">${STAR} Top pick</span>` : ""}
     <div class="row-top"><div class="side">${tile(i, kind)}${sidePrice(i, kind, paid)}</div>
