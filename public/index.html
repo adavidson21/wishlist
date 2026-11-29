@@ -2002,6 +2002,8 @@
   .ci-ico { font-size: 22px; line-height: 1.2; flex: none; }
   /* Add from your other circles: one card per household, like the Circles tab. */
   .af-hh { margin-top: 14px; }
+  .jm-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; vertical-align: middle; }
+  .jm-tag svg { width: 12px; height: 12px; }
   .af-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 6px; font-weight: 800; font-size: 16px; color: var(--ink); }
   .af-head span { display: inline-flex; align-items: center; gap: 8px; }
   .fc-compose { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: var(--r); background: var(--card);
@@ -2854,7 +2856,11 @@ function everyone() {
 const others = () => everyone().filter((m) => m.id !== state.me.id);
 // Someone who doesn't use the app, and you're one of the people who looks after their list.
 const canManageId = (id) => !!everyone().find((m) => m.id === id)?.canManage;
-const personName = (id) => everyone().find((m) => m.id === id)?.name || "Someone";
+const personName = (id) => (everyone().find((m) => m.id === id) || justMePeople().find((m) => m.id === id))?.name || "Someone";
+// People only you shop for (teacher, coworkers), plus ones your household shared with you. Budget only, never in a circle.
+const justMePeople = () => state.me?.justMe || [];
+// Everyone you can plan a gift for: people in your circles, then people only you shop for.
+const buyFor = () => [...others(), ...justMePeople()];
 // Two people you can see with the same first name (two Marias): a small tag saying which one. Their household
 // when the two are in different households, otherwise their last name. Empty when the name is unique.
 function dupeTag(m) {
@@ -4770,7 +4776,7 @@ function addThing(target, opts = {}) {
 // for the same person doesn't mean picking them every time.
 let lastWho = null;
 function whoChips(selected) {
-  const people = others();
+  const people = buyFor();
   if (!people.length) return "";
   const mine = selected === state.me.id;
   const who = !mine && selected ? people.find((p) => p.id === selected) : null;
@@ -7904,6 +7910,8 @@ function renderPeopleTab(t, v) {
     <div class="stack b-actions" style="margin-top:18px">
       <button class="add" type="button" id="addPurchase">${PLUS} Add a purchase</button>
       <button class="btn wide" type="button" id="addIdea">${PLUS} Gift idea</button>
+      <button class="btn wide quiet" type="button" id="addJustMe">${LOCK} Add someone just for me</button>
+      <p class="subtle" style="margin:2px 4px 0">A teacher, the bus driver, coworkers: people you buy for who aren't in your circles. Nobody in your circles sees them.</p>
     </div></div>`;
   $("#whoIn").addEventListener("click", () => openBudgetWho(t));
   $("#partnerLater")?.addEventListener("click", () => { try { localStorage.setItem(PARTNER_KEY, "1"); } catch {} $("#partnerCard")?.remove(); });
@@ -7915,13 +7923,62 @@ function renderPeopleTab(t, v) {
   wireSeg($("#viewSeg .seg"), (val) => { setBudgetView(val); state.lastLeft = null; renderPeopleTab(t, v); });
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view }));
   $("#addIdea").addEventListener("click", () => addThing(null));
+  $("#addJustMe").addEventListener("click", () => addJustMe());
   $("#budgetHelp")?.addEventListener("click", () => budgetTour(true));
   // First visit with people to plan for: walk through it once.
   if (shownRows.length && !budgetTourSeen()) setTimeout(() => { if ($("#viewSeg")) budgetTour(); }, 700);
   v.querySelectorAll(".stack > [data-open]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.open)));
-  v.querySelectorAll("[data-need]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.need)));
+  v.querySelectorAll("[data-need]").forEach((b) => (b.onclick = () => {
+    const id = b.dataset.need;
+    // Someone only you shop for has no list page: open their card instead.
+    if (!t.people.find((x) => x.id === id)?.justMe) return setTab("family", id);
+    state.openPeople.add(id);
+    renderPeopleTab(t, v);
+    $(`.pcard[data-person="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }));
   v.querySelectorAll(".pcard[data-person]").forEach((c) => wireTrackerCard(c, t, view));
   v.querySelectorAll(".pcard[data-household]").forEach((el) => wireHhBudgetCard(el, cards.find((c) => c.h?.id === el.dataset.household)));
+}
+
+// People only you shop for (Budget > People): a name, and whether your household sees them too.
+const afterJustMe = async (msg) => { closeSheet(); toast(msg); await refreshMe(); state.lastLeft = null; renderTracker().catch(() => {}); };
+function addJustMe() {
+  const hh = state.me?.household;
+  openSheet(`<h3>Add someone just for me</h3>
+    <p class="subtle">For people you buy for who aren't on Hints and aren't in your circles, like a teacher, the bus driver or "Coworkers". You get a budget, ideas and purchases for them. Nobody in your circles sees them.</p>
+    <form id="jmForm" autocomplete="off"><div class="err" hidden></div>
+      <label class="field"><span>Name</span><input class="input" name="name" maxlength="40" placeholder="Ms. Rivera, Coworkers" required></label>
+      ${hh ? swRow("jmHh", "Share with my household", `${hh.label} can budget and buy for them too`, false) : ""}
+      <button class="btn primary wide" type="submit" style="margin-top:12px">Add</button>
+    </form>`, (el) => {
+    const sw = $("#jmHh", el);
+    sw?.addEventListener("click", () => { sw.setAttribute("aria-checked", String(sw.getAttribute("aria-checked") !== "true")); buzz(); });
+    wireForm($("#jmForm", el), async ({ name }) => {
+      await api("managed/add", { name, justMe: true, household: sw?.getAttribute("aria-checked") === "true" });
+      await afterJustMe(`${name} is on your budget`);
+    });
+  });
+}
+function openJustMe(p) {
+  const jm = justMePeople().find((x) => x.id === p.id) || { mine: p.justMeMine, shared: p.justMeShared };
+  const hh = state.me?.household;
+  openSheet(`<h3>${esc(p.name)}</h3>
+    <p class="subtle">${jm.shared ? "Only your household sees them. Nobody in your circles does." : "Only you see them. Nobody in your circles or household does."}</p>
+    ${jm.mine ? `${hh ? swRow("jmShare", "Share with my household", "They can budget and buy for them too", !!jm.shared) : ""}
+      <button class="btn wide quiet danger" type="button" id="jmDel" style="margin-top:14px">Remove ${esc(p.name)}</button>`
+      : `<p class="subtle">Someone in your household added them, so only they can change this.</p>`}`, (el) => {
+    $("#jmShare", el)?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget, on = btn.getAttribute("aria-checked") !== "true";
+      btn.disabled = true;
+      try { await api("justme/share", { memberId: p.id, on }); await afterJustMe(on ? `Your household can see ${p.name} now` : `${p.name} is just yours now`); }
+      catch (err) { oops(err.message); btn.disabled = false; }
+    });
+    $("#jmDel", el)?.addEventListener("click", async () => {
+      if (!(await ask(`Remove ${p.name}? Their budget, ideas and purchases go too.`, { yes: "Remove", danger: true }))) return;
+      try { await api("justme/remove", { memberId: p.id }); await afterJustMe(`${p.name} is removed`); }
+      catch (err) { oops(err.message); }
+    });
+  });
 }
 
 // "Shop with a partner?" on Budget: once, for someone with no household and nobody asked yet, with people to plan for.
@@ -8251,6 +8308,7 @@ function wireTrackerCard(card, t, view) {
   card.querySelector("[data-budget]")?.addEventListener("click", () => editBudget(p, o));
   card.querySelector("[data-for]")?.addEventListener("click", () => addThing(card.dataset.person));
   card.querySelector("[data-open]")?.addEventListener("click", () => setTab("family", card.dataset.person));
+  card.querySelector("[data-jm]")?.addEventListener("click", () => openJustMe(p));
   card.querySelectorAll("[data-pbuy]").forEach((b) => (b.onclick = () => editPurchase(o.purchases[+b.dataset.pbuy], p, o)));
   wireIdeaRows(card, t.people.flatMap((x) => x.ideas));
 }
@@ -8266,7 +8324,7 @@ function personCard(p, o, view, n = 0, still = false) {
   return `<div class="pcard${isOpen ? " is-open" : ""}${still ? "" : " slide"}" style="animation-delay:${n * 0.06}s" data-person="${esc(p.id)}">
     <button class="pcard-head" type="button" data-toggle="${esc(p.id)}" aria-expanded="${isOpen}">
       <span class="pcard-top">${avatar(p.name, p.id)}
-        <span class="pcard-who"><strong>${esc(p.name)}</strong>${when}<small>${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small></span>
+        <span class="pcard-who"><strong>${esc(p.name)}${p.justMe ? `<span class="jm-tag">${LOCK} ${p.justMeShared ? "Household only" : "Just you"}</span>` : ""}</strong>${when}<small>${money(o.spent_cents)}${budget != null ? ` of ${money(budget)}` : " spent"}</small></span>
         ${pill}${CHEV_D}</span>
       ${sharedMeter(o, o.purchases, still)}
       ${o.shared ? recentLine(o.purchases) : ""}
@@ -8279,7 +8337,7 @@ function personCard(p, o, view, n = 0, still = false) {
       <div class="pcard-actions">
         <button class="btn small" type="button" data-budget="${esc(p.id)}">${budget != null ? "Change budget" : "Set a budget"}</button>
         <button class="btn small" type="button" data-for="${esc(p.id)}">${PLUS} Gift idea</button>
-        <button class="btn small quiet" type="button" data-open="${esc(p.id)}">${esc(p.name)}'s list</button>
+        ${p.justMe ? `<button class="btn small quiet" type="button" data-jm="${esc(p.id)}">Who sees ${esc(p.name)}</button>` : `<button class="btn small quiet" type="button" data-open="${esc(p.id)}">${esc(p.name)}'s list</button>`}
       </div>
     </div>` : ""}
   </div>`;
@@ -8591,7 +8649,7 @@ function editIdea(idea, subjectId, opts = {}) {
   const c = opts.carry;
   idea ||= { subject_id: subjectId, ...(c ? { title: c.title, url: c.url, price_cents: toCents(c.price), price_auto: !!c.priceAuto, price_guess: c.priceAuto === "guess", note: c.notes } : {}) };
   const chips = isNew && opts.chooser && !purchase ? whoChips(subjectId) : "";
-  const people = others();
+  const people = buyFor();
   const boughtByOther = idea.claim && !idea.claim.mine;
   openSheet(`
     <h3>${purchase ? "Add a purchase" : isNew ? "Gift idea" : "Edit idea"}</h3>
