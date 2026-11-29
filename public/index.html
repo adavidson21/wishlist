@@ -511,7 +511,7 @@
   .shelf-h svg { color: var(--brand); }
   .shelf-h small { color: var(--muted); font-family: var(--sans); font-weight: 600; font-size: 13px; }
   .shelf-row { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
-    margin: 0 -18px; padding: 8px 18px 10px; scrollbar-width: none; }
+    margin: 0 -18px; padding: 8px 18px 10px; scroll-padding-inline: 18px; scrollbar-width: none; }
   .shelf-row::-webkit-scrollbar { display: none; }
   .shelf-row > * { scroll-snap-align: start; }
 
@@ -2233,7 +2233,7 @@
     .toolbar .chips { flex-wrap: wrap; overflow: visible; margin: 0 0 10px; padding: 0; }
     #view .stack.mlist { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; align-items: start; }
     .mgrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
-    .shelf-row { grid-auto-columns: 190px; gap: 16px; margin: 0 -8px; padding: 8px 8px 12px; }
+    .shelf-row { grid-auto-columns: 190px; gap: 16px; margin: 0 -8px; padding: 8px 8px 12px; scroll-padding-inline: 8px; }
     .mchips { flex-wrap: wrap; overflow: visible; margin: 12px 0 0; padding: 0; }
     .msearch { max-width: 420px; }
     .mswitch { max-width: 440px; }
