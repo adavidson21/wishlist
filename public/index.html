@@ -7045,6 +7045,7 @@ async function renderFamily() {
   const [t, pk] = await Promise.all([loadTracker(), api("peeks").catch(() => state.peeks || null), Date.now() - meAt > 3000 ? refreshMe().catch(() => {}) : null]);
   if (pk) state.peeks = pk;
   if (!isLive()) return;
+  if (t) state.tracker = t; // households for each person's budget share (budgetMini)
   const g = group();
   const people = others();
   const plan = new Map((t?.people || []).map((p) => [p.id, p]));
@@ -7435,16 +7436,31 @@ const sharedNames = () => (state.tracker?.sharedWith || []).map((x) => x.name);
 const budgetPrivacy = (p) => (p?.shared && sharedNames().length ? `Shared with ${peopleNames(sharedNames())}. ${p.name} never sees it.` : "Only you see this.");
 function peopleNames(list) { return list.length <= 2 ? list.join(" and ") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`; }
 
-// Budget bar for someone's next occasion (if you set a budget for it).
+// One person's share of an occasion's budget: { budget, spent } in cents (budget null: none set).
+// A household Christmas split per person uses that person's own amount; one budget for the whole household is
+// divided evenly between everyone in it (so is what's been spent), the same math as Budget's household rows.
+function personBudget(p, o) {
+  const h = hhOf(o);
+  if (!h) return { budget: o.budget_cents ?? null, spent: o.spent_cents || 0 };
+  const per = o.split ? o.people?.[p.id] : null;
+  if (per) return { budget: per.budget_cents ?? null, spent: per.spent_cents || 0 };
+  if (o.budget_cents == null) return { budget: null, spent: 0 };
+  const n = Math.max(1, h.members?.length || 1);
+  return { budget: Math.round(o.budget_cents / n), spent: Math.round((o.spent_cents || 0) / n) };
+}
+
+// Budget bar for someone's next occasion (if you set a budget for it): just their share, no household name.
+// Only a birthday gets a label, so it isn't mistaken for Christmas.
 function budgetMini(p) {
   const o = p?.occasions[0];
-  if (!o || o.budget_cents == null) return "";
-  const over = o.spent_cents > o.budget_cents;
-  const pct = o.budget_cents ? Math.min(100, Math.round((o.spent_cents / o.budget_cents) * 100)) : 100;
-  const h = hhOf(o);
-  const tag = h ? `, ${h.label}` : p.occasions.length > 1 ? `, ${occName(o)}` : "";
+  if (!o) return "";
+  const { budget, spent } = personBudget(p, o);
+  if (budget == null) return "";
+  const over = spent > budget;
+  const pct = budget ? Math.min(100, Math.round((spent / budget) * 100)) : 100;
+  const tag = o.birthday && !o.christmas ? `, ${occName(o)}` : "";
   return `<span class="mini${over ? " over" : ""}"><span class="bar"><i style="width:${over ? 100 : pct}%"></i></span>
-    <span>${over ? `${money(o.spent_cents - o.budget_cents)} over` : `${money(o.spent_cents)} of ${money(o.budget_cents)}`}${tag}</span></span>`;
+    <span>${over ? `${money(spent - budget)} over` : `${money(spent)} of ${money(budget)}`}${tag}</span></span>`;
 }
 
 // ---------- done shopping ----------
@@ -7778,12 +7794,13 @@ async function renderPerson(id) {
   // Budget for their next occasion (Christmas or their birthday, whichever comes first).
   let meter = "";
   const next = plan?.occasions[0];
-  if (next?.budget_cents != null) {
-    const forWhat = hhOf(next) ? `${esc(hhOf(next).label)} this Christmas` : next.christmas && !next.birthday ? `${esc(name)} this Christmas` : `${esc(name)}'s ${occName(next)}`;
-    const over = next.spent_cents > next.budget_cents;
-    const pct = next.budget_cents ? Math.min(100, Math.round((next.spent_cents / next.budget_cents) * 100)) : 100;
+  const share = next && personBudget(plan, next);
+  if (share && share.budget != null) {
+    const forWhat = next.christmas && !next.birthday ? `${esc(name)} this Christmas` : `${esc(name)}'s ${occName(next)}`;
+    const over = share.spent > share.budget;
+    const pct = share.budget ? Math.min(100, Math.round((share.spent / share.budget) * 100)) : 100;
     meter = `<div class="hero-meter"><span class="bar"><i style="width:${over ? 100 : pct}%"></i></span>
-      <span><b>${money(next.spent_cents)}</b> of ${money(next.budget_cents)} for ${forWhat}</span></div>`;
+      <span><b>${money(share.spent)}</b> of ${money(share.budget)} for ${forWhat}</span></div>`;
   }
   const helpBtn = !manage && all.length ? '<button class="hero-help" type="button" id="personHelp">How it works</button>' : "";
   setHero(`${helpBtn ? `<div class="hero-top"><button class="back" type="button" id="backBtn">${BACK} Circles</button>${helpBtn}</div>` : `<button class="back" type="button" id="backBtn">${BACK} Circles</button>`}
