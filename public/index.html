@@ -884,18 +884,21 @@
   .cp-txt strong { display: block; }
   .cp-txt small { color: var(--muted); font-size: 14px; }
   .cp-on { color: var(--brand); font-weight: 800; font-size: 18px; }
-  /* Phones: everyone in one card (households as slim labels inside it), smaller rows, and a shorter header. */
+  /* Phones: each household is its own card (slim header, people inside) and each person on their own gets their own
+     card, so nobody looks like part of the household above them. Smaller rows and a shorter header. */
   @media (max-width: 1023px) {
     body[data-view="family"] .hero { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); padding-bottom: 14px; }
     body[data-view="family"] .hero h1 { font-size: 28px; }
     body[data-view="family"] .c-hero-size { margin-top: 4px; font-size: 14px; }
-    .c-units { margin-top: 0; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
-    .c-units > * + * { margin-top: 0; border-top: 1px solid var(--line); }
-    .c-units .hh-card { border-radius: 0; box-shadow: none; }
+    .c-units { margin-top: 0; }
+    .c-units > * + * { margin-top: 10px; }
+    .c-units > * { border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+    .c-units .hh-card .member { border-top: 1px solid var(--line); }
     .c-units .hh-head { min-height: 40px; padding: 7px 14px; }
     .c-units .hh-head .avatar { width: 24px; height: 24px; font-size: 10px; }
     .c-units .hh-head strong { font-size: 15px; }
     .c-units .member { border-radius: 0; box-shadow: none; min-height: 60px; padding: 9px 14px; gap: 12px; }
+    .c-units > .member { border-radius: var(--r); box-shadow: var(--shadow); }
     .c-units .member .avatar { width: 40px; height: 40px; font-size: 17px; }
     .c-units .member strong { font-size: 17px; }
     .c-units .member small { font-size: 14px; }
