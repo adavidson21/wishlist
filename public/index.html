@@ -1365,7 +1365,7 @@
   .gc-item:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 14px; }
   .gc { position: relative; aspect-ratio: 1.586; width: 100%; border-radius: 13px; overflow: hidden; color: #fff; padding: 10px 12px;
     display: flex; flex-direction: column; justify-content: space-between;
-    background: var(--gc);
+    background: linear-gradient(140deg, color-mix(in srgb, var(--gc) 78%, #fff) 0%, var(--gc) 48%, color-mix(in srgb, var(--gc) 78%, #000) 100%);
     box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.12), 0 6px 14px color-mix(in srgb, var(--gc) 26%, transparent);
     transition: transform .18s var(--spring), box-shadow .18s ease; }
   .gc { container-type: inline-size; }
@@ -1375,8 +1375,9 @@
   .gc-item:hover .gc, .gc-item:focus-visible .gc { transform: translateY(-3px) rotate(-1.5deg); }
   .gc-item:hover .gc, .gc-item:focus-visible .gc { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.12), 0 12px 22px color-mix(in srgb, var(--gc) 32%, transparent); }
   .gc-item:active .gc { transform: scale(.96); }
-  .gc-top { display: flex; align-items: flex-start; justify-content: space-between; }
-  .gc-chip { width: 26px; height: 19px; border-radius: 4px; background: #E2C06A; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18), inset 9px 0 0 -8px rgba(0,0,0,.2), inset -9px 0 0 -8px rgba(0,0,0,.2); }
+  .gc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .gc-tag { font-size: min(9.5px, 7cqi); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .78; line-height: 1; margin-top: 2px; white-space: nowrap; }
+  @container (max-width: 96px) { .gc-tag { display: none; } }
   .gc-emoji { font-size: 26px; line-height: 1; display: grid; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
   /* Brand logo on a little white tile. Monochrome svg marks get more breathing room than store icons. */
   .gc-logo { --s: min(34px, 22cqi); width: var(--s); height: var(--s); flex: none; border-radius: calc(var(--s) * .26); background: #fff; display: grid; place-items: center;
@@ -1387,12 +1388,10 @@
   .gc-logo.broken img { display: none; }
   .gc-logo .di { display: none; }
   .gc-logo.broken .di { display: block; width: 1em; height: 1em; }
-  .gc-name { --fs: 15px; font-weight: 800; font-size: min(var(--fs), 10.6cqi); line-height: 1.15; text-shadow: 0 1px 2px rgba(0,0,0,.3); min-width: 0; }
-  .gc-name.l { font-size: min(var(--fs), 9.6cqi); }
-  .gc-name.xl { font-size: min(var(--fs) * .9, 8.8cqi); }
+  .gc-name { --fs: 21px; font-weight: 800; font-size: min(var(--fs), 15cqi); line-height: 1.08; letter-spacing: -.015em; text-shadow: 0 1px 3px rgba(0,0,0,.3); min-width: 0; }
+  .gc-name.l { font-size: min(var(--fs) * .82, 12cqi); }
+  .gc-name.xl { font-size: min(var(--fs) * .72, 10cqi); }
   .gc-brand { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-  .gc-name small { display: block; font-size: min(10px, 7.2cqi); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-bottom: 1px; }
-  @container (max-width: 112px) { .gc-name small { display: none; } }
   .gc-badge { position: absolute; right: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
     background: #fff; color: var(--ok); box-shadow: 0 2px 6px rgba(0,0,0,.25); animation: checkpop .45s var(--spring) both; }
   .gc-cap { font-size: 14px; color: var(--muted); font-weight: 600; line-height: 1.3; min-height: 18px; }
@@ -1418,8 +1417,7 @@
   .gc-group { margin: 16px 0 8px; font-size: 14px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .gc-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
   .gc-pick .gc-item .gc { padding: 7px 9px; border-radius: 11px; }
-  .gc-pick .gc-name { --fs: 12.5px; }
-  .gc-pick .gc-chip { width: 20px; height: 15px; }
+  .gc-pick .gc-name { --fs: 15px; }
   .gc-pick .gc-emoji { font-size: 18px; }
   .gc-pick .gc-logo { --s: min(26px, 24cqi); }
   .gc-pick .gc-item[aria-pressed="true"] .gc { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--brand); }
@@ -1429,7 +1427,8 @@
   .gc-pick-foot { position: sticky; bottom: -1px; background: var(--bg); padding: 12px 0 4px; margin-top: 14px; box-shadow: 0 -10px 12px -10px rgba(0,0,0,.15); }
   .gc-hero { max-width: 230px; margin: 4px auto 16px; }
   .gc-hero .gc { transform: rotate(-2deg); }
-  .gc-hero .gc-name { --fs: 20px; }
+  .gc-hero .gc-name { --fs: 26px; }
+  .gc:has(.gc-badge) .gc-name, .gc-pick .gc-item[aria-pressed="true"] .gc-name { padding-right: 30px; }
   .gc-hero .gc-emoji { font-size: 34px; }
   .gc-hero .gc-logo { --s: min(48px, 22cqi); }
   .about { text-align: center; color: var(--faint); font-size: 13px; margin-top: 22px; }
@@ -10452,8 +10451,9 @@ function giftCard(g, extra = "") {
   // The logo falls back to the emoji if its file can't load (offline before it was ever cached).
   const mark = g.logo ? `<span class="gc-logo${g.logo.endsWith(".svg") ? " mark" : ""}">${DI(GC_ICON[g.group] || "card", "100%")}<img src="${g.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('broken')"></span>`
     : `<span class="gc-emoji">${DI(GC_ICON[g.group] || "card", "1em")}</span>`;
-  return `<span class="gc" style="--gc:${g.color}" aria-hidden="true"><span class="gc-top"><span class="gc-chip"></span>${mark}</span>
-    <span class="gc-name${g.name.length > 20 ? " xl" : g.name.length > 14 ? " l" : ""}"><small>Gift card</small><span class="gc-brand">${esc(g.name)}</span></span>${extra}</span>`;
+  // The store's name is the focal point: big and bold at the bottom, with its logo and a small "Gift card" tag above.
+  return `<span class="gc" style="--gc:${g.color}" aria-hidden="true"><span class="gc-top">${mark}<small class="gc-tag">Gift card</small></span>
+    <span class="gc-name${g.name.length > 20 ? " xl" : g.name.length > 12 ? " l" : ""}"><span class="gc-brand">${esc(g.name)}</span></span>${extra}</span>`;
 }
 
 // My list: the gift cards I picked, plus a tile to change them.
