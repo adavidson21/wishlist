@@ -11578,11 +11578,11 @@ async function renderSettings() {
 
     ${owner && !owner.you ? `<div class="label">Questions or problems?</div>
     <div class="set-card">
-      <p class="sub">Something not working, or an idea for Hints? This goes straight to ${esc(owner.name)}.</p>
+      <p class="sub">Something not working, or an idea for Hints? This goes straight to the Hints team.</p>
       <form id="noteForm" autocomplete="off">
         <div class="err" hidden></div>
         <label class="field"><span>Your note</span><textarea class="input" name="body" maxlength="2000" required placeholder="What happened, or what would make Hints better?"></textarea></label>
-        <button class="btn primary wide" type="submit">Send to ${esc(owner.name)}</button>
+        <button class="btn primary wide" type="submit">Send feedback</button>
       </form>
     </div>` : ""}
 
@@ -11724,10 +11724,10 @@ async function renderSettings() {
     $("#installSettings", v)?.addEventListener("click", () => startInstall());
     const nf = $("#noteForm", v);
     if (nf) wireForm(nf, async ({ body }) => {
-      const { to } = await api("note", { body, page: location.hash.split("/")[0], version: appVersion });
+      await api("note", { body, page: location.hash.split("/")[0], version: appVersion });
       nf.reset();
       buzz();
-      toast(`Sent to ${to}. Thank you!`);
+      toast("Sent. Thank you!");
     });
   }
   if (sec === "account") {
