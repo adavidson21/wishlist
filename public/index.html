@@ -143,12 +143,15 @@
   .hero-gear svg { width: 17px; height: 17px; }
   .hero-in:has(.hero-gear) :is(h1, .kicker) { padding-right: 130px; }
   /* How it works: a round question mark, same pill color as the other header buttons, a bit bigger so it's easy to spot. */
-  .hero-q.hero-gear, .hero-q.hero-help { width: 42px; height: 42px; min-width: 42px; padding: 0; justify-content: center; border-radius: 50%; background: rgba(255, 255, 255, .16); }
-  .hero-q.hero-gear { top: -11px; }
-  .hero-q svg { width: 22px; height: 22px; }
+  .hero-q.hero-gear, .hero-q.hero-help { width: 34px; height: 34px; min-width: 34px; padding: 0; justify-content: center; border-radius: 50%; background: rgba(255, 255, 255, .12); }
+  .hero-q.hero-gear { top: -7px; right: 0; }
+  .hero-q svg { width: 17px; height: 17px; }
+  /* Circles: search sits just left of the ?, both the same size. */
+  .hero-in:has(.hero-q) .hero-gear.icon:not(.hero-q) { right: 42px; width: 34px; min-width: 34px; height: 34px; top: -7px; }
+  .hero-in:has(.hero-q):has(.hero-gear.icon:not(.hero-q)) :is(h1, .kicker) { padding-right: 88px; }
   .hero-help:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .hero-help:active { transform: scale(.96); }
-  .hero-in:has(.hero-q.hero-gear) :is(h1, .kicker) { padding-right: 56px; }
+  .hero-in:has(.hero-q.hero-gear) :is(h1, .kicker) { padding-right: 46px; }
   .hero-gear:active { transform: scale(.96); }
   .hero-gear:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .hero-btn { margin-top: 16px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--hero-muted) 55%, transparent);
@@ -2741,7 +2744,9 @@ const DOODLES = {
   jar: ["orange", '<rect x="5" y="7" width="14" height="14" rx="3"/><path d="M6 3h12v4H6zM9 13h6"/>'],
 };
 // "How it works" in a header: a round question mark button.
-const HELP_Q = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.8 8.6a3.3 3.3 0 1 1 4.9 2.9c-1 .6-1.7 1.3-1.7 2.5v.6"/><path d="M12 19h.01" stroke-width="3.4"/></svg>';
+const HELP_Q = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.5-1.5 1.2-1.5 2.2v.4"/><path d="M12 18.5h.01" stroke-width="3.2"/></svg>';
+// The same ? in the same spot (top right of the header) on My list, Circles and Budget.
+const helpQ = (id) => `<button class="hero-gear hero-q" type="button" id="${id}" aria-label="How it works" title="How it works">${HELP_Q}</button>`;
 const DI = (name, size = 20, cls = "") => {
   const [c, d] = DOODLES[name] || DOODLES.gift;
   return `<svg class="di${cls ? ` ${cls}` : ""}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="--dc:var(--dc-${c})"><g class="di-w">${d}</g><g class="di-l">${d}</g></svg>`;
@@ -4775,7 +4780,8 @@ async function renderMine() {
   const held = data.items.filter((i) => !i.draft && i.held);
   const live = data.items.filter((i) => !i.draft && !i.held);
   const view = data.items.length && state.mineView === "maybe" ? "maybe" : "list";
-  setHero(heroTitle(`Hi ${state.me.name}`, view === "maybe" ? "Your maybes" : "Your wishlist"));
+  setHero(helpQ("mineHelp") + heroTitle(`Hi ${state.me.name}`, view === "maybe" ? "Your maybes" : "Your wishlist"));
+  $("#mineHelp").onclick = () => { state.welcome = null; openTour(); };
   const v = $("#view");
   // Getting started counts published wishes (what your family can see): an empty wish list turns the "add 3" guide on;
   // reaching 3 celebrates and turns it off. Publishing counts as adding.
@@ -6698,8 +6704,9 @@ function openCirclesIntro() {
   const names = andList(gs.map((g) => `<strong>${esc(g.name)}</strong>`));
   const step = (icon, title, body) => `<div class="ci-step"><span class="ci-ico" aria-hidden="true">${icon}</span><div><strong>${title}</strong><p>${body}</p></div></div>`;
   openSheet(`<div class="ci-tiles" aria-hidden="true">${gs.slice(0, 4).map((g) => tileAvatar(g.name, `g:${g.id}`)).join("")}</div>
-    <h3>You're in ${gs.length} circles</h3>
-    <p class="subtle">Each circle is its own group of people: ${names}. Here's what's shared between them and what isn't.</p>
+    <h3>${gs.length > 1 ? `You're in ${gs.length} circles` : "How circles work"}</h3>
+    <p class="subtle">${gs.length > 1 ? `Each circle is its own group of people: ${names}. Here's what's shared between them and what isn't.`
+      : `A circle is a group of people who shop for each other, like ${names}. You can be in more than one. Here's how that works.`}</p>
     ${step(DI("gift", 24), "One list for every circle", `Everyone in all your circles sees your wish list. To keep a wish from one circle, open the wish and untick that circle under <em>Who can see this</em>.`)}
     ${step(DI("bag", 24), "Purchases are shared too", `When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.`)}
     ${step(DI("hidden", 24), "Names stay in their circle", `If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
@@ -7186,7 +7193,8 @@ async function renderFamily() {
     ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>${esc(kickerTxt)}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
     : `<p class="kicker">${esc(kickerTxt)}</p>`;
   const searchPill = all.length > 4 ? `<button class="hero-gear icon c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${SEARCH_I}</button>` : "";
-  setHero(`${searchPill}${kicker}<h1>${esc(cg ? cg.name : "Circles")}</h1>${SQUIGGLE}`, "", cg ? circleColor(cg.id) : "");
+  setHero(`${helpQ("circlesHelp")}${searchPill}${kicker}<h1>${esc(cg ? cg.name : "Circles")}</h1>${SQUIGGLE}`, "", cg ? circleColor(cg.id) : "");
+  $("#circlesHelp").onclick = openCirclesIntro;
   const mineHh = myHouseholdId();
   const hhName = (id) => (id === mineHh ? "My household" : householdLabel(id));
   // A household counts in a circle only when 2+ of its people are in it (you included). Someone added on their own
@@ -8995,7 +9003,7 @@ const budgetTitle = () => {
   // Same header as every other tab (heroTitle: kicker, title, squiggle), with How it works as the top-right pill.
   // In a household you plan together: "Our budget". The kicker says who else sees it. The lock explains who sees what.
   const kicker = names.length ? `Shared with ${esc(peopleNames(names))}` : "Just for you";
-  return `<button class="hero-gear hero-q" type="button" id="budgetHelp" aria-label="How it works" title="How it works">${HELP_Q}</button>
+  return `${helpQ("budgetHelp")}
     <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>${names.length && state.me?.household ? "Our budget" : "Budget"}</h1>${SQUIGGLE}`;
 };
 
