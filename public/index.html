@@ -1990,7 +1990,33 @@
   /* Activity feed (Circles tab) */
   .c-switch { margin: 0 0 16px; }
   /* Circle switcher (2+ circles): one tab per circle in its own colour, plus All circles. */
-  .circle-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+  .circle-tabs { display: flex; gap: 8px; margin: 0 -16px 6px; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
+  .circle-tabs::-webkit-scrollbar { display: none; }
+  .ctab-new { padding: 0 12px; color: var(--brand); }
+  .ctab-new svg { width: 18px; height: 18px; }
+  .c-dots { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: middle; }
+  .c-dots .avatar.xs { width: 18px; height: 18px; font-size: 8px; border-radius: 6px; }
+  .c-headcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 16px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
+  .c-headcard > .avatar { width: 40px; height: 40px; font-size: 15px; flex: none; }
+  .c-hc-txt { flex: 1; min-width: 0; }
+  .c-hc-txt small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .c-headcard .btns { display: flex; gap: 6px; flex: none; }
+  /* Profile > Your circles */
+  .my-circles { display: grid; gap: 8px; }
+  .my-circles { min-width: 0; }
+  .mc-row { min-width: 0; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); }
+  .mc-open { width: 100%; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }
+  .mc-open > .avatar { width: 40px; height: 40px; font-size: 15px; flex: none; }
+  .mc-txt { flex: 1; min-width: 0; }
+  .mc-txt strong { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
+  .mc-txt small { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .mc-faces { display: inline-flex; }
+  .mc-faces .avatar.xs { width: 20px; height: 20px; font-size: 9px; box-shadow: 0 0 0 2px var(--card); }
+  .mc-faces .avatar.xs + .avatar.xs { margin-left: -6px; }
+  .mc-btns { display: flex; gap: 16px; margin: 6px 0 0 52px; font-size: 14px; }
+  .mc-admin { padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--brand); font-size: 12px; font-weight: 800; }
+  .my-circles .hh-link { box-shadow: none; border: 1.5px solid var(--line); border-radius: 16px; }
+  .pf-counts button { border: 0; background: none; padding: 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
   .ctab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px 0 8px; border-radius: 16px;
     border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: 15px; color: var(--ink); white-space: nowrap; }
   .ctab[aria-selected="true"] { border-color: var(--cc, var(--brand)); background: color-mix(in srgb, var(--cc, var(--brand)) 14%, var(--card)); box-shadow: inset 0 -3px 0 var(--cc, var(--brand)); }
@@ -6192,6 +6218,33 @@ function startCircleSheet() {
     }));
 }
 
+// The + at the end of the circle switcher (and links on Profile): start a circle, or join one with a code.
+function circleNewSheet() {
+  openSheet(`
+    <h3>Another circle</h3>
+    <p class="subtle">Friends, your partner's family, a book club. Your one list works in every circle.</p>
+    <button class="btn primary wide" type="button" id="cnStart">${PLUS} Start a new circle</button>
+    <div class="or">Got an invite?</div>
+    <form id="cnJoin" autocomplete="off">
+      <div class="err" hidden></div>
+      <label class="field"><span>Invite code</span>
+        <span class="land-code-row"><input class="input code-in" name="code" maxlength="300" placeholder="ABC234" autocapitalize="characters" required>
+        <button class="btn primary" type="submit">Join</button></span></label>
+    </form>`, (el) => {
+    $("#cnStart", el).onclick = () => { closeSheet(); setTimeout(startCircleSheet, 200); };
+    wireForm($("#cnJoin", el), async ({ code }) => {
+      const c = readPasted(code).code;
+      if (!c) throw new Error("That doesn't look like an invite code.");
+      const { group: g, pending } = await api("family/join", { code: c });
+      closeSheet();
+      if (pending) toast(`Asked to join ${g.name}. You're in once the admin says yes.`);
+      else { party(); toast(`You joined ${g.name}`); }
+      state.stale = true;
+      render();
+    });
+  });
+}
+
 async function renderFamily() {
   if (!state.groups.length) return renderNoCircle();
   // Fresh wish counts (and "new" badges) every time, not the ones from when the app opened.
@@ -6211,7 +6264,7 @@ async function renderFamily() {
   if (cg) setHero(`${heroTitle("Circle", cg.name)}<p class="c-hero-size">${plural(cg.members.length, "person", "people")}</p>`, "", circleColor(cg.id));
   else setHero(heroTitle(state.groups.map((x) => x.name).join(" · "), "Circles"));
   const v = $("#view");
-  // Filter chips: Everyone, Kids (when there are any), then one per household. Remembered while the app is open.
+  // Filter chips: Everyone and Kids (when there are any). Households already group people below, so no chip each.
   const all = [...new Map(viewGroups.flatMap((x) => x.members).filter((m) => m.id !== state.me.id).map((m) => [m.id, m])).values()];
   const kidsN = all.filter((m) => m.kid).length;
   const mineHh = myHouseholdId();
@@ -6224,17 +6277,12 @@ async function renderFamily() {
     if (mineHh) n.set(mineHh, (n.get(mineHh) || 0) + 1);
     return new Set([...n].filter(([, c]) => c > 1).map(([id]) => id));
   };
-  const allHh = hhIn(all);
-  const hhs = [...allHh]
-    .map((id) => ({ id, label: householdLabel(id) }))
-    .sort((a, b) => (b.id === mineHh) - (a.id === mineHh) || a.label.localeCompare(b.label));
-  const cf = state.circleFilter || "";
-  if ((cf === "kids" && !kidsN) || (cf.startsWith("h:") && !hhs.some((h) => `h:${h.id}` === cf))) state.circleFilter = "";
-  const shows = (m) => !state.circleFilter || (state.circleFilter === "kids" ? m.kid : `h:${m.householdId}` === state.circleFilter);
+  if (state.circleFilter !== "kids" || !kidsN) state.circleFilter = "";
+  const shows = (m) => state.circleFilter !== "kids" || m.kid;
   const chip = (val, html) => `<button class="chip" type="button" data-cf="${esc(val)}" aria-pressed="${(state.circleFilter || "") === val}">${html}</button>`;
-  const chipsHtml = kidsN || hhs.length > 1 ? `<div class="chips circle-filter" role="group" aria-label="Show">
-      ${chip("", "Everyone")}${kidsN ? chip("kids", `Kids<span class="chip-n">${kidsN}</span>`) : ""}${hhs.length > 1 ? hhs.map((h) => chip(`h:${h.id}`, `${tileAvatar(h.label, `h:${h.id}`, "xs")}${esc(hhName(h.id))}`)).join("") : ""}</div>` : "";
-  const searchHtml = all.length > 12 ? `<input class="input c-search" type="search" placeholder="Search people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
+  const chipsHtml = kidsN ? `<div class="chips circle-filter" role="group" aria-label="Show">
+      ${chip("", "Everyone")}${chip("kids", `Kids<span class="chip-n">${kidsN}</span>`)}</div>` : "";
+  const searchHtml = all.length > 6 ? `<input class="input c-search" type="search" placeholder="Search people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
   const controls = chipsHtml || searchHtml ? `<div class="c-controls">${chipsHtml}${searchHtml}</div>` : "";
 
   // "Catch up": the reasons people open this tab (new wishes, unread chat, a birthday in the next 2 weeks), at the
@@ -6271,9 +6319,11 @@ async function renderFamily() {
     const q = [m.name, m.fullName, m.lastName].filter(Boolean).join(" ").toLowerCase();
     const cls = `member${inHh ? " in-hh" : " slide"}${skipped ? " is-off" : ""}`;
     const delay = inHh ? "" : ` style="animation-delay:${Math.min(i++, 12) * 0.05}s"`;
+    // All circles: small tiles for the circles you share with them, so one list still says where everyone's from.
+    const dots = multi() && !cg ? `<span class="c-dots">${state.groups.filter((x) => x.members.some((y) => y.id === m.id)).map((x) => tileAvatar(x.name, `g:${x.id}`, "xs")).join("")}</span>` : "";
     return `<button class="${cls}"${delay} type="button" data-id="${esc(m.id)}" data-q="${esc(q)}">
       ${avatar(m.name, m.id)}
-      <span class="who"><strong>${esc(m.name)}${dupe}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${soon}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
+      <span class="who"><strong>${esc(m.name)}${dupe}${dots}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${soon}</span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
     </button>`;
   };
   // Each household is one card holding its people; someone not in a household gets their own card right alongside,
@@ -6306,6 +6356,14 @@ async function renderFamily() {
     return ppl.length ? `<p class="c-size">${plural(fam.members.length, "person", "people")}${hh ? ` · ${plural(hh, "household", "households")}` : ""}</p>` : "";
   };
   const head = (fam, first) => `<div class="label fam-label"${first ? ' style="margin-top:0"' : ""}><span>${tileAvatar(fam.name, `g:${fam.id}`)}${esc(fam.name)}</span><span class="btns">${isAdmin(fam) ? `<button class="btn quiet small" type="button" data-manage="${esc(fam.id)}">Manage</button>` : ""}<button class="btn quiet small" type="button" data-share="${esc(fam.id)}">Invite</button></span></div>${sizeLine(fam)}`;
+  // A picked circle: who runs it, and Manage and Invite (the hero already shows its name and size).
+  const headCard = (fam) => {
+    const ad = adminsOf(fam).map((id) => (id === state.me.id ? "you" : personName(id)));
+    const hh = hhIn(fam.members.filter((m) => m.id !== state.me.id)).size;
+    return `<div class="c-headcard">${tileAvatar(fam.name, `g:${fam.id}`)}<span class="c-hc-txt"><strong>Run by ${esc(andList(ad)) || "nobody yet"}</strong>
+      <small>${plural(fam.members.length, "person", "people")}${hh ? ` · ${plural(hh, "household", "households")}` : ""}</small></span>
+      <span class="btns">${isAdmin(fam) ? `<button class="btn quiet small" type="button" data-manage="${esc(fam.id)}">Manage</button>` : ""}<button class="btn quiet small" type="button" data-share="${esc(fam.id)}">Invite</button></span></div>`;
+  };
   const addRow = `<button class="add soft c-add" type="button" data-add-managed>${PLUS} Add a person who isn't on Hints</button>`;
   // Ask to join: people waiting on you (circles you run).
   const reqs = state.groups.filter(isAdmin).flatMap((fam) => (fam.requests || []).map((r) => ({ ...r, g: fam })));
@@ -6322,23 +6380,20 @@ async function renderFamily() {
   const tabsHtml = multi() && !feedMode ? `<div class="circle-tabs" role="tablist" aria-label="Circle">
       <button class="ctab" type="button" role="tab" data-cv="" aria-selected="${!cg}"><span class="ctab-all" aria-hidden="true">${state.groups.length}</span>All circles</button>
       ${state.groups.map((x) => `<button class="ctab" type="button" role="tab" data-cv="${esc(x.id)}" aria-selected="${cv === x.id}" style="--cc:${circleColor(x.id)}">${tileAvatar(x.name, `g:${x.id}`, "xs")}${esc(x.name)}</button>`).join("")}
+      <button class="ctab ctab-new" type="button" data-circle-new aria-label="Start or join a circle">${PLUS}</button>
     </div>
-    <p class="c-howto">${cg ? `Showing ${esc(cg.name)} only. ` : ""}Your list and purchases are shared across circles. <button class="linkbtn" type="button" data-circles-howto>How circles work</button></p>` : "";
+    <p class="c-howto"><button class="linkbtn" type="button" data-circles-howto>How circles work</button></p>` : "";
   const switchHtml = all.length || multi() ? `<div class="c-switch">${seg("Show", [["feed", "Feed"], ["people", "People"]], feedMode ? "feed" : "people", "two")}</div>` : "";
   if (feedMode) {
     v.innerHTML = `${requestsHtml}${switchHtml}${catchUpHtml}<div id="feedBox"></div>`;
     renderFeed($("#feedBox", v));
   } else if (multi()) {
-    // In more than one circle: a section per circle. Someone in two of them shows in both.
-    // With a filter on, circles with no one matching are left out.
-    const shown = viewGroups.filter((fam) => !state.circleFilter || fam.members.some((m) => m.id !== state.me.id && shows(m)));
-    const sections = shown.map((fam, n) => {
-      const ppl = fam.members.filter((m) => m.id !== state.me.id);
-      return `<section class="csection">${head(fam, !n && !catchUpHtml && !controls)}
-        ${ppl.length ? groupsHtml(ppl) : `<p class="footnote" style="margin:12px 0 0">Just you so far. Tap Invite to send ${esc(fam.name)} the link${isAdmin(fam) && addFromCandidates(fam).length ? ", or add people you already share a circle with." : "."}</p>
-          ${isAdmin(fam) && addFromCandidates(fam).length ? `<button class="btn wide" type="button" data-add-from="${esc(fam.id)}" style="margin-top:10px">${PLUS} Add from your other circles</button>` : ""}`}</section>`;
-    }).join("");
-    v.innerHTML = `${requestsHtml}${switchHtml}${tabsHtml}${catchUpHtml}${controls ? `<div class="c-top${catchUpHtml ? "" : " first"}">${controls}</div>` : ""}${sections}
+    // In more than one circle: All circles is one list with everyone once (tiles say which circles they're in).
+    // A picked circle shows just its people, under a card with who runs it and Manage / Invite.
+    const empty = (fam) => `<p class="footnote" style="margin:12px 0 0">Just you so far. Tap Invite to send ${esc(fam.name)} the link${isAdmin(fam) && addFromCandidates(fam).length ? ", or add people you already share a circle with." : "."}</p>
+      ${isAdmin(fam) && addFromCandidates(fam).length ? `<button class="btn wide" type="button" data-add-from="${esc(fam.id)}" style="margin-top:10px">${PLUS} Add from your other circles</button>` : ""}`;
+    const body = all.length ? `<section class="csection">${groupsHtml(all)}</section>` : cg ? empty(cg) : "";
+    v.innerHTML = `${requestsHtml}${switchHtml}${tabsHtml}${cg ? headCard(cg) : ""}${catchUpHtml}${controls ? `<div class="c-top${catchUpHtml ? "" : " first"}">${controls}</div>` : ""}${body}
       <p class="footnote c-nomatch" hidden>No one by that name.</p>${addRow}`;
   } else {
     v.innerHTML = `${requestsHtml}${catchUpHtml}${switchHtml}${g ? head(g, !catchUpHtml && !requestsHtml && !switchHtml) : ""}
@@ -6346,7 +6401,7 @@ async function renderFamily() {
         <div class="empty">${giftBox("Invite your people")}<strong>Just you so far</strong><p>Their lists show up here once they join.</p></div>
         <div style="margin-top:12px">${g ? inviteCard(g) : ""}</div>`}
       ${addRow}
-      <p class="footnote">In another circle too, like friends or your partner's family? Join it from Settings and keep one list for both.</p>`;
+      <p class="footnote">In another circle too, like friends or your partner's family? <button class="linkbtn" type="button" data-circle-new>Start or join one</button> and keep one list for both.</p>`;
   }
   const sw = v.querySelector(".c-switch .seg");
   if (sw) wireSeg(sw, (val) => { try { localStorage.setItem(viewKey, val); } catch {} renderFamily(); });
@@ -6359,6 +6414,7 @@ async function renderFamily() {
   v.querySelectorAll("[data-add-from]").forEach((b) => (b.onclick = () => openAddFrom(b.dataset.addFrom)));
   v.querySelectorAll("[data-cv]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.cv); state.circleFilter = ""; buzz(); renderFamily(); }));
   v.querySelector("[data-circles-howto]")?.addEventListener("click", () => openCirclesIntro());
+  v.querySelectorAll("[data-circle-new]").forEach((b) => (b.onclick = () => circleNewSheet()));
   // First time in a second circle: a quick walk-through of how sharing works across circles.
   if (multi() && !introSeen() && !sheet.open) openCirclesIntro();
   v.querySelectorAll("[data-req]").forEach((b) => (b.onclick = async () => {
@@ -6373,6 +6429,8 @@ async function renderFamily() {
   v.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
   v.querySelectorAll("[data-cf]").forEach((b) => (b.onclick = () => { state.circleFilter = b.dataset.cf; renderFamily(); }));
   v.querySelectorAll("[data-who-change]").forEach((b) => (b.onclick = () => t && openBudgetWho(t, () => renderFamily())));
+  const tabs = v.querySelector(".circle-tabs");
+  if (tabs && cg) { const t2 = tabs.querySelector('[aria-selected="true"]'); if (t2) tabs.scrollLeft = t2.offsetLeft - 16; }
   // Chip row: keep the picked chip in view (it re-renders scrolled to the start), and fade whichever edge has more.
   const row = v.querySelector(".circle-filter");
   if (row) {
@@ -6392,7 +6450,6 @@ async function renderFamily() {
     let any = false;
     v.querySelectorAll(".member[data-q]").forEach((c) => { c.hidden = !!q && !c.dataset.q.includes(q); any ||= !c.hidden; });
     v.querySelectorAll(".cgroup").forEach((gr) => (gr.hidden = !gr.querySelector(".member:not([hidden])")));
-    if (multi()) v.querySelectorAll(".csection").forEach((s) => (s.hidden = !!q && !s.querySelector(".member:not([hidden])")));
     const cu = v.querySelector(".catchup");
     if (cu) { cu.hidden = !!q; cu.previousElementSibling.hidden = !!q; }
     $(".c-nomatch", v).hidden = any || !q;
@@ -6793,6 +6850,13 @@ const SORTS = [["top", "Top picks first"], ["low", "Lowest price"], ["high", "Hi
 const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, top: false });
 const inBucket = (c, k) => { const b = PRICE_BUCKETS.find((x) => x[0] === k); return c != null && c >= b[2] && c < b[3]; };
 
+// "In Holiday Crew and Fam Squad with you", under their name, when you're in 2+ circles.
+function sharedLine(id) {
+  if (!multi()) return "";
+  const gs = state.groups.filter((g) => g.members.some((m) => m.id === id));
+  return gs.length ? `<span class="realname">In ${esc(andList(gs.map((g) => g.name)))} with you</span>` : "";
+}
+
 async function renderPerson(id) {
   const isLive = renderLive();
   const [list, t] = await Promise.all([load(`list?member=${encodeURIComponent(id)}`), loadTracker()]);
@@ -6859,7 +6923,7 @@ async function renderPerson(id) {
   const helpBtn = !manage && all.length ? '<button class="hero-help" type="button" id="personHelp">How it works</button>' : "";
   setHero(`${helpBtn ? `<div class="hero-top"><button class="back" type="button" id="backBtn">${BACK} Circles</button>${helpBtn}</div>` : `<button class="back" type="button" id="backBtn">${BACK} Circles</button>`}
     <div class="hero-row">${avatar(name, id, true)}
-      <div class="who-name"><h1>${esc(name)}'s list</h1>${list.member.fullName && list.member.fullName !== name ? `<span class="realname">${esc(list.member.fullName)}</span>` : ""}${dupeTag(everyone().find((m) => m.id === id)) ? `<span class="realname">${esc(dupeTag(everyone().find((m) => m.id === id)))}</span>` : ""}</div>
+      <div class="who-name"><h1>${esc(name)}'s list</h1>${list.member.fullName && list.member.fullName !== name ? `<span class="realname">${esc(list.member.fullName)}</span>` : ""}${dupeTag(everyone().find((m) => m.id === id)) ? `<span class="realname">${esc(dupeTag(everyone().find((m) => m.id === id)))}</span>` : ""}${sharedLine(id)}</div>
       <button class="hero-edit" type="button" id="editBtn" aria-label="Nickname and budget for ${esc(name)}" title="Nickname and budget">${PENCIL}</button></div>${meter}`, heroCover(list.member));
 
   // Summary cards double as quick filters: tap one to show just those wishes, tap again (or "wishes") for all.
@@ -9267,6 +9331,7 @@ const NOPE_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 const CAREFUL_I = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg>';
 const CHECK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const SPARK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+const PEOPLE_I = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.7 3.5 2.8 3.5 5.7"/></svg>';
 const tagChip = (t, kind, k, extra = "") => `<span class="tag ${kind}${extra}" style="--i:${k}"><i aria-hidden="true">${tagEmoji(t)}</i><span>${esc(t)}</span></span>`;
 const tagList = (tags, kind, both = new Set()) => `<div class="tags">${tags.map((t, k) => tagChip(t, kind, k, both.has(t.toLowerCase()) ? " both" : "")).join("")}</div>`;
 const andList = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
@@ -9348,6 +9413,33 @@ function heroCover(member) {
 }
 // Its own tab: your page, exactly as your people see it, and an Edit profile mode. The gear opens Settings.
 const GEAR = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
+// Profile > Your circles: every circle you're in (who's in it, whether you run it), your household, and a way to
+// start or join another. Tapping a circle opens Circles with just that circle picked.
+function myCirclesCard() {
+  const hh = myHouseholdId();
+  const rows = state.groups.map((g) => {
+    const ppl = g.members.filter((m) => m.id !== state.me.id);
+    const faces = ppl.slice(0, 5).map((m) => avatar(m.name, m.id, "xs")).join("");
+    return `<div class="mc-row"><button class="mc-open" type="button" data-mc-open="${esc(g.id)}">${tileAvatar(g.name, `g:${g.id}`)}
+      <span class="mc-txt"><strong>${esc(g.name)}${isAdmin(g) ? '<span class="mc-admin">Admin</span>' : ""}</strong><small>${faces ? `<span class="mc-faces">${faces}</span>` : ""}${plural(g.members.length, "person", "people")}</small></span>${CHEV}</button>
+      <span class="mc-btns"><button class="linkbtn" type="button" data-mc-share="${esc(g.id)}">Invite</button>${isAdmin(g) ? `<button class="linkbtn" type="button" data-mc-manage="${esc(g.id)}">Manage</button>` : ""}</span></div>`;
+  }).join("");
+  return `<section class="hcard" id="myCircles">
+    <h3 class="hcard-h"><span class="ico" style="background:var(--soft);color:var(--brand)">${PEOPLE_I}</span>Your circles ${state.groups.length ? `<small>${state.groups.length}</small>` : ""}</h3>
+    <div class="my-circles">${rows || `<p class="hcard-empty" style="margin:0">You're not in a circle yet.</p>`}
+      ${hh ? `<button class="hh-link" type="button" data-open-hh="${esc(hh)}">${tileAvatar(householdLabel(hh), `h:${hh}`)}
+        <span class="mg-txt">Household: <strong>${esc(householdLabel(hh))}</strong></span>${CHEV}</button>` : ""}
+    </div>
+    <button class="btn small" type="button" data-mc-new style="margin-top:12px">${PLUS} Start or join a circle</button>
+  </section>`;
+}
+function wireMyCircles(v) {
+  v.querySelectorAll("[data-mc-open]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.mcOpen); state.circleFilter = ""; setTab("family"); }));
+  v.querySelectorAll("[data-mc-share]").forEach((b) => (b.onclick = () => openInvite(state.groups.find((g) => g.id === b.dataset.mcShare))));
+  v.querySelectorAll("[data-mc-manage]").forEach((b) => (b.onclick = () => openCircleManage(b.dataset.mcManage)));
+  v.querySelectorAll("[data-mc-new]").forEach((b) => (b.onclick = () => (state.groups.length ? circleNewSheet() : setTab("family"))));
+}
+
 async function renderProfile() {
   if (state.profileEdit) return renderProfileEdit();
   const p = state.me.profile || { sizes: {} };
@@ -9367,7 +9459,7 @@ async function renderProfile() {
         <div class="pf-counts">
           <div><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></div>
           <div><b>${nopes.length}</b><span>${nopes.length === 1 ? "nope" : "nopes"}</span></div>
-          <div><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></div>
+          <div><button type="button" id="pfCircles"><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></button></div>
         </div>
         <button class="btn wide" type="button" data-edit="about">${PENCIL} Edit profile</button>
       </div>
@@ -9389,14 +9481,14 @@ async function renderProfile() {
           <br><button class="btn small" type="button" data-edit="sizes">${PLUS} Add details</button></div>`}
       </section>
       ${carefulHtml(p)}
-      ${myHouseholdId() ? `${petsCard(petsOf(`h:${myHouseholdId()}`), { edit: true, title: "Our pets" })}
-        <button class="hh-link" type="button" data-open-hh="${esc(myHouseholdId())}">${tileAvatar(householdLabel(myHouseholdId()), `h:${myHouseholdId()}`)}
-          <span class="mg-txt">Household: <strong>${esc(householdLabel(myHouseholdId()))}</strong></span>${CHEV}</button>`
-        : petsCard(petsOf(`m:${state.me.id}`), { edit: true })}
+      ${myCirclesCard()}
+      ${myHouseholdId() ? petsCard(petsOf(`h:${myHouseholdId()}`), { edit: true, title: "Our pets" }) : petsCard(petsOf(`m:${state.me.id}`), { edit: true })}
     </div>
   </div>`;
   wirePetsCard(v, petsOf(myHouseholdId() ? `h:${myHouseholdId()}` : `m:${state.me.id}`), myHouseholdId() ? { householdId: myHouseholdId() } : {});
   v.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
+  wireMyCircles(v);
+  $("#pfCircles").onclick = () => $("#myCircles", v)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
   $("#gearBtn").onclick = () => { state.setSec = "app"; setTab("settings"); };
   v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { state.profileEdit = b.dataset.edit; render(); }));
 }
