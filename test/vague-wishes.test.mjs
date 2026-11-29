@@ -64,3 +64,21 @@ test("a new wish published straight away can be hidden from a circle", async () 
   // Mike is only in Fam, so he doesn't see it.
   assert.equal(await theirs(M, A, id), undefined);
 });
+
+test("a gift idea for someone keeps its category and price range; the person never sees it", async () => {
+  const { A, M } = await setup();
+  const { id } = await A.api("idea/save", { subjectId: M.id, title: "Spa day", category: "experiences", priceRange: "100+", bought: false });
+  const idea = (await A.api(`list?member=${M.id}`)).myIdeas.find((i) => i.id === id);
+  assert.equal(idea.category, "experiences");
+  assert.equal(idea.price_range, "100+");
+  // Leaving them out keeps them; unknown values clear them.
+  await A.api("idea/save", { id, title: "Spa day" });
+  let again = (await A.api(`list?member=${M.id}`)).myIdeas.find((i) => i.id === id);
+  assert.equal(again.price_range, "100+");
+  await A.api("idea/save", { id, title: "Spa day", category: "nope", priceRange: "lots" });
+  again = (await A.api(`list?member=${M.id}`)).myIdeas.find((i) => i.id === id);
+  assert.equal(again.category, null);
+  assert.equal(again.price_range, null);
+  const theirs = await M.api(`list?member=${M.id}`).catch(() => ({}));
+  assert.ok(!JSON.stringify(theirs).includes("Spa day"));
+});

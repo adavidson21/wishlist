@@ -1865,6 +1865,8 @@ const ideaOut = (r, meId) => ({
   price_guess: r.price_auto === 2,
   price_est: r.price_est_cents > 0 ? r.price_est_cents : null,
   est_checked: r.price_est_cents != null,
+  category: r.category || null, // picked by the giver (migration 0056)
+  price_range: r.price_range || null, // a ballpark instead of an exact price (u25, 25-50, 50-100, 100+)
   updated_at: r.updated_at,
   // Everyone it's for, when it's for more than one person.
   ...(r.also_for ? { for_ids: ideaFor(r) } : {}),
@@ -4500,6 +4502,9 @@ const handlers = {
       if (b.alsoFor) await env.DB.prepare("UPDATE private_ideas SET also_for = ? WHERE id = ?").bind(await alsoForValue(env, me.id, b.subjectId, b.alsoFor), id).run();
     }
     await env.DB.prepare("UPDATE private_ideas SET price_auto = ? WHERE id = ?").bind(priceAuto(b, fields), id).run();
+    // category and priceRange: absent = unchanged; anything unknown clears it.
+    if (b.category !== undefined) await env.DB.prepare("UPDATE private_ideas SET category = ? WHERE id = ?").bind(category(b.category), id).run();
+    if (b.priceRange !== undefined) await env.DB.prepare("UPDATE private_ideas SET price_range = ? WHERE id = ?").bind(PRICE_RANGES.has(b.priceRange) ? b.priceRange : null, id).run();
     await markUnfilled(env, "private_ideas", id, b, fields[1]);
     // "I bought this" on your own idea is the same as marking it purchased.
     if (b.bought !== undefined) await setIdeaClaim(env, me, id, !!b.bought, b.paid, b.occasion);
