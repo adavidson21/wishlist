@@ -612,6 +612,7 @@
   .tip-pop { position: fixed; z-index: 1000; max-width: min(280px, calc(100vw - 24px)); padding: 9px 12px; border-radius: 12px;
     background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; line-height: 1.4; font-family: inherit;
     letter-spacing: normal; text-transform: none; text-align: left; box-shadow: 0 8px 24px rgba(0,0,0,.22); pointer-events: none; animation: fade .15s ease both; }
+  .tip-pop[popover] { inset: auto; margin: 0; border: 0; width: max-content; height: auto; overflow: visible; }
   .actions { display: flex; gap: 10px; margin-top: 8px; }
   .actions .btn { flex: 1; }
   /* Long forms in a sheet: Save stays in reach at the bottom while you scroll */
@@ -2436,6 +2437,10 @@ function showTip(b) {
   tipEl.id = "tipPop";
   tipEl.textContent = b.dataset.tip;
   document.body.append(tipEl);
+  // Sheets are modal <dialog>s in the top layer, which sits above any z-index. As a popover the tip
+  // joins the top layer too, so it shows over the open sheet instead of hiding behind it.
+  if (tipEl.showPopover) { tipEl.popover = "manual"; tipEl.showPopover(); }
+  else b.closest("dialog")?.append(tipEl);
   b.setAttribute("aria-describedby", "tipPop");
   const r = b.getBoundingClientRect(), t = tipEl.getBoundingClientRect(), pad = 12;
   const left = Math.min(Math.max(pad, r.left + r.width / 2 - t.width / 2), innerWidth - t.width - pad);
@@ -10269,7 +10274,7 @@ function openCircleManage(gid) {
     ${swRow("askJoin", "Ask to join", "New people wait until you let them in", !!g.askToJoin)}
     <button class="btn wide" type="button" id="cmReset" style="margin-top:8px">Reset invite link</button>
     <hr class="set-div">
-    <h4>Households${tip("People who live or gift together, like Mom & Dad. Everyone can manage their own; you can manage any of them here.")}</h4>
+    <h4>Households${tip("A household is people who live or gift together, like Mom & Dad, shown as one group in the circle. Everyone can manage their own household; as admin you can manage any of them here. With Bring the whole household on, everyone in it joins this circle, including people added later.")}</h4>
     <button class="btn wide" type="button" id="cmHh" style="margin-top:8px">Manage households</button>
     <hr class="set-div">
     <h4>People${tip("Add from your other circles puts people you already share a circle with straight in, no code needed. Taking someone out stops them seeing this circle's lists, and this circle seeing theirs. They can come back with the invite code. Clear PIN lets someone who forgot theirs sign in again.")}</h4>
