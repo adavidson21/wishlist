@@ -66,7 +66,11 @@ for (const [who, t, c] of [[richie, "Fleece jacket", 8500], [emily, "Candle set"
     alexis.id, who.id, last, `hist${++g}`, t, c, "2025-12-20T00:00:00Z");
 }
 
-const people = { alexis, mike, maria, richie };
+// Sam is in no circle and shops for two people on their own (My people is their home page): ?as=sam
+const sam = w.person("Sam");
+for (const n of ["Coach Diaz", "Ms. Park"]) await w.api(sam, "POST managed/add", { name: n, justMe: true });
+
+const people = { alexis, mike, maria, richie, sam };
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".woff2": "font/woff2", ".json": "application/json" };
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
