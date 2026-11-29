@@ -666,7 +666,8 @@
   .more-sum { font-weight: 500; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   details.more summary:has(.more-sum) { flex-wrap: nowrap; white-space: nowrap; }
   .more-sum { flex: 1; }
-  .remove-hint { text-align: center; margin: 4px 0 8px; }
+  .remove-hint { text-align: center; margin: 10px 0 8px; }
+  .add.copy-buy { margin: 6px 0 14px; }
   .remove-hint .linkbtn { color: var(--muted); font-weight: 600; }
   form[data-pick]:not([data-kind=""]) .kind { min-height: 0; padding: 8px 4px; justify-items: center; text-align: center; border-radius: 12px; }
   form[data-pick]:not([data-kind=""]) .kind small { display: none; }
@@ -8622,7 +8623,7 @@ function editPurchase(x, p, o) {
       <label class="field"><span>Where it's hidden</span><input class="input" name="stash" maxlength="80" value="${esc(x.stash)}" placeholder="Hall closet, top shelf"></label>
       ${theirs ? `<p class="subtle">${(x.total_cents ?? x.spent_cents) ? `${money(x.total_cents ?? x.spent_cents)}. ` : ""}Only ${esc(x.buyerName)} can change the price or take it back.</p>` : `<label class="field"><span>${x.kind === "giftcard" ? "Amount" : "Price you paid"}</span>
         <div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(x.paid_cents ?? x.list_cents))}" aria-label="Price you paid"></div></label>`}
-      ${theirs ? "" : `<button class="add" type="button" id="copyBuy">${PLUS} Got one for someone else too</button>`}
+      ${theirs ? "" : `<button class="add soft copy-buy" type="button" id="copyBuy">${PLUS} Got one for someone else too</button>`}
       <button class="btn primary wide" type="submit">Save</button>
       ${theirs ? "" : `<p class="hint remove-hint"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}
     </form>`, (el) => {
