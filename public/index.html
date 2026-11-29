@@ -646,9 +646,11 @@
   details.more[open] summary svg { transform: rotate(180deg); }
   details.more[open] > div { animation: open .3s ease both; }
   /* New wish: pick a kind first (#itemForm[data-pick]), then only that kind's fields show. */
-  #itemForm[data-pick][data-kind=""] .k-any, #itemForm[data-pick][data-kind=""] .k-vague, #itemForm[data-pick][data-kind=""] .k-thing,
-  #itemForm[data-pick]:not([data-kind="thing"]) .k-thing, #itemForm[data-pick]:not([data-kind="idea"]) .k-idea,
-  #itemForm[data-pick][data-kind="thing"] .k-vague { display: none !important; }
+  form[data-pick][data-kind=""] .k-any, form[data-pick][data-kind=""] .k-vague, form[data-pick][data-kind=""] .k-thing,
+  form[data-pick]:not([data-kind="thing"]) .k-thing, form[data-pick]:not([data-kind="idea"]) .k-idea,
+  form[data-pick][data-kind="thing"] .k-vague, form[data-pick][data-kind="giftcard"] .k-vague { display: none !important; }
+  /* Gift ideas only: hidden until you're getting it. */
+  #ideaForm:not([data-getting]) .k-got { display: none !important; }
   .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 18px; }
   .kind { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 14px; min-height: 96px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); }
   .kind i { font-style: normal; font-size: 22px; line-height: 1.2; }
@@ -657,11 +659,11 @@
   .kind[aria-checked="true"] { border-color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); background: var(--soft); }
   .kind:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   /* Once a kind is picked the four shrink to one row, so the form has room. */
-  #itemForm[data-pick]:not([data-kind=""]) .kinds { grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  #itemForm[data-pick]:not([data-kind=""]) .kind { min-height: 0; padding: 8px 4px; justify-items: center; text-align: center; border-radius: 12px; }
-  #itemForm[data-pick]:not([data-kind=""]) .kind small { display: none; }
-  #itemForm[data-pick]:not([data-kind=""]) .kind b { font-size: 12px; font-family: var(--body, inherit); font-weight: 700; line-height: 1.2; }
-  #itemForm[data-pick]:not([data-kind=""]) .kind i { font-size: 18px; }
+  form[data-pick]:not([data-kind=""]) .kinds { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  form[data-pick]:not([data-kind=""]) .kind { min-height: 0; padding: 8px 4px; justify-items: center; text-align: center; border-radius: 12px; }
+  form[data-pick]:not([data-kind=""]) .kind small { display: none; }
+  form[data-pick]:not([data-kind=""]) .kind b { font-size: 12px; font-family: var(--body, inherit); font-weight: 700; line-height: 1.2; }
+  form[data-pick]:not([data-kind=""]) .kind i { font-size: 18px; }
   .chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; }
   [data-cats].chips, [data-range].chips { margin: 0; }
   [data-cats] .chip, [data-range] .chip { min-height: 40px; font-size: 14px; padding: 0 14px; }
@@ -4899,7 +4901,7 @@ function wireWhoChips(root) {
   const go = (id) => {
     const form = root.querySelector("form"), f = form.elements;
     if (id && id !== state.me.id) lastWho = id;
-    addThing(id, { carry: { kind: form.dataset.kind || "", title: f.title.value, url: f.url.value, price: f.price?.value, priceAuto: autoPrice(form), notes: (f.notes || f.note)?.value, image: form.dataset.image, imageFor: form.dataset.imageFor } });
+    addThing(id, { carry: { kind: form.dataset.kind || "", status: form.elements.bought?.value === "1" ? "getting" : "", title: f.title.value, url: f.url.value, price: f.price?.value, priceAuto: autoPrice(form), notes: (f.notes || f.note)?.value, image: form.dataset.image, imageFor: form.dataset.imageFor } });
   };
   fs.querySelectorAll('[name="forMode"]').forEach((r) => r.addEventListener("change", () => {
     if (r.value === "me") return go(state.me.id);
@@ -5140,6 +5142,9 @@ const WISH_KINDS = [
   ["experience", "🎟️", "An experience", "A class, tickets, a day out"],
   ["giftcard", "💳", "Gift card", "A store or any amount"],
 ];
+// Gift ideas for someone: the name box's label and example, per kind.
+const IDEA_TITLE = { thing: ["What is it?", "Or type what it is"], idea: ["Idea", "Cozy socks, a good book, anything"],
+  experience: ["Experience", "A spa day, concert tickets, a class"], giftcard: ["Which store?", "Target, Amazon, a local cafe"] };
 const KIND_PLACEHOLDER = { thing: "Or type what it is", idea: "Cozy socks, a good book, anything", experience: "Concert tickets, a cooking class, a spa day" };
 // The categories worth a chip on an idea (the rest stay in the Category list under More details).
 const IDEA_CATS = ["clothing", "home", "beauty", "kitchen", "books", "tech", "toys", "outdoors", "treats", "accessories", "shoes"];
@@ -5345,7 +5350,7 @@ function editItem(item, opts = {}) {
         form.querySelectorAll("[data-kind-pick]").forEach((b) => b.addEventListener("click", () => { buzz(); pickKind(b.dataset.kindPick); }));
         if (kind) pickKind(kind, false);
         paintPeek();
-        $("#toPurchase", el)?.addEventListener("click", () => editIdea(null, null, { purchase: true }));
+        $("#toPurchase", el)?.addEventListener("click", () => editIdea(null, lastWho && others().some((p) => p.id === lastWho) ? lastWho : null, { purchase: true }));
       }
       if (isNew && (!pick || form.dataset.kind)) setTimeout(() => {
         // On a phone the keyboard would cover Paste and Add, so only a starter idea (something to type) opens it.
@@ -9062,40 +9067,61 @@ function nopeHits(id, text, key = "nopes") {
   });
 }
 
-// A gift idea for someone. With { purchase: true } it's "Add a purchase": an idea already marked bought.
+// A gift idea for someone, or a gift you're getting them. A new one starts with the same four kinds as your own
+// wishes (a specific thing, an idea, an experience, a gift card) and "Where are you at?": Just an idea, or I'm
+// getting it (the occasion and price you paid). { purchase: true } ("I bought a gift for someone", Budget's
+// "Add a purchase") opens the same sheet with I'm getting it already on.
 function editIdea(idea, subjectId, opts = {}) {
   const isNew = !idea;
-  const purchase = isNew && opts.purchase;
   const c = opts.carry;
+  const purchase = isNew && (opts.purchase || c?.status === "getting");
   idea ||= { subject_id: subjectId, ...(c ? { title: c.title, url: c.url, price_cents: toCents(c.price), price_auto: !!c.priceAuto, price_guess: c.priceAuto === "guess", note: c.notes } : {}) };
-  const chips = isNew && opts.chooser && !purchase ? whoChips(subjectId) : "";
   const people = buyFor();
+  const chips = isNew && (opts.chooser || purchase) && people.length ? whoChips(subjectId) : "";
   const boughtByOther = idea.claim && !idea.claim.mine;
+  const getting = !boughtByOther && (!!idea.claim?.mine || purchase);
+  const pick = isNew;
+  const kind = !pick ? "" : opts.kind || c?.kind || (c?.url || opts.fill ? "thing" : c?.title ? "idea" : "");
+  const name = subjectId ? personName(subjectId) : "";
+  const rangeField = `<div class="field${pick ? " k-vague" : ""}"><span>About how much?</span><input type="hidden" name="priceRange" value="${esc(idea.price_range || "")}">
+    <div class="chips wrap" data-range>${PRICE_RANGES.map(([k, l]) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${idea.price_range === k}">${l}</button>`).join("")}</div></div>`;
+  const catChips = !pick ? "" : `<div class="field k-idea"><span>What kind of thing?</span><input type="hidden" name="category" value="${esc(idea.category || "")}">
+    <div class="chips" data-cats>${IDEA_CATS.map((k) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${idea.category === k}">${catIcon(k, 15)}${esc(CAT[k].label)}</button>`).join("")}</div></div>`;
   openSheet(`
-    <h3>${purchase ? "Add a purchase" : isNew ? "Gift idea" : "Edit idea"}</h3>
+    <h3>${isNew ? "Gift for someone" : getting ? "Edit gift" : "Edit idea"}</h3>
     ${chips}
-    ${isNew && !purchase && subjectId && canManageId(subjectId) ? `<p class="hint" style="margin-top:0">You look after ${esc(personName(subjectId))}'s list. <button class="linkbtn" type="button" id="toTheirList">Add it to their wish list instead</button></p>` : ""}
-    <form id="ideaForm" autocomplete="off"${idea.price_auto ? ` data-price-auto="${esc(priceIn(idea.price_cents))}"` : ""}${idea.price_auto && idea.price_guess ? ' data-price-guess="1"' : ""}>
+    ${isNew && subjectId && canManageId(subjectId) ? `<p class="hint" style="margin-top:0">You look after ${esc(name)}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : ""}
+    <form id="ideaForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${getting ? " data-getting" : ""}${idea.price_auto ? ` data-price-auto="${esc(priceIn(idea.price_cents))}"` : ""}${idea.price_auto && idea.price_guess ? ' data-price-guess="1"' : ""}>
       <div class="err" hidden></div>
       ${chips ? "" : isNew && !subjectId ? `<label class="field"><span>Who's it for?</span><select class="input" name="subjectId" required>
           <option value="">Choose someone</option>${people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>`
         : `<p class="what">For ${esc(personName(idea.subject_id))}</p>`}
-      ${isNew ? linkField(idea.url, true) : ""}
-      <label class="field"><span>${purchase ? "What did you get?" : "Idea"}</span><input class="input" name="title" maxlength="200" value="${esc(idea.title)}" placeholder="${purchase ? "A candle" : isNew ? "Or type the idea" : "Something they mentioned"}" required></label>
+      ${pick ? `<div class="kinds" role="radiogroup" aria-label="What kind of gift is it?">${WISH_KINDS.map(([k, icon, label, sub]) =>
+        `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${icon}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`).join("")}</div>` : ""}
+      ${isNew ? `<div class="k-thing">${linkField(idea.url, true)}</div>` : ""}
+      <label class="field${pick ? " k-any" : ""}"><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value="${esc(idea.title)}" placeholder="${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"}" required></label>
       <div class="nope-warn" id="nopeWarn" role="status" hidden></div>
-      <div id="alsoFor"></div>
+      ${catChips}
+      ${pick || idea.price_range || idea.price_cents == null ? rangeField : ""}
+      <div${pick ? ' class="k-any"' : ""} id="alsoFor"></div>
       ${isNew ? "" : linkField(idea.url)}
-      ${photoField()}
-      <label class="field"><span>Price</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="Fills in from the link"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
-      <label class="field"><span>Note</span><textarea class="input" name="note" maxlength="1000">${esc(idea.note)}</textarea></label>
-      <label class="check"><span>Let others see this idea<small id="shareHint"></small></span><input type="checkbox" name="shared" ${idea.shared ? "checked" : ""}></label>
+      ${pick ? `<div class="k-thing">${photoField()}</div>` : photoField()}
+      <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Exact price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
+      <label class="field${pick ? " k-any" : ""}"><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Their size, where to buy, anything else">${esc(idea.note)}</textarea></label>
       ${boughtByOther ? `<p class="hint">${esc(idea.claim.buyerName)} is getting this.</p>` : `
-      <label class="check"${purchase ? " hidden" : ""}><span>I'm getting this</span><input type="checkbox" name="bought" ${idea.claim?.mine || purchase ? "checked" : ""}></label>
-      <div id="occField"></div>
-      <label class="field" id="paidField"><span>Price you paid</span><input class="input" name="paid" inputmode="decimal" value="${esc(priceIn(idea.claim?.price_cents ?? idea.price_cents))}"></label>`}
-      <div class="actions sticky">
+      <div class="field${pick ? " k-any" : ""}"><span>Where are you at?</span><input type="hidden" name="bought" value="${getting ? "1" : ""}">
+        ${seg("Where are you at?", [["", "Just an idea"], ["1", "I'm getting it"]], getting ? "1" : "", "two status-seg")}</div>
+      <div id="occField" class="k-got"></div>
+      <label class="field k-got" id="paidField"><span>Price you paid</span><input class="input" name="paid" inputmode="decimal" value="${esc(priceIn(idea.claim?.price_cents ?? idea.price_cents))}"></label>`}
+      <section class="see${pick ? " k-any" : ""}">
+        <button type="button" class="see-row" aria-expanded="false" aria-controls="ideaSee"><span class="see-txt"><small>Who sees this</small><b data-see-sum></b></span><span class="see-chg">Change</span></button>
+        <div class="see-pick" id="ideaSee" hidden>
+          <label class="check"><span data-share-label>Others shopping for them<small id="shareHint"></small></span><input type="checkbox" name="shared" ${idea.shared ? "checked" : ""}></label>
+        </div>
+      </section>
+      <div class="actions sticky${pick ? " k-any" : ""}">
         ${isNew ? "" : '<button class="btn danger" type="button" id="removeIdea">Delete</button>'}
-        <button class="btn primary" type="submit">${purchase ? "Save purchase" : "Save"}</button>
+        <button class="btn primary${isNew ? " wide" : ""}" type="submit" id="ideaSave">Save</button>
       </div>
     </form>`, (el) => {
       const form = $("#ideaForm", el);
@@ -9107,9 +9133,57 @@ function editIdea(idea, subjectId, opts = {}) {
         const f = form.elements;
         editItem(null, { as: subjectId, carry: { title: f.title.value, url: f.url.value, price: f.price.value, priceAuto: autoPrice(form), notes: f.note.value, image: form.dataset.image, imageFor: form.dataset.imageFor } });
       });
-      // Not while the people picker is open: the keyboard would cover it.
-      // On a phone the keyboard would cover Paste and Save, so the link box gets focus only with a mouse.
-      if (isNew && (subjectId || !chips) && !form.elements.title.value && !form.elements.url.value && matchMedia("(pointer: fine)").matches) setTimeout(() => form.elements.url.focus(), 300);
+      const who = () => form.subjectId?.value || idea.subject_id || "";
+      const isGetting = () => form.elements.bought?.value === "1";
+      // Where are you at: Just an idea, or I'm getting it (shows the occasion and the price you paid).
+      const statusSeg = $(".status-seg", form);
+      if (statusSeg) wireSeg(statusSeg, (v) => { form.elements.bought.value = v; form.toggleAttribute("data-getting", v === "1"); buzz(); sync(); });
+      // Price range chips: one at a time, tap again to clear. An exact price clears the range.
+      const rangeBox = $("[data-range]", form);
+      const setRange = (v) => {
+        form.elements.priceRange.value = v;
+        rangeBox.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+      };
+      rangeBox?.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-v]");
+        if (!b) return;
+        const v = form.elements.priceRange.value === b.dataset.v ? "" : b.dataset.v;
+        setRange(v);
+        if (v) form.elements.price.value = "";
+        buzz();
+      });
+      form.elements.price.addEventListener("input", () => { if (form.elements.price.value.trim() && rangeBox) setRange(""); });
+      const catBox = $("[data-cats]", form);
+      catBox?.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-v]");
+        if (!b) return;
+        const v = form.elements.category.value === b.dataset.v ? "" : b.dataset.v;
+        form.elements.category.value = v;
+        catBox.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === v)));
+        buzz();
+      });
+      const seeBtn = $(".see-row", form), seePick = $("#ideaSee", form);
+      seeBtn.addEventListener("click", () => { seePick.hidden = !seePick.hidden; seeBtn.setAttribute("aria-expanded", String(!seePick.hidden)); });
+      // Picking a kind shows that kind's fields and words.
+      const pickKind = (k, focus = true) => {
+        form.dataset.kind = k;
+        form.querySelectorAll("[data-kind-pick]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.kindPick === k)));
+        const [label, ph] = IDEA_TITLE[k];
+        $("[data-title-label]", form).textContent = label;
+        form.elements.title.placeholder = ph;
+        $("[data-price-label]", form).innerHTML = k === "idea" || k === "experience" ? "Exact price <em>(optional)</em>" : k === "giftcard" ? "Amount" : "Price";
+        form.elements.price.placeholder = k === "thing" ? "Fills in from the link" : "";
+        if (form.elements.category) {
+          if (k === "experience") form.elements.category.value = "experiences";
+          else if (form.elements.category.value === "experiences" || k !== "idea") form.elements.category.value = "";
+          catBox?.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.v === form.elements.category.value)));
+        }
+        if (k !== "idea" && k !== "experience" && rangeBox) setRange("");
+        sync();
+        // On a phone the keyboard would cover the choices, so only a mouse gets focus. Not while the people picker is open.
+        if (focus && who() && matchMedia("(pointer: fine)").matches) (k === "thing" && !form.elements.title.value ? form.elements.url : form.elements.title).focus();
+      };
+      form.querySelectorAll("[data-kind-pick]").forEach((b) => b.addEventListener("click", () => { buzz(); pickKind(b.dataset.kindPick); }));
       if (opts.fill) form.fillFromLink?.();
       // Which occasion it's for: shown when you're getting it and the person has a birthday too.
       let occSubject = null, occasion = () => undefined;
@@ -9117,7 +9191,6 @@ function editIdea(idea, subjectId, opts = {}) {
         const box = $("#occField", el);
         if (!box) return;
         const who = form.subjectId?.value || idea.subject_id;
-        box.hidden = !form.bought?.checked;
         if (who === occSubject) return;
         occSubject = who;
         const occ = occasionsOf(who);
@@ -9126,7 +9199,7 @@ function editIdea(idea, subjectId, opts = {}) {
         occasion = wireOccPicker(box);
       };
       // Heads up when the idea matches one of their Nopes. Never blocks: the button just says Save anyway.
-      const saveBtn = form.querySelector('[type="submit"]'), saveLabel = saveBtn.textContent;
+      const saveBtn = form.querySelector('[type="submit"]'), saveLabel = "Save";
       const checkNopes = () => {
         const who = form.subjectId?.value || idea.subject_id;
         const nopes = nopeHits(who, `${form.title.value} ${form.note.value}`);
@@ -9138,7 +9211,7 @@ function editIdea(idea, subjectId, opts = {}) {
           nopes.length ? `${esc(personName(who))} put ${andList(nopes.map((h) => `<b>${esc(h)}</b>`))} in their nopes.` : "",
           owned.length ? `${esc(personName(who))} already has ${andList(owned.map((h) => `<b>${esc(h)}</b>`))}.` : "",
         ].filter(Boolean).join(" ")}</span>`;
-        saveBtn.textContent = hits.length ? "Save anyway" : saveLabel;
+        if (hits.length) saveBtn.textContent = "Save anyway";
         const was = form.dataset.nopeShown === "1";
         form.dataset.nopeShown = hits.length ? "1" : "";
         if (hits.length && !was) buzz();
@@ -9172,33 +9245,42 @@ function editIdea(idea, subjectId, opts = {}) {
         checkNopes();
         syncOcc();
         syncAlso();
-        const shared = form.shared.checked;
+        const shared = form.shared.checked, them = who() ? personName(who()) : "";
+        $("[data-share-label]", form).firstChild.textContent = them ? `Others shopping for ${them}` : "Others shopping for them";
         $("#shareHint", el).textContent = shared
-          ? `Everyone except ${personName(form.subjectId?.value || idea.subject_id)} can see it and get it.`
-          : "Only you can see it.";
-        if (form.bought) $("#paidField", el).hidden = !form.bought.checked;
-        // When adding a purchase, the price you type is what you paid.
-        if (purchase && form.paid && document.activeElement === form.price) form.paid.value = form.price.value;
+          ? `Everyone in your circles except ${them || "them"} can see it${isGetting() ? " and that you're getting it" : " and get it"}.`
+          : "Off: only you can see it.";
+        $("[data-see-sum]", form).textContent = shared ? `You and others shopping for ${them || "them"}` : "Only you";
+        $("#ideaSave", form).textContent = $("#nopeWarn", el).hidden
+          ? `${isGetting() ? "Save gift" : "Save idea"}${them ? ` for ${them}` : ""}` : "Save anyway";
+        // When adding a gift you're getting, the price you type is what you paid.
+        if (isNew && isGetting() && form.paid && document.activeElement === form.price) form.paid.value = form.price.value;
       };
       form.addEventListener("change", sync);
       form.addEventListener("input", sync);
       sync();
+      if (pick && kind) pickKind(kind, false);
       wireForm(form, async (d) => {
+        if (pick && !form.dataset.kind) throw new Error("Pick what kind of gift it is.");
         // Filled in by a link without typing: show the heads up first, save on the next tap.
         const { hits, was } = checkNopes();
         if (hits.length && !was) return $("#nopeWarn", el).scrollIntoView({ block: "center", behavior: "smooth" });
         const payload = { id: idea.id, subjectId: d.subjectId || idea.subject_id, title: d.title, url: d.url, price: d.price, priceAuto: autoPrice(form), note: d.note, shared: d.shared, image: imageFor(form), unfilled: form.dataset.unfilled === "1", nameGuess: form.dataset.nameGuess === "1" };
         if ($("#alsoFor [data-also]", el) || idea.for_ids) payload.alsoFor = [...also];
         if (payload.unfilled) refreshSoon();
-        if (!boughtByOther) { payload.bought = d.bought; payload.paid = d.paid; if (d.bought) payload.occasion = occasion(); }
+        if (!boughtByOther) { payload.bought = d.bought === "1"; payload.paid = d.paid; if (payload.bought) payload.occasion = occasion(); }
+        if (form.elements.priceRange) payload.priceRange = toCents(d.price) != null ? null : d.priceRange || null;
+        if (form.elements.category) payload.category = d.category || null;
+        // A gift card idea reads as one ("Target" becomes "Target gift card").
+        if (pick && form.dataset.kind === "giftcard" && !/gift ?card/i.test(payload.title)) payload.title = `${payload.title.trim()} gift card`;
         if (!payload.subjectId) throw new Error("Choose who it's for.");
         await api("idea/save", payload);
         closeSheet();
         // Saved for someone whose page you're not on: offer a shortcut there.
-        const more = isNew && !purchase ? { label: "Add another", fn: () => addThing(payload.subjectId) } : null;
-        if (isNew && !purchase && state.person !== payload.subjectId && state.tab !== "notes") toast(`Saved for ${personName(payload.subjectId)}`, () => setTab("family", payload.subjectId), "View", false, more);
-        else toast(purchase ? "Purchase added" : "Saved", null, "Undo", false, more);
-        if (purchase && payload.subjectId) state.openPeople.add(payload.subjectId);
+        const more = isNew ? { label: "Add another", fn: () => addThing(payload.subjectId) } : null;
+        if (isNew && !payload.bought && state.person !== payload.subjectId && state.tab !== "notes") toast(`Saved for ${personName(payload.subjectId)}`, () => setTab("family", payload.subjectId), "View", false, more);
+        else toast(isNew && payload.bought ? `Gift for ${personName(payload.subjectId)} added` : "Saved", null, "Undo", false, more);
+        if (isNew && payload.bought && payload.subjectId) state.openPeople.add(payload.subjectId);
         render();
       });
       $("#removeIdea", el)?.addEventListener("click", async () => {
