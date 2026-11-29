@@ -1109,7 +1109,7 @@
   .pf-edits { margin-left: auto; display: inline-flex; gap: 14px; font-family: var(--sans); }
   .pf-edits .linkbtn, .hcard-h .pf-edits .linkbtn { margin-left: 0; }
   .careful > .linkbtn { margin-left: auto; align-self: flex-start; }
-  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px -4px; }
+  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px -4px 0; }
   .pf-counts button { border: 0; background: none; padding: 4px 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; border-radius: 12px; }
   .pf-counts button + button { border-left: 1px solid var(--line); border-radius: 0; }
   .pf-counts b { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.1; }
@@ -1119,9 +1119,11 @@
   .pf-styles { margin-top: 8px; }
   body.no-hero main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
   .pf { position: relative; }
-  .pf-gear { position: absolute; top: 10px; right: 10px; z-index: 1; height: 38px; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px 0 11px; border: 0; border-radius: 999px;
-    background: color-mix(in srgb, #000 38%, transparent); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-  .pf-gear svg { width: 18px; height: 18px; }
+  .pf-acts { position: absolute; top: 10px; right: 10px; z-index: 1; display: flex; gap: 8px; }
+  .pf-ib { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+    background: color-mix(in srgb, #000 38%, transparent); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .pf-ib svg { width: 19px; height: 19px; }
+  .pf-ib:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   .pf-circ-ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--soft); color: var(--brand); }
   .pf-seen { margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
   .pf-note { margin: 0; color: var(--ink); line-height: 1.45; overflow-wrap: anywhere; }
@@ -10332,7 +10334,8 @@ async function renderProfile() {
   v.innerHTML = `${strip}<div class="pf-layout">
     <section class="pf">
       ${coverHtml(p)}
-      <button class="pf-gear" type="button" id="gearBtn">${GEAR}<span>Settings</span></button>
+      <div class="pf-acts"><button class="pf-ib" type="button" data-edit="about" aria-label="Edit profile" title="Edit profile">${PENCIL}</button>
+        <button class="pf-ib" type="button" id="gearBtn" aria-label="Settings" title="Settings">${GEAR}</button></div>
       <div class="pf-body">
         ${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}
         <h2 class="pf-name">${esc(state.me.name)}</h2>
@@ -10344,7 +10347,6 @@ async function renderProfile() {
           <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
           <button type="button" id="pfCirclesN"><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></button>
         </div>
-        <button class="btn wide" type="button" data-edit="about">${PENCIL} Edit profile</button>
       </div>
     </section>
     <div class="pf-main">
@@ -10432,12 +10434,12 @@ async function renderLookedAfterProfile(m, strip) {
   v.innerHTML = `${strip}<div class="pf-layout">
     <section class="pf">
       ${coverHtml(p, "", m.id)}
+      <div class="pf-acts"><button class="pf-ib" type="button" id="laEdit" aria-label="Edit ${esc(name)}'s profile" title="Edit ${esc(name)}'s profile">${PENCIL}</button></div>
       <div class="pf-body">
         ${avatar(name, m.id).replace('class="avatar"', 'class="avatar huge"')}
         <h2 class="pf-name">${esc(name)}</h2>
         <p class="pf-bio">${p.bio ? esc(p.bio) : `You look after ${esc(name)}'s list${m.kid ? "" : `. ${esc(name)} isn't on Hints`}.`}</p>
         ${p.birthday ? `<div class="pf-meta">${birthdayPill(p)}</div>` : ""}
-        <button class="btn wide" type="button" id="laEdit" style="margin-top:16px">${PENCIL} Edit ${esc(name)}'s profile</button>
       </div>
     </section>
     <div class="pf-main">
@@ -10462,12 +10464,12 @@ function renderPetProfile(pet, strip, owner) {
   v.innerHTML = `${strip}<div class="pf-layout">
     <section class="pf">
       ${coverHtml(null)}
+      <div class="pf-acts"><button class="pf-ib" type="button" id="petEdit" aria-label="Edit ${esc(pet.name)}" title="Edit ${esc(pet.name)}">${PENCIL}</button></div>
       <div class="pf-body">
         ${petAvatar(pet, "huge")}
         <h2 class="pf-name">${esc(pet.name)}</h2>
         <p class="pf-bio">${esc((PET_KIND[pet.kind] || PET_KIND.other).label)}</p>
         ${pet.birthday ? `<div class="pf-meta">${petBdayPill(pet)}</div>` : ""}
-        <button class="btn wide" type="button" id="petEdit" style="margin-top:16px">${PENCIL} Edit ${esc(pet.name)}</button>
       </div>
     </section>
     <div class="pf-main">
