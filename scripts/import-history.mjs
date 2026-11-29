@@ -1,7 +1,8 @@
 // Imports gift history from before Hints (your own spreadsheets) into past_totals and past_gifts (migration 0057),
 // so it shows in Budget > History. Reads a CSV with the columns
 //   Year, Occasion (Christmas or Birthday), Person, Gift, Price, Note, Budget, Spent
-// one row per gift. Budget and Spent are the person's for that occasion, on any one of their rows (blank on the rest).
+// one row per gift. Budget is the person's for that occasion, on any one of their rows. Spent is their total on one
+// row, or each gift's on its own row (they're added up).
 // Leave Gift blank for a row that's only a budget and total.
 //
 // Step 1, see who's who (read only):
@@ -115,7 +116,9 @@ for (const [k, list] of groups) {
   const r0 = list[0];
   const budget = list.find((r) => r.budget != null)?.budget ?? null;
   const priced = list.reduce((n, r) => n + (r.price || 0), 0);
-  const spent = list.find((r) => r.spent != null)?.spent ?? (priced || null);
+  // Spent can sit on one row (the person's total) or on several (one per gift): add up whatever is there.
+  const spents = list.filter((r) => r.spent != null);
+  const spent = spents.length ? spents.reduce((n, r) => n + r.spent, 0) : priced || null;
   out.push(`INSERT OR REPLACE INTO past_totals (buyer_id, season, person, member_id, budget_cents, spent_cents, source) VALUES (${[
     sql(buyer), season(r0), sql(r0.person), sql(memberOf(r0.person)), sql(budget), sql(spent), sql(source)].join(", ")});`);
   list.filter((r) => r.gift).forEach((r, pos) => {
