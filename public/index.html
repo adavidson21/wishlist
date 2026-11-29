@@ -944,7 +944,7 @@
   .cc-days small { margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .06em; }
   .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .cc-txt strong { font-family: var(--display); font-size: 18px; font-weight: 700; line-height: 1.2; }
-  .cc-txt small { color: var(--hero-muted); font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cc-txt small { color: var(--hero-muted); font-size: 13.5px; font-weight: 600; text-wrap: pretty; }
   .cc-bar { height: 5px; margin-top: 6px; border-radius: 3px; background: color-mix(in srgb, var(--hero-ink) 22%, transparent); overflow: hidden; }
   .cc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
   .c-count .chev { color: var(--hero-muted); }
@@ -7072,27 +7072,27 @@ function openCirclePicker() {
   });
 }
 
-// The Christmas countdown card on Circles (and My people): within 60 days, "Gifts for X of Y" for the people on your gift
-// list that keep(id) picks, money spent of the budget, and a progress bar. Opens Budget.
+// The Christmas countdown card on Circles (and My people), for the people on your gift list that keep(id) picks:
+// within 60 days, opens Budget. It tracks people, never money (nobody should feel bad for going over a budget):
+// "6 of 18 people done" (a gift bought or checked done), plus, when you plan for any household together, how many
+// households have a gift for everyone in them. The bar follows people.
 function xmasCountdown(t, keep) {
   const xmas = (t?.people || []).filter((p) => keep(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
-  // Christmas money, one card per household you plan for together (the way Budget adds it up).
-  const xCards = [];
-  for (const x of xmas) { const h = hhOf(x.o); if (!h || !xCards.some((c) => c.h === h)) xCards.push({ h, o: x.o }); }
-  const xBudget = xCards.reduce((n, c) => n + (c.o.budget_cents || 0), 0), xSpent = xCards.reduce((n, c) => n + (c.o.spent_cents || 0), 0);
-  // The countdown: Christmas only (within 60 days), with gift progress and money spent of the budget. Opens Budget.
   const xDays = xmas.length ? daysUntil(xmas[0].o) : -1;
-  let countHtml = "";
-  if (xDays >= 0 && xDays <= 60) {
-    const got = xmas.filter((x) => x.o.done || x.o.purchases.length).length;
-    const pct = Math.round((xBudget ? Math.min(1, xSpent / xBudget) : got / xmas.length) * 100);
-    countHtml = `<button class="c-count c-home" type="button" data-count="budget">
+  if (xDays < 0 || xDays > 60) return "";
+  const has = (x) => !!(x.o.done || x.o.purchases.length);
+  const got = xmas.filter(has).length;
+  const hh = new Map();
+  for (const x of xmas) if (hhOf(x.o)) hh.set(x.o.household, (hh.has(x.o.household) ? hh.get(x.o.household) : true) && has(x));
+  const hhDone = [...hh.values()].filter(Boolean).length;
+  const pct = Math.round((got / xmas.length) * 100);
+  const line = got === xmas.length ? "A gift for everyone"
+    : `${got} of ${plural(xmas.length, "person", "people")} done${hh.size ? ` · ${hhDone} of ${plural(hh.size, "household", "households")}` : ""}`;
+  return `<button class="c-count c-home" type="button" data-count="budget">
       <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
       <span class="cc-txt"><strong>Christmas</strong>
-        <small>${got === xmas.length ? "A gift for everyone" : `Gifts for ${got} of ${xmas.length}`}${xBudget ? ` · ${money(xSpent)} of ${money(xBudget)}` : xSpent ? ` · ${money(xSpent)} spent` : ""}</small>
+        <small>${line}</small>
         <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
-  }
-  return countHtml;
 }
 
 // One row for someone in My people (only you or your household shop for them, they're in no circle): what you've got
