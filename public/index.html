@@ -7138,19 +7138,20 @@ function openCirclePicker() {
 
 // The Christmas countdown card on Circles (and My people), for the people on your gift list that keep(id) picks:
 // within 60 days, opens Budget. It tracks people, never money (nobody should feel bad for going over a budget):
-// "6 of 18 people done" (a gift bought or checked done), plus, when you plan for any household together, how many
-// households have a gift for everyone in them. The bar follows people.
+// "6 of 18 people done" counts people checked off as Done shopping (the green check on Circles, the round check on
+// Budget), not people with a gift bought. Plus, when you plan for any household together, how many households are
+// done for everyone in them. The bar follows people.
 function xmasCountdown(t, keep) {
   const xmas = (t?.people || []).filter((p) => keep(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
   const xDays = xmas.length ? daysUntil(xmas[0].o) : -1;
   if (xDays < 0 || xDays > 60) return "";
-  const has = (x) => !!(x.o.done || x.o.purchases.length);
+  const has = (x) => !!x.o.done;
   const got = xmas.filter(has).length;
   const hh = new Map();
   for (const x of xmas) if (hhOf(x.o)) hh.set(x.o.household, (hh.has(x.o.household) ? hh.get(x.o.household) : true) && has(x));
   const hhDone = [...hh.values()].filter(Boolean).length;
   const pct = Math.round((got / xmas.length) * 100);
-  const line = got === xmas.length ? "A gift for everyone"
+  const line = got === xmas.length ? "Done shopping for everyone"
     : `${got} of ${plural(xmas.length, "person", "people")} done${hh.size ? ` · ${hhDone} of ${plural(hh.size, "household", "households")}` : ""}`;
   return `<button class="c-count c-home" type="button" data-count="budget">
       <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
