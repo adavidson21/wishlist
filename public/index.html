@@ -422,10 +422,15 @@
   .mfilter .chip-n { background: var(--brand); color: var(--brand-ink); min-width: 18px; height: 18px; font-size: 11px; padding: 0 5px; }
   .mfilter:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .on-chip svg:last-child { opacity: .7; }
-  .mf-h { margin: 14px 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .sheet .mf-h, .mf-h { margin: 24px 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .mf-chips { flex-wrap: wrap; overflow: visible; margin: 0; gap: 6px; }
   .mf-chips .chip { min-height: 38px; padding: 0 13px; font-size: 14px; gap: 6px; border-width: 1px; }
   .mf-chips .chip svg { width: 15px; height: 15px; }
+  /* Sort and price in the Filter sheet: tidy equal-width grids instead of ragged wrapping. */
+  .mf-chips.mf-grid { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; }
+  .mf-grid .chip { justify-content: center; padding: 0 8px; min-height: 42px; white-space: nowrap; }
+  .mf-grid.first { margin-top: 8px; }
+  :is(.mf-grid, .mf-layout) + .actions { margin-top: 26px; }
   .seg.mf-layout { margin: 0; grid-template-columns: repeat(4, 1fr); }
   .mf-layout button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; font-size: 13px; }
   /* The X next to the box closes and clears, so the browser's own clear button would be a second X. */
@@ -4733,12 +4738,11 @@ function openMineFilter(items, side, apply) {
   const { buckets } = mineFacets(items, side);
   const opt = (attr, k, label, on, extra = "") => `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${extra}${esc(label)}</button>`;
   const body = () => `<h3>Sort and view</h3>
-    <p class="mf-h">Sort by</p>
-    <div class="chips mf-chips">${MINE_SORTS.map(([k, l]) => opt("fsort", k, l, f.sort === k)).join("")}</div>
+    <div class="chips mf-chips mf-grid first" role="group" aria-label="Sort by">${MINE_SORTS.map(([k, l]) => opt("fsort", k, l, f.sort === k)).join("")}</div>
     <p class="mf-h">Show as</p>
     <div class="seg mf-layout" role="radiogroup" aria-label="Show as">${MINE_LAYOUTS.map(([k, label, icon]) => `<button type="button" role="radio" data-flayout="${k}" aria-checked="${f.layout === k}">${icon}<span>${label}</span></button>`).join("")}</div>
     ${buckets.length > 1 ? `<p class="mf-h">Price</p>
-    <div class="chips mf-chips">${buckets.map(([k, label]) => opt("fprice", k, label, f.price === k)).join("")}</div>` : ""}
+    <div class="chips mf-chips mf-grid" style="--cols:${buckets.length === 3 ? 3 : 2}">${buckets.map(([k, label]) => opt("fprice", k, label, f.price === k)).join("")}</div>` : ""}
     <div class="actions"><button class="btn quiet" type="button" id="mfReset">Reset</button><button class="btn primary" type="button" id="mfDone">Show ${side === "maybe" ? plural(mineVisible(items).length, "maybe", "maybes") : plural(mineVisible(items).length, "wish", "wishes")}</button></div>`;
   const wire = (el) => {
     const redo = () => { apply(); $("#sheetBody").querySelectorAll(":scope > :not(.grab):not(.sheet-close)").forEach((n) => n.remove()); $("#sheetBody").insertAdjacentHTML("beforeend", body()); wire($("#sheetBody")); };
@@ -7750,10 +7754,9 @@ function sharedLine(id) {
 function openPersonFilter(view, buckets, apply) {
   const opt = (attr, k, label, on) => `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${esc(label)}</button>`;
   const body = () => `<h3>Sort and filter</h3>
-    <p class="mf-h">Sort by</p>
-    <div class="chips mf-chips">${SORTS.map(([k, l]) => opt("fsort", k, l, view.sort === k)).join("")}</div>
+    <div class="chips mf-chips mf-grid first" style="--cols:2" role="group" aria-label="Sort by">${SORTS.map(([k, l]) => opt("fsort", k, l, view.sort === k)).join("")}</div>
     ${buckets.length > 1 ? `<p class="mf-h">Price</p>
-    <div class="chips mf-chips">${buckets.map(([k, label]) => opt("fprice", k, label, view.price === k)).join("")}</div>` : ""}
+    <div class="chips mf-chips mf-grid" style="--cols:${buckets.length === 3 ? 3 : 2}">${buckets.map(([k, label]) => opt("fprice", k, label, view.price === k)).join("")}</div>` : ""}
     <div class="actions"><button class="btn quiet" type="button" id="pfReset">Reset</button><button class="btn primary" type="button" id="pfDone">Done</button></div>`;
   const wire = (el) => {
     const redo = () => { apply(); $("#sheetBody").querySelectorAll(":scope > :not(.grab):not(.sheet-close)").forEach((n) => n.remove()); $("#sheetBody").insertAdjacentHTML("beforeend", body()); wire($("#sheetBody")); };
