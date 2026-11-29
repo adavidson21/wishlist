@@ -128,6 +128,16 @@
   /* Someone's list: just a pencil for nickname and budget. */
   .hero-row #editBtn { margin-left: auto; width: 40px; padding: 0; justify-content: center; }
   .realname { display: block; color: var(--hero-muted); font-size: 14px; margin-top: 2px; }
+  /* Someone's list: household and birthday as small pills in the header. */
+  .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  .hero-meta .pf-pill, .hero-hh { background: rgba(255,255,255,.12); color: #fff; font-size: 13.5px; padding: 4px 10px; }
+  .hero-meta .pf-pill.gold { background: color-mix(in srgb, var(--gold) 30%, transparent); color: #fff; }
+  .hero-hh { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; font: inherit; font-size: 13.5px; font-weight: 700; padding: 3px 8px 3px 3px; cursor: pointer; max-width: 100%; }
+  .hero-hh > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hero-hh small { font-weight: 600; opacity: .85; font-size: inherit; }
+  .hero-hh .avatar { width: 24px; height: 24px; font-size: 11px; flex: none; }
+  .hero-hh svg { width: 14px; height: 14px; flex: none; opacity: .8; }
+  .hero-hh:hover { background: rgba(255,255,255,.2); }
   .hero-meter { margin-top: 16px; display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; }
   .hero-meter .bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .16); overflow: hidden; }
   .hero-meter .bar i { display: block; height: 100%; border-radius: 4px; background: var(--gold); transform-origin: left; animation: fill 1s var(--spring) .2s both; }
@@ -143,12 +153,13 @@
   .hero-gear svg { width: 17px; height: 17px; }
   .hero-in:has(.hero-gear) :is(h1, .kicker) { padding-right: 130px; }
   /* How it works: a round question mark, same pill color as the other header buttons, a bit bigger so it's easy to spot. */
-  .hero-q.hero-gear, .hero-q.hero-help { width: 42px; height: 42px; min-width: 42px; padding: 0; justify-content: center; border-radius: 50%; background: rgba(255, 255, 255, .16); }
-  .hero-q.hero-gear { top: -11px; }
-  .hero-q svg { width: 22px; height: 22px; }
+  .hero-q.hero-gear, .hero-q.hero-help { width: 34px; height: 34px; min-width: 34px; padding: 0; justify-content: center; border-radius: 50%; background: rgba(255, 255, 255, .12); }
+  .hero-q.hero-gear { top: -7px; right: 0; }
+  .hero-q svg { width: 17px; height: 17px; }
+  /* Circles: search sits just left of the ?, both the same size. */
   .hero-help:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .hero-help:active { transform: scale(.96); }
-  .hero-in:has(.hero-q.hero-gear) :is(h1, .kicker) { padding-right: 56px; }
+  .hero-in:has(.hero-q.hero-gear) :is(h1, .kicker) { padding-right: 46px; }
   .hero-gear:active { transform: scale(.96); }
   .hero-gear:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .hero-btn { margin-top: 16px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--hero-muted) 55%, transparent);
@@ -295,6 +306,23 @@
   .group-line .gbar { flex: 0 0 64px; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--gold, #C9A227) 25%, transparent); overflow: hidden; }
   .group-line .gbar i { display: block; height: 100%; background: var(--gold, #C9A227); border-radius: inherit; }
   .row-sub .linkbtn { align-self: flex-start; padding: 0; }
+  /* Group gift sheet: who's buying, who's in, settling up. */
+  .gg-status { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; margin: 4px 0 16px; font-size: 15px;
+    background: color-mix(in srgb, var(--gold, #C9A227) 14%, transparent); }
+  .gg-status.done { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+  .gg-people { display: grid; gap: 8px; }
+  .gg-people .check { margin: 0; }
+  .gg-static { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; font-size: 16px;
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; min-height: 56px; }
+  .gg-row small { display: block; font-weight: 500; font-size: 14px; color: var(--muted); }
+  .gg-note { margin: 10px 0 0; }
+  .gg-pay { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+  .gg-sec { margin-top: 22px; }
+  .gg-head small, .gg-sec .fsec-h small { display: block; margin-top: 4px; font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .gg-payrow { display: flex; gap: 8px; margin-bottom: 10px; }
+  .gg-payrow select { flex: 0 0 auto; width: auto; }
+  .gg-payrow input, .gg-hand select { flex: 1; min-width: 0; }
+  .gg-payrow .btn { flex: none; }
   .dchip.qty { font-weight: 700; }
   .links { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
   .link-line { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px 6px 6px; border: 0; border-radius: 12px; background: var(--gold-soft); color: var(--ink); font: inherit; font-size: 13px; line-height: 1.3; text-align: left; cursor: pointer; box-shadow: inset 3px 0 0 var(--gold); }
@@ -419,10 +447,15 @@
   .mfilter .chip-n { background: var(--brand); color: var(--brand-ink); min-width: 18px; height: 18px; font-size: 11px; padding: 0 5px; }
   .mfilter:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .on-chip svg:last-child { opacity: .7; }
-  .mf-h { margin: 14px 0 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .sheet .mf-h, .mf-h { margin: 24px 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .mf-chips { flex-wrap: wrap; overflow: visible; margin: 0; gap: 6px; }
   .mf-chips .chip { min-height: 38px; padding: 0 13px; font-size: 14px; gap: 6px; border-width: 1px; }
   .mf-chips .chip svg { width: 15px; height: 15px; }
+  /* Sort and price in the Filter sheet: tidy equal-width grids instead of ragged wrapping. */
+  .mf-chips.mf-grid { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8px; }
+  .mf-grid .chip { justify-content: center; padding: 0 8px; min-height: 42px; white-space: nowrap; }
+  .mf-grid.first { margin-top: 8px; }
+  :is(.mf-grid, .mf-layout) + .actions { margin-top: 26px; }
   .seg.mf-layout { margin: 0; grid-template-columns: repeat(4, 1fr); }
   .mf-layout button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; font-size: 13px; }
   /* The X next to the box closes and clears, so the browser's own clear button would be a second X. */
@@ -433,7 +466,7 @@
   .mchips { margin: 6px -18px 0; padding: 2px 18px; gap: 6px; }
   .mchips .chip { min-height: 34px; padding: 0 11px; font-size: 13px; gap: 5px; border-width: 1px; }
   .mchips .chip svg { width: 15px; height: 15px; }
-  .mchips .chip[data-mtop] svg path { fill: var(--gold); stroke: var(--gold-ink); }
+  .mchips .chip:is([data-mtop], [data-pq="top"]) svg path { fill: var(--gold); stroke: var(--gold-ink); }
   .mchips .chip-n { min-width: 18px; height: 18px; font-size: 11px; padding: 0 5px; }
   .chip-sep { width: 1.5px; margin: 8px 2px; background: var(--line); flex: none; }
   .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
@@ -503,7 +536,7 @@
   .shelf-h svg { color: var(--brand); }
   .shelf-h small { color: var(--muted); font-family: var(--sans); font-weight: 600; font-size: 13px; }
   .shelf-row { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
-    margin: 0 -18px; padding: 8px 18px 10px; scrollbar-width: none; }
+    margin: 0 -18px; padding: 8px 18px 10px; scroll-padding-inline: 18px; scrollbar-width: none; }
   .shelf-row::-webkit-scrollbar { display: none; }
   .shelf-row > * { scroll-snap-align: start; }
 
@@ -919,11 +952,11 @@
   .c-hpick::after { content: ""; position: absolute; inset: -12px 0; } /* a 44px tap target without changing the line */
   .c-hpick:hover { color: var(--hero-ink); }
   .c-hpick:focus-visible { outline: 3px solid var(--gold); outline-offset: -2px; }
-  .hero-gear.icon { width: 36px; padding: 0; justify-content: center; }
-  .hero-in:has(.hero-gear.icon) :is(h1, .kicker) { padding-right: 48px; }
   .c-lbl { display: flex; align-items: center; justify-content: space-between; margin: 18px 2px 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   #view > .c-lbl:first-child { margin-top: 0; }
-  .c-toprow:not([hidden]) + :is(.c-headcard, .c-count) { margin-top: 12px; }
+  .c-evlbl + .c-toprow { margin-bottom: 10px; }
+  .c-lbl-acts { display: flex; align-items: center; gap: 6px; }
+  .c-lbl .c-stoggle { width: 36px; height: 36px; margin: -8px -8px -8px 0; display: grid; place-items: center; color: var(--brand); }
   .c-lbl .linkbtn { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0; letter-spacing: 0; text-transform: none; font-size: 15px; }
   .c-lbl .linkbtn .chev { width: 14px; height: 14px; color: currentColor; }
   .cnew { margin-top: 0; gap: 12px; padding: 4px 2px 2px; }
@@ -941,7 +974,7 @@
   .cc-days small { margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .06em; }
   .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .cc-txt strong { font-family: var(--display); font-size: 18px; font-weight: 700; line-height: 1.2; }
-  .cc-txt small { color: var(--hero-muted); font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cc-txt small { color: var(--hero-muted); font-size: 13.5px; font-weight: 600; text-wrap: pretty; }
   .cc-bar { height: 5px; margin-top: 6px; border-radius: 3px; background: color-mix(in srgb, var(--hero-ink) 22%, transparent); overflow: hidden; }
   .cc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
   .c-count .chev { color: var(--hero-muted); }
@@ -968,6 +1001,9 @@
   .cp-row[aria-pressed="true"] { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
   .cp-row .avatar { width: 40px; height: 40px; font-size: 15px; }
   .cp-all { width: 40px; height: 40px; border-radius: 12px; font-size: 16px; font-weight: 800; }
+  .my-tile svg { width: 55%; height: 55%; }
+  .my-tile.xs { width: 22px; height: 22px; border-radius: 7px; }
+  .c-headcard > .my-tile { width: 40px; height: 40px; border-radius: 12px; flex: none; }
   .cp-txt { flex: 1; min-width: 0; }
   .cp-txt strong { display: block; }
   .cp-txt small { color: var(--muted); font-size: 14px; }
@@ -1031,9 +1067,12 @@
   .mg-nudge { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--gold-ink); font-size: 15px; }
   .mg-nudge .linkbtn { padding: 0; margin-left: 4px; }
   .pchip.occ-chip { background: var(--soft); color: var(--soft-ink); }
-  /* Done shopping for someone: dimmed and sorted last, with a green check. */
+  /* Done shopping for someone: dimmed and sorted last, with a small green check on their picture (no pill). */
   .member.is-done { opacity: .72; }
-  .pchip.done-chip { background: var(--ok-soft); color: var(--ok); font-weight: 700; }
+  .av-done { position: relative; flex: none; display: inline-flex; }
+  .done-badge { position: absolute; right: -2px; bottom: -2px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--ok); color: var(--card); box-shadow: 0 0 0 2px var(--card); }
+  .done-badge svg { width: 11px; height: 11px; stroke-width: 3.4; }
   .set-div { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
   /* Settings > Appearance, compact: Light / Dark / Match phone in one control, round color swatches in a row, text size as Aa steps. */
   .set-card .look-h { display: flex; align-items: baseline; gap: 8px; margin: 20px 0 10px; }
@@ -1175,7 +1214,23 @@
   .hc-ib svg { width: 16px; height: 16px; }
   .hc-ib:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .careful > .hc-ib { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
-  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px -4px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px -4px 0; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  /* Gift style and sizes on the card: open blocks with a small heading, gift styles as icon tiles, sizes as small tiles. */
+  .pf-blk { display: block; width: 100%; margin: 14px 0 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+  .pf-blk:focus-visible { outline: 3px solid var(--brand); outline-offset: 4px; }
+  .pf-blk-h { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  /* Gift styles: a row of icon tiles that scrolls sideways when there are more than fit. */
+  .pf-tiles { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -2px; padding: 0 2px 2px; }
+  .pf-tiles::-webkit-scrollbar { display: none; }
+  .pf-tiles.more { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .pf-tile { flex: 1 0 76px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px 10px; border-radius: 16px; background: var(--panel); font-size: 12.5px; font-weight: 650; line-height: 1.2; text-align: center; white-space: nowrap; letter-spacing: -.01em; color: var(--ink); }
+  .pf-tile .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--brand); box-shadow: 0 1px 0 var(--line); }
+  /* Sizes: a two-column list, label left and size right. */
+  .pf-sz { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 20px; }
+  .pf-sz > span { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+  .pf-sz small { font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .pf-sz b { font-size: 15px; font-weight: 700; text-align: right; }
+  .pf-counts:last-child { border-bottom: 0; padding-bottom: 0; }
   .pf-counts button { border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 0; cursor: pointer; border-radius: 12px; }
   .pf-counts button + button { border-left: 1px solid var(--line); border-radius: 0; }
   .pf-counts b { font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.15; }
@@ -1184,26 +1239,7 @@
   .pf-bday b { color: var(--ink); font-weight: 700; }
   .pf-bday .soon { padding: 1px 9px; border-radius: 999px; background: var(--gold-soft); color: var(--gold-ink); font-size: 13px; font-weight: 700; }
   .pf-bday svg { color: var(--gold-ink); flex: none; }
-  /* Card sections (Sizes, Gift style): a small icon label, then the facts. The whole block is the edit button. */
-  .pf-sec { display: block; width: 100%; margin: 12px 0 0; padding: 10px 12px 12px; border: 0; border-radius: 16px; background: var(--panel); font: inherit; color: inherit; text-align: left; cursor: pointer; }
-  .pf-sec:hover { background: color-mix(in srgb, var(--panel) 85%, var(--ink) 6%); }
-  .pf-sec:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-  .pf-sec-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-  .pf-sec-h svg { width: 14px; height: 14px; color: var(--brand); }
-  .pf-sizes { display: flex; flex-wrap: wrap; row-gap: 10px; margin-top: 8px; }
-  .pf-sizes > span { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 8px; min-width: 0; }
-  .pf-sizes > span + span { border-left: 1px solid var(--line); }
-  .pf-sizes > span:first-child { padding-left: 0; } .pf-sizes > span:last-child { padding-right: 0; }
-  /* More than four sizes: a tidy grid instead of one row. */
-  .pf-sizes.many { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
-  .pf-sizes.many > span { padding: 0; border: 0; }
-  .pf-sizes.many b { white-space: normal; text-align: center; }
-  .pf-sizes.many > .wide { grid-column: span 2; }
-  .pf-sizes small { font-size: 12px; font-weight: 600; color: var(--muted); }
-  .pf-sizes b { font-size: 15px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .pf-styles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .pf-style { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px; background: var(--card); color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.25; box-shadow: 0 0 0 1px var(--line); }
-  .pf-style svg, .gk svg, #styleChips .chip svg { color: var(--brand); flex: none; }
+  .gk svg, #styleChips .chip svg { color: var(--brand); flex: none; }
   #styleChips .chip[aria-pressed="true"] svg { color: inherit; }
   body.no-hero main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
   .pf { position: relative; }
@@ -1329,7 +1365,7 @@
   .gc-item:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 14px; }
   .gc { position: relative; aspect-ratio: 1.586; width: 100%; border-radius: 13px; overflow: hidden; color: #fff; padding: 10px 12px;
     display: flex; flex-direction: column; justify-content: space-between;
-    background: var(--gc);
+    background: linear-gradient(140deg, color-mix(in srgb, var(--gc) 78%, #fff) 0%, var(--gc) 48%, color-mix(in srgb, var(--gc) 78%, #000) 100%);
     box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.12), 0 6px 14px color-mix(in srgb, var(--gc) 26%, transparent);
     transition: transform .18s var(--spring), box-shadow .18s ease; }
   .gc { container-type: inline-size; }
@@ -1339,8 +1375,9 @@
   .gc-item:hover .gc, .gc-item:focus-visible .gc { transform: translateY(-3px) rotate(-1.5deg); }
   .gc-item:hover .gc, .gc-item:focus-visible .gc { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.12), 0 12px 22px color-mix(in srgb, var(--gc) 32%, transparent); }
   .gc-item:active .gc { transform: scale(.96); }
-  .gc-top { display: flex; align-items: flex-start; justify-content: space-between; }
-  .gc-chip { width: 26px; height: 19px; border-radius: 4px; background: #E2C06A; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18), inset 9px 0 0 -8px rgba(0,0,0,.2), inset -9px 0 0 -8px rgba(0,0,0,.2); }
+  .gc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .gc-tag { font-size: min(9.5px, 7cqi); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .78; line-height: 1; margin-top: 2px; white-space: nowrap; }
+  @container (max-width: 96px) { .gc-tag { display: none; } }
   .gc-emoji { font-size: 26px; line-height: 1; display: grid; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
   /* Brand logo on a little white tile. Monochrome svg marks get more breathing room than store icons. */
   .gc-logo { --s: min(34px, 22cqi); width: var(--s); height: var(--s); flex: none; border-radius: calc(var(--s) * .26); background: #fff; display: grid; place-items: center;
@@ -1351,12 +1388,10 @@
   .gc-logo.broken img { display: none; }
   .gc-logo .di { display: none; }
   .gc-logo.broken .di { display: block; width: 1em; height: 1em; }
-  .gc-name { --fs: 15px; font-weight: 800; font-size: min(var(--fs), 10.6cqi); line-height: 1.15; text-shadow: 0 1px 2px rgba(0,0,0,.3); min-width: 0; }
-  .gc-name.l { font-size: min(var(--fs), 9.6cqi); }
-  .gc-name.xl { font-size: min(var(--fs) * .9, 8.8cqi); }
+  .gc-name { --fs: 21px; font-weight: 800; font-size: min(var(--fs), 15cqi); line-height: 1.08; letter-spacing: -.015em; text-shadow: 0 1px 3px rgba(0,0,0,.3); min-width: 0; }
+  .gc-name.l { font-size: min(var(--fs) * .82, 12cqi); }
+  .gc-name.xl { font-size: min(var(--fs) * .72, 10cqi); }
   .gc-brand { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-  .gc-name small { display: block; font-size: min(10px, 7.2cqi); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-bottom: 1px; }
-  @container (max-width: 112px) { .gc-name small { display: none; } }
   .gc-badge { position: absolute; right: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
     background: #fff; color: var(--ok); box-shadow: 0 2px 6px rgba(0,0,0,.25); animation: checkpop .45s var(--spring) both; }
   .gc-cap { font-size: 14px; color: var(--muted); font-weight: 600; line-height: 1.3; min-height: 18px; }
@@ -1370,6 +1405,11 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 700; font-size: 15px; cursor: pointer; }
   .gc-add:hover { border-color: var(--brand); }
   .gc-add:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  /* Gift cards above the wishes: one row that scrolls sideways, so they're easy to find without pushing the wishes down. */
+  .gc-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 136px; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+    margin: 6px -18px 4px; padding: 6px 18px 10px; scroll-padding-inline: 18px; scrollbar-width: none; }
+  .gc-row::-webkit-scrollbar { display: none; }
+  .gc-row > * { scroll-snap-align: start; }
   .gc-pop .gc { animation: gcIn .55s var(--spring) both; }
   @keyframes gcIn { 0% { opacity: 0; transform: rotateY(80deg) translateY(8px) scale(.9); } 100% { opacity: 1; transform: none; } }
   /* Picker */
@@ -1377,8 +1417,7 @@
   .gc-group { margin: 16px 0 8px; font-size: 14px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .gc-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
   .gc-pick .gc-item .gc { padding: 7px 9px; border-radius: 11px; }
-  .gc-pick .gc-name { --fs: 12.5px; }
-  .gc-pick .gc-chip { width: 20px; height: 15px; }
+  .gc-pick .gc-name { --fs: 15px; }
   .gc-pick .gc-emoji { font-size: 18px; }
   .gc-pick .gc-logo { --s: min(26px, 24cqi); }
   .gc-pick .gc-item[aria-pressed="true"] .gc { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--brand); }
@@ -1388,7 +1427,8 @@
   .gc-pick-foot { position: sticky; bottom: -1px; background: var(--bg); padding: 12px 0 4px; margin-top: 14px; box-shadow: 0 -10px 12px -10px rgba(0,0,0,.15); }
   .gc-hero { max-width: 230px; margin: 4px auto 16px; }
   .gc-hero .gc { transform: rotate(-2deg); }
-  .gc-hero .gc-name { --fs: 20px; }
+  .gc-hero .gc-name { --fs: 26px; }
+  .gc:has(.gc-badge) .gc-name, .gc-pick .gc-item[aria-pressed="true"] .gc-name { padding-right: 30px; }
   .gc-hero .gc-emoji { font-size: 34px; }
   .gc-hero .gc-logo { --s: min(48px, 22cqi); }
   .about { text-align: center; color: var(--faint); font-size: 13px; margin-top: 22px; }
@@ -2214,6 +2254,8 @@
     .maybe-note, .count-line, .subtle { max-width: 720px; }
     .add.soft { max-width: 520px; justify-self: start; }
     .gc-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 16px; }
+    .gc-row { grid-template-columns: none; grid-auto-columns: 170px; gap: 16px; margin: 6px -8px 4px; padding: 6px 8px 12px; scroll-padding-inline: 8px; }
+    .person-side .gc-row { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto; gap: 14px 12px; overflow: visible; margin: 12px 0 16px; padding: 0; }
     .ticket, .install-card, .starter:not(.done) { max-width: 560px; }
     .starter.done { max-width: 560px; }
     .empty { padding-top: 40px; }
@@ -2221,7 +2263,7 @@
     .toolbar .chips { flex-wrap: wrap; overflow: visible; margin: 0 0 10px; padding: 0; }
     #view .stack.mlist { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; align-items: start; }
     .mgrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
-    .shelf-row { grid-auto-columns: 190px; gap: 16px; margin: 0 -8px; padding: 8px 8px 12px; }
+    .shelf-row { grid-auto-columns: 190px; gap: 16px; margin: 0 -8px; padding: 8px 8px 12px; scroll-padding-inline: 8px; }
     .mchips { flex-wrap: wrap; overflow: visible; margin: 12px 0 0; padding: 0; }
     .msearch { max-width: 420px; }
     .mswitch { max-width: 440px; }
@@ -2351,6 +2393,11 @@
   .chat-bar .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .chat-bar small { color: var(--muted); font-size: 14px; display: inline-flex; align-items: center; gap: 5px; }
   .chat-bar .new-badge { margin-left: 6px; }
+  /* Someone's list: a slimmer chat row, one line. */
+  .person-side .chat-bar { margin-top: 0; padding: 10px 14px; gap: 10px; }
+  .person-side .chat-bar .chat-ic { width: 32px; height: 32px; }
+  .person-side .chat-bar .who { flex-direction: row; align-items: baseline; flex-wrap: wrap; column-gap: 8px; }
+  .person-side .chat-bar small { font-size: 13px; }
   .chat-badge { background: var(--gold); color: var(--gold-ink); }
   .ask-btn { gap: 5px; }
   .ask-btn span { font-size: 13px; font-weight: 800; }
@@ -2680,7 +2727,7 @@ const DOODLES = {
   feather: ["teal", '<path d="M12.7 19a2 2 0 0 0 1.4-.6l6.2-6.2a6 6 0 0 0-8.5-8.5L5.6 9.9A2 2 0 0 0 5 11.3V18a1 1 0 0 0 1 1z"/><path d="M16 8 2 22M17.5 15H9"/>'],
   bolt: ["gold", '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'],
   tea: ["green", '<path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M3 21.5h16M9 2c-1 1.5 1 2.5 0 4.5M13 2c-1 1.5 1 2.5 0 4.5"/>'],
-  candy: ["pink", '<circle cx="10" cy="10" r="7"/><path d="M10 10a2 2 0 1 1 2-2 4 4 0 0 1-4 4 6 6 0 0 1-3.5-1.2M15 15l6 6"/>'],
+  candy: ["pink", '<path d="M7.3 10.6 3 8v8l4.3-2.6zM16.7 10.6 21 8v8l-4.3-2.6z"/><ellipse cx="12" cy="12" rx="5" ry="4"/><path d="M10 9.5l1.5 5M12.8 9.2l1.4 5"/>'],
   wine: ["purple", '<path d="M8 2h8l.5 6a4.5 4.5 0 0 1-9 0z"/><path d="M12 12.5V21M8 21h8M7.8 6.5h8.4"/>'],
   beer: ["gold", '<path d="M6 8h10v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M16 11h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2M6 8a3 3 0 0 1 3-4 3 3 0 0 1 5 0 2.5 2.5 0 0 1 2 4M10 12v6M13 12v6"/>'],
   cocktail: ["teal", '<path d="M4 3h16l-8 9z"/><path d="M12 12v9M8 21h8M7 6.5h10"/>'],
@@ -2735,10 +2782,17 @@ const DOODLES = {
   store: ["teal", '<path d="M4 11v9h16v-9"/><path d="M3 10 5 4h14l2 6c0 1.5-1.3 2.5-3 2.5S15 11.5 15 10c0 1.5-1.3 2.5-3 2.5S9 11.5 9 10c0 1.5-1.3 2.5-3 2.5S3 11.5 3 10z"/><path d="M10 20v-4h4v4"/>'],
   popcorn: ["red", '<path d="M6 9h12l-1.8 12H7.8z"/><path d="M10 9l.5 12M14 9l-.5 12M6 9a2.5 2.5 0 0 1 2-4 3 3 0 0 1 5-1.5A3 3 0 0 1 17.5 5 2.5 2.5 0 0 1 18 9"/>'],
   museum: ["gold", '<path d="M4 10h16L12 4z"/><path d="M3 21h18M6 10v8M10 10v8M14 10v8M18 10v8M4 18h16"/>'],
+  bread: ["orange", '<path d="M4 11a3.8 3.8 0 0 1 1.5-7C8 3.5 9.5 4 12 4s4-.5 6.5 0A3.8 3.8 0 0 1 20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8.5 8.5 7.5 11M12.5 8.5l-1 2.5M16.5 8.5l-1 2.5"/>'],
+  acorn: ["orange", '<path d="M4.5 9.5a7.5 4.5 0 0 1 15 0z"/><path d="M6 9.5c0 6 3 9.5 6 11.5 3-2 6-5.5 6-11.5M12 5V2.5"/>'],
+  hanger: ["purple", '<path d="M12 9.5 2.6 16.3a1.4 1.4 0 0 0 .8 2.7h17.2a1.4 1.4 0 0 0 .8-2.7L12 9.5V8c1-.6 2-1.3 2-2.8a2 2 0 1 0-4 0"/>'],
+  oil: ["green", '<path d="M10 2h4v3h-4z"/><path d="M10 5 8 9v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-2-4"/><path d="M8 14c1.3-1 2.7-1 4 0s2.7 1 4 0"/>'],
+  no: ["red", '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'],
   jar: ["orange", '<rect x="5" y="7" width="14" height="14" rx="3"/><path d="M6 3h12v4H6zM9 13h6"/>'],
 };
 // "How it works" in a header: a round question mark button.
-const HELP_Q = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.8 8.6a3.3 3.3 0 1 1 4.9 2.9c-1 .6-1.7 1.3-1.7 2.5v.6"/><path d="M12 19h.01" stroke-width="3.4"/></svg>';
+const HELP_Q = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.5-1.5 1.2-1.5 2.2v.4"/><path d="M12 18.5h.01" stroke-width="3.2"/></svg>';
+// The same ? in the same spot (top right of the header) on My list, Circles and Budget.
+const helpQ = (id) => `<button class="hero-gear hero-q" type="button" id="${id}" aria-label="How it works" title="How it works">${HELP_Q}</button>`;
 const DI = (name, size = 20, cls = "") => {
   const [c, d] = DOODLES[name] || DOODLES.gift;
   return `<svg class="di${cls ? ` ${cls}` : ""}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="--dc:var(--dc-${c})"><g class="di-w">${d}</g><g class="di-l">${d}</g></svg>`;
@@ -4723,12 +4777,11 @@ function openMineFilter(items, side, apply) {
   const { buckets } = mineFacets(items, side);
   const opt = (attr, k, label, on, extra = "") => `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${extra}${esc(label)}</button>`;
   const body = () => `<h3>Sort and view</h3>
-    <p class="mf-h">Sort by</p>
-    <div class="chips mf-chips">${MINE_SORTS.map(([k, l]) => opt("fsort", k, l, f.sort === k)).join("")}</div>
+    <div class="chips mf-chips mf-grid first" role="group" aria-label="Sort by">${MINE_SORTS.map(([k, l]) => opt("fsort", k, l, f.sort === k)).join("")}</div>
     <p class="mf-h">Show as</p>
     <div class="seg mf-layout" role="radiogroup" aria-label="Show as">${MINE_LAYOUTS.map(([k, label, icon]) => `<button type="button" role="radio" data-flayout="${k}" aria-checked="${f.layout === k}">${icon}<span>${label}</span></button>`).join("")}</div>
     ${buckets.length > 1 ? `<p class="mf-h">Price</p>
-    <div class="chips mf-chips">${buckets.map(([k, label]) => opt("fprice", k, label, f.price === k)).join("")}</div>` : ""}
+    <div class="chips mf-chips mf-grid" style="--cols:${buckets.length === 3 ? 3 : 2}">${buckets.map(([k, label]) => opt("fprice", k, label, f.price === k)).join("")}</div>` : ""}
     <div class="actions"><button class="btn quiet" type="button" id="mfReset">Reset</button><button class="btn primary" type="button" id="mfDone">Show ${side === "maybe" ? plural(mineVisible(items).length, "maybe", "maybes") : plural(mineVisible(items).length, "wish", "wishes")}</button></div>`;
   const wire = (el) => {
     const redo = () => { apply(); $("#sheetBody").querySelectorAll(":scope > :not(.grab):not(.sheet-close)").forEach((n) => n.remove()); $("#sheetBody").insertAdjacentHTML("beforeend", body()); wire($("#sheetBody")); };
@@ -4772,7 +4825,8 @@ async function renderMine() {
   const held = data.items.filter((i) => !i.draft && i.held);
   const live = data.items.filter((i) => !i.draft && !i.held);
   const view = data.items.length && state.mineView === "maybe" ? "maybe" : "list";
-  setHero(heroTitle(`Hi ${state.me.name}`, view === "maybe" ? "Your maybes" : "Your wishlist"));
+  setHero(helpQ("mineHelp") + heroTitle(`Hi ${state.me.name}`, view === "maybe" ? "Your maybes" : "Your wishlist"));
+  $("#mineHelp").onclick = () => { state.welcome = null; openTour(); };
   const v = $("#view");
   // Getting started counts published wishes (what your family can see): an empty wish list turns the "add 3" guide on;
   // reaching 3 celebrates and turns it off. Publishing counts as adding.
@@ -4808,12 +4862,16 @@ async function renderMine() {
       <strong>No maybes right now</strong>
       <button class="add" type="button" id="maybeAdd">${PLUS} Add a maybe</button></div>`}
   </div>`;
+  // Gift cards sit above the wishes, like everyone else sees them. With none yet, a quiet "Add gift cards" stays below.
+  const hasGc = (data.giftCards || []).some((c) => GC[c.brand]);
+  const gcTop = hasGc ? myGiftCards(data.giftCards) : "";
   const liveSection = n ? `
     ${heldCard(held)}
     ${starter}
     ${showStaleNudge(live) ? `<div class="starter slide" id="staleNudge" style="margin:0 0 14px"><strong>Your list hasn't changed since last year</strong>
       <p>Everyone's starting to shop. Tap a wish to update or remove it, and add anything new you'd love.</p>
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="staleOk">Looks good</button><button class="btn primary" type="button" id="staleAdd">${PLUS} Drop a hint</button></div></div>` : ""}
+    ${gcTop}
     ${mineToolbar(live, "list")}
     ${itemsBlock}
     ${ideasCard(data.items)}
@@ -4822,6 +4880,7 @@ async function renderMine() {
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="bdayLater">Not now</button><button class="btn primary" type="button" id="bdayAdd">Add birthday</button></div></div>` : ""}
     ${learning ? '<p class="footnote">Surprises stay hidden from you.</p>' : ""}` : `
     ${heldCard(held)}
+    ${gcTop}
     <div class="maybe-empty slide">
       ${giftBox("Drop a hint")}
       <strong>Nothing on your wish list yet</strong>
@@ -4833,7 +4892,7 @@ async function renderMine() {
       <p>So your people can tell you apart from anyone else named ${esc(state.me.name)}.</p><div class="err" hidden></div>
       <label class="field"><span>Last name</span><input class="input" name="lastName" maxlength="40" required></label>
       <div class="actions" style="margin:0"><button class="btn primary" type="submit">Save</button></div></form>`;
-  v.innerHTML = circleInviteCards() + hhInviteCards() + '<div id="installSlot"></div><div id="pushSlot"></div>' + lastNotice + (data.items.length ? switcher + `<div id="mPanel" role="tabpanel" aria-labelledby="${view === "maybe" ? "msMaybe" : "msList"}">` + (view === "maybe" ? maybeSection : liveSection + myGiftCards(data.giftCards) + receivedSection(data.received) + shareRow()) + "</div>" : `
+  v.innerHTML = circleInviteCards() + hhInviteCards() + '<div id="installSlot"></div><div id="pushSlot"></div>' + lastNotice + (data.items.length ? switcher + `<div id="mPanel" role="tabpanel" aria-labelledby="${view === "maybe" ? "msMaybe" : "msList"}">` + (view === "maybe" ? maybeSection : liveSection + (hasGc ? "" : myGiftCards([])) + receivedSection(data.received) + shareRow()) + "</div>" : `
     <div class="empty">
       ${giftBox("Drop your first hint")}
       <strong>Let's start your list</strong>
@@ -6668,14 +6727,22 @@ async function renderActivity() {
   await renderFeed(box);
   if (state.composeOnLoad) { state.composeOnLoad = false; if (document.body.contains(box)) openFeedComposer(box); }
 }
-// The circle picked in the Circles switcher ("" = all). Remembered on this device; a circle you've left falls back to all.
+// The circle picked in the Circles switcher ("" = all, MY_PEOPLE = My people). Remembered on this device; a circle
+// you've left falls back to all.
 const CV_KEY = "wishlist-circle-view";
+// My people: a private space, always in the picker, for people only you (or your household) shop for. They're in no
+// circle. Someone in no circle at all uses it as their home page.
+const MY_PEOPLE = "me";
 function pickedCircle() {
-  if (!multi()) return "";
   let id = "";
   try { id = localStorage.getItem(CV_KEY) || ""; } catch {}
+  if (id === MY_PEOPLE) return id;
+  if (!multi()) return "";
   return state.groups.some((g) => g.id === id) ? id : "";
 }
+// The picker shows once there's more than one place to pick: 2+ circles, or a circle plus My people.
+const hasPicker = () => multi() || (state.groups.length > 0 && justMePeople().length > 0);
+const myPeopleTile = (cls = "") => `<span class="ctab-all my-tile${cls}" aria-hidden="true">${LOCK}</span>`;
 function pickCircle(id) { try { id ? localStorage.setItem(CV_KEY, id) : localStorage.removeItem(CV_KEY); } catch {} }
 
 // "How circles work": shown once, the first time someone is in two or more circles, and from the link in Circles.
@@ -6687,8 +6754,9 @@ function openCirclesIntro() {
   const names = andList(gs.map((g) => `<strong>${esc(g.name)}</strong>`));
   const step = (icon, title, body) => `<div class="ci-step"><span class="ci-ico" aria-hidden="true">${icon}</span><div><strong>${title}</strong><p>${body}</p></div></div>`;
   openSheet(`<div class="ci-tiles" aria-hidden="true">${gs.slice(0, 4).map((g) => tileAvatar(g.name, `g:${g.id}`)).join("")}</div>
-    <h3>You're in ${gs.length} circles</h3>
-    <p class="subtle">Each circle is its own group of people: ${names}. Here's what's shared between them and what isn't.</p>
+    <h3>${gs.length > 1 ? `You're in ${gs.length} circles` : "How circles work"}</h3>
+    <p class="subtle">${gs.length > 1 ? `Each circle is its own group of people: ${names}. Here's what's shared between them and what isn't.`
+      : `A circle is a group of people who shop for each other, like ${names}. You can be in more than one. Here's how that works.`}</p>
     ${step(DI("gift", 24), "One list for every circle", `Everyone in all your circles sees your wish list. To keep a wish from one circle, open the wish and untick that circle under <em>Who can see this</em>.`)}
     ${step(DI("bag", 24), "Purchases are shared too", `When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.`)}
     ${step(DI("hidden", 24), "Names stay in their circle", `If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
@@ -6968,10 +7036,12 @@ function renderNoCircle() {
         <button class="btn primary" type="submit">Join</button></span></label>
       <p class="hint" style="margin:8px 0 0">Your list comes with you. Anything in Maybe stays private.</p>
     </form>
-    <p class="hint" style="text-align:center;margin-top:18px"><button class="linkbtn" type="button" id="ncShare">Or just share your list with a link</button></p>`;
+    <p class="hint" style="text-align:center;margin-top:18px"><button class="linkbtn" type="button" id="ncShare">Or just share your list with a link</button></p>
+    <p class="hint" style="text-align:center;margin-top:8px"><button class="linkbtn" type="button" id="ncMine">Or keep track of gifts for people on your own</button></p>`;
   wireGiftBox(v, () => startCircleSheet());
   $("#ncStart").onclick = () => startCircleSheet();
   $("#ncShare").onclick = () => shareOutside(state.me.shareToken || null);
+  $("#ncMine").onclick = () => addJustMe();
   wireForm($("#ncJoin"), async ({ code }) => {
     const c = readPasted(code).code;
     if (!c) throw new Error("That doesn't look like an invite code.");
@@ -7006,9 +7076,9 @@ function startCircleSheet() {
 }
 
 // The + at the end of the circle switcher (and links on Profile): start a circle, or join one with a code.
-function circleNewSheet() {
+function circleNewSheet(first = false) {
   openSheet(`
-    <h3>Another circle</h3>
+    <h3>${first ? "Start or join a circle" : "Another circle"}</h3>
     <p class="subtle">Friends, your partner's family, a book club. Your one list works in every circle.</p>
     <button class="btn primary wide" type="button" id="cnStart">${PLUS} Start a new circle</button>
     <div class="or">Got an invite?</div>
@@ -7036,11 +7106,13 @@ function circleNewSheet() {
 function openCirclePicker() {
   const cv = pickedCircle();
   const row = (id, tile, name, sub) => `<button class="cp-row" type="button" data-cp="${esc(id)}" aria-pressed="${cv === id}">${tile}<span class="cp-txt"><strong>${esc(name)}</strong><small>${sub}</small></span>${cv === id ? `<span class="cp-on" aria-hidden="true">✓</span>` : ""}</button>`;
-  const everyoneN = new Set(state.groups.flatMap((g) => g.members.map((m) => m.id)).filter((id) => id !== state.me.id)).size;
+  const jm = justMePeople();
+  const everyoneN = new Set(state.groups.flatMap((g) => g.members.map((m) => m.id)).filter((id) => id !== state.me.id)).size + jm.length;
   openSheet(`<h3>Show</h3>
     <div class="cp-list">
       ${row("", `<span class="ctab-all cp-all" aria-hidden="true">${state.groups.length}</span>`, "All circles", plural(everyoneN, "person", "people"))}
       ${state.groups.map((g) => row(g.id, tileAvatar(g.name, `g:${g.id}`), g.name, `${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · You're an admin" : ""}`)).join("")}
+      ${row(MY_PEOPLE, myPeopleTile(" cp-all"), "My people", jm.length ? `${plural(jm.length, "person", "people")} · Private, in no circle` : "People only you shop for, like a teacher")}
     </div>
     <button class="btn wide" type="button" id="cpNew" style="margin-top:14px">${PLUS} Start or join a circle</button>
     <p class="hint" style="text-align:center;margin-top:12px"><button class="linkbtn" type="button" id="cpHow">How circles work</button></p>`, (el) => {
@@ -7050,8 +7122,103 @@ function openCirclePicker() {
   });
 }
 
+// The Christmas countdown card on Circles (and My people), for the people on your gift list that keep(id) picks:
+// within 60 days, opens Budget. It tracks people, never money (nobody should feel bad for going over a budget):
+// "6 of 18 people done" (a gift bought or checked done), plus, when you plan for any household together, how many
+// households have a gift for everyone in them. The bar follows people.
+function xmasCountdown(t, keep) {
+  const xmas = (t?.people || []).filter((p) => keep(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
+  const xDays = xmas.length ? daysUntil(xmas[0].o) : -1;
+  if (xDays < 0 || xDays > 60) return "";
+  const has = (x) => !!(x.o.done || x.o.purchases.length);
+  const got = xmas.filter(has).length;
+  const hh = new Map();
+  for (const x of xmas) if (hhOf(x.o)) hh.set(x.o.household, (hh.has(x.o.household) ? hh.get(x.o.household) : true) && has(x));
+  const hhDone = [...hh.values()].filter(Boolean).length;
+  const pct = Math.round((got / xmas.length) * 100);
+  const line = got === xmas.length ? "A gift for everyone"
+    : `${got} of ${plural(xmas.length, "person", "people")} done${hh.size ? ` · ${hhDone} of ${plural(hh.size, "household", "households")}` : ""}`;
+  return `<button class="c-count c-home" type="button" data-count="budget">
+      <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
+      <span class="cc-txt"><strong>Christmas</strong>
+        <small>${line}</small>
+        <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
+}
+
+// A person row's picture; done shopping for them adds a small green check on it (the row is also dimmed).
+const doneAvatar = (m, done) => (done ? `<span class="av-done">${avatar(m.name, m.id)}<span class="done-badge" role="img" aria-label="Done shopping">${CHECK_SM}</span></span>` : avatar(m.name, m.id));
+
+// One row for someone in My people (only you or your household shop for them, they're in no circle): what you've got
+// them and the budget bar. They have no list, so the row opens their gift sheet, the same one Budget opens.
+function jmRow(m, p) {
+  const skipped = !!p?.skipped, done = !skipped && isDoneFor(p);
+  const getting = p && !skipped ? p.occasions[0]?.purchases.length || 0 : 0;
+  const q = m.name.toLowerCase();
+  return `<button class="member slide${skipped ? " is-off" : ""}${done ? " is-done" : ""}" type="button" data-jm="${esc(m.id)}" data-q="${esc(q)}">
+    ${doneAvatar(m, done)}
+    <span class="who"><strong>${esc(m.name)}<span class="jm-tag">${LOCK} ${m.shared ? "Household" : "Just you"}</span></strong>
+      <span class="pchips"><small>${skipped ? "Not on your gift list" : getting ? `You're getting ${getting}` : "Nothing yet"}</small></span>${skipped ? "" : budgetMini(p)}</span>${CHEV}
+  </button>`;
+}
+function wireJmRows(v, t) {
+  v.querySelectorAll("[data-jm]").forEach((b) => (b.onclick = () => {
+    const p = (t?.people || []).find((x) => x.id === b.dataset.jm);
+    if (!p) return openJustMe(justMePeople().find((x) => x.id === b.dataset.jm) || { id: b.dataset.jm, name: personName(b.dataset.jm) });
+    const o = p.occasions.find((x) => x.christmas) || p.occasions[0];
+    if (o) openPersonSheet(p, o, o.birthday && !o.christmas ? "birthday" : "christmas");
+    else openJustMe(p);
+  }));
+}
+
+// My people: picked in the circle picker, or the home page for someone in no circle who shops for people anyway.
+// Same countdown and "Still need a gift for" as Circles, then everyone in it, and a way to add more. Private: nobody in
+// your circles sees any of it.
+async function renderMyPeople() {
+  const isLive = renderLive();
+  const [t] = await Promise.all([loadTracker(), Date.now() - meAt > 3000 ? refreshMe().catch(() => {}) : null]);
+  if (!isLive()) return;
+  if (t) state.tracker = t;
+  const solo = !state.groups.length;
+  if (solo && !justMePeople().length) return renderNoCircle();
+  const jm = justMePeople();
+  const plan = new Map((t?.people || []).map((p) => [p.id, p]));
+  const ids = new Set(jm.map((m) => m.id));
+  const shared = jm.some((m) => m.shared);
+  // Like Circles, the kicker line is the picker when there's more than one place to pick.
+  const kicker = hasPicker()
+    ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>Private</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
+    : solo ? "" : `<p class="kicker">Private</p>`;
+  setHero(`${kicker}<h1>My people</h1>${SQUIGGLE}<p class="c-hero-size">${plural(jm.length, "person", "people")}</p>`);
+  const v = $("#view");
+  const who = shared ? "Only you and your household see these people." : "Only you see these people.";
+  const headHtml = `<div class="c-headcard">${myPeopleTile()}<span class="c-hc-txt"><strong>${who}</strong><small>${solo ? "They don't need Hints. Plan budgets, ideas and gifts for them here." : "Nobody in your circles does. They don't need Hints."}</small></span></div>`;
+  const lbl = (name) => `<div class="c-lbl c-home"><span>${name}</span></div>`;
+  const need = jm.filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; });
+  const needHtml = need.length && jm.length > 1 ? `${lbl("Still need a gift for")}
+    <div class="c-need c-home">${need.map((m) => `<button class="cn" type="button" data-jm="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong><small>Nothing yet</small></button>`).join("")}</div>` : "";
+  const on = jm.filter((m) => !plan.get(m.id)?.skipped), off = jm.filter((m) => plan.get(m.id)?.skipped);
+  const order = (list) => [...list].sort((a, b) => isDoneFor(plan.get(a.id)) - isDoneFor(plan.get(b.id)) || a.name.localeCompare(b.name));
+  const listHtml = jm.length ? `<div class="c-lbl c-everyone"><span>Everyone</span></div>
+    <div class="csection"><div class="stack c-units">${order(on).map((m) => jmRow(m, plan.get(m.id))).join("")}</div>
+    ${off.length ? `<div class="cgroup"><div class="sublabel">Not on your gift list</div><div class="stack">${off.map((m) => jmRow(m, plan.get(m.id))).join("")}</div></div>` : ""}</div>`
+    : `<div class="empty">${giftBox("Add someone")}<strong>Nobody here yet</strong><p>Add people you buy for who don't need Hints, like a teacher, the bus driver or a coworker.</p></div>`;
+  const circleHtml = solo ? `<div class="starter slide" style="margin-top:18px"><strong>Swap lists with family or friends?</strong>
+      <p>Start a circle and everyone keeps a list, quietly marks what they're getting, and never sees what's for them.</p>
+      <div class="btns" style="margin-top:10px"><button class="btn primary small" type="button" data-start-circle>${PLUS} Start a circle</button><button class="btn quiet small" type="button" data-circle-new>Join with a code</button></div></div>` : "";
+  v.innerHTML = `${headHtml}${xmasCountdown(t, (id) => ids.has(id))}${needHtml}${listHtml}
+    <button class="add soft c-add" type="button" data-add-jm>${PLUS} Add a person</button>${circleHtml}`;
+  wireGiftBox(v, () => addJustMe());
+  wireJmRows(v, t);
+  $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
+  v.querySelectorAll("[data-count]").forEach((b) => (b.onclick = () => setTab("notes")));
+  $("[data-add-jm]", v).onclick = () => addJustMe();
+  v.querySelector("[data-start-circle]")?.addEventListener("click", () => startCircleSheet());
+  v.querySelector("[data-circle-new]")?.addEventListener("click", () => circleNewSheet(true));
+}
+
 async function renderFamily() {
-  if (!state.groups.length) return renderNoCircle();
+  if (!state.groups.length && !justMePeople().length) return renderNoCircle();
+  if (!state.groups.length || pickedCircle() === MY_PEOPLE) return renderMyPeople();
   // Fresh wish counts (and "new" badges) every time, not the ones from when the app opened.
   // render() may have just fetched it; skip a second /me call right after.
   const isLive = renderLive();
@@ -7071,15 +7238,14 @@ async function renderFamily() {
   const v = $("#view");
   // Everyone you share a circle with (or the picked circle), once each.
   const all = [...new Map(viewGroups.flatMap((x) => x.members).filter((m) => m.id !== state.me.id).map((m) => [m.id, m])).values()];
-  // The header holds the controls, so nothing sits between it and the countdown: in 2+ circles the kicker line is the
-  // circle picker (a sheet with every circle), and from 5 people a search pill sits top right. Search opens a row
-  // under the header only while it's in use.
+  // The header holds the circle picker, so nothing sits between it and the countdown: in 2+ circles (or one plus My
+  // people) the kicker line is the picker (a sheet with every circle). Search lives on the Everyone heading (below).
   const kickerTxt = cg ? "Circle" : state.groups.map((x) => x.name).join(" · ");
-  const kicker = multi()
+  const kicker = hasPicker()
     ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>${esc(kickerTxt)}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
     : `<p class="kicker">${esc(kickerTxt)}</p>`;
-  const searchPill = all.length > 4 ? `<button class="hero-gear icon c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${SEARCH_I}</button>` : "";
-  setHero(`${searchPill}${kicker}<h1>${esc(cg ? cg.name : "Circles")}</h1>${SQUIGGLE}`, "", cg ? circleColor(cg.id) : "");
+  setHero(`${helpQ("circlesHelp")}${kicker}<h1>${esc(cg ? cg.name : "Circles")}</h1>${SQUIGGLE}`, "", cg ? circleColor(cg.id) : "");
+  $("#circlesHelp").onclick = openCirclesIntro;
   const mineHh = myHouseholdId();
   const hhName = (id) => (id === mineHh ? "My household" : householdLabel(id));
   // A household counts in a circle only when 2+ of its people are in it (you included). Someone added on their own
@@ -7093,7 +7259,7 @@ async function renderFamily() {
   // Search (from 5 people): a row under the header, shown only after the header's search pill is tapped.
   const searchHtml = all.length > 4 ? `<input class="input c-search" type="search" placeholder="Search ${all.length} people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
   const topRow = searchHtml ? `<div class="c-toprow" hidden>${searchHtml}</div>` : "";
-  const controls = topRow;
+  const controls = "";
 
   // The home sections above everyone (docs/DEVELOPERS.md, "Circles home"): a countdown to Christmas (or a birthday
   // in the next 2 weeks), Fresh wishes (the newest open wishes), and Still need a gift for. All hide while searching.
@@ -7104,23 +7270,7 @@ async function renderFamily() {
   // picked, count them like Budget does, so "Gifts for X of Y" matches "Buying for"; a picked circle counts only its people.
   const jmIds = cg ? new Set() : new Set(justMePeople().map((m) => m.id));
   const onList = (id) => ids.has(id) || jmIds.has(id);
-  const xmas = (t?.people || []).filter((p) => onList(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
-  // Christmas money, one card per household you plan for together (the way Budget adds it up).
-  const xCards = [];
-  for (const x of xmas) { const h = hhOf(x.o); if (!h || !xCards.some((c) => c.h === h)) xCards.push({ h, o: x.o }); }
-  const xBudget = xCards.reduce((n, c) => n + (c.o.budget_cents || 0), 0), xSpent = xCards.reduce((n, c) => n + (c.o.spent_cents || 0), 0);
-  // The countdown: Christmas only (within 60 days), with gift progress and money spent of the budget. Opens Budget.
-  const xDays = xmas.length ? daysUntil(xmas[0].o) : -1;
-  let countHtml = "";
-  if (xDays >= 0 && xDays <= 60) {
-    const got = xmas.filter((x) => x.o.done || x.o.purchases.length).length;
-    const pct = Math.round((xBudget ? Math.min(1, xSpent / xBudget) : got / xmas.length) * 100);
-    countHtml = `<button class="c-count c-home" type="button" data-count="budget">
-      <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
-      <span class="cc-txt"><strong>Christmas</strong>
-        <small>${got === xmas.length ? "A gift for everyone" : `Gifts for ${got} of ${xmas.length}`}${xBudget ? ` · ${money(xSpent)} of ${money(xBudget)}` : xSpent ? ` · ${money(xSpent)} spent` : ""}</small>
-        <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
-  }
+  const countHtml = xmasCountdown(t, onList);
   const wishTile = (x) => (x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id));
   const priceOf = (x) => (x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "");
   const fresh = (state.peeks?.fresh || []).filter((x) => ids.has(x.owner)).slice(0, 10);
@@ -7129,10 +7279,10 @@ async function renderFamily() {
       <span class="fw-pic">${wishTile(x)}${avatar(byId.get(x.owner)?.name || "", x.owner)}</span>
       <strong>${esc(x.title)}</strong><small>${esc(byId.get(x.owner)?.name || "")}${priceOf(x) ? ` · ${priceOf(x)}` : ""}</small></button>`).join("")}</div>` : "";
   const need = [...all, ...justMePeople().filter((m) => jmIds.has(m.id))].filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; });
-  // Someone only you shop for has no list to open, so their tile opens Budget instead.
+  // Someone only you shop for has no list to open, so their tile opens their gift sheet instead.
   const needHtml = need.length ? `${lbl("Still need a gift for", "", " c-home")}
     <div class="c-need c-home">${need.map((m) => jmIds.has(m.id)
-      ? `<button class="cn" type="button" data-count="budget">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong><small>${LOCK} Not in a circle</small></button>`
+      ? `<button class="cn" type="button" data-jm="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong><small>${LOCK} My people</small></button>`
       : `<button class="cn" type="button" data-cu="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong>
       <small>${m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No list yet"}</small></button>`).join("")}</div>` : "";
   const catchUpHtml = `${countHtml}${freshHtml}${needHtml}`;
@@ -7157,14 +7307,13 @@ async function renderFamily() {
     const dupe = hhId && dupeTag(m) === householdLabel(hhId) ? "" : dupeHtml(m);
     const q = [m.name, m.fullName, m.lastName].filter(Boolean).join(" ").toLowerCase();
     const done = !skipped && isDoneFor(p);
-    const doneHtml = done ? `<span class="pchip done-chip">${CHECK_SM} Done shopping</span>` : "";
     const cls = `member${inHh ? " in-hh" : " slide"}${skipped ? " is-off" : ""}${done ? " is-done" : ""}`;
     const delay = inHh ? "" : ` style="animation-delay:${Math.min(i++, 12) * 0.05}s"`;
     // All circles: small tiles for the circles you share with them, so one list still says where everyone's from.
     const dots = multi() && !cg ? `<span class="c-dots">${state.groups.filter((x) => x.members.some((y) => y.id === m.id)).map((x) => tileAvatar(x.name, `g:${x.id}`, "xs")).join("")}</span>` : "";
     return `<button class="${cls}"${delay} type="button" data-id="${esc(m.id)}" data-q="${esc(q)}">
-      ${avatar(m.name, m.id)}
-      <span class="who"><strong>${esc(m.name)}${dupe}${dots}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">${DI("chat", 13)} ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${doneHtml || soon}</span>${skipped ? "" : budgetMini(p)}</span>${(state.peeks?.people?.[m.id] || []).length ? `<span class="m-pv" aria-hidden="true">${state.peeks.people[m.id].map(wishTile).join("")}</span>` : ""}${CHEV}
+      ${doneAvatar(m, done)}
+      <span class="who"><strong>${esc(m.name)}${dupe}${dots}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">${DI("chat", 13)} ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${done ? "" : soon}</span>${skipped ? "" : budgetMini(p)}</span>${(state.peeks?.people?.[m.id] || []).length ? `<span class="m-pv" aria-hidden="true">${state.peeks.people[m.id].map(wishTile).join("")}</span>` : ""}${CHEV}
     </button>`;
   };
   // Each household is one card holding its people; someone not in a household gets their own card right alongside,
@@ -7214,19 +7363,25 @@ async function renderFamily() {
       <span class="req-btns"><button class="btn small quiet" type="button" data-req="${esc(r.g.id)}:${esc(r.id)}" data-allow="">Decline</button>
       <button class="btn small primary" type="button" data-req="${esc(r.g.id)}:${esc(r.id)}" data-allow="1">Let in</button></span></div>`).join("")}</div>` : "";
 
+  // All circles: My people at the end, so everyone on your gift list is here once.
+  const myHtml = !cg && jmIds.size ? `${lbl("My people", "", " c-everyone")}<div class="csection"><div class="stack c-units">${justMePeople().map((m) => jmRow(m, plan.get(m.id))).join("")}</div></div>` : "";
   // People heading, with the way into Activity when the New row isn't showing it already.
-  const peopleLbl = all.length ? lbl("Everyone", freshHtml ? "" : "Activity", " c-everyone") : "";
+  // From 5 people, a search icon on the Everyone heading opens a search box right under it (the icon turns into an X
+  // that closes and clears it). While you type, the home sections above hide, so the heading and results move up.
+  const searchBtn = searchHtml ? `<button class="iconbtn stoggle c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${SEARCH_I}</button>` : "";
+  const actLink = freshHtml ? "" : `<button class="linkbtn" type="button" data-activity>Activity ${CHEV}</button>`;
+  const peopleLbl = all.length ? `<div class="c-lbl c-evlbl"><span>Everyone</span>${actLink || searchBtn ? `<span class="c-lbl-acts">${actLink}${searchBtn}</span>` : ""}</div>${topRow}` : "";
   if (multi()) {
     // In more than one circle: All circles is one list with everyone once (tiles say which circles they're in).
     // A picked circle shows just its people, under a card with who runs it and Manage / Invite.
     const empty = (fam) => `<p class="footnote" style="margin:12px 0 0">Just you so far. Tap Invite to send ${esc(fam.name)} the link${isAdmin(fam) && addFromCandidates(fam).length ? ", or add people you already share a circle with." : "."}</p>
       ${isAdmin(fam) && addFromCandidates(fam).length ? `<button class="btn wide" type="button" data-add-from="${esc(fam.id)}" style="margin-top:10px">${PLUS} Add from your other circles</button>` : ""}`;
     const body = all.length ? `<section class="csection">${groupsHtml(all)}</section>` : cg ? empty(cg) : "";
-    v.innerHTML = `${requestsHtml}${controls}${cg ? headCard(cg) : ""}${catchUpHtml}${peopleLbl}${body}
+    v.innerHTML = `${requestsHtml}${controls}${cg ? headCard(cg) : ""}${catchUpHtml}${peopleLbl}${body}${myHtml}
       <p class="footnote c-nomatch" hidden>No one by that name.</p>${addRow}`;
   } else {
     v.innerHTML = `${requestsHtml}${g ? head(g, !requestsHtml) : ""}
-      ${people.length ? `${controls}${catchUpHtml}${peopleLbl}<div class="csection">${groupsHtml(people)}</div><p class="footnote c-nomatch" hidden>No one by that name.</p>` : `
+      ${people.length ? `${controls}${catchUpHtml}${peopleLbl}<div class="csection">${groupsHtml(people)}</div>${myHtml}<p class="footnote c-nomatch" hidden>No one by that name.</p>` : `
         <div class="empty">${giftBox("Invite your people")}<strong>Just you so far</strong><p>Their lists show up here once they join.</p></div>
         <div style="margin-top:12px">${g ? inviteCard(g) : ""}</div>`}
       ${addRow}
@@ -7242,6 +7397,7 @@ async function renderFamily() {
     setTab("family", b.dataset.cu);
   }));
   v.querySelectorAll("[data-add-managed]").forEach((b) => (b.onclick = () => addManaged(pickedCircle())));
+  wireJmRows(v, t);
   v.querySelectorAll("[data-add-from]").forEach((b) => (b.onclick = () => openAddFrom(b.dataset.addFrom)));
   v.querySelectorAll("[data-circle-new]").forEach((b) => (b.onclick = () => circleNewSheet()));
   // First time in a second circle: a quick walk-through of how sharing works across circles.
@@ -7267,7 +7423,7 @@ async function renderFamily() {
     v.querySelectorAll(".c-home, .c-everyone").forEach((e) => (e.hidden = !!q));
     $(".c-nomatch", v).hidden = any || !q;
   };
-  const stoggle = $("#hero .c-stoggle");
+  const stoggle = v.querySelector(".c-stoggle");
   if (stoggle && search) stoggle.onclick = () => {
     const row = search.parentElement, open = row.hidden;
     row.hidden = !open;
@@ -7741,7 +7897,7 @@ function peopleSimple(set) {
   return state.peopleSimple;
 }
 const SORTS = [["top", "Top picks first"], ["low", "Lowest price"], ["high", "Highest price"], ["new", "Newest"]];
-const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, top: false });
+const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, top: false, bought: false });
 const inBucket = (c, k) => { const b = PRICE_BUCKETS.find((x) => x[0] === k); return c != null && c >= b[2] && c < b[3]; };
 
 // "In Holiday Crew and Fam Squad with you", under their name, when you're in 2+ circles.
@@ -7749,6 +7905,24 @@ function sharedLine(id) {
   if (!multi()) return "";
   const gs = state.groups.filter((g) => g.members.some((m) => m.id === id));
   return gs.length ? `<span class="realname">In ${esc(andList(gs.map((g) => g.name)))} with you</span>` : "";
+}
+
+// Someone's list: the Filter sheet (sort and price), the same look as My list's. Every tap applies right away.
+function openPersonFilter(view, buckets, apply) {
+  const opt = (attr, k, label, on) => `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${esc(label)}</button>`;
+  const body = () => `<h3>Sort and filter</h3>
+    <div class="chips mf-chips mf-grid first" style="--cols:2" role="group" aria-label="Sort by">${SORTS.map(([k, l]) => opt("fsort", k, l, view.sort === k)).join("")}</div>
+    ${buckets.length > 1 ? `<p class="mf-h">Price</p>
+    <div class="chips mf-chips mf-grid" style="--cols:${buckets.length === 3 ? 3 : 2}">${buckets.map(([k, label]) => opt("fprice", k, label, view.price === k)).join("")}</div>` : ""}
+    <div class="actions"><button class="btn quiet" type="button" id="pfReset">Reset</button><button class="btn primary" type="button" id="pfDone">Done</button></div>`;
+  const wire = (el) => {
+    const redo = () => { apply(); $("#sheetBody").querySelectorAll(":scope > :not(.grab):not(.sheet-close)").forEach((n) => n.remove()); $("#sheetBody").insertAdjacentHTML("beforeend", body()); wire($("#sheetBody")); };
+    el.querySelectorAll("[data-fsort]").forEach((b) => (b.onclick = () => { view.sort = b.dataset.fsort; redo(); }));
+    el.querySelectorAll("[data-fprice]").forEach((b) => (b.onclick = () => { view.price = view.price === b.dataset.fprice ? "all" : b.dataset.fprice; redo(); }));
+    $("#pfReset", el).onclick = () => { Object.assign(view, { price: "all", sort: "top" }); redo(); };
+    $("#pfDone", el).onclick = closeSheet;
+  };
+  openSheet(body(), wire);
 }
 
 async function renderPerson(id) {
@@ -7775,6 +7949,8 @@ async function renderPerson(id) {
   // Summary numbers.
   const open = all.filter((i) => !i.claim && !i.removed);
   const gettingN = all.filter((i) => i.claim?.mine).length;
+  // Already bought: anyone in your circles is getting it (you included). They never see this.
+  const boughtN = all.filter((i) => i.claim).length;
   const prices = all.map((i) => i.price_cents).filter((c) => c != null);
   const topN = all.filter((i) => i.priority === "must" && !i.removed).length;
   markSeen(id, all.filter((i) => !i.removed).length);
@@ -7800,9 +7976,10 @@ async function renderPerson(id) {
     .filter((i) => view.price === "all" || inBucket(i.price_cents, view.price))
     .filter((i) => !view.open || (!i.claim && !i.removed))
     .filter((i) => !view.mine || i.claim?.mine)
+    .filter((i) => !view.bought || i.claim)
     .filter((i) => !view.top || (i.priority === "must" && !i.removed))
     .slice().sort(sorter);
-  const filtering = view.cat !== "all" || view.price !== "all" || view.open || view.mine || view.top;
+  const filtering = view.cat !== "all" || view.price !== "all" || view.open || view.mine || view.top || view.bought;
 
   // Budget for their next occasion (Christmas or their birthday, whichever comes first).
   let meter = "";
@@ -7815,33 +7992,39 @@ async function renderPerson(id) {
     meter = `<div class="hero-meter"><span class="bar"><i style="width:${over ? 100 : pct}%"></i></span>
       <span><b>${money(share.spent)}</b> of ${money(share.budget)} for ${forWhat}</span></div>`;
   }
+  // Their household (tap for its page) and birthday sit in the header instead of cards of their own.
+  const who = everyone().find((m) => m.id === id);
+  const hhLabel = who?.householdId ? householdLabel(who.householdId) : "";
+  const tag = dupeTag(who);
+  const hhPets = who?.householdId ? petsOf(`h:${who.householdId}`) : [];
+  const bday = list.member.profile?.birthday ? birthdayPill(list.member.profile) : "";
+  const heroMeta = hhLabel || bday ? `<div class="hero-meta">${hhLabel ? `<button class="hero-hh" type="button" data-open-hh="${esc(who.householdId)}" aria-label="Household: ${esc(hhLabel)}">${tileAvatar(hhLabel, `h:${who.householdId}`)}<span>${esc(hhLabel)}${hhPets.length ? `<small> · ${petNames(hhPets)}</small>` : ""}</span>${CHEV}</button>` : ""}${bday}</div>` : "";
   const helpBtn = !manage && all.length ? `<button class="hero-help hero-q" type="button" id="personHelp" aria-label="How it works" title="How it works">${HELP_Q}</button>` : "";
   setHero(`${helpBtn ? `<div class="hero-top"><button class="back" type="button" id="backBtn">${BACK} Circles</button>${helpBtn}</div>` : `<button class="back" type="button" id="backBtn">${BACK} Circles</button>`}
     <div class="hero-row">${avatar(name, id, true)}
-      <div class="who-name"><h1>${esc(name)}'s list</h1>${list.member.fullName && list.member.fullName !== name ? `<span class="realname">${esc(list.member.fullName)}</span>` : ""}${dupeTag(everyone().find((m) => m.id === id)) ? `<span class="realname">${esc(dupeTag(everyone().find((m) => m.id === id)))}</span>` : ""}${sharedLine(id)}</div>
+      <div class="who-name"><h1>${esc(name)}'s list</h1>${list.member.fullName && list.member.fullName !== name ? `<span class="realname">${esc(list.member.fullName)}</span>` : ""}${tag && tag !== hhLabel ? `<span class="realname">${esc(tag)}</span>` : ""}${sharedLine(id)}${heroMeta}</div>
       <button class="hero-edit" type="button" id="editBtn" aria-label="Nickname and budget for ${esc(name)}" title="Nickname and budget">${PENCIL}</button></div>${meter}`, heroCover(list.member));
 
-  // Summary cards double as quick filters: tap one to show just those wishes, tap again (or "wishes") for all.
-  const statBtn = (k, n, label, cls = "") =>
-    `<button class="stat${cls ? ` ${cls}` : ""}" type="button" data-stat="${k}"${k === "all" ? "" : ` aria-pressed="${!!view[k]}"`}${!n && k !== "all" ? " disabled" : ""}><b>${n}</b><span>${label}</span></button>`;
-  const chip = (group, k, label, count, icon = "") =>
-    `<button class="chip" type="button" data-${group}="${k}" aria-pressed="${view[group] === k}">${icon}${esc(label)}${count != null ? `<span class="chip-n">${count}</span>` : ""}</button>`;
-  // Short lists get the summary tiles only (they filter too); category, price and sort show from 8 wishes.
-  if (all.length < MINE_TOOLS_AT) { view.cat = "all"; view.price = "all"; }
-  const toolbar = all.length < MINE_TOOLS_AT ? "" : `
-    <div class="toolbar">
-      ${cats.length > 1 ? `<div class="chips" role="group" aria-label="Filter by category">
-        ${chip("cat", "all", "All", all.length)}${cats.map(([k, label]) => chip("cat", k, label, catCount[k], catIcon(k))).join("")}</div>` : ""}
-      ${buckets.length > 1 || (buckets.length && prices.length < all.length) ? `<div class="chips" role="group" aria-label="Filter by price">
-        ${chip("price", "all", "Any price")}${buckets.map(([k, label]) => chip("price", k, label)).join("")}</div>` : ""}
-      <div class="toolbar-row">
-        <label class="toggle"><input type="checkbox" id="openOnly" ${view.open ? "checked" : ""}><span>Still available only</span></label>
-        <span class="spacer"></span>
-        <label class="sort"><span class="vh">Sort by</span>
-          <select id="sortSel">${SORTS.map(([k, l]) => `<option value="${k}"${view.sort === k ? " selected" : ""}>${l}</option>`).join("")}</select>${CHEV_D}</label>
-      </div>
-      ${filtering ? `<p class="showing">Showing ${items.length} of ${plural(all.length, "wish", "wishes")} <button class="linkbtn" type="button" id="clearFilters">Clear filters</button></p>` : ""}
-    </div>`;
+  // One quiet row like My list (how many, Simple list, Filter), then quick chips: All, Still available, You're getting,
+  // Top picks and categories. Sort and price live in the Filter sheet. Categories and the sheet show from 8 wishes.
+  const tools = all.length >= MINE_TOOLS_AT;
+  if (!tools) { view.cat = "all"; view.price = "all"; }
+  const xI = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const qchip = (attr, k, label, on, count, icon = "") =>
+    `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${icon}${esc(label)}${count != null ? `<span class="chip-n">${count}</span>` : ""}</button>`;
+  const quick = [
+    view.price !== "all" ? `<button class="chip on-chip" type="button" data-poff="price">${esc(PRICE_BUCKETS.find(([k]) => k === view.price)[1])}${xI}</button>` : "",
+    qchip("pq", "all", "All", !filtering || (view.price !== "all" && view.cat === "all" && !view.open && !view.mine && !view.top && !view.bought), all.length),
+    open.length && open.length < all.length ? qchip("pq", "open", "Still available", view.open, open.length) : "",
+    boughtN ? qchip("pq", "bought", "Already bought", view.bought, boughtN, CHECK) : "",
+    gettingN && gettingN < boughtN ? qchip("pq", "mine", "You're getting", view.mine, gettingN) : "",
+    topN ? qchip("pq", "top", "Top picks", view.top, topN, STAR) : "",
+    ...(tools && cats.length > 1 ? cats.map(([k, label]) => qchip("cat", k, label, view.cat === k, catCount[k], catIcon(k))) : []),
+  ].filter(Boolean);
+  const countLine = filtering ? `${items.length} of ${plural(all.length, "wish", "wishes")}` : plural(all.length, "wish", "wishes");
+  const toolbar = `<div class="mtools"><div class="mtools-row"><span class="mcount">${countLine}</span>${simpleBtn("pSimple", peopleSimple())}
+      ${tools ? `<button class="mfilter" type="button" id="pFilter" aria-haspopup="dialog">${FILTER_I}<span>Filter</span>${view.price !== "all" ? '<span class="chip-n">1</span>' : ""}</button>` : ""}</div>
+    ${quick.length > 1 ? `<div class="chips mchips" role="group" aria-label="Filter">${quick.join("")}</div>` : ""}</div>`;
 
   const offline = !manage && offApp(everyone().find((m) => m.id === id));
   const simple = peopleSimple();
@@ -7851,17 +8034,12 @@ async function renderPerson(id) {
     ${manage ? manageCard(list, name) + heldCard(list.held, id, name) : ""}
     ${!manage && offApp(everyone().find((m) => m.id === id)) ? `<p class="offapp-note">${esc(name)} isn't on Hints. ${esc(keeperName(everyone().find((m) => m.id === id)))} looks after ${esc(name)}'s list.</p>` : ""}
     ${chatBar(id, name)}
-    ${homeCard(everyone().find((m) => m.id === id), manage)}
+    ${who?.householdId ? "" : homeCard(who, manage)}
     ${hintsCard(list.member.profile)}
-    ${knowCard(list.member.profile)}
-    ${all.length ? `<div class="stats" role="group" aria-label="Show">
-      ${statBtn("all", all.length, all.length === 1 ? "wish" : "wishes")}
-      ${statBtn("open", open.length, "still available")}
-      ${gettingN ? statBtn("mine", gettingN, "you're getting", "ok")
-        : statBtn("top", topN, topN === 1 ? "top pick" : "top picks", topN ? "gold" : "")}
-    </div>` : ""}
-    ${toolbar}</div><div class="person-main">
-    ${all.length ? `<div class="label lbar"><span>${manage ? "Wishes" : "Wish list"}</span>${simpleBtn("pSimple", simple)}</div>
+    ${knowCard(list.member.profile, { noBirthday: true })}
+    ${theirGiftCards(list.giftCards, name, id)}</div><div class="person-main">
+    ${all.length ? `<div class="label lbar"><span>${manage ? "Wishes" : "Wish list"}</span></div>
+    ${toolbar}
     <div class="${simple && items.length ? "clist" : "stack"}">${items.length ? items.map((i, n) => personRow(i, "item", n, simple)).join("")
       : `<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : `
       <div class="empty">
@@ -7874,7 +8052,6 @@ async function renderPerson(id) {
           : offline ? (chatCircles(id).length ? `<button class="add" type="button" id="askChat">${MSG} Ask in the chat</button>` : "")
           : `<button class="add" type="button" id="nudge">${MSG} Send ${esc(name)} a reminder</button>`}</div>
       </div>`}
-    ${theirGiftCards(list.giftCards, name, id)}
     ${manage ? receivedSection(list.received, id) : ""}
     <div id="givenSlot"></div>
     ${sugg.length ? `<div class="label">Ideas from others${tip(`Hidden from ${name}.`)}</div>
@@ -7906,16 +8083,18 @@ async function renderPerson(id) {
   wireGiftBox(v, () => addThing(id));
   const redo = () => render();
   $("#pSimple", v)?.addEventListener("click", () => { peopleSimple(!simple); redo(); });
-  v.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { view.cat = b.dataset.cat; redo(); }));
-  v.querySelectorAll("[data-price]").forEach((b) => (b.onclick = () => { view.price = b.dataset.price; redo(); }));
-  $("#sortSel")?.addEventListener("change", (e) => { view.sort = e.target.value; redo(); });
-  $("#openOnly")?.addEventListener("change", (e) => { view.open = e.target.checked; if (view.open) view.mine = view.top = false; redo(); });
-  v.querySelectorAll("[data-stat]").forEach((b) => (b.onclick = () => {
-    const k = b.dataset.stat, was = k !== "all" && view[k];
-    view.open = view.mine = view.top = false;
-    if (k !== "all" && !was) view[k] = true;
+  $("#hero").querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
+  v.querySelectorAll("[data-cat]").forEach((b) => (b.onclick = () => { view.cat = view.cat === b.dataset.cat ? "all" : b.dataset.cat; redo(); }));
+  v.querySelectorAll("[data-poff]").forEach((b) => (b.onclick = () => { view.price = "all"; redo(); }));
+  // All clears every filter; the others switch one on (or off again), one at a time.
+  v.querySelectorAll("[data-pq]").forEach((b) => (b.onclick = () => {
+    const k = b.dataset.pq, was = k !== "all" && view[k];
+    view.open = view.mine = view.top = view.bought = false;
+    if (k === "all") { view.cat = "all"; view.price = "all"; }
+    else if (!was) view[k] = true;
     redo();
   }));
+  $("#pFilter", v)?.addEventListener("click", () => openPersonFilter(view, buckets, redo));
   for (const b of v.querySelectorAll("#clearFilters, #clearFilters2")) b.onclick = () => { Object.assign(view, freshView(), { sort: view.sort }); redo(); };
   // Keep the chosen chip in view when the row scrolls sideways.
   v.querySelectorAll('.chip[aria-pressed="true"]').forEach((c) => c.scrollIntoView({ block: "nearest", inline: "nearest" }));
@@ -7935,7 +8114,9 @@ async function renderPerson(id) {
   });
   v.querySelectorAll("[data-mark]").forEach((b) => (b.onclick = () => {
     const [kind, itemId] = b.dataset.mark.split(":");
-    markPurchased(kind, byKind[kind].find((x) => x.id === itemId), name, id, { list: all });
+    const x = byKind[kind].find((r) => r.id === itemId);
+    if (kind === "item" && x.claim?.mine && x.claim.chipIn && x.gift?.group) return groupSheet(x, name, id);
+    markPurchased(kind, x, name, id, { list: all });
   }));
   v.querySelectorAll("[data-chip]").forEach((b) => (b.onclick = () => {
     const itemId = b.dataset.chip.split(":")[1];
@@ -8161,7 +8342,8 @@ function personTour(name, force = false) {
     split,
     { sel: ".wish.taken", title: "Already covered", text: "Someone else is getting this one, so pick something else." },
     { sel: `${OPEN} [data-ask]`, title: "Not sure about something?", text: `Ask the circle, like what size. ${n} can't see the chat.` },
-    { sel: "#openOnly", title: "Only what's left", text: "Turn this on to hide wishes someone's already getting." },
+    { sel: '[data-pq="open"]', title: "Only what's left", text: "Tap this to hide wishes someone's already getting." },
+    { sel: '[data-pq="bought"]', title: "Already bought", text: `See what's already been bought for ${n}, by you or anyone else.` },
   ], `How ${name}'s list works`, !force);
 }
 
@@ -8608,7 +8790,8 @@ function personRow(i, kind, n = 0, simple = false) {
     const pct = i.price_cents ? Math.min(100, Math.round((grp.pledged_cents / i.price_cents) * 100)) : 0;
     const who = grp.people.filter((p) => !p.mine).map((p) => p.name);
     const people = grp.people.some((p) => p.mine) ? (who.length ? `You and ${andList(who.map(esc))}` : "Just you so far") : andList(who.map(esc));
-    return `<div class="group-line">${DI("people", 20)}<span><b>Group gift</b> · ${people}${grp.pledged_cents ? ` · ${money(grp.pledged_cents)}${i.price_cents ? ` of ${money(i.price_cents)}` : ""} so far` : ""}</span>
+    const buyer = grp.buyer ? (grp.buyer.mine ? (grp.bought ? "you bought it" : "you're buying") : `${esc(grp.buyer.name)} ${grp.bought ? "bought it" : "is buying"}`) : "";
+    return `<div class="group-line">${DI("people", 20)}<span><b>Group gift</b> · ${people}${buyer ? ` · ${buyer}` : ""}${grp.pledged_cents ? ` · ${money(grp.pledged_cents)}${i.price_cents ? ` of ${money(i.price_cents)}` : ""} so far` : ""}</span>
       ${i.price_cents && grp.pledged_cents ? `<span class="gbar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ""}</div>`;
   };
   const leftLine = () => !g || g.quantity === 1 || i.claim?.mine && !g.left ? ""
@@ -8616,9 +8799,9 @@ function personRow(i, kind, n = 0, simple = false) {
     : `<span class="left-line">${g.left} of ${g.quantity} still needed</span>`;
   if (i.claim?.mine) {
     cls = " mine";
-    const what = i.claim.chipIn ? "You're in on the group gift" : i.claim.qty > 1 ? `You're getting ${i.claim.qty}` : `You're getting this${occTag(state.person, i.claim.occasion) || " one"}`;
+    const what = i.claim.chipIn ? (grp?.buyer?.mine ? "You're buying the group gift" : "You're in on the group gift") : i.claim.qty > 1 ? `You're getting ${i.claim.qty}` : `You're getting this${occTag(state.person, i.claim.occasion) || " one"}`;
     foot = `<span class="mine-line"><span class="chk${fresh ? " new" : ""}">${CHECK}</span>${what}</span><span class="spacer"></span>
-      <button class="btn small quiet" type="button" data-mark="${key}">Edit</button>`;
+      <button class="btn small quiet" type="button" data-mark="${key}">${i.claim.chipIn && grp ? "Open" : "Edit"}</button>`;
     sub = (grp ? groupLine() : "") + leftLine();
   } else if (i.claim) {
     cls = " taken";
@@ -8746,6 +8929,108 @@ function wishDetails(card, kind, i, name) {
   });
 }
 
+// Group gift sheet, for someone in it: who's buying, everyone's share, and settling up. The buyer marks it bought,
+// checks people off as paid back, saves where to pay them, and can hand it off (before it's bought). Everyone else
+// gets a pay link for their share. Changes redraw the list and reopen this sheet with fresh data.
+const PAY_NAMES = { venmo: "Venmo", paypal: "PayPal", cashapp: "Cash App" };
+// A link that opens the pay app with the amount filled in. Venmo notes can be public, so it never names the gift.
+function payLink(pay, cents) {
+  const amt = cents ? (cents / 100).toFixed(2).replace(/\.00$/, "") : "";
+  const h = encodeURIComponent(pay.handle);
+  if (pay.app === "venmo") return `https://venmo.com/${h}?txn=pay${amt ? `&amount=${amt}` : ""}&note=${encodeURIComponent("🎁")}`;
+  if (pay.app === "paypal") return `https://paypal.me/${h}${amt ? `/${amt}` : ""}`;
+  return `https://cash.app/$${h}${amt ? `/${amt}` : ""}`;
+}
+function groupSheet(x, name, personId) {
+  const grp = x.gift.group;
+  const me = grp.people.find((p) => p.mine) || {};
+  const buyer = grp.people.find((p) => p.buyer);
+  const amBuyer = !!grp.buyer?.mine;
+  const others = grp.people.filter((p) => !p.buyer);
+  const othersCents = others.reduce((n, p) => n + (p.share_cents || 0), 0);
+  const total = grp.total_cents ?? x.price_cents;
+  // The buyer's own share: what they entered, else what's left once everyone else's shares are in.
+  const buyerShare = buyer?.share_cents ?? (total != null ? Math.max(0, total - othersCents) : null);
+  const status = amBuyer ? (grp.bought ? "You bought it" : "You're buying this one")
+    : `${esc(grp.buyer.name)} ${grp.bought ? "bought it" : "is buying this one"}`;
+  const row = (p) => {
+    const share = p.buyer ? buyerShare : p.share_cents;
+    const amt = share != null ? `${money(share)}${p.buyer && buyer?.share_cents == null ? " (the rest)" : ""}` : "No amount yet";
+    const tag = p.buyer ? `<span class="cbadge">Buyer</span>` : p.paid ? `<span class="cbadge ok">${CHECK}Paid</span>` : grp.bought ? `<span class="cbadge">Owes</span>` : "";
+    const name2 = p.mine ? "You" : esc(p.name);
+    if (amBuyer && !p.buyer && p.id) {
+      return `<label class="check gg-row"><span>${name2}<small>${amt}</small></span><input type="checkbox" data-paid="${esc(p.id)}"${p.paid ? " checked" : ""} aria-label="${name2} paid you back"></label>`;
+    }
+    return `<div class="gg-row gg-static"><span>${name2}<small>${amt}</small></span>${tag}</div>`;
+  };
+  const owe = me.share_cents;
+  const settle = amBuyer ? "" : me.paid
+    ? `<p class="hint gg-note">${CHECK} ${esc(grp.buyer.name)} marked you as paid back.</p>`
+    : grp.pay
+      ? `<a class="btn primary wide gg-pay" href="${esc(payLink(grp.pay, owe))}" target="_blank" rel="noopener">Pay ${esc(grp.buyer.name)}${owe ? ` ${money(owe)}` : ""} on ${PAY_NAMES[grp.pay.app]} ${EXT_I}</a>
+         <p class="hint gg-note">${grp.bought ? "" : "Not bought yet, so there's no rush. "}${esc(grp.buyer.name)} checks you off once it comes through.</p>`
+      : `<p class="hint gg-note">${esc(grp.buyer.name)} hasn't added a way to pay yet. Settle up however you usually do${grp.bought ? "" : " once it's bought"}.</p>`;
+  const pay = grp.pay || {};
+  const handOff = amBuyer && !grp.bought ? others.filter((p) => p.id) : [];
+  openSheet(`
+    <h3>Group gift</h3>
+    <p class="what">${esc(x.title)}</p>
+    <div class="gg-status${grp.bought ? " done" : ""}">${DI(grp.bought ? "gift" : "bag", 22)}<span><b>${status}</b>${grp.bought && grp.total_cents != null ? ` for ${money(grp.total_cents)}` : ""}</span></div>
+    <h4 class="fsec-h gg-head">Who's in${amBuyer && others.length ? `<small>Tick people off as they pay you back</small>` : ""}</h4>
+    <div class="gg-people">${[buyer, ...others].filter(Boolean).map(row).join("")}</div>
+    <p class="hint gg-note">${money(othersCents + (buyerShare || 0))}${total != null ? ` of ${money(total)}` : ""} covered. Only your own share counts in your budget.</p>
+    ${settle}
+    ${amBuyer ? `<form id="ggBought" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
+      ${grp.bought ? `<button class="btn wide" type="submit" value="undo">Mark not bought</button>`
+        : `<label class="field"><span>What it cost in total</span><div class="input money-in"><span>$</span><input name="total" inputmode="decimal" value="${esc(priceIn(x.price_cents))}" placeholder="Optional" aria-label="What it cost in total"></div></label>
+           <button class="btn primary wide" type="submit">I bought it</button>
+           <p class="hint">Everyone in the group gets a heads up to pay you back.</p>`}</form>
+      <form id="ggPay" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
+        <h4 class="fsec-h">How people pay you back<small>Saved for your next group gift too</small></h4>
+        <div class="gg-payrow"><select class="input" name="app" aria-label="Pay app">${Object.entries(PAY_NAMES).map(([k, l]) => `<option value="${k}"${(pay.app || "venmo") === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+          <input class="input" name="handle" value="${esc(pay.handle || "")}" placeholder="Username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username"></div>
+        <button class="btn wide" type="submit">Save</button></form>
+      ${handOff.length ? `<form id="ggHand" class="gg-sec"><div class="err" hidden></div>
+        <h4 class="fsec-h">Someone else buying it?</h4>
+        <div class="gg-payrow gg-hand"><select class="input" name="to" aria-label="Hand it to">${handOff.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
+          <button class="btn" type="submit">Hand it off</button></div></form>` : ""}` : ""}
+    <form id="ggShare" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
+      <label class="field"><span>Your share</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(me.share_cents))}" placeholder="${amBuyer ? "The rest" : "Optional"}" aria-label="Your share"></div></label>
+      <button class="btn wide" type="submit">Save my share</button>
+      <p class="hint remove-hint"><button class="linkbtn" type="button" id="ggLeave">Leave the group gift</button></p>
+    </form>`, (el) => {
+    // Runs a change, then redraws the list and reopens this sheet with what's true now.
+    const again = async (msg) => {
+      if (msg) toast(msg);
+      await render();
+      const fresh = (state.personItems || []).find((r) => r.id === x.id);
+      if (fresh?.claim?.mine && fresh.gift?.group && sheet.open) groupSheet(fresh, name, personId);
+    };
+    const f = (sel, fn) => { const form = $(sel, el); if (form) wireForm(form, fn); };
+    f("#ggBought", async ({ total, submitter }) => {
+      const on = submitter !== "undo";
+      await api("group/bought", { itemId: x.id, on, total: on ? total : null });
+      if (on) buzz();
+      await again(on ? "Marked bought. Everyone can pay you back now." : "Marked not bought");
+    });
+    f("#ggPay", async ({ app, handle }) => { await api("me/pay", { app, handle }); await again(handle.trim() ? "Saved" : "Removed"); });
+    f("#ggHand", async ({ to }) => {
+      const who2 = others.find((p) => p.id === to)?.name || "them";
+      await api("group/buyer", { itemId: x.id, to });
+      await again(`${who2} is buying it now`);
+    });
+    f("#ggShare", async ({ price }) => { await api("claim", { itemId: x.id, on: true, chipIn: true, price }); await again("Saved"); });
+    el.querySelectorAll("[data-paid]").forEach((b) => (b.onchange = async () => {
+      try { await api("group/paid", { itemId: x.id, memberId: b.dataset.paid, on: b.checked }); await again(); }
+      catch (e) { b.checked = !b.checked; oops(e.message); }
+    }));
+    $("#ggLeave", el)?.addEventListener("click", async () => {
+      try { await api("claim", { itemId: x.id, on: false }); closeSheet(); toast("You left the group gift"); render(); }
+      catch (e) { oops(e.message); }
+    });
+  });
+}
+
 // "I'll get this" (or edit what you paid / take it back) for a list item or a shared idea.
 // opts.chip: start or join the wish's group gift instead of buying it yourself. Wishes that want more than one
 // ask how many you're getting.
@@ -8775,8 +9060,8 @@ function markPurchased(kind, x, name, personId, opts = {}) {
       ? `<p>${esc(p.title)}: ${p.claim.mine ? "you're getting it" : `${esc(p.claim.buyerName)} ${p.claim.many ? "are" : "is"} getting it`}</p>`
       : `<label class="check"><span>Get ${esc(p.title)} too${p.price_cents ? ` <small>${money(p.price_cents)}</small>` : ""}</span><input type="checkbox" data-also="${esc(p.id)}"${l.kind === "pairs" ? "" : " checked"}></label>`).join("")}
   </div>`;
-  const chipHint = joining ? `${esc(grp.startedBy)} started this group gift${grp.pledged_cents ? `, ${money(grp.pledged_cents)} so far` : ""}. Add what you're putting in.`
-    : `Start a group gift and anyone in your circle can chip in. ${esc(who)} won't see any of it.`;
+  const chipHint = joining ? `${esc(grp.buyer?.name || grp.startedBy)} is buying this one${grp.pledged_cents ? ` (${money(grp.pledged_cents)} pledged so far)` : ""}. Add what you're putting in, and pay them back once it's bought.`
+    : `You'll be the buyer: you buy it, and everyone who chips in pays you back. You can hand it to someone else later. ${esc(who)} won't see any of it.`;
   openSheet(`
     <h3>${title}</h3>
     <p class="what">${esc(x.title)}</p>
@@ -8814,7 +9099,7 @@ function markPurchased(kind, x, name, personId, opts = {}) {
         const amount = price && parseFloat(price) > 0 ? money(Math.round(parseFloat(price) * 100)) : "";
         const undo = () => Promise.all([x, ...got].map((p) => api(path, { [key]: p.id, on: false }))).then(render, (e) => oops(e.message));
         if (got.length) { toast(`You're getting ${got.length === 1 ? "both" : `all ${got.length + 1}`}. Nobody else will.`, undo); state.burst = `${kind}:${x.id}`; return render(); }
-        if (chip) toast(res.started ? "Group gift started. Others can chip in now." : `You're in${amount ? ` for ${amount}` : ""}`, undo);
+        if (chip) toast(res.started ? "Group gift started. You're the buyer." : `You're in${amount ? ` for ${amount}` : ""}`, undo);
         else toast(amount ? `Added ${amount} to ${who}'s budget` : x.gift && x.gift.quantity !== 1 ? "Marked so nobody doubles up." : "It's yours. Nobody else will get it.", undo);
         state.burst = `${kind}:${x.id}`;
         render();
@@ -8884,8 +9169,10 @@ async function renderTracker() {
   const v = $("#view");
   if (!t.people.length) {
     setHero(budgetTitle());
-    v.innerHTML = `<div class="empty">${giftBox("Invite your people")}<strong>No one to plan for yet</strong><p>Budgets and gifts show up once people join.</p></div>`;
+    v.innerHTML = `<div class="empty">${giftBox("Invite your people")}<strong>No one to plan for yet</strong><p>Budgets and gifts show up once people join your circle. Or add someone who doesn't need Hints.</p></div>
+      <button class="add soft c-add" type="button" id="bEmptyAdd">${PLUS} Add a person</button>`;
     wireGiftBox(v, () => setTab("family"));
+    $("#bEmptyAdd", v).onclick = () => addJustMe();
     return;
   }
   renderBudgetTab(t);
@@ -8899,7 +9186,7 @@ const budgetTitle = () => {
   // Same header as every other tab (heroTitle: kicker, title, squiggle), with How it works as the top-right pill.
   // In a household you plan together: "Our budget". The kicker says who else sees it. The lock explains who sees what.
   const kicker = names.length ? `Shared with ${esc(peopleNames(names))}` : "Just for you";
-  return `<button class="hero-gear hero-q" type="button" id="budgetHelp" aria-label="How it works" title="How it works">${HELP_Q}</button>
+  return `${helpQ("budgetHelp")}
     <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>${names.length && state.me?.household ? "Our budget" : "Budget"}</h1>${SQUIGGLE}`;
 };
 
@@ -9219,7 +9506,7 @@ async function openSetBudgets(t, view) {
 }
 
 // People only you shop for (Budget > People): a name, and whether your household sees them too.
-const afterJustMe = async (msg) => { closeSheet(); toast(msg); await refreshMe(); state.lastLeft = null; renderTracker().catch(() => {}); };
+const afterJustMe = async (msg) => { closeSheet(); toast(msg); await refreshMe(); state.lastLeft = null; render().catch(() => {}); };
 const addJustMe = () => addManaged("", { see: "me" });
 function openJustMe(p) {
   const jm = justMePeople().find((x) => x.id === p.id) || { mine: p.justMeMine, shared: p.justMeShared };
@@ -10169,8 +10456,9 @@ function giftCard(g, extra = "") {
   // The logo falls back to the emoji if its file can't load (offline before it was ever cached).
   const mark = g.logo ? `<span class="gc-logo${g.logo.endsWith(".svg") ? " mark" : ""}">${DI(GC_ICON[g.group] || "card", "100%")}<img src="${g.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('broken')"></span>`
     : `<span class="gc-emoji">${DI(GC_ICON[g.group] || "card", "1em")}</span>`;
-  return `<span class="gc" style="--gc:${g.color}" aria-hidden="true"><span class="gc-top"><span class="gc-chip"></span>${mark}</span>
-    <span class="gc-name${g.name.length > 20 ? " xl" : g.name.length > 14 ? " l" : ""}"><small>Gift card</small><span class="gc-brand">${esc(g.name)}</span></span>${extra}</span>`;
+  // The store's name is the focal point: big and bold at the bottom, with its logo and a small "Gift card" tag above.
+  return `<span class="gc" style="--gc:${g.color}" aria-hidden="true"><span class="gc-top">${mark}<small class="gc-tag">Gift card</small></span>
+    <span class="gc-name${g.name.length > 20 ? " xl" : g.name.length > 12 ? " l" : ""}"><span class="gc-brand">${esc(g.name)}</span></span>${extra}</span>`;
 }
 
 // My list: the gift cards I picked, plus a tile to change them.
@@ -10254,7 +10542,7 @@ function myGiftCards(cards = []) {
   const list = cards.filter((c) => GC[c.brand]);
   let k = 0;
   return `<div class="label">Gift cards${tip("They stay on your list every year, and people can give as many as they like.")}</div>
-    <div class="gc-grid">${list.map((c, n) => {
+    <div class="gc-grid${list.length ? " gc-row" : ""}">${list.map((c, n) => {
       const pop = state.gcNew?.has(c.brand);
       return `<button class="gc-item ${pop ? "gc-pop" : "slide"}" type="button" data-gc-edit style="${pop ? `--d:${k++ * 0.08}s` : `animation-delay:${n * 0.04}s`}"
         aria-label="${esc(GC[c.brand].name)} gift card. Tap to change your gift cards.">${giftCard(GC[c.brand])}</button>`;
@@ -10337,7 +10625,7 @@ function theirGiftCards(cards = [], name, personId) {
   const list = cards.filter((c) => GC[c.brand]);
   if (!list.length) return "";
   return `<div class="label">Gift cards ${esc(name)} would love${tip(`Anyone can give one. ${name} won't see who.`)}</div>
-    <div class="gc-grid">${list.map((c, n) => {
+    <div class="gc-grid gc-row">${list.map((c, n) => {
       const g = GC[c.brand];
       const mine = c.mine || [];
       const fresh = state.burst === `gc:${c.brand}`;
@@ -10527,6 +10815,13 @@ const colorDots = (keys, no) => `<span class="cdots">${keys.filter((k) => COLOR_
 // ---------- loves and nopes ----------
 // A little drawing for a love or nope, guessed from its words. No match shows a plain dot.
 const TAG_ICON = [
+  // Shops and everyday foods people type a lot.
+  [/gift ?cards?/, "card"], [/(card|board) games?/, "dice"],
+  [/poshmark|depop|thrift|second ?hand|vintage|used\b|pre-?loved|consign/, "hanger"], [/etsy|handmade|hand-made|artisan|small (shop|business)/, "yarn"],
+  [/amazon|target|walmart|costco|\bshop(ping)?\b|\bstores?\b|\bmall\b/, "bag"], [/sephora|ulta/, "lipstick"],
+  [/\bnuts?\b|almond|cashew|pecan|walnut|pistachio|peanut/, "acorn"], [/olive oil|\boils?\b|vinegar/, "oil"], [/bread|bagel|croissant|pastr|bakery|sourdough/, "bread"],
+  [/greeting card|\bcards?\b|letters?\b|postcard|stationery|\bnotes?\b/, "letter"], [/honey|jam\b|jelly|syrup/, "jar"], [/pasta|noodle|ramen|soup|\brice\b/, "bowl"],
+  [/\bice cream|gelato|frozen yogurt/, "cupcake"], [/\bmugs?\b|tumbler|water bottle/, "mug"],
   // Pet favorites first, so "tennis balls" gets a ball rather than a sports medal.
   [/tennis ball|\bfetch\b/, "ball"], [/\bbones?\b|\bchews?\b|chew toy/, "bone"], [/belly rub|scritch|head scratch/, "heart"], [/catnip/, "leaf"], [/peanut butter/, "jar"],
   [/squeak/, "teddy"], [/zoomies|walkies/, "paw"], [/\bnaps?\b|sunbeam|sun spot/, "moon"], [/\btreats?\b|\bkibble\b/, "bone"], [/cardboard box|\bboxes\b/, "box"], [/laser|feather/, "feather"],
@@ -10550,8 +10845,18 @@ const TAG_ICON = [
   [/swim/, "wave"], [/\bcars?\b/, "car"], [/\btools?\b|\bdiy\b/, "tools"], [/organiz/, "box"], [/sustainab|\beco\b/, "recycle"], [/handmade/, "yarn"],
   [/experience|\bclass(es)?\b/, "ticket"], [/subscription/, "letter"], [/donation|charit/, "heart"], [/science/, "flask"], [/history/, "museum"], [/fantasy|dragon/, "spark"],
   [/myster/, "search"], [/sci-?fi|alien/, "rocket"], [/collectib/, "trophy"], [/building set/, "bricks"], [/\bloud\b/, "megaphone"], [/local shop/, "store"], [/\bshoes?\b/, "shoe"], [/snack|popcorn/, "popcorn"], [/novelty|gag gift/, "party"], [/fabric|itchy/, "yarn"],
+  // Broad words last, so "vegan chocolate" still gets the chocolate.
+  [/\bclothes|clothing|outfit|fashion|dress/, "hanger"], [/vegan|plant-?based|organic|healthy|salad|veggie|vegetable|mushroom/, "leaf"],
 ];
-const tagIcon = (t) => { const s = t.toLowerCase(); for (const [re, e] of TAG_ICON) if (re.test(s)) return DI(e, 18); return ""; };
+const TAG_CAT_ICON = { beauty: "bottle", tech: "device", clothing: "shirt", shoes: "shoe", accessories: "gem", home: "sofa", kitchen: "pan", books: "book",
+  toys: "game", outdoors: "mountain", treats: "candy", experiences: "ticket" };
+// Every love or nope gets a drawing: its own words first, then the wish categories, then a heart (or a no sign for a nope).
+const tagIcon = (t, nope) => {
+  const s = t.toLowerCase();
+  for (const [re, e] of TAG_ICON) if (re.test(s)) return DI(e, 18);
+  const cat = ruleCat(t);
+  return DI(TAG_CAT_ICON[cat] || (nope ? "no" : "heart"), 18);
+};
 // Tap-to-add ideas while editing. A mix of things people love and things people would rather not get.
 const TAG_IDEAS = ["Animals", "Cats", "Dogs", "Coffee", "Tea", "Chocolate", "Candy", "Snacks", "Baking", "Cooking", "Kitchen gadgets", "Grilling", "Spicy food", "Cheese",
   "Fruit", "Wine", "Beer", "Cocktails", "Candles", "Plants", "Flowers", "Gardening", "Home decor", "Organizing", "Blankets", "Socks", "Pajamas",
@@ -10568,7 +10873,7 @@ const CAREFUL_I = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" s
 const CHECK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const SPARK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
 const PEOPLE_I = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.7 3.5 2.8 3.5 5.7"/></svg>';
-const tagChip = (t, kind, k, extra = "") => `<span class="tag ${kind}${extra}" style="--i:${k}"><i aria-hidden="true">${tagIcon(t)}</i><span>${esc(t)}</span></span>`;
+const tagChip = (t, kind, k, extra = "") => `<span class="tag ${kind}${extra}" style="--i:${k}"><i aria-hidden="true">${tagIcon(t, kind === "nope")}</i><span>${esc(t)}</span></span>`;
 const tagList = (tags, kind, both = new Set()) => `<div class="tags">${tags.map((t, k) => tagChip(t, kind, k, both.has(t.toLowerCase()) ? " both" : "")).join("")}</div>`;
 const andList = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
 const hasHints = (p) => !!p && !!(p.bio || p.likes?.length || p.dislikes?.length || p.owns?.length);
@@ -10630,12 +10935,13 @@ function detailsHtml(p, { noSizes = false, noStyle = false } = {}) {
 }
 const carefulHtml = (p) => (p.avoid ? `<div class="careful">${CAREFUL_I}<div><strong>Allergies and hard nos</strong><p>${esc(p.avoid)}</p></div></div>` : "");
 // "Good to know" on someone's page: birthday, sizes and style, then allergies.
-function knowCard(p) {
+// noBirthday: someone's list, where the birthday is in the header.
+function knowCard(p, { noBirthday = false } = {}) {
   if (!hasProfile(p)) return "";
   const details = detailsHtml(p);
-  return `${p.birthday || details.trim() ? `<section class="hcard">
+  return `${(p.birthday && !noBirthday) || details.trim() ? `<section class="hcard">
       <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${SPARK_I}</span>Good to know</h3>
-      ${p.birthday ? `<div class="pf-meta" style="justify-content:flex-start;margin:0 0 14px">${birthdayPill(p)}</div>` : ""}${details}</section>` : ""}
+      ${p.birthday && !noBirthday ? `<div class="pf-meta" style="justify-content:flex-start;margin:0 0 14px">${birthdayPill(p)}</div>` : ""}${details}</section>` : ""}
     ${carefulHtml(p)}`;
 }
 
@@ -10772,17 +11078,17 @@ async function renderProfile() {
         <h2 class="pf-name">${esc(state.me.name)}</h2>
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="pf-addbio" type="button" data-edit="about">${PLUS}Add a line about you</button></p>`}
         ${p.birthday ? birthdayLine(p.birthday) : ""}
-        ${styles.length ? `<button class="pf-sec" type="button" data-edit="style" aria-label="Your gift style. Edit">
-          <span class="pf-sec-h">${GIFT_I}Gift style</span>
-          <span class="pf-styles">${styles.map((k) => styleChip(k, "pf-style")).join("")}</span></button>` : ""}
-        ${sizes.length ? `<button class="pf-sec pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
-          <span class="pf-sec-h">${SHIRT_I}Sizes</span>
-          <span class="pf-sizes${sizes.length > 4 ? " many" : ""}">${sizes.map(([k, l]) => `<span${p.sizes[k].length > 8 ? ' class="wide"' : ""}><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
         <div class="pf-counts">
           <button type="button" id="pfWishes"><b>${wishN ?? "–"}</b><span>${wishN === 1 ? "wish" : "wishes"}</span></button>
           <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
           <button type="button" id="pfCirclesN"><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></button>
         </div>
+        ${styles.length ? `<button class="pf-blk" type="button" data-edit="style" aria-label="Your gift style. Edit">
+          <span class="pf-blk-h">Gift style</span>
+          <span class="pf-tiles${styles.length > 3 ? " more" : ""}">${styles.map((k) => `<span class="pf-tile"><span class="ic">${DI(STYLE_ICON[k] || "gift", 20)}</span>${esc(styleName(k))}</span>`).join("")}</span></button>` : ""}
+        ${sizes.length ? `<button class="pf-blk pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
+          <span class="pf-blk-h">Sizes</span>
+          <span class="pf-sz">${sizes.map(([k, l]) => `<span><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
       </div>
     </section>
     <div class="pf-main">
@@ -11081,7 +11387,7 @@ function openProfileSection(focus) {
   const other = (m) => (m === "likes" ? "dislikes" : "likes");
   const find = (m, t) => lists[m].findIndex((x) => x.toLowerCase() === t.toLowerCase());
   const editChip = (t, m, k) => `<span class="tag ${m === "likes" ? "love" : "nope"}" style="--i:0" data-move="${m}:${k}" role="button" tabindex="0" aria-label="${esc(t)}, move to ${m === "likes" ? "Nopes" : "Loves"}">
-    <i aria-hidden="true">${tagIcon(t)}</i><span>${esc(t)}</span><button type="button" data-drop="${m}:${k}" aria-label="Remove ${esc(t)}">&times;</button></span>`;
+    <i aria-hidden="true">${tagIcon(t, m === "dislikes")}</i><span>${esc(t)}</span><button type="button" data-drop="${m}:${k}" aria-label="Remove ${esc(t)}">&times;</button></span>`;
   const paint = () => {
     for (const [m, el, n] of [["likes", "#likeTags", "#likeN"], ["dislikes", "#nopeTags", "#nopeN"]]) {
       $(el, v).innerHTML = lists[m].length ? lists[m].map((t, k) => editChip(t, m, k)).join("") : `<p class="tags-empty">${m === "likes" ? "Nothing yet" : "Nothing yet. Lucky them."}</p>`;
