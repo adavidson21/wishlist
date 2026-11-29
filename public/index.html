@@ -732,6 +732,22 @@
   /* Phone menu: grouped rows, each opens its section. */
   .set-menu-h { margin: 22px 4px 8px; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
   .set-menu-h:first-child { margin-top: 0; }
+  /* Settings menu: Household and Circles summary cards. */
+  .pc-card { display: flex; flex-direction: column; gap: 8px; width: 100%; text-align: left; background: var(--card); border: 0; border-radius: var(--r); box-shadow: var(--shadow);
+    padding: 14px 16px; margin: 0 0 10px; color: var(--ink); font: inherit; cursor: pointer; }
+  .pc-head { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .pc-head strong { flex: 1; min-width: 0; font-size: 17px; }
+  .pc-go { display: inline-flex; align-items: center; gap: 2px; color: var(--brand); font-weight: 700; font-size: 14px; }
+  .pc-faces { display: flex; align-items: center; }
+  .pc-faces .avatar { width: 36px; height: 36px; font-size: 15px; border: 2px solid var(--card); }
+  .pc-faces .avatar + .avatar { margin-left: -8px; }
+  .pc-more { margin-left: 6px; color: var(--muted); font-size: 13px; font-weight: 700; }
+  .pc-sub { color: var(--muted); font-size: 14px; }
+  .pc-look { color: var(--ink); font-weight: 600; }
+  .pc-circles { cursor: default; }
+  .pc-circle { display: flex; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .pc-circle .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .pc-circle small { color: var(--muted); font-size: 13px; }
   .set-menu-card { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
   .set-menu-out { margin-top: 22px; }
   .set-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
@@ -11084,6 +11100,29 @@ function paintAddKey(card, fresh = null) {
   });
 }
 
+// Settings menu on phones: Household and Circles as summary cards at the top. Household shows who's in it and the
+// people you look after (or, with no household, what one is for); Circles lists each with Invite (and Manage for admins).
+function peopleCards() {
+  const hh = state.me.household;
+  const mine = everyone().filter((m) => m.managedBy === state.me.id);
+  const faces = (list) => `<span class="pc-faces">${list.slice(0, 6).map((m) => avatar(m.name, m.id)).join("")}${list.length > 6 ? `<span class="pc-more">+${list.length - 6}</span>` : ""}</span>`;
+  const hhBody = hh
+    ? `${faces(hh.members)}<span class="pc-sub">${esc(hh.members.map((m) => (m.id === state.me.id ? "You" : m.name)).join(", "))}</span>`
+    : `<span class="pc-sub">Add who you live or shop with. You'll share one budget and see what each other bought.</span>`;
+  const look = mine.length ? `<span class="pc-sub pc-look">You look after ${esc(mine.map((m) => m.name).join(", "))}</span>` : "";
+  const hhCard = `<button class="pc-card" type="button" data-sec="household">
+      <span class="pc-head"><span class="set-ic" aria-hidden="true">${SET_I.household}</span><strong>${hh ? esc(hh.label) : "Your household"}</strong><span class="pc-go">${hh ? "Manage" : "Add someone"}${CHEV_R}</span></span>
+      ${hhBody}${look}</button>`;
+  const circles = state.groups.map((g) => `<div class="pc-circle">${tileAvatar(g.name, `g:${g.id}`)}
+      <span class="txt"><strong>${esc(g.name)}</strong><small>${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · Admin" : ""}</small></span>
+      ${isAdmin(g) ? `<button class="btn small quiet" type="button" data-pc-manage="${esc(g.id)}">Manage</button>` : ""}
+      <button class="btn small" type="button" data-pc-invite="${esc(g.id)}">Invite</button></div>`).join("");
+  const cCard = `<div class="pc-card pc-circles">
+      <button class="pc-head" type="button" data-sec="circles"><span class="set-ic" aria-hidden="true">${SET_I.circles}</span><strong>${state.groups.length > 1 ? "Your circles" : "Your circle"}</strong><span class="pc-go">Join or leave${CHEV_R}</span></button>
+      ${circles}</div>`;
+  return `<div class="set-menu-h">People</div>${hhCard}${cCard}`;
+}
+
 async function renderSettings() {
   const iOS = isAppleMobile();
   const root = document.documentElement;
@@ -11092,28 +11131,30 @@ async function renderSettings() {
   const owner = state.me.owner;
   // Sections in groups: [heading, [[key, label, short description, icon], ...]]. Phones open on a menu of these
   // (state.setSec "menu") and each one is its own short page; wide screens keep them in a side list.
+  // People first (what parents and circle admins come here for), then your own preferences, then account things.
+  // On phones the People pair shows as two summary cards at the top of the menu instead of rows.
   const groups = [
-    ["You", [
-      ["look", "Appearance", "Light or dark, color, text size", SET_I.look],
-      ["notify", "Notifications", "New wishes, birthdays, group gifts", SET_I.notify],
-      ["signin", "Sign-in & security", "PIN, sign-in link, passkeys, devices", SET_I.signin],
-      ["list", "Your list", iOS ? "Ideas for you, the Share button" : "Ideas for you", SET_I.list],
-    ]],
-    ["Groups", [
-      ["circles", multi() ? "Circles" : "Circle", "Invite, join or leave", SET_I.circles],
+    ["People", [
       ["household", "Household", "Who you live or gift with", SET_I.household],
+      ["circles", multi() ? "Circles" : "Circle", "Invite, join or leave", SET_I.circles],
     ]],
-    ["More", [
-      ["help", "Help", owner && !owner.you ? "Install the app, the tour, send a note" : "Install the app, the tour", SET_I.help],
+    ["You", [
+      ["notify", "Notifications", "New wishes, birthdays, group gifts", SET_I.notify],
+      ["list", "Your list", iOS ? "Ideas for you, the Share button" : "Ideas for you", SET_I.list],
+      ["look", "Appearance", "Light or dark, color, text size", SET_I.look],
+    ]],
+    ["Account", [
+      ["signin", "Sign-in & security", "PIN, sign-in link, passkeys, devices", SET_I.signin],
       ["account", "Account & data", "Download your budget, privacy, delete", SET_I.account],
+      ["help", "Help", owner && !owner.you ? "Install the app, the tour, send a note" : "Install the app, the tour", SET_I.help],
     ]],
     ...(owner?.you ? [["Running Hints", [["inbox", "Inbox", "Notes and problems", SET_I.inbox]]]] : []),
   ];
   const secs = groups.flatMap(([, list]) => list);
   const wide = !onPhone();
   // Old links (#settings, "app") land on the menu on phones and Appearance on wide screens.
-  if (state.setSec === "app" || (!secs.some(([k]) => k === state.setSec) && state.setSec !== "menu")) state.setSec = wide ? "look" : "menu";
-  if (wide && state.setSec === "menu") state.setSec = "look";
+  if (state.setSec === "app" || (!secs.some(([k]) => k === state.setSec) && state.setSec !== "menu")) state.setSec = wide ? "household" : "menu";
+  if (wide && state.setSec === "menu") state.setSec = "household";
   const sec = state.setSec;
   const cur = secs.find(([k]) => k === sec);
   setHero(sec === "menu" || wide
@@ -11254,7 +11295,8 @@ async function renderSettings() {
     state.setFromMenu = false;
     // Phone: the menu. Each row opens its section as its own page (a real history step, so Back returns here).
     v.innerHTML = `<nav class="set-menu" aria-label="Settings">
-      ${groups.map(([h, list]) => `<div class="set-menu-h">${esc(h)}</div><div class="set-menu-card">${list.map(([k, l, d, ic]) => `
+      ${peopleCards()}
+      ${groups.filter(([h]) => h !== "People").map(([h, list]) => `<div class="set-menu-h">${esc(h)}</div><div class="set-menu-card">${list.map(([k, l, d, ic]) => `
         <button class="set-row" type="button" data-sec="${k}"><span class="set-ic" aria-hidden="true">${ic}</span>
           <span class="txt"><strong>${esc(l)}${badge(k)}</strong><small>${esc(d)}</small></span>${CHEV_R}</button>`).join("")}</div>`).join("")}
       <div class="set-menu-card set-menu-out"><button class="set-row danger" type="button" id="menuSignOut"><span class="set-ic" aria-hidden="true">${SET_I.out}</span><span class="txt"><strong>Sign out</strong></span></button></div>
@@ -11268,6 +11310,8 @@ async function renderSettings() {
       <div class="set-body">${wide ? `<h2 class="set-title">${esc(cur[1])}</h2>` : ""}${html[sec]}</div>
     </div>`;
   }
+  v.querySelectorAll("[data-pc-invite]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openInvite(state.groups.find((g) => g.id === b.dataset.pcInvite)); }));
+  v.querySelectorAll("[data-pc-manage]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openCircleManage(b.dataset.pcManage); }));
   v.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => {
     if (b.dataset.sec === sec) return;
     state.setSec = b.dataset.sec;
