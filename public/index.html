@@ -7207,7 +7207,8 @@ async function renderMyPeople() {
   const who = shared ? "Only you and your household see these people." : "Only you see these people.";
   const headHtml = `<div class="c-headcard">${myPeopleTile()}<span class="c-hc-txt"><strong>${who}</strong><small>${solo ? "They don't need Hints. Plan budgets, ideas and gifts for them here." : "Nobody in your circles does. They don't need Hints."}</small></span></div>`;
   const lbl = (name) => `<div class="c-lbl c-home"><span>${name}</span></div>`;
-  const need = jm.filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; });
+  if (t) state.tracker = t;
+  const need = jm.filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; }).sort(byMostLeft(plan));
   const needHtml = need.length && jm.length > 1 ? `${lbl("Still need a gift for")}
     <div class="c-need c-home">${need.map((m) => `<button class="cn" type="button" data-jm="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong><small>Nothing yet</small></button>`).join("")}</div>` : "";
   const on = jm.filter((m) => !plan.get(m.id)?.skipped), off = jm.filter((m) => plan.get(m.id)?.skipped);
@@ -7292,7 +7293,7 @@ async function renderFamily() {
     <div class="c-fresh c-home">${fresh.map((x) => `<button class="fw" type="button" data-fw="${esc(x.owner)}:${esc(x.id)}">
       <span class="fw-pic">${wishTile(x)}${avatar(byId.get(x.owner)?.name || "", x.owner)}</span>
       <strong>${esc(x.title)}</strong><small>${esc(byId.get(x.owner)?.name || "")}${priceOf(x) ? ` · ${priceOf(x)}` : ""}</small></button>`).join("")}</div>` : "";
-  const need = [...all, ...justMePeople().filter((m) => jmIds.has(m.id))].filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; });
+  const need = [...all, ...justMePeople().filter((m) => jmIds.has(m.id))].filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; }).sort(byMostLeft(plan));
   // Someone only you shop for has no list to open, so their tile opens their gift sheet instead.
   const needHtml = need.length ? `${lbl("Still need a gift for", "", " c-home")}
     <div class="c-need c-home">${need.map((m) => jmIds.has(m.id)
@@ -7630,6 +7631,14 @@ function personBudget(p, o) {
   if (o.budget_cents == null) return { budget: null, spent: 0 };
   const n = Math.max(1, h.members?.length || 1);
   return { budget: Math.round(o.budget_cents / n), spent: Math.round((o.spent_cents || 0) / n) };
+}
+
+// "Still need a gift for" order: most budget left to spend first (each person's share, as above), then people with no
+// budget, each by soonest occasion, then name.
+function byMostLeft(plan) {
+  const left = (m) => { const p = plan.get(m.id); const o = p?.occasions[0]; if (!o) return null; const { budget, spent } = personBudget(p, o); return budget == null ? null : budget - spent; };
+  const when = (m) => plan.get(m.id)?.occasions[0]?.code ?? Infinity;
+  return (a, b) => { const x = left(a), y = left(b); return (x == null) - (y == null) || (y ?? 0) - (x ?? 0) || when(a) - when(b) || a.name.localeCompare(b.name); };
 }
 
 // Budget bar for someone's next occasion (if you set a budget for it): just their share, no household name.
