@@ -142,6 +142,13 @@
     border: 0; background: rgba(255, 255, 255, .12); color: var(--hero-ink); cursor: pointer; transition: transform .3s var(--spring); }
   .hero-gear svg { width: 17px; height: 17px; }
   .hero-in:has(.hero-gear) :is(h1, .kicker) { padding-right: 130px; }
+  /* How it works: a round question mark, same pill color as the other header buttons, a bit bigger so it's easy to spot. */
+  .hero-q.hero-gear, .hero-q.hero-help { width: 42px; height: 42px; min-width: 42px; padding: 0; justify-content: center; border-radius: 50%; background: rgba(255, 255, 255, .16); }
+  .hero-q.hero-gear { top: -11px; }
+  .hero-q svg { width: 22px; height: 22px; }
+  .hero-help:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .hero-help:active { transform: scale(.96); }
+  .hero-in:has(.hero-q.hero-gear) :is(h1, .kicker) { padding-right: 56px; }
   .hero-gear:active { transform: scale(.96); }
   .hero-gear:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .hero-btn { margin-top: 16px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--hero-muted) 55%, transparent);
@@ -2730,6 +2737,8 @@ const DOODLES = {
   museum: ["gold", '<path d="M4 10h16L12 4z"/><path d="M3 21h18M6 10v8M10 10v8M14 10v8M18 10v8M4 18h16"/>'],
   jar: ["orange", '<rect x="5" y="7" width="14" height="14" rx="3"/><path d="M6 3h12v4H6zM9 13h6"/>'],
 };
+// "How it works" in a header: a round question mark button.
+const HELP_Q = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.8 8.6a3.3 3.3 0 1 1 4.9 2.9c-1 .6-1.7 1.3-1.7 2.5v.6"/><path d="M12 19h.01" stroke-width="3.4"/></svg>';
 const DI = (name, size = 20, cls = "") => {
   const [c, d] = DOODLES[name] || DOODLES.gift;
   return `<svg class="di${cls ? ` ${cls}` : ""}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="--dc:var(--dc-${c})"><g class="di-w">${d}</g><g class="di-l">${d}</g></svg>`;
@@ -3563,7 +3572,8 @@ async function render() {
     if (!state.groups.length && state.pending.length) return renderWaiting();
     $("#tabs").hidden = false;
     fillNavMe();
-    if (state.tab !== "profile" || state.person || state.household) { $("#hero").hidden = false; document.body.classList.remove("no-hero"); }
+    // The header band is shown or hidden by the screen itself (setHero / noHero) once its content is ready. Showing it
+    // here, before the screen draws, flashed an empty band for a frame when leaving Profile (which has none).
     // Your own list always opens on My list, which is the only place Maybe wishes show.
     if (state.person && state.person === state.me?.id) { state.person = null; state.tab = "mine"; }
     if (state.person) await renderPerson(state.person);
@@ -7805,7 +7815,7 @@ async function renderPerson(id) {
     meter = `<div class="hero-meter"><span class="bar"><i style="width:${over ? 100 : pct}%"></i></span>
       <span><b>${money(share.spent)}</b> of ${money(share.budget)} for ${forWhat}</span></div>`;
   }
-  const helpBtn = !manage && all.length ? '<button class="hero-help" type="button" id="personHelp">How it works</button>' : "";
+  const helpBtn = !manage && all.length ? `<button class="hero-help hero-q" type="button" id="personHelp" aria-label="How it works" title="How it works">${HELP_Q}</button>` : "";
   setHero(`${helpBtn ? `<div class="hero-top"><button class="back" type="button" id="backBtn">${BACK} Circles</button>${helpBtn}</div>` : `<button class="back" type="button" id="backBtn">${BACK} Circles</button>`}
     <div class="hero-row">${avatar(name, id, true)}
       <div class="who-name"><h1>${esc(name)}'s list</h1>${list.member.fullName && list.member.fullName !== name ? `<span class="realname">${esc(list.member.fullName)}</span>` : ""}${dupeTag(everyone().find((m) => m.id === id)) ? `<span class="realname">${esc(dupeTag(everyone().find((m) => m.id === id)))}</span>` : ""}${sharedLine(id)}</div>
@@ -8889,7 +8899,7 @@ const budgetTitle = () => {
   // Same header as every other tab (heroTitle: kicker, title, squiggle), with How it works as the top-right pill.
   // In a household you plan together: "Our budget". The kicker says who else sees it. The lock explains who sees what.
   const kicker = names.length ? `Shared with ${esc(peopleNames(names))}` : "Just for you";
-  return `<button class="hero-gear" type="button" id="budgetHelp">How it works</button>
+  return `<button class="hero-gear hero-q" type="button" id="budgetHelp" aria-label="How it works" title="How it works">${HELP_Q}</button>
     <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>${names.length && state.me?.household ? "Our budget" : "Budget"}</h1>${SQUIGGLE}`;
 };
 
@@ -11624,11 +11634,11 @@ async function renderSettings() {
 
     ${owner && !owner.you ? `<div class="label">Questions or problems?</div>
     <div class="set-card">
-      <p class="sub">Something not working, or an idea for Hints? This goes straight to ${esc(owner.name)}.</p>
+      <p class="sub">Something not working, or an idea for Hints? This goes straight to the Hints team.</p>
       <form id="noteForm" autocomplete="off">
         <div class="err" hidden></div>
         <label class="field"><span>Your note</span><textarea class="input" name="body" maxlength="2000" required placeholder="What happened, or what would make Hints better?"></textarea></label>
-        <button class="btn primary wide" type="submit">Send to ${esc(owner.name)}</button>
+        <button class="btn primary wide" type="submit">Send feedback</button>
       </form>
     </div>` : ""}
 
@@ -11770,10 +11780,10 @@ async function renderSettings() {
     $("#installSettings", v)?.addEventListener("click", () => startInstall());
     const nf = $("#noteForm", v);
     if (nf) wireForm(nf, async ({ body }) => {
-      const { to } = await api("note", { body, page: location.hash.split("/")[0], version: appVersion });
+      await api("note", { body, page: location.hash.split("/")[0], version: appVersion });
       nf.reset();
       buzz();
-      toast(`Sent to ${to}. Thank you!`);
+      toast("Sent. Thank you!");
     });
   }
   if (sec === "account") {
