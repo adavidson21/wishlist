@@ -15,9 +15,6 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: production
-  cancel-in-progress: false
 jobs:
   checks:
     if: github.ref == 'refs/heads/main'
@@ -35,6 +32,10 @@ jobs:
   staging:
     needs: checks
     runs-on: ubuntu-latest
+    # Its own queue, so staging never waits behind a production deploy that's waiting for approval.
+    concurrency:
+      group: staging
+      cancel-in-progress: true
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -87,6 +88,10 @@ jobs:
   deploy:
     needs: [checks, gate]
     runs-on: ubuntu-latest
+    # One production deploy at a time; a newer one waits (it never cancels one in progress).
+    concurrency:
+      group: production
+      cancel-in-progress: false
     environment:
       name: production
       url: https://hints.alexisdavidson.org
