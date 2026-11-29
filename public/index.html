@@ -1175,7 +1175,8 @@
   .hc-ib svg { width: 16px; height: 16px; }
   .hc-ib:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .careful > .hc-ib { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
-  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 14px -4px 0; padding-top: 12px; border-top: 1px solid var(--line); }
+  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px -4px 0; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .pf-counts:last-child { border-bottom: 0; padding-bottom: 0; }
   .pf-counts button { border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 0; cursor: pointer; border-radius: 12px; }
   .pf-counts button + button { border-left: 1px solid var(--line); border-radius: 0; }
   .pf-counts b { font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.15; }
@@ -10772,17 +10773,17 @@ async function renderProfile() {
         <h2 class="pf-name">${esc(state.me.name)}</h2>
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="pf-addbio" type="button" data-edit="about">${PLUS}Add a line about you</button></p>`}
         ${p.birthday ? birthdayLine(p.birthday) : ""}
+        <div class="pf-counts">
+          <button type="button" id="pfWishes"><b>${wishN ?? "–"}</b><span>${wishN === 1 ? "wish" : "wishes"}</span></button>
+          <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
+          <button type="button" id="pfCirclesN"><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></button>
+        </div>
         ${styles.length ? `<button class="pf-sec" type="button" data-edit="style" aria-label="Your gift style. Edit">
           <span class="pf-sec-h">${GIFT_I}Gift style</span>
           <span class="pf-styles">${styles.map((k) => styleChip(k, "pf-style")).join("")}</span></button>` : ""}
         ${sizes.length ? `<button class="pf-sec pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
           <span class="pf-sec-h">${SHIRT_I}Sizes</span>
           <span class="pf-sizes${sizes.length > 4 ? " many" : ""}">${sizes.map(([k, l]) => `<span${p.sizes[k].length > 8 ? ' class="wide"' : ""}><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
-        <div class="pf-counts">
-          <button type="button" id="pfWishes"><b>${wishN ?? "–"}</b><span>${wishN === 1 ? "wish" : "wishes"}</span></button>
-          <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
-          <button type="button" id="pfCirclesN"><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></button>
-        </div>
       </div>
     </section>
     <div class="pf-main">
