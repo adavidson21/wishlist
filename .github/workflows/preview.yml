@@ -76,6 +76,7 @@ jobs:
             echo "::error::Couldn't find a separate wishlist-preview database."
             exit 1
           fi
+          echo "wishlist-preview database id: $id"
           sed -i "s/00000000-0000-0000-0000-000000000000/$id/" wrangler.jsonc
           grep -q "$id" wrangler.jsonc
       - name: Apply migrations to the preview database
