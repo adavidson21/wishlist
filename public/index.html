@@ -11019,12 +11019,15 @@ function wireMyCircles(v) {
 // in its own sheet. When you look after someone (a kid, Grandma) or have pets, a strip of faces at the top switches
 // the page to their profile. state.profileWho: "" (you), "m:<member id>" or "p:<pet id>".
 const PF_TODO_KEY = "wishlist-pf-todo-hide";
-// The people you look after (not on Hints, and you or your household keep their list) and your pets.
+// Everyone in your household (people with their own account show view only), then the people you look after
+// outside it (not on Hints, and you keep their list), and your pets.
+const canEditMember = (m) => !!(m.managedBy && m.canManage);
 function profilePeople() {
   const hh = myHouseholdId();
-  const looked = everyone().filter((m) => m.id !== state.me.id && m.managedBy && m.canManage
-    && (m.managedBy === state.me.id || (hh && m.householdId === hh)));
-  return { looked, pets: petsOf(hh ? `h:${hh}` : `m:${state.me.id}`), petOwner: hh ? { householdId: hh } : {} };
+  const others = everyone().filter((m) => m.id !== state.me.id);
+  const house = hh ? others.filter((m) => m.householdId === hh) : [];
+  const looked = others.filter((m) => !house.includes(m) && canEditMember(m) && m.managedBy === state.me.id);
+  return { looked: [...house, ...looked], pets: petsOf(hh ? `h:${hh}` : `m:${state.me.id}`), petOwner: hh ? { householdId: hh } : {} };
 }
 function profileStrip(looked, pets, who) {
   if (!looked.length && !pets.length) return "";
@@ -11198,8 +11201,8 @@ function renderProfilePreview() {
   $("#pvList", v).onclick = () => setTab("mine");
 }
 
-// Someone you look after, on the same page as yours. Edit uses their profile sheet; their list has the rest
-// (add wishes, hand it over, remove them).
+// Someone in your household or someone you look after, on the same page as yours. Edit (only for people you look after) uses
+// their profile sheet; their list has the rest (add wishes, hand it over, remove them).
 async function renderLookedAfterProfile(m, strip) {
   const name = m.name;
   profileHero();
@@ -11209,27 +11212,31 @@ async function renderLookedAfterProfile(m, strip) {
   const member = list.member, p = member.profile || { sizes: {} };
   const n = (list.items || []).length;
   const filled = hasHints(p) || hasProfile(p);
+  // Someone in your household with their own account: their page, view only.
+  const edit = canEditMember(m);
+  const bio = p.bio ? esc(p.bio) : edit ? `You look after ${esc(name)}'s list${m.kid ? "" : `. ${esc(name)} isn't on Hints`}.` : "";
   v.innerHTML = `${strip}<div class="pf-layout">
     <section class="pf">
       ${coverHtml(p, "", m.id)}
-      <div class="pf-acts"><button class="pf-ib" type="button" id="laEdit" aria-label="Edit ${esc(name)}'s profile" title="Edit ${esc(name)}'s profile">${PENCIL}</button></div>
+      ${edit ? `<div class="pf-acts"><button class="pf-ib" type="button" id="laEdit" aria-label="Edit ${esc(name)}'s profile" title="Edit ${esc(name)}'s profile">${PENCIL}</button></div>` : ""}
       <div class="pf-body">
         ${avatar(name, m.id).replace('class="avatar"', 'class="avatar huge"')}
         <h2 class="pf-name">${esc(name)}</h2>
-        <p class="pf-bio">${p.bio ? esc(p.bio) : `You look after ${esc(name)}'s list${m.kid ? "" : `. ${esc(name)} isn't on Hints`}.`}</p>
+        ${bio ? `<p class="pf-bio">${bio}</p>` : ""}
         ${p.birthday ? `<div class="pf-meta">${birthdayPill(p)}</div>` : ""}
       </div>
     </section>
     <div class="pf-main">
-      ${filled ? hintsCard(p, true) + knowCard(p) : `<section class="hcard"><div class="hcard-empty">Add ${esc(name)}'s birthday, sizes, loves and allergies so everyone knows what to get.
-        <br><button class="btn small" type="button" id="laEdit2">${PLUS} Add details</button></div></section>`}
-      <button class="hh-link" type="button" id="laList">${avatar(name, m.id)}<span class="mg-txt"><strong>${esc(name)}'s wish list</strong><small>${plural(n, "wish", "wishes")}. Add wishes, hand the list over</small></span>${CHEV}</button>
+      ${filled ? hintsCard(p, true) + knowCard(p) : edit ? `<section class="hcard"><div class="hcard-empty">Add ${esc(name)}'s birthday, sizes, loves and allergies so everyone knows what to get.
+        <br><button class="btn small" type="button" id="laEdit2">${PLUS} Add details</button></div></section>`
+        : `<section class="hcard"><div class="hcard-empty">${esc(name)} hasn't added a birthday, sizes or loves yet.</div></section>`}
+      <button class="hh-link" type="button" id="laList">${avatar(name, m.id)}<span class="mg-txt"><strong>${esc(name)}'s wish list</strong><small>${plural(n, "wish", "wishes")}${edit ? ". Add wishes, hand the list over" : ""}</small></span>${CHEV}</button>
     </div>
   </div>`;
   wireProfileStrip(v);
   wireGear();
   const editIt = () => editManagedProfile(member, name);
-  $("#laEdit", v).onclick = editIt;
+  $("#laEdit", v)?.addEventListener("click", editIt);
   $("#laEdit2", v)?.addEventListener("click", editIt);
   $("#laList", v).onclick = () => setTab("family", m.id);
 }
