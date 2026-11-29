@@ -1006,6 +1006,10 @@
   .fam-label + .c-size + .cgroup > .sublabel, .fam-label + .cgroup > .sublabel { margin-top: 16px; }
   .member.is-off { opacity: .62; }
   .c-add { margin-top: 24px; }
+  .sz-more { margin-top: 10px; }
+  .sz-more > summary { cursor: pointer; font-size: 14px; font-weight: 700; color: var(--brand); padding: 4px 0; }
+  .sz-more > summary small { font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .sz-more > .two { margin-top: 8px; }
   .sz-age { margin: 8px 0 0; color: var(--warn); font-size: 14px; font-weight: 600; }
   .mg-nudge { margin: 0 0 14px; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--gold-ink); font-size: 15px; }
   .mg-nudge .linkbtn { padding: 0; margin-left: 4px; }
@@ -1169,10 +1173,15 @@
   .pf-sec:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   .pf-sec-h { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .pf-sec-h svg { width: 14px; height: 14px; color: var(--brand); }
-  .pf-sizes { display: flex; margin-top: 8px; }
+  .pf-sizes { display: flex; flex-wrap: wrap; row-gap: 10px; margin-top: 8px; }
   .pf-sizes > span { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 8px; min-width: 0; }
   .pf-sizes > span + span { border-left: 1px solid var(--line); }
   .pf-sizes > span:first-child { padding-left: 0; } .pf-sizes > span:last-child { padding-right: 0; }
+  /* More than four sizes: a tidy grid instead of one row. */
+  .pf-sizes.many { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+  .pf-sizes.many > span { padding: 0; border: 0; }
+  .pf-sizes.many b { white-space: normal; text-align: center; }
+  .pf-sizes.many > .wide { grid-column: span 2; }
   .pf-sizes small { font-size: 12px; font-weight: 600; color: var(--muted); }
   .pf-sizes b { font-size: 15px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .pf-styles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -8362,7 +8371,7 @@ function editManagedProfile(member, name) {
       <div class="two"><label class="field"><span>Birthday month</span><select class="input" name="bm"><option value="">None</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${bm === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select></label>
         <label class="field"><span>Day</span><select class="input" name="bd"><option value=""></option>${Array.from({ length: 31 }, (_, k) => `<option${bd === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></label></div>
       <label class="check"><span>${esc(name)} is a kid<small>Shows a Kid tag and reminds you to keep their sizes up to date</small></span><input type="checkbox" name="kid"${p.kid ? " checked" : ""}></label>
-      <div class="two">${SIZE_LABELS.map(([k, l]) => `<label class="field"><span>${l}</span><input class="input" name="size_${k}" maxlength="30" value="${esc(p.sizes?.[k] || "")}"></label>`).join("")}</div>
+      ${sizeFieldsHtml(p.sizes || {})}
       <label class="field"><span>Loves <em style="font-weight:600;color:var(--muted)">(commas between)</em></span><input class="input" name="likes" value="${esc((p.likes || []).join(", "))}" placeholder="Things they're into"></label>
       <label class="field"><span>Nopes</span><input class="input" name="dislikes" value="${esc((p.dislikes || []).join(", "))}" placeholder="Things to skip"></label>
       <label class="field"><span>Already has</span><input class="input" name="owns" value="${esc((p.owns || []).join(", "))}" placeholder="So nobody buys a second one"></label>
@@ -8377,7 +8386,7 @@ function editManagedProfile(member, name) {
           as: member.id, name: d.name, lastName: d.lastName,
           birthday: d.bm ? `${String(d.bm).padStart(2, "0")}-${String(d.bd).padStart(2, "0")}` : "",
           kid: !!d.kid,
-          sizes: Object.fromEntries(SIZE_LABELS.map(([k]) => [k, d[`size_${k}`].trim()])), sizesChecked: true,
+          sizes: Object.fromEntries(SIZE_ALL.map(([k]) => [k, (d[`size_${k}`] || "").trim()])), sizesChecked: true,
           likes: tags(d.likes), dislikes: tags(d.dislikes), owns: tags(d.owns), avoid: d.avoid,
         });
         closeSheet();
@@ -10264,6 +10273,17 @@ async function exportExcel(t, view) {
 // ---------- profile (birthday, sizes, please no) ----------
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SIZE_LABELS = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"]];
+// Optional extra sizes, tucked under "More sizes" in the editors. Keys must match SIZE_KEYS in src/wishlist.js.
+const SIZE_MORE = [["tshirt", "T-shirt"], ["sweater", "Sweater"], ["jacket", "Jacket / coat"], ["dress", "Dress"], ["bra", "Bra"], ["hat", "Hat"], ["gloves", "Gloves"], ["socks", "Socks"]];
+const SIZE_ALL = [...SIZE_LABELS, ...SIZE_MORE];
+const SIZE_EG = { shirt: "Medium", pants: "32 x 30", shoe: "8.5", ring: "7", tshirt: "Large", sweater: "Medium", jacket: "Medium", dress: "8", bra: "34C", hat: "7 1/4", gloves: "Medium", socks: "Large" };
+// The size inputs for an editor: the basics, then the extras in a "More sizes" fold (open when any is filled).
+function sizeFieldsHtml(sizes = {}, labelStyle = "") {
+  const field = ([k, l]) => `<label class="field"><span${labelStyle ? ` style="${labelStyle}"` : ""}>${l}</span><input class="input" name="size_${k}" maxlength="30" value="${esc(sizes[k] || "")}" placeholder="${SIZE_EG[k]}"></label>`;
+  const anyMore = SIZE_MORE.some(([k]) => sizes[k]);
+  return `<div class="two">${SIZE_LABELS.map(field).join("")}</div>
+    <details class="sz-more"${anyMore ? " open" : ""}><summary>More sizes <small>optional</small></summary><div class="two">${SIZE_MORE.map(field).join("")}</div></details>`;
+}
 function bdayText(b) {
   const [m, d] = b.split("-").map(Number);
   return `${MONTHS[m - 1]} ${d}`;
@@ -10406,7 +10426,7 @@ function birthdayPill(p) {
 // Sizes, brands, gift style and colors. Used on your profile and on other people's pages.
 // noSizes / noStyle: your own page, where the card already shows them.
 function detailsHtml(p, { noSizes = false, noStyle = false } = {}) {
-  const sizes = noSizes ? [] : SIZE_LABELS.filter(([k]) => p.sizes?.[k]);
+  const sizes = noSizes ? [] : SIZE_ALL.filter(([k]) => p.sizes?.[k]);
   const chip = (inner, cls = "") => `<span class="gk${cls}">${inner}</span>`;
   const rows = [];
   if (sizes.length) rows.push(["Sizes", sizes.map(([k, l]) => chip(`<small>${l.replace(" / top", "")}</small>${esc(p.sizes[k])}`)).join("")]);
@@ -10417,7 +10437,7 @@ function detailsHtml(p, { noSizes = false, noStyle = false } = {}) {
   if (p.colorsNo?.length) rows.push(["Skip colors", p.colorsNo.filter((k) => COLOR_OF[k]).map((k) => chip(`<i style="--c:${COLOR_OF[k].c}"></i>${COLOR_OF[k].l}`, " no")).join("")]);
   if (p.metals?.length || p.mixedMetals) rows.push(["Metals", [...(p.metals || []).filter((k) => METAL_OF[k]).map((k) => chip(`<i style="--c:${METAL_OF[k].c}"></i>${METAL_OF[k].l}`)),
     ...(p.mixedMetals ? [chip(`<i style="--c:conic-gradient(#C9A227 0 33%,#BFC4C9 0 66%,#D99A85 0)"></i>${p.metals?.length ? "Mixing is fine" : "Mixed metals are fine"}`)] : [])].join("")]);
-  const stale = SIZE_LABELS.some(([k]) => p.sizes?.[k]) && p.sizesAt && daysSince(p.sizesAt) >= SIZES_STALE_DAYS;
+  const stale = SIZE_ALL.some(([k]) => p.sizes?.[k]) && p.sizesAt && daysSince(p.sizesAt) >= SIZES_STALE_DAYS;
   return `${rows.length ? `<div class="gk-rows">${rows.map(([t, d]) => `<div class="gk-row"><span class="gk-l">${t}</span><div class="gk-v">${d}</div></div>`).join("")}</div>` : ""}
     ${stale ? `<p class="sz-age">Sizes updated ${monthsAgo(p.sizesAt)}${p.kid ? ". Kids grow fast, so check with their family." : ""}</p>` : ""}`;
 }
@@ -10551,7 +10571,7 @@ async function renderProfile() {
   const edit = (focus, label = "Edit") => `<button class="hc-ib" type="button" data-edit="${focus}" aria-label="${esc(label)}" title="${esc(label)}">${PENCIL}</button>`;
   const hh = myHouseholdId();
   // The card's quick facts: sizes in one line, up to 3 gift styles, and counts (wishes, loves, circles).
-  const sizes = SIZE_LABELS.filter(([k]) => p.sizes?.[k]);
+  const sizes = SIZE_ALL.filter(([k]) => p.sizes?.[k]);
   const styles = (p.giftStyle || []).filter((k) => STYLE_LABEL[k]);
   const wishN = everyone().find((m) => m.id === state.me.id)?.itemCount ?? null;
   const v = $("#view");
@@ -10565,12 +10585,12 @@ async function renderProfile() {
         <h2 class="pf-name">${esc(state.me.name)}</h2>
         ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="pf-addbio" type="button" data-edit="about">${PLUS}Add a line about you</button></p>`}
         ${p.birthday ? birthdayLine(p.birthday) : ""}
-        ${sizes.length ? `<button class="pf-sec pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
-          <span class="pf-sec-h">${SHIRT_I}Sizes</span>
-          <span class="pf-sizes">${sizes.map(([k, l]) => `<span><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
         ${styles.length ? `<button class="pf-sec" type="button" data-edit="style" aria-label="Your gift style. Edit">
           <span class="pf-sec-h">${GIFT_I}Gift style</span>
           <span class="pf-styles">${styles.map((k) => styleChip(k, "pf-style")).join("")}</span></button>` : ""}
+        ${sizes.length ? `<button class="pf-sec pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
+          <span class="pf-sec-h">${SHIRT_I}Sizes</span>
+          <span class="pf-sizes${sizes.length > 4 ? " many" : ""}">${sizes.map(([k, l]) => `<span${p.sizes[k].length > 8 ? ' class="wide"' : ""}><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
         <div class="pf-counts">
           <button type="button" id="pfWishes"><b>${wishN ?? "–"}</b><span>${wishN === 1 ? "wish" : "wishes"}</span></button>
           <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
@@ -10724,7 +10744,6 @@ function openProfileSection(focus) {
   const prof = state.me.profile || { sizes: {} };
   const sec = { "tags-nope": "tags", birthday: "about", photo: "about" }[focus] || (PF_SECTIONS[focus] ? focus : "about");
   const [bm, bd] = prof.birthday ? prof.birthday.split("-").map(Number) : [0, 0];
-  const SIZE_EG = { shirt: "Medium", pants: "32 x 30", shoe: "8.5", ring: "7" };
   // Photos save right away; anything saved repaints the page when the sheet closes.
   let changed = false;
   sheet.addEventListener("close", () => { if (changed) { state.stale = true; render(); } }, { once: true });
@@ -10779,7 +10798,7 @@ function openProfileSection(focus) {
 
     <div class="set-card" id="ed-sizes"${sec === "sizes" ? "" : " hidden"}>
       <h4>Sizes</h4>
-      <div class="two">${SIZE_LABELS.map(([k, l]) => `<label class="field"><span style="font-size:14px;color:var(--muted);margin-bottom:4px">${l}</span><input class="input" name="size_${k}" maxlength="30" value="${esc(prof.sizes?.[k] || "")}" placeholder="${SIZE_EG[k]}"></label>`).join("")}</div>
+      ${sizeFieldsHtml(prof.sizes || {}, "font-size:14px;color:var(--muted);margin-bottom:4px")}
       <label class="field" style="margin-top:10px"><span style="font-size:14px;color:var(--muted);margin-bottom:4px">Already have <em style="font-weight:600">(commas between)</em></span><input class="input" name="owns" maxlength="400" value="${esc((prof.owns || []).join(", "))}" placeholder="So nobody buys you a second one"></label>
     </div>
 
@@ -10980,7 +10999,7 @@ function openProfileSection(focus) {
       lastName: f.lastName,
       bio: f.bio,
       birthday: f.bmonth ? `${pad(f.bmonth)}-${pad(f.bday)}` : "",
-      sizes: Object.fromEntries(SIZE_LABELS.map(([k]) => [k, f[`size_${k}`]])),
+      sizes: Object.fromEntries(SIZE_ALL.map(([k]) => [k, f[`size_${k}`] || ""])),
       avoid: f.avoid,
       brands,
       giftStyle: picked("data-style"),
