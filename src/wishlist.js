@@ -8,6 +8,9 @@
 //
 // Privacy rules enforced here:
 //   - An item's owner never gets its claims (purchased marks), including how many were bought and group gifts.
+//   - Someone who doesn't use the app (a kid) is shopped for by the people who look after them too. Their manager and
+//     anyone in their household see none of other people's purchases for them, unless they choose "Show what's been
+//     bought", and even then never who bought it (surpriseModes).
 //   - Ideas are private to their author unless shared as a suggestion. A shared suggestion is visible to
 //     everyone in the family except the person it's for. The person it's for never gets it in any response.
 //   - Budgets and the spending tracker are only returned to their author, except that a household shares
@@ -1474,8 +1477,8 @@ async function petOwner(env, me, { householdId, as }) {
 // A managed person (members.managed_by, migration 0023) doesn't use the app: a kid, or a grandparent. Whoever
 // added them manages them, and so does anyone in the same household as them, and the admin of any circle
 // they're in (so handing admin to someone else hands over the people who haven't joined yet too). Managers edit
-// their list and profile, and still see purchased marks (the person themself never signs in, so there's no
-// surprise to keep). Nobody can sign in as them until a manager hands the list over (managed/release) or they
+// their list and profile. Whoever added them and their household shop for them too, so other people's purchases
+// stay hidden from them unless they opt in (surpriseModes); a circle admin outside the household sees marks as usual. Nobody can sign in as them until a manager hands the list over (managed/release) or they
 // open their personal invite link (claim).
 async function canManage(env, meId, memberId) {
   if (!memberId || memberId === meId) return false;
@@ -1488,6 +1491,30 @@ async function canManage(env, meId, memberId) {
   ).bind(String(memberId), meId).all();
   for (const r of results) if ((await adminOf(env, r.group_id)) === meId) return true;
   return false;
+}
+// Surprises for the people who look after someone (migration 0054). For each person you look after as their manager
+// or as someone in their household (not people only you shop for, who never see anything): "hide" (default) means
+// you see none of other people's purchases for them; "peek" means you chose "Show what's been bought" and see what's
+// taken, never who took it. Your own purchases always show. Map of member id -> "hide" | "peek".
+async function surpriseModes(env, meId) {
+  const { results } = await env.DB.prepare(
+    `SELECT m.id, EXISTS (SELECT 1 FROM purchase_peeks p WHERE p.viewer_id = ?1 AND p.subject_id = m.id) AS peek FROM members m
+      WHERE m.managed_by IS NOT NULL AND m.just_me = 0 AND m.id != ?1
+        AND (m.managed_by = ?1 OR (m.household_id IS NOT NULL AND m.household_id = (SELECT household_id FROM members WHERE id = ?1)))`,
+  ).bind(meId).all();
+  return new Map(results.map((r) => [r.id, r.peek ? "peek" : "hide"]));
+}
+const SOMEONE = "Someone";
+// Claim or idea rows (buyer_id, buyer_name) as a viewer with this surprise mode sees them.
+function surpriseRows(rows, mode, meId) {
+  if (!mode) return rows;
+  if (mode === "hide") return rows.filter((r) => !r.buyer_id || r.buyer_id === meId);
+  return rows.map((r) => (r.buyer_id && r.buyer_id !== meId ? { ...r, buyer_name: SOMEONE } : r));
+}
+// One idea row joined with its claim: someone else's claim is dropped ("hide") or nameless ("peek").
+function surpriseIdea(r, mode, meId) {
+  if (!mode || !r.buyer_id || r.buyer_id === meId) return r;
+  return mode === "hide" ? { ...r, buyer_id: null, buyer_name: null, paid_cents: null, claim_season: null } : { ...r, buyer_name: SOMEONE };
 }
 async function sha256(textValue) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(textValue)));
@@ -1617,6 +1644,7 @@ async function deleteMember(env, id) {
   q("DELETE FROM push_subs WHERE member_id = ?1");
   q("DELETE FROM push_later WHERE member_id = ?1");
   q("DELETE FROM list_seen WHERE viewer_id = ?1 OR owner_id = ?1");
+  q("DELETE FROM purchase_peeks WHERE viewer_id = ?1 OR subject_id = ?1");
   q("DELETE FROM household_budgets WHERE target = 'm:' || ?1");
   q("UPDATE household_budgets SET updated_by = NULL WHERE updated_by = ?1");
   q("DELETE FROM budget_skips WHERE author_id = ?1 OR target = 'm:' || ?1");
@@ -3163,6 +3191,8 @@ async function groupGiftStarted(env, starter, item) {
   if (!(await onceOnly(env, `group:${item.id}`))) return;
   for (const r of await pushRecipients(env, "groupGifts")) {
     if (r.id === starter.id || r.id === item.owner_id) continue;
+    // Never to someone who looks after them: it says who started it (surpriseModes).
+    if ((await surpriseModes(env, r.id)).has(item.owner_id)) continue;
     const seen = await env.DB.prepare(`SELECT 1 FROM items i WHERE i.id = ? AND i.removed_at IS NULL AND ${ITEM_VISIBLE}`).bind(item.id, r.id).first();
     if (!seen) continue;
     const nicks = await nicknamesFor(env, r.id);
@@ -3231,12 +3261,14 @@ async function dashboardAuth(req, env) {
   if (!row || row.value < now()) fail(403, "Enter your PIN to open the dashboard.", { locked: true });
   return { me, until: row.value };
 }
-// People the owner shares a circle with: the only lists where the app already shows them marks.
+// People the owner shares a circle with: the only lists where the app already shows them marks. Not someone they
+// look after with purchases hidden (surpriseModes "hide").
 async function dashSeen(env, meId) {
-  const { results } = await env.DB.prepare(
-    "SELECT DISTINCT y.member_id FROM group_members x JOIN group_members y ON y.group_id = x.group_id WHERE x.member_id = ?",
-  ).bind(meId).all();
-  return new Set(results.map((r) => r.member_id));
+  const [{ results }, modes] = await Promise.all([
+    env.DB.prepare("SELECT DISTINCT y.member_id FROM group_members x JOIN group_members y ON y.group_id = x.group_id WHERE x.member_id = ?").bind(meId).all(),
+    surpriseModes(env, meId),
+  ]);
+  return new Set(results.map((r) => r.member_id).filter((id) => modes.get(id) !== "hide"));
 }
 // Whether the dashboard shows "taken" for this person's list: never your own, and only for people you can see.
 const dashMarks = (memberId, meId, seen) => memberId !== meId && seen.has(memberId);
@@ -3946,17 +3978,19 @@ const handlers = {
     }
 
     const t = today();
+    const surprise = (await surpriseModes(env, me.id)).get(memberId) || null;
     // Hold anything from an occasion that just passed before anyone shops from it.
     await settleReceived(env, memberId);
     // A removed wish only stays while someone still has it marked; a hidden one only for its buyers.
+    // With purchases hidden (surpriseModes), a removed wish only stays while you have it marked.
     const { results } = await env.DB.prepare(
       `SELECT i.* FROM items i
         WHERE i.owner_id = ?
-          AND (i.removed_at IS NULL OR EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ?))
+          AND (i.removed_at IS NULL OR EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ?${surprise === "hide" ? " AND c.buyer_id = ?" : ""}))
           AND (${ITEM_VISIBLE} OR EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ? AND c.buyer_id = ?))
         ORDER BY (i.priority = 'must') DESC, i.created_at`,
     )
-      .bind(memberId, t, me.id, t, me.id)
+      .bind(memberId, t, ...(surprise === "hide" ? [me.id] : []), me.id, t, me.id)
       .all();
     // Linked wishes: one whose partner this viewer can't see (a draft, hidden from their circles) stays out,
     // unless they already marked it.
@@ -3964,11 +3998,12 @@ const handlers = {
       .bind(me.id, memberId)
       .all();
     const link = linkInfo(linkRows, new Set(linkRows.filter((r) => r.vis).map((r) => r.id)));
-    const { results: marks } = await env.DB.prepare(
+    const { results: allMarks } = await env.DB.prepare(
       `SELECT c.item_id, c.season, c.buyer_id, c.qty, c.chip_in, c.price_cents, m.name AS buyer_name
          FROM claims c JOIN items i ON i.id = c.item_id JOIN members m ON m.id = c.buyer_id
         WHERE i.owner_id = ? AND c.season >= ? ORDER BY c.created_at, c.buyer_id`,
     ).bind(memberId, t).all();
+    const marks = surpriseRows(allMarks, surprise, me.id);
     // Suggestions shared by others, plus your own ideas (shared or not) for this person.
     const { results: ideas } = await env.DB.prepare(
       `${IDEA_SELECT}
@@ -3979,11 +4014,13 @@ const handlers = {
       .all();
     const visible = [];
     const known = await knownPeople(env, me.id);
-    for (const r of hideStrangers(ideas, known)) if (await canSeeIdea(env, me.id, r)) visible.push(ideaOut(renameRow(r, nicks), me.id));
+    for (const r of hideStrangers(ideas, known)) if (await canSeeIdea(env, me.id, r)) visible.push(ideaOut(renameRow(surpriseIdea(r, surprise, me.id), nicks), me.id));
     return {
       member,
       own,
       canManage: manage,
+      // Someone you look after as their manager or household: whether you chose to see what's been bought.
+      ...(surprise ? { surprise: { show: surprise === "peek" } } : {}),
       // Someone you look after: their share link, if it's on.
       shareToken: manage ? (await env.DB.prepare("SELECT share_token FROM members WHERE id = ?").bind(memberId).first())?.share_token || null : undefined,
       // Someone you look after: their received wishes, and held ones waiting on "Did you get this?".
@@ -3991,13 +4028,13 @@ const handlers = {
         const { results: mine } = await env.DB.prepare("SELECT * FROM items WHERE owner_id = ? AND removed_at IS NULL AND (received_at IS NOT NULL OR held_season IS NOT NULL)").bind(memberId).all();
         return { received: receivedOut(mine), held: mine.filter((r) => r.held_season).map((r) => ({ id: r.id, title: r.title, held: r.held_season })) };
       })() : {}),
-      giftCards: await giftCardsFor(env, memberId, me.id),
+      giftCards: (await giftCardsFor(env, memberId, me.id)).map((c) => (surprise === "hide" ? { ...c, others: 0 } : c)),
       items: results
         .filter((r) => !link.blocked.has(r.id) || marks.some((c) => c.item_id === r.id && c.buyer_id === me.id))
         .map((r) => ({
           ...itemOut(r),
           removed: !!r.removed_at,
-          ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, nicks),
+          ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, surprise ? new Map() : nicks),
           goesWith: link.links.get(r.id) || [],
         })),
       suggestions: visible.filter((i) => !i.mine),
@@ -4364,7 +4401,8 @@ const handlers = {
       .bind(today(), me.id, ...(subject ? [subject] : []))
       .all();
     const nicks = await nicknamesFor(env, me.id);
-    return { ideas: results.map((r) => ideaOut(renameRow(r, nicks), me.id)) };
+    const modes = await surpriseModes(env, me.id);
+    return { ideas: results.map((r) => ideaOut(renameRow(surpriseIdea(r, modes.get(r.subject_id), me.id), nicks), me.id)) };
   },
 
   async "POST idea/save"(req, env) {
@@ -5527,6 +5565,18 @@ const handlers = {
 
   // Hand someone's list over to them: they can now pick their name on the sign-in screen, and from then on
   // they never see purchased marks, like everyone else. Their managers can no longer edit it.
+  // "Show what's been bought" on a list you look after (surpriseModes). show: true to see what's taken (never who
+  // took it), false to hide other people's purchases again.
+  async "POST managed/peek"(req, env) {
+    const me = await auth(req, env);
+    const { memberId, show } = await body(req);
+    const id = String(memberId || "");
+    if (!(await surpriseModes(env, me.id)).has(id)) fail(404, "Person not found.");
+    await env.DB.prepare(show
+      ? "INSERT INTO purchase_peeks (viewer_id, subject_id, created_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING"
+      : "DELETE FROM purchase_peeks WHERE viewer_id = ? AND subject_id = ?").bind(me.id, id, ...(show ? [now()] : [])).run();
+    return { ok: true, show: !!show };
+  },
   async "POST managed/release"(req, env) {
     const me = await auth(req, env);
     const { memberId } = await body(req);

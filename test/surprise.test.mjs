@@ -344,6 +344,7 @@ const ROUTES = {
   "POST stale/ok": "Answers ok.",
   "POST managed/add": "Answers with the new person's id.",
   "POST managed/release": "Answers ok. Covered in handover.test.mjs.",
+  "POST managed/peek": "Answers ok, or 404 for anyone you don't look after. Covered in kid-surprise.test.mjs.",
   "POST justme/remove": "Deletes someone only you shop for. Answers ok.",
   "POST justme/share": "Answers ok and whether they are shared.",
   "POST managed/handoff": "Answers with a name.",
