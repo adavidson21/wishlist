@@ -4363,7 +4363,7 @@ const MAYBE_NOTE = `<p class="maybe-note">${LOCK}<span><strong>Only you can see 
 
 // Filters, sort and layout for My list. Shared by both sides; layout and sort are remembered per device.
 const MINE_PREFS_KEY = "wishlist-mine-view";
-const MINE_SORTS = [["new", "Newest"], ["top", "Top picks first"], ["low", "Lowest price"], ["high", "Highest price"], ["az", "A to Z"], ["store", "By store"]];
+const MINE_SORTS = [["top", "Top picks first"], ["new", "Newest"], ["low", "Lowest price"], ["high", "Highest price"], ["az", "A to Z"], ["store", "By store"]];
 const MINE_LAYOUTS = [
   ["list", "List", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><rect x="3" y="4.5" width="3" height="3" rx="1"/><rect x="3" y="10.5" width="3" height="3" rx="1"/><rect x="3" y="16.5" width="3" height="3" rx="1"/></svg>'],
   ["grid", "Gallery", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>'],
@@ -4377,7 +4377,9 @@ function mineFilter() {
     try { saved = JSON.parse(localStorage.getItem(MINE_PREFS_KEY) || "{}"); } catch {}
     state.mineF = {
       q: "", cat: "all", price: "all", top: false,
-      sort: MINE_SORTS.some(([k]) => k === saved.sort) ? saved.sort : "new",
+      // Top picks first (then newest) by default, like everyone else sees your list. Kept as sortV2 so a sort saved
+      // before this became the default doesn't keep Newest.
+      sort: MINE_SORTS.some(([k]) => k === saved.sortV2) ? saved.sortV2 : "top",
       layout: MINE_LAYOUTS.some(([k]) => k === saved[layoutPref()]) ? saved[layoutPref()] : onPhone() ? "grid" : "list",
     };
   }
@@ -4391,7 +4393,7 @@ function saveMinePrefs() {
   const f = mineFilter();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(MINE_PREFS_KEY) || "{}"); } catch {}
-  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sort: f.sort, [layoutPref()]: f.layout })); } catch {}
+  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sortV2: f.sort, [layoutPref()]: f.layout })); } catch {}
 }
 function mineVisible(items) {
   const f = mineFilter();
@@ -4482,7 +4484,7 @@ function openMineFilter(items, side, apply) {
     el.querySelectorAll("[data-fsort]").forEach((b) => (b.onclick = () => { f.sort = b.dataset.fsort; saveMinePrefs(); redo(); }));
     el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; saveMinePrefs(); redo(); }));
     el.querySelectorAll("[data-fprice]").forEach((b) => (b.onclick = () => { f.price = f.price === b.dataset.fprice ? "all" : b.dataset.fprice; redo(); }));
-    $("#mfReset", el).onclick = () => { Object.assign(f, { price: "all", sort: "new" }); saveMinePrefs(); redo(); };
+    $("#mfReset", el).onclick = () => { Object.assign(f, { price: "all", sort: "top" }); saveMinePrefs(); redo(); };
     $("#mfDone", el).onclick = closeSheet;
   };
   openSheet(body(), wire);
