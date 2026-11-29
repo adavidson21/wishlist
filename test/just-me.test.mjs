@@ -69,3 +69,15 @@ test("leaving your household makes them just yours again", async () => {
   assert.ok(!(await trackerIds(w, mike)).includes(id));
   assert.ok((await trackerIds(w, alexis)).includes(id));
 });
+
+test("someone only you shop for can move into a circle", async () => {
+  const { w, crew, alexis, mike, olivia } = setup();
+  const { id } = await w.api(alexis, "POST managed/add", { name: "Grandpa", justMe: true });
+  assert.equal((await w.call(mike, "POST justme/circles", { memberId: id, groupIds: [crew] })).status, 404, "only whoever added them");
+  assert.equal((await w.call(alexis, "POST justme/circles", { memberId: id, groupIds: [] })).status, 400);
+  await w.api(alexis, "POST justme/circles", { memberId: id, groupIds: [crew] });
+  assert.ok((await circlesIds(w, olivia)).includes(id), "Olivia sees Grandpa in Holiday Crew now");
+  assert.equal((await w.call(olivia, "GET list", { member: id })).status, 200);
+  const row = w.sql("SELECT just_me, managed_by FROM members WHERE id = ?", id)[0];
+  assert.deepEqual([row.just_me, row.managed_by], [0, alexis.id], "Alexis still looks after him");
+});

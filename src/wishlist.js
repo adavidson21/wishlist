@@ -1492,7 +1492,7 @@ async function canManage(env, meId, memberId) {
   for (const r of results) if ((await isAdmin(env, r.group_id, meId))) return true;
   return false;
 }
-// Surprises for the people who look after someone (migration 0055). For each person you look after as their manager
+// Surprises for the people who look after someone (migration 0054). For each person you look after as their manager
 // or as someone in their household (not people only you shop for, who never see anything): "hide" (default) means
 // you see none of other people's purchases for them; "peek" means you chose "Show what's been bought" and see what's
 // taken, never who took it. Your own purchases always show. Map of member id -> "hide" | "peek".
@@ -1572,7 +1572,7 @@ async function adminOf(env, groupId) {
   if (id) await env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(id, groupId).run();
   return id;
 }
-// Co-admins (migration 0055): besides the main admin (adminOf), anyone in group_admins who's still in the circle.
+// Co-admins (migration 0054): besides the main admin (adminOf), anyone in group_admins who's still in the circle.
 async function isAdmin(env, groupId, meId) {
   if (!meId || !groupId) return false;
   if ((await adminOf(env, groupId)) === meId) return true;
@@ -3784,7 +3784,7 @@ const handlers = {
         name: g.name,
         code: g.join_code,
         createdBy: g.created_by || null, // the circle's main admin
-        admins: g.admins, // everyone who runs it (co-admins, migration 0055), main admin first
+        admins: g.admins, // everyone who runs it (co-admins, migration 0054), main admin first
         photo: g.photo_at || null,
         askToJoin: !!g.ask_to_join,
         // People waiting to be let in (only for the circle's admin).
@@ -5718,6 +5718,32 @@ const handlers = {
     if (on && !hh) fail(400, "You're not in a household yet.");
     await env.DB.prepare("UPDATE members SET just_me_hh = ? WHERE id = ?").bind(hh, String(memberId)).run();
     return { ok: true, shared: !!hh };
+  },
+
+  // Move someone only you shop for into circles you're in: from then on they're like anyone you look after (a list
+  // others see, Invite, households). Their budgets, ideas and purchases stay. Only whoever added them.
+  async "POST justme/circles"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const memberId = String(b.memberId || "");
+    const row = await env.DB.prepare("SELECT name, last_name FROM members WHERE id = ? AND just_me = 1 AND managed_by = ?").bind(memberId, me.id).first();
+    if (!row) fail(404, "Person not found.");
+    const mine = await myGroupIds(env, me.id);
+    const ids = [...new Set((Array.isArray(b.groupIds) ? b.groupIds : []).map(String))].filter((g) => mine.includes(g));
+    if (!ids.length) fail(400, "Pick at least one circle.");
+    for (const g of ids) {
+      const clash = await env.DB.prepare(
+        `SELECT g.name FROM group_members gm JOIN members m ON m.id = gm.member_id JOIN groups g ON g.id = gm.group_id WHERE gm.group_id = ? AND ${SAME_SLOT}`,
+      ).bind(g, row.name, row.last_name || null, null).first();
+      if (clash) fail(409, clashMsg(row.name, row.last_name, clash.name));
+      await circleRoom(env, g);
+    }
+    const t = now();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE members SET just_me = 0, just_me_hh = NULL WHERE id = ?").bind(memberId),
+      ...ids.map((g) => env.DB.prepare(JOIN_DIRECT).bind(g, memberId, t)),
+    ]);
+    return { ok: true };
   },
 
   // Hand someone's list over to them: they can now pick their name on the sign-in screen, and from then on
