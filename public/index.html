@@ -66,6 +66,16 @@
     --bg: #151515; --card: #1F1F1F; --panel: #292929; --line: #353535; }
 
 
+  /* Drawn icons (DI in the script): ink outline over a soft color wash set a hair off-register, like a marker doodle.
+     Pastel washes on cream; in dark mode the same hues, dimmer, so the light outline still reads. Mono goes gray. */
+  :root { --dc-pink: #F0B5C4; --dc-gold: #F1D08A; --dc-teal: #A7DFED; --dc-blue: #C3CFF9; --dc-purple: #E6C3EE; --dc-green: #8FD0B4; --dc-orange: #F2C27A; --dc-red: #F98B6F; --dw: .95; }
+  :root[data-theme="dark"] { --dw: .62; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --dw: .62; } }
+  :root[data-accent="mono"] { --dc-pink: #CFCACB; --dc-gold: #CFCACB; --dc-teal: #CFCACB; --dc-blue: #CFCACB; --dc-purple: #CFCACB; --dc-green: #CFCACB; --dc-orange: #CFCACB; --dc-red: #CFCACB; }
+  svg.di { flex: none; overflow: visible; vertical-align: -.22em; }
+  .di-w { fill: var(--dc); stroke: var(--dc); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; opacity: var(--dw); transform: translate(1.3px, 1.5px); }
+  .di-l { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
   /* Text size setting (Settings > Appearance): Small, Normal, Large, Extra large. */
   /* Normal is a touch smaller than the raw CSS sizes (text and spacing together), so screens feel less oversized. */
   :root { --z: .92; }
@@ -858,7 +868,7 @@
   .pet-bday-field { margin-bottom: 16px; }
   .pet-bday-field > span { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
   .pet-bday-field > span em { font-style: normal; font-weight: 500; color: var(--faint); }
-  .pet-bday::after { content: "🥳"; position: absolute; right: -6px; top: -8px; font-size: 20px; line-height: 1; }
+  .pet-bday .pb-party { position: absolute; right: -6px; top: -8px; }
   .hh-link { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); text-align: left; font-size: 15px; color: var(--muted); }
   .hh-link .avatar { width: 40px; height: 40px; font-size: 17px; }
   .hh-link .mg-txt { flex: 1; min-width: 0; }
@@ -1315,7 +1325,7 @@
   .gc-item:active .gc { transform: scale(.96); }
   .gc-top { display: flex; align-items: flex-start; justify-content: space-between; }
   .gc-chip { width: 26px; height: 19px; border-radius: 4px; background: #E2C06A; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18), inset 9px 0 0 -8px rgba(0,0,0,.2), inset -9px 0 0 -8px rgba(0,0,0,.2); }
-  .gc-emoji { font-size: 24px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+  .gc-emoji { font-size: 26px; line-height: 1; display: grid; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
   /* Brand logo on a little white tile. Monochrome svg marks get more breathing room than store icons. */
   .gc-logo { --s: min(34px, 22cqi); width: var(--s); height: var(--s); flex: none; border-radius: calc(var(--s) * .26); background: #fff; display: grid; place-items: center;
     padding: calc(var(--s) * .1); box-shadow: 0 1px 3px rgba(0,0,0,.25); overflow: hidden; }
@@ -1323,7 +1333,8 @@
   .gc-logo img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: calc(var(--s) * .14); }
   .gc-logo.broken { background: none; box-shadow: none; padding: 0; font-size: calc(var(--s) * .7); line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
   .gc-logo.broken img { display: none; }
-  .gc-logo.broken::after { content: attr(data-emoji); }
+  .gc-logo .di { display: none; }
+  .gc-logo.broken .di { display: block; width: 1em; height: 1em; }
   .gc-name { --fs: 15px; font-weight: 800; font-size: min(var(--fs), 10.6cqi); line-height: 1.15; text-shadow: 0 1px 2px rgba(0,0,0,.3); min-width: 0; }
   .gc-name.l { font-size: min(var(--fs), 9.6cqi); }
   .gc-name.xl { font-size: min(var(--fs) * .9, 8.8cqi); }
@@ -2596,6 +2607,122 @@ function avatar(name, id, size) {
   const pic = id && PHOTOS.has(id) ? `<img src="${esc(photoUrl(id))}" alt="" loading="lazy" onerror="this.remove()">` : "";
   return `<span class="avatar${size === true ? " big" : size ? ` ${size}` : ""}" style="background:${AV_COLORS[hash(id || name) % AV_COLORS.length]}" aria-hidden="true">${esc(initial(name))}${pic}</span>`;
 }
+// ---------- drawn icons ----------
+// Little colored drawings in place of emoji: an ink outline (currentColor) over a soft wash of color set a hair
+// off-register, like a marker doodle. The wash colors are --dc-* (light and dark versions in the CSS), so they
+// follow the theme. DI(name, size) draws one; unknown names fall back to the gift.
+const DOODLES = {
+  gift: ["pink", '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12h14v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M12 8v13M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'],
+  cake: ["pink", '<path d="M4 21v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8z"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3"/><path d="M7 4.5v.5M12 4.5v.5M17 4.5v.5" stroke-width="2.6"/>'],
+  party: ["gold", '<path d="M5.8 11.3 2 22l10.7-3.8z"/><path d="M11 13c1.9 1.9 2.8 4.2 2 5s-3.1-.1-5-2-2.8-4.2-2-5 3.1.1 5 2z"/><path d="m22 2-2.2.8a2.9 2.9 0 0 0-2 3.1c.1.9-.6 1.6-1.4 1.6H16c-.9 0-1.6.6-1.8 1.4L14 10M11 2l.3.8c.3.9-.2 1.8-1.1 2C9.5 4.9 9 5.5 9 6.2V7M22 13l-.8-.3c-.9-.3-1.8.2-2 1.1-.1.7-.7 1.2-1.4 1.2H17"/><path d="M4 3h.01M22 8h.01M15 2h.01M22 20h.01" stroke-width="2.6"/>'],
+  paw: ["gold", '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.8 1C6.5 17.5 6.5 17.5 4.5 16.8A3.5 3.5 0 0 1 5.5 10z"/>'],
+  dog: ["gold", '<path d="M4.4 11.2A13 13 0 0 0 4 14.6C4 18.7 7.6 21 12 21s8-2.3 8-6.4a11.7 11.7 0 0 0-.5-3.3"/><path d="M8.5 8.5c-.4 1-1.1 2-2.3 2.5-1.9.7-3.6-.3-3.7-1-.1-1 1.2-6.5 4-7 1.9-.3 3.7.8 3.7 2.2a7.5 7.5 0 0 1 3.8 0c0-1.4 1.8-2.5 3.8-2.2 2.8.5 4.1 6 4 7-.1.7-1.7 1.7-3.7 1-1.3-.5-1.9-1.5-2.3-2.5"/><path d="M8 14v.5M16 14v.5" stroke-width="2.4"/><path d="M11.2 16.2h1.6L12 17z"/>'],
+  cat: ["orange", '<path d="M12 5c.7 0 1.4.1 2 .3 1.8-2 5-2.8 6.4-2.3 1.4.6-.4 7-.4 7 .6 1.1 1 2.2 1 3.4C21 17.9 17 21 12 21s-9-3-9-7.6c0-1.2.5-2.4 1-3.4 0 0-1.9-6.4-.5-7 1.4-.6 4.7.2 6.5 2.2A9 9 0 0 1 12 5z"/><path d="M8 14v.5M16 14v.5" stroke-width="2.4"/><path d="M11.2 16.2h1.6L12 17z"/>'],
+  bird: ["teal", '<path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.3-2.3L2 20"/><path d="m20 7 2 .5-2 .5M10 18v3M14 17.8V21M7 18a6 6 0 0 0 3.8-10.6"/><path d="M16 7h.01" stroke-width="2.6"/>'],
+  fish: ["blue", '<path d="M6.5 12c1-3.5 5-6 8.5-6s6 2.5 7 6c-1 3.5-3.4 6-7 6s-7.6-2.5-8.5-6z"/><path d="M7 10.7C7 8 5.6 6 2.7 5.5c-1 1.5-1 5 .3 6.5-1.3 1.5-1.3 5-.3 6.5C5.6 18 7 16 7 13.3M16 17.9a9.8 9.8 0 0 1 0-11.8"/><path d="M18.5 11.5v.5" stroke-width="2.4"/>'],
+  bunny: ["pink", '<path d="M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3"/><path d="M20 8.5V4a2 2 0 1 0-4 0v3M13 16a3 3 0 0 1 2.2 5M7.6 12.5a3 3 0 1 0-1.6 4.3"/><path d="M18 12h.01" stroke-width="2.6"/>'],
+  turtle: ["green", '<path d="m12 10 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a8 8 0 1 0-16 0v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3l2-4z"/><path d="M4.8 7.9 8 10M15.2 7.9 12 10M16.9 10H20a2 2 0 0 1 0 4H2"/>'],
+  horse: ["orange", '<path d="M7 21v-4.5c0-4 1.5-7.5 4.5-9.5L12 3l2.2 3c3.3.8 5.8 3.8 5.8 7.5l-2.2 1.3-2.8-2-2 1.5V21z"/><path d="M11.5 7c-2 .5-3.5 2-4.5 4M15.5 9.5h.01" stroke-width="2"/>'],
+  check: ["green", '<circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/>'],
+  warn: ["orange", '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01" stroke-width="2.8"/>'],
+  spark: ["gold", '<path d="M11 3l1.7 5.6L18 10l-5.3 1.5L11 17l-1.7-5.5L4 10l5.3-1.4z"/><path d="M18.5 14.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>'],
+  link: ["blue", '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'],
+  thought: ["purple", '<path d="M7.5 16a4 4 0 0 1-.7-8A5.5 5.5 0 0 1 17 6.5a4.5 4.5 0 0 1 .5 9.5z"/><circle cx="7" cy="19.3" r="1.3"/><circle cx="4" cy="21.8" r=".7"/>'],
+  ticket: ["purple", '<path d="M3 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/>'],
+  card: ["teal", '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'],
+  book: ["blue", '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>'],
+  sock: ["pink", '<path d="M9 3h7v8.5l-3.8 6.3a3.6 3.6 0 0 1-6.2-3.7L9 10.3z"/><path d="M9 6.5h7"/>'],
+  pan: ["orange", '<path d="M2 11h14a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5zM16 11h6M6 8c0-1 1-1 1-2M10 8c0-1 1-1 1-2"/>'],
+  scarf: ["red", '<path d="M6 3h12v4c0 2-2.7 3-6 3S6 9 6 7z"/><path d="M8.5 9.6V20l3-1.5 3 1.5V9.6M8.5 13.5h6M8.5 16.5h6"/>'],
+  candle: ["gold", '<path d="M9 10h6v11H9z"/><path d="M12 10V7M12 2c1.5 1.5 1.5 3 0 4.5C10.5 5 10.5 3.5 12 2zM6 21h12"/>'],
+  tree: ["green", '<path d="M12 2l5 6h-2.5l4 5H16l4 5H4l4-5H5.5l4-5H7z"/><path d="M12 18v4"/>'],
+  chat: ["teal", '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>'],
+  bag: ["pink", '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>'],
+  hidden: ["purple", '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3.5 3.5l17 17"/>'],
+  swap: ["teal", '<path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/>'],
+  people: ["blue", '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6z"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.7 3.5 2.8 3.5 5.7"/>'],
+  list: ["blue", '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'],
+  tools: ["teal", '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>'],
+  letter: ["pink", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'],
+  yarn: ["purple", '<circle cx="12" cy="12" r="9"/><path d="M4.5 8.5c5 0 10 3 12.5 10M3.2 13c4 0 8 2 9.5 7.8M9 3.4c4 2.2 7.3 6.3 8.2 12.3"/>'],
+  laugh: ["gold", '<circle cx="12" cy="12" r="9.5"/><path d="M7.5 13h9a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 10 9.5 9 7.5 8M16.5 10l-2-1 2-1"/>'],
+  loveeyes: ["red", '<circle cx="12" cy="12" r="9.5"/><path d="M8 15s1.5 2 4 2 4-2 4-2"/><path d="M8.5 11.5S6.5 10.2 6.5 9a1 1 0 0 1 2-.3 1 1 0 0 1 2 .3c0 1.2-2 2.5-2 2.5zM15.5 11.5s-2-1.3-2-2.5a1 1 0 0 1 2-.3 1 1 0 0 1 2 .3c0 1.2-2 2.5-2 2.5z"/>'],
+  leaf: ["green", '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12"/>'],
+  mug: ["orange", '<path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M17 8h1a4 4 0 1 1 0 8h-1M6 2v2M10 2v2M14 2v2"/>'],
+  recycle: ["green", '<path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>'],
+  cash: ["green", '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01" stroke-width="2.6"/>'],
+  heart: ["pink", '<path d="M12 20s-7.5-4.5-9.3-9.2C1.4 7.4 3.5 4.5 6.8 4.5c2.2 0 3.8 1.3 5.2 3.2 1.4-1.9 3-3.2 5.2-3.2 3.3 0 5.4 2.9 4.1 6.3C19.5 15.5 12 20 12 20z"/>'],
+  flame: ["orange", '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'],
+  star: ["gold", '<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/>'],
+  ball: ["green", '<circle cx="12" cy="12" r="9.5"/><path d="M5.6 5.4a9 9 0 0 1 0 13.2M18.4 5.4a9 9 0 0 0 0 13.2"/>'],
+  bone: ["gold", '<path d="M17 10c.7-.7 1.7 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .8.7 1.8 0 2.5l-7 7c-.7.7-1.7 0-2.5 0a2.5 2.5 0 0 0 0 5c.3 0 .5.2.5.5a2.5 2.5 0 1 0 5 0c0-.8-.7-1.8 0-2.5z"/>'],
+  teddy: ["orange", '<circle cx="6.5" cy="6" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="12" cy="10.5" r="6"/><path d="M10 13c1.2 1 2.8 1 4 0"/><path d="M10 9.5h.01M14 9.5h.01" stroke-width="2.4"/><path d="M7.5 15.5C5 17 5 21 8 21h8c3 0 3-4 .5-5.5"/>'],
+  moon: ["blue", '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M15.5 3h3l-3 3.5h3"/>'],
+  box: ["orange", '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8M7.5 5.5l9 5"/>'],
+  feather: ["teal", '<path d="M12.7 19a2 2 0 0 0 1.4-.6l6.2-6.2a6 6 0 0 0-8.5-8.5L5.6 9.9A2 2 0 0 0 5 11.3V18a1 1 0 0 0 1 1z"/><path d="M16 8 2 22M17.5 15H9"/>'],
+  bolt: ["gold", '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'],
+  tea: ["green", '<path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M3 21.5h16M9 2c-1 1.5 1 2.5 0 4.5M13 2c-1 1.5 1 2.5 0 4.5"/>'],
+  candy: ["pink", '<circle cx="10" cy="10" r="7"/><path d="M10 10a2 2 0 1 1 2-2 4 4 0 0 1-4 4 6 6 0 0 1-3.5-1.2M15 15l6 6"/>'],
+  wine: ["purple", '<path d="M8 2h8l.5 6a4.5 4.5 0 0 1-9 0z"/><path d="M12 12.5V21M8 21h8M7.8 6.5h8.4"/>'],
+  beer: ["gold", '<path d="M6 8h10v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M16 11h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2M6 8a3 3 0 0 1 3-4 3 3 0 0 1 5 0 2.5 2.5 0 0 1 2 4M10 12v6M13 12v6"/>'],
+  cocktail: ["teal", '<path d="M4 3h16l-8 9z"/><path d="M12 12v9M8 21h8M7 6.5h10"/>'],
+  cheese: ["gold", '<path d="M3 19v-7.5L16 5l5 6.5V19z"/><path d="M3 11.5h18"/><circle cx="8" cy="15" r="1.2"/><circle cx="15" cy="15.5" r="1.6"/>'],
+  pizza: ["orange", '<path d="M12 22 3 6c5.5-3 12.5-3 18 0z"/><path d="M4.5 8.7c4.6-2.2 10.4-2.2 15 0"/><circle cx="10" cy="11.5" r="1.1"/><circle cx="14" cy="14" r="1.1"/>'],
+  bowl: ["orange", '<path d="M3 11h18a9 8 0 0 1-18 0z"/><path d="M8 21h8M14 2.5 10 9M20.5 3.5 13 9"/>'],
+  pepper: ["red", '<path d="M15 6c3 0 6 2.5 6 6 0 6-7 10-15 10-2 0-3-1-3-2s1-1.5 2.5-1.5C11 18.5 11 13 11 10a4 4 0 0 1 4-4z"/><path d="M15 6c0-2 1-3 3-4"/>'],
+  cupcake: ["pink", '<path d="M5 12h14l-2 9H7z"/><path d="M5 12a3 3 0 0 1 1-5 6 5 0 0 1 12 0 3 3 0 0 1 1 5M10 12l.5 9M14 12l-.5 9"/>'],
+  berry: ["red", '<path d="M12 7c4.5 0 8 2 8 5.5C20 17 15 22 12 22S4 17 4 12.5C4 9 7.5 7 12 7z"/><path d="M8 4l4 3 4-3M12 7V2"/><path d="M9 12h.01M15 12h.01M12 15h.01M9.5 18h.01M14.5 18h.01" stroke-width="2.4"/>'],
+  plant: ["green", '<path d="M7 14h10l-1.5 7h-7z"/><path d="M12 14V8M12 9C12 6 10 4 6 4c0 3 2 5 6 5zM12 11c0-3 2-5 6-5 0 3-2 5-6 5z"/>'],
+  flower: ["pink", '<circle cx="12" cy="4.8" r="2.6"/><circle cx="15.6" cy="7.4" r="2.6"/><circle cx="14.2" cy="11.6" r="2.6"/><circle cx="9.8" cy="11.6" r="2.6"/><circle cx="8.4" cy="7.4" r="2.6"/><circle cx="12" cy="8.6" r="1.6"/><path d="M12 14.2V22M12 19c-1.5-1.8-3.5-2.5-5-2.2.3 1.8 2.3 2.8 5 2.2z"/>'],
+  sun: ["gold", '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+  sofa: ["blue", '<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2M20 18v2"/>'],
+  shirt: ["blue", '<path d="M20.4 3.5 16 2a4 4 0 0 1-8 0L3.6 3.5a2 2 0 0 0-1.3 2.2l.6 3.5a1 1 0 0 0 1 .8H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.2a1 1 0 0 0 1-.8l.6-3.5a2 2 0 0 0-1.3-2.2z"/>'],
+  shoe: ["teal", '<path d="M3 17v-5l2-3h2v2h3l1.5-4H14l1 4 3.5 1a3 3 0 0 1 2.5 3v2z"/><path d="M3 17v1.5a.5.5 0 0 0 .5.5h17a.5.5 0 0 0 .5-.5V17M10 11l1 2M13 11l.5 2"/>'],
+  purse: ["pink", '<path d="M4 9h16l-1.5 11a1.5 1.5 0 0 1-1.5 1.3H7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M8 9V7a4 4 0 0 1 8 0v2M10 13h4"/>'],
+  gem: ["purple", '<path d="M6 3h12l4 6-10 13L2 9z"/><path d="M11 3 8 9l4 13 4-13-3-6M2 9h20"/>'],
+  bottle: ["pink", '<path d="M10 2h4v4h-4z"/><path d="M7 9a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M7 13h10"/>'],
+  bath: ["teal", '<path d="M3 12h18v2a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z"/><path d="M6 12V5a2 2 0 0 1 3.5-1.3M7 20l-1 2M17 20l1 2"/><circle cx="13" cy="6.5" r="1.4"/><circle cx="16.5" cy="9" r="1"/>'],
+  lipstick: ["red", '<path d="M8 13h8v8H8z"/><path d="M9.5 13V7l5-3v9M7 21h10"/>'],
+  puzzle: ["purple", '<path d="M15.4 4.4a1 1 0 0 0 1.7-.5 2.5 2.5 0 1 1 3 3 1 1 0 0 0-.5 1.7l1.7 1.7a2.4 2.4 0 0 1 0 3.4l-1.7 1.7a1 1 0 0 1-1.7-.5 2.5 2.5 0 1 0-3 3 1 1 0 0 1 .5 1.7l-1.7 1.7a2.4 2.4 0 0 1-3.4 0l-1.7-1.7a1 1 0 0 0-1.7.5 2.5 2.5 0 1 1-3-3 1 1 0 0 0 .5-1.7l-1.7-1.7a2.4 2.4 0 0 1 0-3.4l1.7-1.7a1 1 0 0 1 1.7.5 2.5 2.5 0 1 0 3-3 1 1 0 0 1-.5-1.7l1.7-1.7a2.4 2.4 0 0 1 3.4 0z"/>'],
+  bricks: ["red", '<rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="M6 9V6.5h4V9M14 9V6.5h4V9"/>'],
+  game: ["blue", '<path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 16h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.3A4 4 0 0 0 17.3 5z"/><path d="M6 11h4M8 9v4"/><path d="M15 12h.01M18 10h.01" stroke-width="2.6"/>'],
+  dice: ["red", '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" stroke-width="3"/>'],
+  music: ["purple", '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'],
+  palette: ["orange", '<path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 4-4.5 4H16a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22z"/><path d="M13.5 6.5h.01M17.5 10.5h.01M8.5 7.5h.01M6.5 12.5h.01" stroke-width="3"/>'],
+  film: ["blue", '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>'],
+  camera: ["teal", '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>'],
+  plane: ["blue", '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'],
+  tent: ["green", '<path d="M3.5 21 12 4l8.5 17z"/><path d="M2 21h20M10 21l2-5 2 5M12 4l-1.5-2M12 4l1.5-2"/>'],
+  mountain: ["green", '<path d="m8 3 4 8 5-5 5 15H2z"/><path d="M6 7.5l2 1.5 2-1"/>'],
+  dumbbell: ["red", '<path d="M6.5 6.5l11 11M21 21l-1-1M3 3l1 1M18 22l4-4M2 6l4-4M3 10l7-7M14 21l7-7"/>'],
+  lotus: ["purple", '<path d="M12 20c-4 0-8-2-9-6 3-1 6 0 9 3 3-3 6-4 9-3-1 4-5 6-9 6z"/><path d="M12 17c-2-2-3-5-2-9 1 0 2 1 2 1s1-1 2-1c1 4 0 7-2 9z"/>'],
+  flag: ["green", '<path d="M8 3l9 4-9 4z"/><path d="M8 3v18M4 21c1.5-1.5 6.5-2 9-1.5"/>'],
+  medal: ["gold", '<circle cx="12" cy="15" r="6"/><circle cx="12" cy="15" r="2.5"/><path d="M8.5 10.2 5 3h4l3 6M15.5 10.2 19 3h-4l-1.6 3.2"/>'],
+  rocket: ["blue", '<path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"/><path d="m12 15-3-3a22 22 0 0 1 2-4A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/>'],
+  headphones: ["purple", '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"/><path d="M3 14v-2a9 9 0 0 1 18 0v2"/>'],
+  device: ["blue", '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>'],
+  hat: ["teal", '<path d="M4 16a8 8 0 0 1 16 0z"/><rect x="3" y="16" width="18" height="4" rx="1.5"/><circle cx="12" cy="5.5" r="2"/>'],
+  watch: ["blue", '<circle cx="12" cy="12" r="6"/><path d="M12 9.5V12l1.5 1.5M9 6.5 9.5 2h5l.5 4.5M9 17.5l.5 4.5h5l.5-4.5"/>'],
+  scissors: ["pink", '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>'],
+  notebook: ["gold", '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M9 2.5v19M3 7h4M3 12h4M3 17h4M12 7.5h4"/>'],
+  mask: ["purple", '<path d="M4 4h16v6a8 8 0 0 1-16 0z"/><path d="M9 14c1.5 1.5 4.5 1.5 6 0"/><path d="M8.5 9h.01M15.5 9h.01" stroke-width="3"/>'],
+  tv: ["blue", '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="m17 2-5 5-5-5"/>'],
+  bike: ["teal", '<circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17l3-7h7l-4 7z"/><path d="M15 6h2l1.5 11M7.5 8h3"/>'],
+  wave: ["blue", '<path d="M2 7c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M2 12c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M2 17c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/>'],
+  car: ["red", '<path d="M3 13a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4H3z"/><path d="M5 11l1.8-4.5A2 2 0 0 1 8.7 5h6.6a2 2 0 0 1 1.9 1.5L19 11"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/>'],
+  flask: ["teal", '<path d="M10 2v6.5L4.5 18.5a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 8.5V2"/><path d="M9 2h6M7 15h10"/>'],
+  search: ["blue", '<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.5-4.5"/>'],
+  trophy: ["gold", '<path d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4.5M17 5h3a3 3 0 0 1-3 4.5M12 14v4M8 21h8M9.5 18h5"/>'],
+  megaphone: ["orange", '<path d="M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1z"/><path d="M7 15l1.5 5H11l-1-4.5M19 9.5a3.5 3.5 0 0 1 0 5"/>'],
+  store: ["teal", '<path d="M4 11v9h16v-9"/><path d="M3 10 5 4h14l2 6c0 1.5-1.3 2.5-3 2.5S15 11.5 15 10c0 1.5-1.3 2.5-3 2.5S9 11.5 9 10c0 1.5-1.3 2.5-3 2.5S3 11.5 3 10z"/><path d="M10 20v-4h4v4"/>'],
+  popcorn: ["red", '<path d="M6 9h12l-1.8 12H7.8z"/><path d="M10 9l.5 12M14 9l-.5 12M6 9a2.5 2.5 0 0 1 2-4 3 3 0 0 1 5-1.5A3 3 0 0 1 17.5 5 2.5 2.5 0 0 1 18 9"/>'],
+  museum: ["gold", '<path d="M4 10h16L12 4z"/><path d="M3 21h18M6 10v8M10 10v8M14 10v8M18 10v8M4 18h16"/>'],
+  jar: ["orange", '<rect x="5" y="7" width="14" height="14" rx="3"/><path d="M6 3h12v4H6zM9 13h6"/>'],
+};
+const DI = (name, size = 20, cls = "") => {
+  const [c, d] = DOODLES[name] || DOODLES.gift;
+  return `<svg class="di${cls ? ` ${cls}` : ""}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="--dc:var(--dc-${c})"><g class="di-w">${d}</g><g class="di-l">${d}</g></svg>`;
+};
 // A soft letter tile, like a label on a jar, until the item has a photo.
 // Item tiles: the product photo when the link gave us one, otherwise a little drawing picked from the name.
 const ICON_PATHS = {
@@ -3845,9 +3972,9 @@ function renderLanding() {
     <div class="demo slide" aria-hidden="true">
       <div class="demo-card">
         <div class="demo-head">${avatar("Mom", "demo-mom")}<span><strong>Mom's wish list</strong><small>4 wishes</small></span></div>
-        <div class="demo-item"><span class="demo-thumb" style="background:var(--t2)">🧣</span><span class="demo-t">Cashmere scarf<small>$68 · Nordstrom</small></span><span class="demo-star">★</span></div>
-        <div class="demo-item got"><span class="demo-thumb" style="background:var(--t1)">📚</span><span class="demo-t">Book club pick<small>$18 · Bookshop</small></span><span class="demo-tag">${PERK_GIFT.replace(/width="22" height="22"/, 'width="14" height="14"')} You're getting this</span></div>
-        <div class="demo-item"><span class="demo-thumb" style="background:var(--t3)">🕯️</span><span class="demo-t">Fig candle<small>$32</small></span></div>
+        <div class="demo-item"><span class="demo-thumb" style="background:var(--t2)">${DI("scarf", 24)}</span><span class="demo-t">Cashmere scarf<small>$68 · Nordstrom</small></span><span class="demo-star">★</span></div>
+        <div class="demo-item got"><span class="demo-thumb" style="background:var(--t1)">${DI("book", 24)}</span><span class="demo-t">Book club pick<small>$18 · Bookshop</small></span><span class="demo-tag">${PERK_GIFT.replace(/width="22" height="22"/, 'width="14" height="14"')} You're getting this</span></div>
+        <div class="demo-item"><span class="demo-thumb" style="background:var(--t3)">${DI("candle", 24)}</span><span class="demo-t">Fig candle<small>$32</small></span></div>
       </div>
       <div class="demo-note">${EYE_OFF} Mom never sees who's getting what</div>
     </div>
@@ -4402,9 +4529,9 @@ function showStaleNudge(live) {
 const showBdayNudge = () => { if (state.me?.profile?.birthday) return false; try { return localStorage.getItem(BDAY_NUDGE_KEY) !== state.me.id; } catch { return false; } };
 function readStarter() { try { return localStorage.getItem(STARTER_KEY) === state.me?.id; } catch { return false; } }
 function writeStarter(on) { try { on ? localStorage.setItem(STARTER_KEY, state.me.id) : localStorage.removeItem(STARTER_KEY); } catch {} }
-const STARTER_IDEAS = [["📚", "A book", { kind: "idea", placeholder: "A book you'd like to read" }], ["🧦", "Something cozy", { kind: "idea", placeholder: "Something comfy to wear or wrap up in" }],
-  ["🍳", "For the kitchen", { kind: "idea", placeholder: "A tool or treat for the kitchen" }], ["🎟️", "An experience", { kind: "experience", placeholder: "Tickets, a class, a day out" }],
-  ["💳", "Gift cards", { giftCards: true }]];
+const STARTER_IDEAS = [["book", "A book", { kind: "idea", placeholder: "A book you'd like to read" }], ["sock", "Something cozy", { kind: "idea", placeholder: "Something comfy to wear or wrap up in" }],
+  ["pan", "For the kitchen", { kind: "idea", placeholder: "A tool or treat for the kitchen" }], ["ticket", "An experience", { kind: "experience", placeholder: "Tickets, a class, a day out" }],
+  ["card", "Gift cards", { giftCards: true }]];
 
 // The birthday nudge's sheet: just month and day, saved right here (the year and the rest live in Profile).
 function quickBirthday() {
@@ -4690,7 +4817,7 @@ async function renderMine() {
       ${giftBox("Drop your first hint")}
       <strong>Let's start your list</strong>
       <p>A name is all you need.${tip("New wishes start in Maybe, where only you see them, until you publish.")}</p>
-      <div class="idea-chips">${STARTER_IDEAS.map(([e, l], k) => `<button class="chip" type="button" data-idea="${k}" style="animation-delay:${0.2 + k * 0.07}s">${e} ${esc(l)}</button>`).join("")}</div>
+      <div class="idea-chips">${STARTER_IDEAS.map(([e, l], k) => `<button class="chip" type="button" data-idea="${k}" style="animation-delay:${0.2 + k * 0.07}s">${DI(e, 18)} ${esc(l)}</button>`).join("")}</div>
       <button class="add big shine" type="button" id="addFirst">${PLUS} Drop your first hint</button>
       <p class="footnote">Surprises stay hidden from you.</p>
     </div>
@@ -5123,7 +5250,7 @@ function itemRow(i, n = 0) {
     <div class="row-main">
       ${nameBlock(i)}
       ${detailChips(i, { store: true })}
-      ${i.price_cents != null && isGuess(i) ? `<span class="price-check">⚠ Estimated price. Tap to check it</span>` : ""}
+      ${i.price_cents != null && isGuess(i) ? `<span class="price-check">${DI("warn", 15)} Estimated price. Tap to check it</span>` : ""}
       ${i.notes ? `<span class="row-notes clamp">${esc(i.notes)}</span>` : ""}
       ${i.draft ? "" : hiddenTag(i)}
     </div>
@@ -5511,10 +5638,10 @@ const FLEX = [["exact", "Exactly this"], ["similar", "Similar is OK"], ["surpris
 const FLEX_SAY = { exact: "Exactly this one", similar: "Something like it is fine", surprise: "Surprise me" };
 // The four kinds of wish on a new wish's first screen. Gift cards open the gift card picker.
 const WISH_KINDS = [
-  ["thing", "🔗", "A specific thing", "I have a link or photo"],
-  ["idea", "💭", "An idea", "Something like... or a type of gift"],
-  ["experience", "🎟️", "An experience", "A class, tickets, a day out"],
-  ["giftcard", "💳", "Gift card", "A store or any amount"],
+  ["thing", "link", "A specific thing", "I have a link or photo"],
+  ["idea", "thought", "An idea", "Something like... or a type of gift"],
+  ["experience", "ticket", "An experience", "A class, tickets, a day out"],
+  ["giftcard", "card", "Gift card", "A store or any amount"],
 ];
 // The kind of an existing gift idea, for its edit sheet.
 function ideaKind(i) {
@@ -5611,7 +5738,7 @@ function editItem(item, opts = {}) {
     <form id="itemForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${isNew ? "" : ' data-editing="1"'}${item.own_photo ? ' data-had-photo="1"' : ""}${item.price_auto ? ` data-price-auto="${esc(priceIn(item.price_cents))}"` : ""}${item.price_auto && item.price_guess ? ' data-price-guess="1"' : ""}>
       <div class="err" hidden></div>
       ${pick ? `<div class="kinds${isNew && !asId ? "" : " three"}" role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => (isNew && !asId) || k !== "giftcard").map(([k, icon, label, sub]) =>
-        `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${icon}</i><b>${label}</b><small>${sub}</small></button>`).join("")}</div>` : ""}
+        `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${DI(icon, "1.2em")}</i><b>${label}</b><small>${sub}</small></button>`).join("")}</div>` : ""}
       ${isNew ? `<div class="k-thing">${linkField(item.url, true)}</div>` : ""}
       <div class="name-row${pick ? " k-any" : ""}"><label class="field"><span${isNew ? ' class="vh"' : ""}>What is it?</span><input class="input" name="title" maxlength="200" value="${esc(item.title ?? opts.title ?? "")}" placeholder="${esc(opts.placeholder || (pick ? KIND_PLACEHOLDER[kind || "thing"] : isNew ? "Or type what it is" : "What is it?"))}" required></label>
         ${(draft && !pick) || fix ? "" : `<button class="star-btn name-star" type="button" data-must aria-pressed="${item.priority === "must"}" aria-label="Top pick" title="Top pick">${STAR}</button>
@@ -5642,7 +5769,7 @@ function editItem(item, opts = {}) {
           ${maybeOk ? `<label class="check keep-private"><span>${LOCK} Keep it in Maybe<small>Only you can see it until you publish it</small></span><input type="checkbox" name="keepPrivate"${draft && !isNew ? " checked" : ""}></label>` : ""}
         </div>
       </section>`}
-      ${!isNew ? `<p class="hint remove-hint"><button class="linkbtn" type="button" id="removeItem">Remove this wish</button></p>` : !asId && buyFor().length ? `<p class="hint bought-hint"><button class="linkbtn" type="button" id="toPurchase">🎁 I bought a gift for someone</button></p>` : ""}` : ""}
+      ${!isNew ? `<p class="hint remove-hint"><button class="linkbtn" type="button" id="removeItem">Remove this wish</button></p>` : !asId && buyFor().length ? `<p class="hint bought-hint"><button class="linkbtn" type="button" id="toPurchase">${DI("gift", 16)} I bought a gift for someone</button></p>` : ""}` : ""}
       ${draft && !isNew && !pick ? `<button class="btn quiet wide" type="button" id="publishItem">${PUBLISH_ICON} Publish to my wish list</button>` : ""}
       ${canMaybe && !pick ? `<button class="btn quiet wide" type="button" id="toMaybe">${LOCK} Move to Maybe</button>` : ""}
       <div class="actions sticky">
@@ -6212,7 +6339,7 @@ function wirePriceSync(form) {
     note.hidden = !a;
     note.classList.toggle("guess", a === "guess");
     note.innerHTML = a === "guess"
-      ? `⚠ This is an estimate. The store's exact price couldn't be read. Check it and type the real price, or:<br>
+      ? `${DI("warn", 16)} This is an estimate. The store's exact price couldn't be read. Check it and type the real price, or:<br>
         <button type="button" class="btn small quiet" data-price-ok>It's right</button><button type="button" class="btn small quiet" data-price-clear>Remove price</button>`
       : SYNC_NOTE;
   };
@@ -6444,7 +6571,7 @@ function wireName(form, onRename = () => {}) {
         tried.push(r.title);
         onRename(title.value, r.title);
         set(r.title);
-        say("New name. Tap ✨ again for another.", before !== "");
+        say("New name. Tap the sparkle again for another.", before !== "");
         buzz();
       } else say("That name already looks good.");
     } catch (e) { say(e.message); }
@@ -6504,6 +6631,9 @@ function updateAppBadge() {
 const FEED_FIELD_LABELS = { photo: "New photo", cover: "New cover", bio: "Bio", likes: "Loves", dislikes: "Nopes", sizes: "Sizes",
   colors: "Favorite colors", brands: "Brands", giftStyle: "Gift style", owns: "Already has" };
 const FEED_EMOJI = ["❤️", "😂", "😍", "🎁", "🔥"];
+// Reactions are saved as these emoji (the server checks them); the app draws each one.
+const REACT_ICON = { "❤️": "heart", "😂": "laugh", "😍": "loveeyes", "🎁": "gift", "🔥": "flame" };
+const rxIcon = (e, size = 18) => (REACT_ICON[e] ? DI(REACT_ICON[e], size) : esc(e));
 const HEART = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
 const SHARE_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>';
 // Activity (the feed: new wishes, profile updates, posts) is its own page under Circles, opened from the New row.
@@ -6538,11 +6668,11 @@ function openCirclesIntro() {
   openSheet(`<div class="ci-tiles" aria-hidden="true">${gs.slice(0, 4).map((g) => tileAvatar(g.name, `g:${g.id}`)).join("")}</div>
     <h3>You're in ${gs.length} circles</h3>
     <p class="subtle">Each circle is its own group of people: ${names}. Here's what's shared between them and what isn't.</p>
-    ${step("🎁", "One list for every circle", `Everyone in all your circles sees your wish list. To keep a wish from one circle, open the wish and untick that circle under <em>Who can see this</em>.`)}
-    ${step("🛍️", "Purchases are shared too", `When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.`)}
-    ${step("🙈", "Names stay in their circle", `If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
-    ${step("💬", "Each circle has its own chat", `Chats about a person stay in the circle they were started in.`)}
-    ${step("👆", "Switch circles anytime", `At the top of Circles, tap <em>All circles</em> to pick one circle and see just its people.`)}
+    ${step(DI("gift", 24), "One list for every circle", `Everyone in all your circles sees your wish list. To keep a wish from one circle, open the wish and untick that circle under <em>Who can see this</em>.`)}
+    ${step(DI("bag", 24), "Purchases are shared too", `When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.`)}
+    ${step(DI("hidden", 24), "Names stay in their circle", `If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
+    ${step(DI("chat", 24), "Each circle has its own chat", `Chats about a person stay in the circle they were started in.`)}
+    ${step(DI("swap", 24), "Switch circles anytime", `At the top of Circles, tap <em>All circles</em> to pick one circle and see just its people.`)}
     <button class="btn primary wide" type="button" id="ciDone" style="margin-top:16px">Got it</button>`, (el) => {
     $("#ciDone", el).onclick = closeSheet;
   });
@@ -6582,7 +6712,7 @@ function feedInner(c) {
   return "";
 }
 function feedCardHtml(c) {
-  const r = c.reactions, top = Object.entries(r.counts).sort((a, b) => b[1] - a[1]).map(([e]) => e).slice(0, 3).join("");
+  const r = c.reactions, top = Object.entries(r.counts).sort((a, b) => b[1] - a[1]).map(([e]) => rxIcon(e, 16)).slice(0, 3).join("");
   const shared = c.kind === "post" && c.shared ? (c.shared.gone
     ? `<div class="fc-shared gone">This isn't available anymore.</div>`
     : `<div class="fc-shared"><div class="fc-shead">${feedAv(c.shared.actor, "xs")}<span><strong>${esc(c.shared.actor.name)}</strong> ${feedWhat(c.shared)}</span></div>${feedInner(c.shared)}</div>`) : "";
@@ -6597,11 +6727,11 @@ function feedCardHtml(c) {
     ${c.kind === "post" ? shared : feedInner(c)}
     ${r.total || c.comments.count ? `<div class="fc-stats">${r.total ? `<button class="fc-rx" type="button" data-who>${top} <span>${r.total}</span></button>` : "<span></span>"}${c.comments.count ? `<button class="linkbtn" type="button" data-comments>${plural(c.comments.count, "comment", "comments")}</button>` : ""}</div>` : ""}
     <div class="fc-bar">
-      <button type="button" data-react class="${r.mine ? "on" : ""}" aria-expanded="false">${r.mine ? `<span class="fc-emo">${r.mine}</span>` : HEART} React</button>
+      <button type="button" data-react class="${r.mine ? "on" : ""}" aria-expanded="false">${r.mine ? `<span class="fc-emo">${rxIcon(r.mine)}</span>` : HEART} React</button>
       <button type="button" data-comments>${MSG} Comment</button>
       ${c.kind !== "post" ? `<button type="button" data-share>${SHARE_IC} Share</button>` : ""}
     </div>
-    <div class="fc-pick" hidden role="group" aria-label="Pick a reaction">${FEED_EMOJI.map((e) => `<button type="button" data-emoji="${e}" aria-pressed="${r.mine === e}">${e}</button>`).join("")}</div>
+    <div class="fc-pick" hidden role="group" aria-label="Pick a reaction">${FEED_EMOJI.map((e) => `<button type="button" data-emoji="${e}" aria-pressed="${r.mine === e}">${rxIcon(e, 28)}</button>`).join("")}</div>
     ${latest ? `<div class="fc-cmts">${latest}${c.comments.count > 2 ? `<button class="linkbtn" type="button" data-comments>View all ${c.comments.count} comments</button>` : ""}</div>` : ""}
   </article>`;
 }
@@ -6791,7 +6921,7 @@ async function openFeedReactions(c) {
   openSheet(`<h3>Reactions</h3><div id="fcRx"><p class="subtle">Loading...</p></div>`, async (el) => {
     try {
       const { people } = await api(`feed/reactions?id=${encodeURIComponent(c.id)}`);
-      $("#fcRx", el).innerHTML = people.length ? `<div class="stack">${people.map((p) => `<div class="fc-rxrow">${feedAv(p)}<strong>${esc(p.name)}</strong><span class="fc-emo">${p.emoji}</span></div>`).join("")}</div>`
+      $("#fcRx", el).innerHTML = people.length ? `<div class="stack">${people.map((p) => `<div class="fc-rxrow">${feedAv(p)}<strong>${esc(p.name)}</strong><span class="fc-emo">${rxIcon(p.emoji, 22)}</span></div>`).join("")}</div>`
         : `<p class="subtle">No reactions yet.</p>`;
     } catch (e) { $("#fcRx", el).innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   });
@@ -6960,7 +7090,7 @@ async function renderFamily() {
     const got = xmas.filter((x) => x.o.done || x.o.purchases.length).length;
     const pct = Math.round((xBudget ? Math.min(1, xSpent / xBudget) : got / xmas.length) * 100);
     countHtml = `<button class="c-count c-home" type="button" data-count="budget">
-      <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>🎄</b><small>today</small>`}</span>
+      <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
       <span class="cc-txt"><strong>Christmas</strong>
         <small>${got === xmas.length ? "A gift for everyone" : `Gifts for ${got} of ${xmas.length}`}${xBudget ? ` · ${money(xSpent)} of ${money(xBudget)}` : xSpent ? ` · ${money(xSpent)} spent` : ""}</small>
         <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
@@ -6993,11 +7123,11 @@ async function renderFamily() {
     const gettingLine = !getting ? "" : buys.every((x) => !x.buyerId || x.buyerId === state.me.id) ? ` · you're getting ${getting}` : ` · your household is getting ${getting}`;
     const wishes = m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No wishes yet";
     const bday = (m.occasions || []).find((o) => o.birthday);
-    const soon = !skipped && bday && daysUntil(bday) <= 30 ? `<span class="pchip occ-chip">🎂 Birthday ${inDays(bday)}</span>` : "";
+    const soon = !skipped && bday && daysUntil(bday) <= 30 ? `<span class="pchip occ-chip">${DI("cake", 15)} Birthday ${inDays(bday)}</span>` : "";
     const age = m.kid ? `<span class="pchip kid-chip">Kid</span>` : "";
     // Not in a household: their own pets, the way a household card shows its pets.
     const pets = m.householdId ? [] : petsOf(`m:${m.id}`);
-    const petLine = pets.length ? `<small class="row-pets">${petNames(pets)}</small>` : "";
+    const petLine = pets.length ? `<small class="row-pets">${petCount(pets)}</small>` : "";
     const dupe = hhId && dupeTag(m) === householdLabel(hhId) ? "" : dupeHtml(m);
     const q = [m.name, m.fullName, m.lastName].filter(Boolean).join(" ").toLowerCase();
     const done = !skipped && isDoneFor(p);
@@ -7008,7 +7138,7 @@ async function renderFamily() {
     const dots = multi() && !cg ? `<span class="c-dots">${state.groups.filter((x) => x.members.some((y) => y.id === m.id)).map((x) => tileAvatar(x.name, `g:${x.id}`, "xs")).join("")}</span>` : "";
     return `<button class="${cls}"${delay} type="button" data-id="${esc(m.id)}" data-q="${esc(q)}">
       ${avatar(m.name, m.id)}
-      <span class="who"><strong>${esc(m.name)}${dupe}${dots}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">💬 ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${doneHtml || soon}</span>${skipped ? "" : budgetMini(p)}</span>${(state.peeks?.people?.[m.id] || []).length ? `<span class="m-pv" aria-hidden="true">${state.peeks.people[m.id].map(wishTile).join("")}</span>` : ""}${CHEV}
+      <span class="who"><strong>${esc(m.name)}${dupe}${dots}${newBadge(m)}${m.chatUnread ? `<span class="new-badge chat-badge" aria-label="${plural(m.chatUnread, "new message", "new messages")}">${DI("chat", 13)} ${m.chatUnread}</span>` : ""}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${offAppTag(m)}${doneHtml || soon}</span>${skipped ? "" : budgetMini(p)}</span>${(state.peeks?.people?.[m.id] || []).length ? `<span class="m-pv" aria-hidden="true">${state.peeks.people[m.id].map(wishTile).join("")}</span>` : ""}${CHEV}
     </button>`;
   };
   // Each household is one card holding its people; someone not in a household gets their own card right alongside,
@@ -7021,9 +7151,9 @@ async function renderFamily() {
     const real = hhIn(list);
     const by = new Map(), loose = [];
     for (const m of on) real.has(m.householdId) ? by.set(m.householdId, [...(by.get(m.householdId) || []), m]) : loose.push(m);
-    // The household's header opens its page and shows its pets ("🐕 Biscuit").
+    // The household's header opens its page and shows how many pets it has.
     const hhCard = (id) => `<div class="hh-card cgroup slide" style="animation-delay:${Math.min(i++, 12) * 0.05}s">
-      <button class="hh-head" type="button" data-open-hh="${esc(id)}">${tileAvatar(householdLabel(id), `h:${id}`)}<span class="hh-txt"><strong>${esc(hhName(id))}</strong>${petsOf(`h:${id}`).length ? `<small>${petNames(petsOf(`h:${id}`))}</small>` : ""}</span>${CHEV}</button>
+      <button class="hh-head" type="button" data-open-hh="${esc(id)}">${tileAvatar(householdLabel(id), `h:${id}`)}<span class="hh-txt"><strong>${esc(hhName(id))}</strong>${petsOf(`h:${id}`).length ? `<small>${petCount(petsOf(`h:${id}`))}</small>` : ""}</span>${CHEV}</button>
       ${by.get(id).map((m) => personBtn(m, id, true)).join("")}</div>`;
     const units = [
       ...[...by.keys()].map((id) => ({ key: householdLabel(id), mine: id === mineHh, done: by.get(id).every((m) => isDoneFor(plan.get(m.id))), html: () => hhCard(id) })),
@@ -7780,32 +7910,32 @@ async function renderPerson(id) {
 // Pets aren't people (no list or login): a name, what kind, one line of notes and a photo, so gift-givers
 // know about them. They live on a household, or on someone who isn't in one (src/wishlist.js, migration 0037).
 // state.pets: { "h:<householdId>": [...], "m:<memberId>": [...] }.
-const PET_KINDS = [["dog", "Dog", "🐕"], ["cat", "Cat", "🐈"], ["bird", "Bird", "🐦"], ["fish", "Fish", "🐟"], ["bunny", "Bunny", "🐇"], ["reptile", "Reptile", "🦎"], ["horse", "Horse", "🐎"], ["other", "Other", "🐾"]];
-const PET_KIND = Object.fromEntries(PET_KINDS.map(([k, label, emoji]) => [k, { label, emoji }]));
-const petEmoji = (pet) => (PET_KIND[pet.kind] || PET_KIND.other).emoji;
+const PET_KINDS = [["dog", "Dog", "dog"], ["cat", "Cat", "cat"], ["bird", "Bird", "bird"], ["fish", "Fish", "fish"], ["bunny", "Bunny", "bunny"], ["reptile", "Reptile", "turtle"], ["horse", "Horse", "horse"], ["other", "Other", "paw"]];
+const PET_KIND = Object.fromEntries(PET_KINDS.map(([k, label, icon]) => [k, { label, icon }]));
+const petIcon = (pet, size = 16) => DI((PET_KIND[pet.kind] || PET_KIND.other).icon, size);
 const petsOf = (key) => state.pets?.[key] || [];
 // Where someone's pets live: their household's, or their own when they aren't in one.
 const petsKeyFor = (m) => (m?.householdId ? `h:${m.householdId}` : `m:${m?.id}`);
 function petAvatar(pet, size) {
   const key = `p:${pet.id}`;
   const pic = PHOTOS.has(key) ? `<img src="${esc(photoUrl(key))}" alt="" loading="lazy" onerror="this.remove()">` : "";
-  return `<span class="avatar pet-av${size ? ` ${size}` : ""}" aria-hidden="true">${petEmoji(pet)}${pic}</span>`;
+  return `<span class="avatar pet-av${size ? ` ${size}` : ""}" aria-hidden="true">${petIcon(pet, "1.05em")}${pic}</span>`;
 }
 // Days until a pet's birthday, or null when it has none. Just for fun: never an occasion, budget or reminder.
 const petBdayIn = (pet) => (pet?.birthday ? bdayIn(pet.birthday) : null);
 // A pet's favorite things, one line split on commas: "squeaky ducks, peanut butter" -> two chips.
 const petFavs = (pet) => String(pet?.favorites || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
-// "🐕 Biscuit · 🐈 Max", with 🎂 in the week before a birthday and 🥳 on the day.
-const petNames = (pets) => pets.map((p) => {
-  const n = petBdayIn(p);
-  return `${petEmoji(p)} ${esc(p.name)}${n === 0 ? " 🥳" : n != null && n <= 7 ? " 🎂" : ""}`;
-}).join(" · ");
-// "🎂 March 14 · in 5 days", gold in the month before.
+// "(dog) Biscuit · (cat) Max", with a cake in the week before a birthday and a party popper on the day.
+const petBday = (p) => { const n = petBdayIn(p); return n === 0 ? ` ${DI("party", 15)}` : n != null && n <= 7 ? ` ${DI("cake", 15)}` : ""; };
+const petNames = (pets) => pets.map((p) => `${petIcon(p, 15)} ${esc(p.name)}${petBday(p)}`).join(" · ");
+// Short form for busy lists: a paw and "3 pets" (the name when there's just one), plus any birthday mark.
+const petCount = (pets) => `<span class="pet-count">${pets.length === 1 ? petIcon(pets[0], 15) : DI("paw", 15)} ${pets.length === 1 ? esc(pets[0].name) : `${pets.length} pets`}${pets.map(petBday).find(Boolean) || ""}</span>`;
+// "(cake) March 14 · in 5 days", gold in the month before.
 function petBdayPill(pet) {
   if (!pet.birthday) return "";
   const n = bdayIn(pet.birthday);
   const soon = n === 0 ? "today!" : n === 1 ? "tomorrow" : n <= 30 ? `in ${n} days` : "";
-  return `<span class="pf-pill${soon ? " gold" : ""}"><span aria-hidden="true">🎂</span>${esc(bdayText(pet.birthday))}${soon ? ` · ${soon}` : ""}</span>`;
+  return `<span class="pf-pill${soon ? " gold" : ""}">${DI("cake", 15)}${esc(bdayText(pet.birthday))}${soon ? ` · ${soon}` : ""}</span>`;
 }
 // Who can change a household: the people in it, and the admin of a circle someone in it is in (the API checks too).
 const canEditHousehold = (id) => !!id && (id === myHouseholdId()
@@ -7822,9 +7952,9 @@ function openHousehold(id) {
 function petsCard(pets, { edit, title = "Pets", empty = "" } = {}) {
   if (!pets.length && !edit) return "";
   return `<section class="hcard" data-pets>
-    <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">🐾</span>${esc(title)}${pets.length ? ` <small>${pets.length}</small>` : ""}</h3>
+    <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${DI("paw", 20)}</span>${esc(title)}${pets.length ? ` <small>${pets.length}</small>` : ""}</h3>
     ${pets.length ? `<div class="pets">${pets.map((p) => `<div class="pet">${petBdayIn(p) === 0
-          ? `<button class="pet-bday" type="button" data-pet-party aria-label="It's ${esc(p.name)}'s birthday!">${petAvatar(p)}</button>` : petAvatar(p)}<div class="pet-txt"><strong>${esc(p.name)}</strong>
+          ? `<button class="pet-bday" type="button" data-pet-party aria-label="It's ${esc(p.name)}'s birthday!">${petAvatar(p)}<span class="pb-party">${DI("party", 22)}</span></button>` : petAvatar(p)}<div class="pet-txt"><strong>${esc(p.name)}</strong>
         <small>${esc((PET_KIND[p.kind] || PET_KIND.other).label)}</small>${p.birthday ? `<div class="pet-meta">${petBdayPill(p)}</div>` : ""}
         ${p.notes ? `<p>${esc(p.notes)}</p>` : ""}${petFavs(p).length ? `<div class="pet-favs">${tagList(petFavs(p), "love")}</div>` : ""}</div>
         ${edit ? `<button class="btn small quiet" type="button" data-pet-edit="${esc(p.id)}">Edit</button>` : ""}</div>`).join("")}</div>
@@ -7852,7 +7982,7 @@ function editPet(pet, owner) {
   const preview = () => {
     const had = pet && PHOTOS.has(`p:${pet.id}`) && photo === undefined;
     const src = photo || (had ? photoUrl(`p:${pet.id}`) : "");
-    return `<span class="avatar huge pet-av" aria-hidden="true">${PET_KIND[kind].emoji}${src ? `<img src="${esc(src)}" alt="">` : ""}</span>
+    return `<span class="avatar huge pet-av" aria-hidden="true">${DI(PET_KIND[kind].icon, "1.05em")}${src ? `<img src="${esc(src)}" alt="">` : ""}</span>
       <div class="btns"><button class="btn small" type="button" data-pick-photo>${CAMERA} ${src ? "Change photo" : "Add a photo"}</button>
       ${src ? '<button class="btn small quiet danger" type="button" data-drop-photo>Remove</button>' : ""}</div>`;
   };
@@ -7862,7 +7992,7 @@ function editPet(pet, owner) {
       <input type="file" accept="image/*" id="petFile" hidden>
       <label class="field"><span>Name</span><input class="input" name="name" maxlength="40" required value="${esc(pet?.name || "")}" placeholder="Biscuit"></label>
       <div class="kind-field"><span>What kind?</span><div class="kind-pick" role="group" aria-label="What kind of pet">
-        ${PET_KINDS.map(([k, label, emoji]) => `<button class="chip" type="button" data-kind="${k}" aria-pressed="${k === kind}">${emoji} ${label}</button>`).join("")}</div></div>
+        ${PET_KINDS.map(([k, label, icon]) => `<button class="chip" type="button" data-kind="${k}" aria-pressed="${k === kind}">${DI(icon, 18)} ${label}</button>`).join("")}</div></div>
       <div class="field pet-bday-field"><span>Birthday <em>(optional)</em></span><div class="bday" style="margin:0">
         <select class="input" name="bm" aria-label="Birthday month"><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${pbm === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select>
         <select class="input" name="bd" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}"${pbd === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></div></div>
@@ -8436,7 +8566,7 @@ function personRow(i, kind, n = 0, simple = false) {
     const pct = i.price_cents ? Math.min(100, Math.round((grp.pledged_cents / i.price_cents) * 100)) : 0;
     const who = grp.people.filter((p) => !p.mine).map((p) => p.name);
     const people = grp.people.some((p) => p.mine) ? (who.length ? `You and ${andList(who.map(esc))}` : "Just you so far") : andList(who.map(esc));
-    return `<div class="group-line"><span aria-hidden="true">👥</span><span><b>Group gift</b> · ${people}${grp.pledged_cents ? ` · ${money(grp.pledged_cents)}${i.price_cents ? ` of ${money(i.price_cents)}` : ""} so far` : ""}</span>
+    return `<div class="group-line">${DI("people", 20)}<span><b>Group gift</b> · ${people}${grp.pledged_cents ? ` · ${money(grp.pledged_cents)}${i.price_cents ? ` of ${money(i.price_cents)}` : ""} so far` : ""}</span>
       ${i.price_cents && grp.pledged_cents ? `<span class="gbar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ""}</div>`;
   };
   const leftLine = () => !g || g.quantity === 1 || i.claim?.mine && !g.left ? ""
@@ -9679,7 +9809,7 @@ function ideaRow(i) {
     <div class="row-top">${tile(i, "idea")}
       <div class="row-main">
         <div class="row-head"><span class="row-title">${esc(i.title)}</span>${i.price_cents != null ? `<span class="row-price${isGuess(i) ? " guess" : ""}"${isGuess(i) ? ` title="${GUESS_TITLE}"` : ""}>${isGuess(i) ? "~" : ""}${money(i.price_cents)}</span>` : ""}</div>
-        ${i.price_cents != null && isGuess(i) ? `<span class="price-check">⚠ Estimated price. Tap to check it</span>` : ""}
+        ${i.price_cents != null && isGuess(i) ? `<span class="price-check">${DI("warn", 15)} Estimated price. Tap to check it</span>` : ""}
         ${i.note ? `<span class="row-notes">${esc(i.note)}</span>` : ""}
         <span class="from">${esc(status)}${i.url ? ` · <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : ""}</span>
       </div>
@@ -9748,7 +9878,7 @@ function editIdea(idea, subjectId, opts = {}) {
           <option value="">Choose someone</option>${people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>`
         : `<p class="what">For ${esc(personName(idea.subject_id))}</p>`}
       ${pick ? `<div class="kinds" role="radiogroup" aria-label="What kind of gift is it?">${WISH_KINDS.map(([k, icon, label, sub]) =>
-        `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${icon}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`).join("")}</div>` : ""}
+        `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${DI(icon, "1.2em")}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`).join("")}</div>` : ""}
       ${isNew ? `<div class="k-thing">${linkField(idea.url, true)}</div>` : ""}
       <label class="field${pick ? " k-any" : ""}"><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value="${esc(idea.title)}" placeholder="${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"}" required${kind === "giftcard" ? ' list="gcStores"' : ""}></label>
       ${pick ? `<div class="chips wrap gc-quick k-gc" data-gc>${GC_QUICK.filter((k) => GC[k]).map((k) => `<button class="chip" type="button" data-v="${esc(GC[k].name)}">${esc(GC[k].name)}</button>`).join("")}</div>
@@ -9957,6 +10087,9 @@ function editIdea(idea, subjectId, opts = {}) {
 // Brands come from public/giftcards.js (shared with the server). A gift card is never "taken":
 // anyone can give one, and the owner never learns who.
 const GIFT_LIST = window.GIFT_CARDS || [];
+// A drawing per store group, for stores without a logo (the emoji in giftcards.js stays for the server).
+const GC_ICON = { "Coffee & food": "mug", Groceries: "bag", Shopping: "bag", Clothing: "shirt", "Shoes & active": "shoe", Home: "sofa",
+  "Beauty & spa": "bottle", "Tech & electronics": "device", "Games & apps": "game", "Pets & hobbies": "paw", "Trips & outings": "plane" };
 const GC = Object.fromEntries(GIFT_LIST.map((g) => [g.key, g]));
 // The stores shown as quick picks for a gift card idea (Someone else). Any other store can be typed.
 const GC_QUICK = ["amazon", "target", "visa", "starbucks", "sephora", "apple", "homedepot", "etsy"];
@@ -9965,8 +10098,8 @@ const gcFindUrl = (g) => `https://www.google.com/search?q=${encodeURIComponent(`
 const squash = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 function giftCard(g, extra = "") {
   // The logo falls back to the emoji if its file can't load (offline before it was ever cached).
-  const mark = g.logo ? `<span class="gc-logo${g.logo.endsWith(".svg") ? " mark" : ""}" data-emoji="${g.emoji}"><img src="${g.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('broken')"></span>`
-    : `<span class="gc-emoji">${g.emoji}</span>`;
+  const mark = g.logo ? `<span class="gc-logo${g.logo.endsWith(".svg") ? " mark" : ""}">${DI(GC_ICON[g.group] || "card", "100%")}<img src="${g.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('broken')"></span>`
+    : `<span class="gc-emoji">${DI(GC_ICON[g.group] || "card", "1em")}</span>`;
   return `<span class="gc" style="--gc:${g.color}" aria-hidden="true"><span class="gc-top"><span class="gc-chip"></span>${mark}</span>
     <span class="gc-name${g.name.length > 20 ? " xl" : g.name.length > 14 ? " l" : ""}"><small>Gift card</small><span class="gc-brand">${esc(g.name)}</span></span>${extra}</span>`;
 }
@@ -10285,10 +10418,10 @@ function bdayIn(b) {
 }
 // Fun profile extras. Keys must match GIFT_STYLES and FAV_COLORS in src/wishlist.js (never rename one).
 // Labels can change freely; keys can't. "surprise" and "list" can't both be picked.
-const GIFT_STYLES = [["surprise", "🎁 Surprise me"], ["list", "📝 Stick to my list"], ["experiences", "🎟️ Experiences"], ["practical", "🧰 Practical"],
-  ["homemade", "🧶 Handmade"], ["sentimental", "💌 Sentimental"], ["funny", "😂 Make me laugh"], ["consumable", "🍫 No clutter"],
-  ["books", "📚 Books"], ["together", "☕ Quality time"], ["thrifted", "♻️ Thrifted is great"],
-  ["giftcards", "💳 Gift cards"], ["cash", "💵 Cash works"]];
+const GIFT_STYLES = [["surprise", "Surprise me"], ["list", "Stick to my list"], ["experiences", "Experiences"], ["practical", "Practical"],
+  ["homemade", "Handmade"], ["sentimental", "Sentimental"], ["funny", "Make me laugh"], ["consumable", "No clutter"],
+  ["books", "Books"], ["together", "Quality time"], ["thrifted", "Thrifted is great"],
+  ["giftcards", "Gift cards"], ["cash", "Cash works"]];
 const GIFT_STYLE_MAX = 5;
 const FAV_COLORS = [["red", "Red", "#C62E2E"], ["pink", "Pink", "#F08AB0"], ["orange", "Orange", "#EE8A2E"], ["yellow", "Yellow", "#F2C94C"],
   ["green", "Green", "#4E9A5A"], ["teal", "Teal", "#2A9D8F"], ["blue", "Blue", "#4A8FD8"], ["navy", "Navy", "#1F3263"], ["purple", "Purple", "#8A5CC2"],
@@ -10301,57 +10434,44 @@ const metalDots = (keys, mixed) => `<span class="cdots">${keys.filter((k) => MET
   mixed ? `<span class="cdot"><i style="--c:conic-gradient(#C9A227 0 33%,#BFC4C9 0 66%,#D99A85 0)"></i>${keys.length ? "Mixing is fine" : "Mixed metals are fine"}</span>` : ""}</span>`;
 // Line icons for the gift styles (24px grid, drawn with currentColor), so the card reads clean instead of emoji heavy.
 const LI = (d, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const STYLE_ICON = {
-  surprise: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
-  list: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
-  experiences: '<path d="M3 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
-  practical: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
-  homemade: '<circle cx="12" cy="12" r="9"/><path d="M4.5 8.5c5 0 10 3 12.5 10M3.2 13c4 0 8 2 9.5 7.8M9 3.4c4 2.2 7.3 6.3 8.2 12.3"/>',
-  sentimental: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
-  funny: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9.5h.01M15 9.5h.01"/>',
-  consumable: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12"/>',
-  books: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
-  together: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM6 2v2M10 2v2M14 2v2"/>',
-  thrifted: '<path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
-  giftcards: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
-  cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
-};
-const CAKE_I = LI('<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/>');
-const SHIRT_I = LI('<path d="M20.4 3.5 16 2a4 4 0 0 1-8 0L3.6 3.5a2 2 0 0 0-1.3 2.2l.6 3.5a1 1 0 0 0 1 .8H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.2a1 1 0 0 0 1-.8l.6-3.5a2 2 0 0 0-1.3-2.2z"/>');
-const GIFT_I = LI(STYLE_ICON.surprise);
-// A gift style's name without its emoji, and a chip with its line icon.
-const styleName = (k) => (STYLE_LABEL[k] || "").replace(/^\S+ /, "");
-const styleChip = (k, cls = "gk") => `<span class="${cls}">${LI(STYLE_ICON[k] || STYLE_ICON.surprise, 15)}${esc(styleName(k))}</span>`;
+const STYLE_ICON = { surprise: "gift", list: "list", experiences: "ticket", practical: "tools", homemade: "yarn", sentimental: "letter",
+  funny: "laugh", consumable: "leaf", books: "book", together: "mug", thrifted: "recycle", giftcards: "card", cash: "cash" };
+const CAKE_I = DI("cake", 16);
+const SHIRT_I = DI("shirt", 16);
+const GIFT_I = DI("gift", 16);
+// A gift style's name, and a chip with its drawn icon.
+const styleName = (k) => STYLE_LABEL[k] || "";
+const styleChip = (k, cls = "gk") => `<span class="${cls}">${DI(STYLE_ICON[k] || "gift", 16)}${esc(styleName(k))}</span>`;
 const STYLE_LABEL = Object.fromEntries(GIFT_STYLES), COLOR_OF = Object.fromEntries(FAV_COLORS.map(([k, l, c]) => [k, { l, c }]));
 const colorDots = (keys, no) => `<span class="cdots">${keys.filter((k) => COLOR_OF[k]).map((k) => `<span class="cdot${no ? " no" : ""}"><i style="--c:${COLOR_OF[k].c}"></i>${COLOR_OF[k].l}</span>`).join("")}</span>`;
 // ---------- loves and nopes ----------
-// A little emoji for a love or nope, guessed from its words. No match shows a plain dot.
-const TAG_EMOJI = [
-  // Pet favorites first, so "tennis balls" gets 🎾 rather than a sports medal.
-  [/tennis ball|\bfetch\b/, "🎾"], [/\bbones?\b|\bchews?\b|chew toy/, "🦴"], [/belly rub|scritch|head scratch/, "🫶"], [/catnip/, "🌿"], [/peanut butter/, "🥜"],
-  [/squeak/, "🧸"], [/zoomies|walkies/, "🐾"], [/\bnaps?\b|sunbeam|sun spot/, "😴"], [/\btreats?\b|\bkibble\b/, "🍖"], [/cardboard box|\bboxes\b/, "📦"], [/laser|feather/, "🪶"],
-  [/\bcats?\b|kitt(y|ies|en)/, "🐱"], [/\bdogs?\b|pupp(y|ies)|doggo/, "🐶"], [/pok[eé]mon|pikachu/, "⚡"], [/bunn(y|ies)|rabbit/, "🐰"], [/\bbirds?\b/, "🐦"],
-  [/\bfrogs?\b/, "🐸"], [/\bfox(es)?\b/, "🦊"], [/\bbears?\b/, "🐻"], [/\bduck/, "🦆"], [/horse/, "🐴"], [/dino/, "🦖"], [/\bwool|sheep/, "🐑"],
-  [/coffee|latte|espresso|cold brew|cappuccino/, "☕"], [/\bteas?\b|matcha|chai/, "🍵"], [/chocolate/, "🍫"], [/candy|gumm(y|ies)|sweets|licorice/, "🍬"],
-  [/\bwine\b/, "🍷"], [/\bbeer/, "🍺"], [/cocktail|margarita|martini/, "🍸"], [/cheese/, "🧀"], [/pizza/, "🍕"], [/sushi/, "🍣"], [/taco/, "🌮"],
-  [/spic|hot sauce|pepper/, "🌶️"], [/bak(e|ing)|cupcake|cookie|dessert/, "🧁"], [/cook|kitchen|recipe/, "🍳"], [/fruit|berr(y|ies)|strawberr/, "🍓"], [/mint\b/, "🌿"],
-  [/sock/, "🧦"], [/candle/, "🕯️"], [/plant|succulent/, "🪴"], [/flower|bouquet|\broses?\b|tulip/, "💐"], [/garden/, "🌻"], [/lavender/, "💜"],
-  [/house ?ware|home ?decor|\bdecor|neutral|throw pillow|furniture/, "🛋️"], [/blanket|cozy|cosy|comfy/, "🧶"], [/scarf|scarves|beanie|gloves|mittens/, "🧣"], [/hoodie|sweater|sweatshirt|jacket/, "🧥"],
-  [/shoe|sneaker|boots?\b/, "👟"], [/\bbags?\b|purse|tote/, "👜"], [/jewel|necklace|earring|bracelet|\brings?\b/, "💍"], [/perfume|fragrance|cologne|scent/, "🌸"],
-  [/skin ?care|lotion|serum/, "🧴"], [/\bbath|bubble/, "🛁"], [/makeup|lipstick|nail polish/, "💄"], [/glitter|sparkl|shiny/, "✨"],
-  [/\bbooks?\b|reading|novels?\b|kindle/, "📚"], [/puzzle/, "🧩"], [/lego/, "🧱"], [/video game|gaming|nintendo|xbox|playstation|\bswitch\b|\bsteam\b/, "🎮"], [/board game|card game|\bgames?\b/, "🎲"], [/video game|gaming|nintendo|xbox|playstation|\bswitch\b|\bsteam\b/, "🎮"],
-  [/music|vinyl|\brecords?\b|concert|guitar/, "🎵"], [/\bart\b|paint|draw|sketch|craft/, "🎨"], [/movie|film|cinema/, "🎬"], [/photo|camera/, "📷"],
-  [/travel|trip|flight|vacation/, "✈️"], [/beach|ocean/, "🏖️"], [/camp/, "🏕️"], [/hik(e|ing)/, "🥾"], [/\brun(ning)?\b/, "🏃"], [/yoga/, "🧘"], [/gym|workout|fitness|weights/, "🏋️"],
-  [/golf/, "⛳"], [/fishing|\bfish\b/, "🎣"], [/football|baseball|basketball|hockey|soccer|\bsports?\b/, "🏅"], [/space|astronom|\bstars?\b/, "🚀"],
-  [/headphone|earbud|speaker/, "🎧"], [/\btech|gadget/, "🔌"], [/gift card/, "💳"], [/surprise/, "🎁"], [/clutter|knick|trinket|dust collector/, "📦"], [/\bpink\b/, "🩷"],
-  [/\banimals?\b|\bpets?\b/, "🐾"], [/grill|bbq|barbecue/, "🔥"], [/pajama|\bpjs?\b/, "🛌"], [/\bhats?\b|\bcaps?\b/, "🧢"], [/\bwatch(es)?\b/, "⌚"],
-  [/\bhair\b/, "💇"], [/self ?care|massage|\bspa\b/, "💆"], [/audiobook|podcast/, "🎧"], [/journal|stationery|notebook/, "📓"], [/knit|crochet|yarn|sew/, "🧶"],
-  [/theat(er|re)|broadway/, "🎭"], [/\btv\b|\bshows?\b/, "📺"], [/smart home|phone/, "📱"], [/\bbik(e|es|ing)\b|cycling/, "🚲"], [/\bski(ing)?\b|snowboard/, "⛷️"],
-  [/swim/, "🏊"], [/\bcars?\b/, "🚗"], [/\btools?\b|\bdiy\b/, "🛠️"], [/organiz/, "🗂️"], [/sustainab|\beco\b/, "♻️"], [/handmade/, "🤲"],
-  [/experience|\bclass(es)?\b/, "🎟️"], [/subscription/, "📬"], [/donation|charit/, "💝"], [/science/, "🔬"], [/history/, "🏛️"], [/fantasy|dragon/, "🐉"],
-  [/myster/, "🔍"], [/sci-?fi|alien/, "👽"], [/collectib/, "🏆"], [/building set/, "🧱"], [/\bloud\b/, "📢"], [/local shop/, "🏪"], [/\bshoes?\b/, "👟"], [/snack|popcorn/, "🍿"], [/novelty|gag gift/, "🎉"], [/fabric|itchy/, "🧵"],
+// A little drawing for a love or nope, guessed from its words. No match shows a plain dot.
+const TAG_ICON = [
+  // Pet favorites first, so "tennis balls" gets a ball rather than a sports medal.
+  [/tennis ball|\bfetch\b/, "ball"], [/\bbones?\b|\bchews?\b|chew toy/, "bone"], [/belly rub|scritch|head scratch/, "heart"], [/catnip/, "leaf"], [/peanut butter/, "jar"],
+  [/squeak/, "teddy"], [/zoomies|walkies/, "paw"], [/\bnaps?\b|sunbeam|sun spot/, "moon"], [/\btreats?\b|\bkibble\b/, "bone"], [/cardboard box|\bboxes\b/, "box"], [/laser|feather/, "feather"],
+  [/\bcats?\b|kitt(y|ies|en)/, "cat"], [/\bdogs?\b|pupp(y|ies)|doggo/, "dog"], [/pok[eé]mon|pikachu/, "bolt"], [/bunn(y|ies)|rabbit/, "bunny"], [/\bbirds?\b/, "bird"],
+  [/\bfrogs?\b/, "paw"], [/\bfox(es)?\b/, "paw"], [/\bbears?\b/, "teddy"], [/\bduck/, "bird"], [/horse/, "horse"], [/dino/, "paw"], [/\bwool|sheep/, "yarn"],
+  [/coffee|latte|espresso|cold brew|cappuccino/, "mug"], [/\bteas?\b|matcha|chai/, "tea"], [/chocolate/, "candy"], [/candy|gumm(y|ies)|sweets|licorice/, "candy"],
+  [/\bwine\b/, "wine"], [/\bbeer/, "beer"], [/cocktail|margarita|martini/, "cocktail"], [/cheese/, "cheese"], [/pizza/, "pizza"], [/sushi/, "bowl"], [/taco/, "bowl"],
+  [/spic|hot sauce|pepper/, "pepper"], [/bak(e|ing)|cupcake|cookie|dessert/, "cupcake"], [/cook|kitchen|recipe/, "pan"], [/fruit|berr(y|ies)|strawberr/, "berry"], [/mint\b/, "leaf"],
+  [/sock/, "sock"], [/candle/, "candle"], [/plant|succulent/, "plant"], [/flower|bouquet|\broses?\b|tulip/, "flower"], [/garden/, "sun"], [/lavender/, "flower"],
+  [/house ?ware|home ?decor|\bdecor|neutral|throw pillow|furniture/, "sofa"], [/blanket|cozy|cosy|comfy/, "yarn"], [/scarf|scarves|beanie|gloves|mittens/, "scarf"], [/hoodie|sweater|sweatshirt|jacket/, "shirt"],
+  [/shoe|sneaker|boots?\b/, "shoe"], [/\bbags?\b|purse|tote/, "purse"], [/jewel|necklace|earring|bracelet|\brings?\b/, "gem"], [/perfume|fragrance|cologne|scent/, "flower"],
+  [/skin ?care|lotion|serum/, "bottle"], [/\bbath|bubble/, "bath"], [/makeup|lipstick|nail polish/, "lipstick"], [/glitter|sparkl|shiny/, "spark"],
+  [/\bbooks?\b|reading|novels?\b|kindle/, "book"], [/puzzle/, "puzzle"], [/lego/, "bricks"], [/video game|gaming|nintendo|xbox|playstation|\bswitch\b|\bsteam\b/, "game"], [/board game|card game|\bgames?\b/, "dice"], [/video game|gaming|nintendo|xbox|playstation|\bswitch\b|\bsteam\b/, "game"],
+  [/music|vinyl|\brecords?\b|concert|guitar/, "music"], [/\bart\b|paint|draw|sketch|craft/, "palette"], [/movie|film|cinema/, "film"], [/photo|camera/, "camera"],
+  [/travel|trip|flight|vacation/, "plane"], [/beach|ocean/, "sun"], [/camp/, "tent"], [/hik(e|ing)/, "mountain"], [/\brun(ning)?\b/, "shoe"], [/yoga/, "lotus"], [/gym|workout|fitness|weights/, "dumbbell"],
+  [/golf/, "flag"], [/fishing|\bfish\b/, "fish"], [/football|baseball|basketball|hockey|soccer|\bsports?\b/, "medal"], [/space|astronom|\bstars?\b/, "rocket"],
+  [/headphone|earbud|speaker/, "headphones"], [/\btech|gadget/, "device"], [/gift card/, "card"], [/surprise/, "gift"], [/clutter|knick|trinket|dust collector/, "box"], [/\bpink\b/, "heart"],
+  [/\banimals?\b|\bpets?\b/, "paw"], [/grill|bbq|barbecue/, "flame"], [/pajama|\bpjs?\b/, "moon"], [/\bhats?\b|\bcaps?\b/, "hat"], [/\bwatch(es)?\b/, "watch"],
+  [/\bhair\b/, "scissors"], [/self ?care|massage|\bspa\b/, "leaf"], [/audiobook|podcast/, "headphones"], [/journal|stationery|notebook/, "notebook"], [/knit|crochet|yarn|sew/, "yarn"],
+  [/theat(er|re)|broadway/, "mask"], [/\btv\b|\bshows?\b/, "tv"], [/smart home|phone/, "device"], [/\bbik(e|es|ing)\b|cycling/, "bike"], [/\bski(ing)?\b|snowboard/, "mountain"],
+  [/swim/, "wave"], [/\bcars?\b/, "car"], [/\btools?\b|\bdiy\b/, "tools"], [/organiz/, "box"], [/sustainab|\beco\b/, "recycle"], [/handmade/, "yarn"],
+  [/experience|\bclass(es)?\b/, "ticket"], [/subscription/, "letter"], [/donation|charit/, "heart"], [/science/, "flask"], [/history/, "museum"], [/fantasy|dragon/, "spark"],
+  [/myster/, "search"], [/sci-?fi|alien/, "rocket"], [/collectib/, "trophy"], [/building set/, "bricks"], [/\bloud\b/, "megaphone"], [/local shop/, "store"], [/\bshoes?\b/, "shoe"], [/snack|popcorn/, "popcorn"], [/novelty|gag gift/, "party"], [/fabric|itchy/, "yarn"],
 ];
-const tagEmoji = (t) => { const s = t.toLowerCase(); for (const [re, e] of TAG_EMOJI) if (re.test(s)) return e; return ""; };
+const tagIcon = (t) => { const s = t.toLowerCase(); for (const [re, e] of TAG_ICON) if (re.test(s)) return DI(e, 18); return ""; };
 // Tap-to-add ideas while editing. A mix of things people love and things people would rather not get.
 const TAG_IDEAS = ["Animals", "Cats", "Dogs", "Coffee", "Tea", "Chocolate", "Candy", "Snacks", "Baking", "Cooking", "Kitchen gadgets", "Grilling", "Spicy food", "Cheese",
   "Fruit", "Wine", "Beer", "Cocktails", "Candles", "Plants", "Flowers", "Gardening", "Home decor", "Organizing", "Blankets", "Socks", "Pajamas",
@@ -10368,7 +10488,7 @@ const CAREFUL_I = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" s
 const CHECK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const SPARK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
 const PEOPLE_I = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.7 3.5 2.8 3.5 5.7"/></svg>';
-const tagChip = (t, kind, k, extra = "") => `<span class="tag ${kind}${extra}" style="--i:${k}"><i aria-hidden="true">${tagEmoji(t)}</i><span>${esc(t)}</span></span>`;
+const tagChip = (t, kind, k, extra = "") => `<span class="tag ${kind}${extra}" style="--i:${k}"><i aria-hidden="true">${tagIcon(t)}</i><span>${esc(t)}</span></span>`;
 const tagList = (tags, kind, both = new Set()) => `<div class="tags">${tags.map((t, k) => tagChip(t, kind, k, both.has(t.toLowerCase()) ? " both" : "")).join("")}</div>`;
 const andList = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
 const hasHints = (p) => !!p && !!(p.bio || p.likes?.length || p.dislikes?.length || p.owns?.length);
@@ -10611,7 +10731,7 @@ async function renderProfile() {
       </section>` : ""}
       ${p.avoid ? `<div class="careful">${CAREFUL_I}<div><strong>Allergies and hard nos</strong><p>${esc(p.avoid)}</p></div>${edit("careful", "Edit allergies")}</div>` : ""}
       ${pets.length ? petsCard(pets, { edit: true, title: hh ? "Our pets" : "Pets" })
-        : `<button class="hh-link" type="button" id="pfPetAdd"><span class="pf-circ-ico" style="background:var(--gold-soft);font-size:18px" aria-hidden="true">🐾</span>
+        : `<button class="hh-link" type="button" id="pfPetAdd"><span class="pf-circ-ico" style="background:var(--gold-soft);color:var(--ink)" aria-hidden="true">${DI("paw", 22)}</span>
           <span class="mg-txt"><strong>Got pets?</strong><small>Add them so your people can spoil them too</small></span>${PLUS}</button>`}
       <button class="hh-link" type="button" id="pfCircles"><span class="pf-circ-ico" aria-hidden="true">${PEOPLE_I}</span>
         <span class="mg-txt"><strong>${state.groups.length ? plural(state.groups.length, "circle", "circles") : "Start or join a circle"}${hh ? ` · ${esc(householdLabel(hh))}` : ""}</strong>${state.groups.length ? `<small>${esc(state.groups.map((g) => g.name).join(", "))}</small>` : ""}</span>${CHEV}</button>
@@ -10769,7 +10889,7 @@ function openProfileSection(focus) {
     <div class="set-card" id="ed-tags"${sec === "tags" ? "" : " hidden"}>
       <h4>Loves and nopes</h4>
       <p>Big or small, anything that helps someone pick a gift. Tap one to move it to the other side.</p>
-      ${seg("Add to", [["likes", `<span aria-hidden="true">♥</span> Loves`], ["dislikes", "Nopes"]], focus === "tags-nope" ? "dislikes" : "likes", "two lovenope")}
+      ${seg("Add to", [["likes", `${DI("heart", 15)} Loves`], ["dislikes", "Nopes"]], focus === "tags-nope" ? "dislikes" : "likes", "two lovenope")}
       <div class="tag-add">
         <input class="input" id="tagIn" maxlength="40" enterkeyhint="done" autocomplete="off" aria-label="Add a love or nope">
         <button class="btn small" type="button" id="tagAdd">${PLUS} Add</button>
@@ -10800,7 +10920,7 @@ function openProfileSection(focus) {
       </div>
       <datalist id="brandList">${GIFT_LIST.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist>
       <span class="flabel">Gift style${tip(`How you like to get gifts. Pick up to ${GIFT_STYLE_MAX}.`)}</span>
-      <div class="pick-chips" id="styleChips">${GIFT_STYLES.map(([k, l]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${(prof.giftStyle || []).includes(k)}">${LI(STYLE_ICON[k], 15)}${esc(styleName(k))}</button>`).join("")}</div>
+      <div class="pick-chips" id="styleChips">${GIFT_STYLES.map(([k, l]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${(prof.giftStyle || []).includes(k)}">${DI(STYLE_ICON[k], 16)}${esc(styleName(k))}</button>`).join("")}</div>
       <span class="flabel">Favorite colors <em>(pick any)</em></span>
       <div class="swatches" id="colorPick">${FAV_COLORS.map(([k, l, c]) => `<button class="swatch" type="button" data-color="${k}" aria-pressed="${(prof.colors || []).includes(k)}" aria-label="${l}" title="${l}" style="--c:${c};${["white", "yellow", "silver"].includes(k) ? "--tick:#2A1E22" : ""}"></button>`).join("")}</div>
       <span class="flabel">Colors to skip <em>(the ones you'd never wear)</em></span>
@@ -10882,7 +11002,7 @@ function openProfileSection(focus) {
   const other = (m) => (m === "likes" ? "dislikes" : "likes");
   const find = (m, t) => lists[m].findIndex((x) => x.toLowerCase() === t.toLowerCase());
   const editChip = (t, m, k) => `<span class="tag ${m === "likes" ? "love" : "nope"}" style="--i:0" data-move="${m}:${k}" role="button" tabindex="0" aria-label="${esc(t)}, move to ${m === "likes" ? "Nopes" : "Loves"}">
-    <i aria-hidden="true">${tagEmoji(t)}</i><span>${esc(t)}</span><button type="button" data-drop="${m}:${k}" aria-label="Remove ${esc(t)}">&times;</button></span>`;
+    <i aria-hidden="true">${tagIcon(t)}</i><span>${esc(t)}</span><button type="button" data-drop="${m}:${k}" aria-label="Remove ${esc(t)}">&times;</button></span>`;
   const paint = () => {
     for (const [m, el, n] of [["likes", "#likeTags", "#likeN"], ["dislikes", "#nopeTags", "#nopeN"]]) {
       $(el, v).innerHTML = lists[m].length ? lists[m].map((t, k) => editChip(t, m, k)).join("") : `<p class="tags-empty">${m === "likes" ? "Nothing yet" : "Nothing yet. Lucky them."}</p>`;
@@ -10896,7 +11016,7 @@ function openProfileSection(focus) {
     const ideas = TAG_IDEAS.filter((t) => !used.has(t.toLowerCase()));
     const start = ideas.length ? (ideaAt * 12) % ideas.length : 0;
     $("#ideaTags", v).innerHTML = [...ideas.slice(start), ...ideas.slice(0, start)].slice(0, 12)
-      .map((t, k) => `<button class="tag" type="button" style="--i:${k}" data-idea="${esc(t)}"><i aria-hidden="true">${tagEmoji(t)}</i><span>${esc(t)}</span></button>`).join("");
+      .map((t, k) => `<button class="tag" type="button" style="--i:${k}" data-idea="${esc(t)}"><i aria-hidden="true">${tagIcon(t)}</i><span>${esc(t)}</span></button>`).join("");
     $("#moreIdeas", v).hidden = ideas.length <= 12;
   };
   const add = (raw, m = mode) => {
@@ -11666,7 +11786,7 @@ async function paintInbox(box) {
     const note = r.kind === "note";
     const head = note
       ? `${r.from ? avatar(r.from.name, r.from.id) : ""}<span class="who"><strong>${esc(r.from?.name || "Someone")}</strong><small>${esc(when(r.createdAt))}</small></span>`
-      : `<span class="report-ic" aria-hidden="true">⚠️</span><span class="who"><strong>Problem${r.count > 1 ? ` · ${r.count} times` : ""}</strong>
+      : `<span class="report-ic" aria-hidden="true">${DI("warn", 24)}</span><span class="who"><strong>Problem${r.count > 1 ? ` · ${r.count} times` : ""}</strong>
           <small>${r.count > 1 ? `Last ${esc(when(r.lastAt))}` : esc(when(r.lastAt))}${r.from ? ` · ${esc(r.from.name)}` : ""}</small></span>`;
     return `<div class="set-card report${r.done ? " is-done" : ""}">
       <div class="report-head">${head}</div>
@@ -12021,7 +12141,7 @@ function householdCard() {
       ${hhActs(`${m.id !== state.me.id && m.hasPin ? `<button class="btn small quiet" type="button" data-clear-pin="${esc(m.id)}">Clear PIN</button>` : ""}
       ${m.id === state.me.id ? "" : `<button class="btn small quiet danger" type="button" data-hh-out="${esc(m.id)}">Remove</button>`}`)}</div>`).join("")}${hhAskRows(hh.id)}</div>
     <button class="btn wide" type="button" id="hhAdd" style="margin-top:8px">${PLUS} Add someone</button>
-    <button class="btn wide quiet" type="button" data-open-hh="${esc(hh.id)}" style="margin-top:8px">🐾 Household page and pets</button>
+    <button class="btn wide quiet" type="button" data-open-hh="${esc(hh.id)}" style="margin-top:8px">${DI("paw", 18)} Household page and pets</button>
     <hr class="set-div">
     <form id="hhNameForm" autocomplete="off">
       <div class="err" hidden></div>
