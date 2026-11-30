@@ -523,6 +523,8 @@
   .gsub + .publish-btn, .gtitle + .publish-btn { margin-top: 8px; }
   /* Your gift ideas for someone, as picture tiles (like My list): Get it on the picture, Add a photo when there's none. */
   .igrid { margin-bottom: 12px; }
+  .igrid .gfrom { font-size: 12.5px; color: var(--muted); opacity: .85; }
+  .ichips { margin: 0 0 12px; }
   .igrid .gimg .tile:not(.photo) { background: var(--soft); }
   .iget { position: absolute; top: 6px; right: 6px; min-height: 32px; padding: 0 11px; border: 0; border-radius: 999px; background: var(--brand); color: #fff;
     font: inherit; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); cursor: pointer; }
@@ -8675,6 +8677,12 @@ async function renderPerson(id) {
   const pswitch = `<div class="mswitch pswitch" role="tablist" aria-label="${esc(name)}'s list" data-on="${ptab}"><span class="mind"></span>
     <button type="button" role="tab" id="psList" data-ptab="list" aria-selected="${ptab === "list"}" aria-controls="pPanel">Wish list<span class="chip-n">${all.length}</span></button>
     <button type="button" role="tab" id="psIdeas" data-ptab="ideas" aria-selected="${ptab === "ideas"}" aria-controls="pPanel">${LOCK} Ideas<span class="chip-n">${ideaN}</span></button></div>`;
+  // Ideas: one photo grid, yours first. When others added some too, chips pick All, Added by me or Added by others.
+  let iwho = state.personTab.who || "all";
+  if (!sugg.length || !mine.length) iwho = "all";
+  const shownIdeas = iwho === "me" ? mine : iwho === "others" ? sugg : [...mine, ...sugg];
+  const ideaChips = sugg.length && mine.length ? `<div class="chips mchips ichips" role="group" aria-label="Whose ideas">${[["all", "All", ideaN], ["me", "Added by me", mine.length], ["others", "Added by others", sugg.length]]
+    .map(([k, l, c]) => `<button class="chip" type="button" data-iwho="${k}" aria-pressed="${iwho === k}">${l}<span class="chip-n">${c}</span></button>`).join("")}</div>` : "";
   const v = $("#view");
   v.innerHTML = `<div class="person-layout"><div class="person-side">
     ${manage ? manageCard(list, name) + heldCard(list.held, id, name) : ""}
@@ -8700,11 +8708,9 @@ async function renderPerson(id) {
       </div>`}
     ${manage ? receivedSection(list.received, id) : ""}
     <div id="givenSlot"></div>`}
-    ${ptab !== "ideas" ? "" : `<p class="maybe-note">${LOCK}<span><strong>${esc(name)} never sees these.</strong> ${ideaMates().length ? "Your household sees yours unless you pick Just me." : "Only you see yours, unless you share one."}</span></p>
-    ${sugg.length ? `<div class="label">Ideas from others${tip(`Hidden from ${name}.`)}</div>
-      <div class="stack">${sugg.map((i, n) => personRow(i, "idea", n)).join("")}</div>` : ""}
-    <div class="label">Your ideas for ${esc(name)}</div>
-    ${mine.length ? `<div class="mgrid igrid">${mine.map((i, n) => ideaCard(i, n)).join("")}</div>` : ""}
+    ${ptab !== "ideas" ? "" : `<div class="maybe-head"><span class="lockdot">${LOCK}</span><strong>${esc(name)} never sees these</strong>${tip(ideaMates().length ? "Your household sees yours unless you pick Just me." : "Only you see yours, unless you share one.")}</div>
+    ${ideaChips}
+    ${shownIdeas.length ? `<div class="mgrid igrid">${shownIdeas.map((i, n) => ideaCard(i, n, i.mine ? null : i.author_name)).join("")}</div>` : ""}
     <div class="stack">
       <button class="add soft" type="button" id="addIdea">${PLUS} Add your own idea for ${esc(name)}</button>
     </div>`}</div></div></div>`;
@@ -8712,6 +8718,12 @@ async function renderPerson(id) {
   $("#editBtn").onclick = () => editPerson(list.member, plan);
   $("#heroBudget")?.addEventListener("click", () => openBudgetFor(t, plan, next));
   $("#addIdea")?.addEventListener("click", () => addThing(id));
+  v.querySelectorAll("[data-iwho]").forEach((b) => (b.onclick = () => { state.personTab.who = b.dataset.iwho; render(); }));
+  v.querySelectorAll("[data-oidea]").forEach((el) => {
+    const open = () => { const x = sugg.find((r) => r.id === el.dataset.oidea); if (x) wishDetails(el, "idea", x, name); };
+    el.onclick = (e) => { if (!e.target.closest("a, button")) open(); };
+    el.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); open(); } };
+  });
   v.querySelectorAll("[data-ptab]").forEach((b) => (b.onclick = () => {
     if (state.personTab.tab === b.dataset.ptab) return;
     state.personTab.tab = b.dataset.ptab;
@@ -11054,7 +11066,9 @@ function wireIdeaRows(root, ideas) {
 
 // Your own gift idea as a picture tile on that person's page (like My list's gallery). The picture is your photo, the
 // store's, or a drawing with Add a photo. Get it on the picture marks it as something you're getting.
-function ideaCard(i, n = 0) {
+// from: who added it, for someone else's idea (shared with you). Its card opens the read-only details, and Get it
+// claims it like a wish (data-mark); the hidden foot gives the details sheet its buttons.
+function ideaCard(i, n = 0, from = null) {
   const c = i.claim;
   const price = c?.mine && c.price_cents != null ? c.price_cents : i.price_cents;
   const tag = price != null ? `<span class="gprice${isGuess(i, price) ? " guess" : ""}"${isGuess(i, price) ? ` title="${GUESS_TITLE}"` : ""}>${isGuess(i, price) ? "~" : ""}${money(price)}</span>`
@@ -11064,16 +11078,19 @@ function ideaCard(i, n = 0) {
   const shop = i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}">${esc(host(i.url))}${EXT_I}</a>` : "";
   const sub = [shop, i.size ? esc(i.size) : "", i.color ? esc(i.color) : ""].filter(Boolean).join('<span class="gdot" aria-hidden="true"> · </span>') || (i.note ? esc(i.note) : "");
   const pic = i.image_url || imageFound.get(`idea:${i.id}`);
-  return `<div class="row gcard${band ? " has-band" : ""} slide" style="animation-delay:${Math.min(n, 12) * 0.03}s" role="button" tabindex="0" data-idea-card="${esc(i.id)}"
-      aria-label="${esc(i.title)}${c ? `, ${c.mine ? "you're getting this" : `${esc(c.buyerName)} is getting this`}` : ""}. Edit idea">
+  const key = `idea:${i.id}`;
+  return `<div class="row gcard${band ? " has-band" : ""} slide" style="animation-delay:${Math.min(n, 12) * 0.03}s" role="button" tabindex="0" ${from ? `data-oidea="${esc(i.id)}"` : `data-idea-card="${esc(i.id)}"`}
+      aria-label="${esc(i.title)}${from ? `, from ${esc(from)}` : ""}${c ? `, ${c.mine ? "you're getting this" : `${esc(c.buyerName)} is getting this`}` : ""}. ${from ? "Details" : "Edit idea"}">
     <div class="gimg">${tile(i, "idea")}${tag}
-      ${c ? band : `<button class="iget" type="button" data-iget="${esc(i.id)}">${GIFT_SM}Get it</button>`}
-      ${!pic && !c && ideaKind(i) !== "giftcard" ? `<button class="iphoto" type="button" data-iphoto="${esc(i.id)}">${CAMERA}Add a photo</button>` : ""}
+      ${c ? band : from ? `<button class="iget" type="button" data-mark="${key}">${GIFT_SM}Get it</button>` : `<button class="iget" type="button" data-iget="${esc(i.id)}">${GIFT_SM}Get it</button>`}
+      ${!from && !pic && !c && ideaKind(i) !== "giftcard" ? `<button class="iphoto" type="button" data-iphoto="${esc(i.id)}">${CAMERA}Add a photo</button>` : ""}
     </div>
     <div class="gbody">
       <span class="gtitle">${esc(i.title)}</span>
       ${sub ? `<span class="gsub">${sub}</span>` : ""}
+      ${from ? `<span class="gfrom">From ${esc(from)}</span>` : ""}
     </div>
+    ${from ? `<div class="row-foot" hidden>${c && !c.mine ? "" : `<button class="btn small${c?.mine ? " quiet" : " primary"}" type="button" data-mark="${key}">${c?.mine ? "Edit" : `${GIFT_SM} I'll get this`}</button>`}<button class="btn small quiet ask-btn" type="button" data-ask="${key}" aria-label="Ask the circle about this">${MSG}</button></div>` : ""}
   </div>`;
 }
 function wireIdeaCards(root, ideas, name, personId) {
