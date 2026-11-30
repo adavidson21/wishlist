@@ -59,6 +59,7 @@ await w.api(alexis, "POST idea/save", { subjectId: lee.id, title: "Candle", pric
 await w.api(alexis, "POST idea/save", { subjectId: richie.id, title: "Smoker wood chips", price: "25" });
 await w.api(alexis, "POST idea/save", { subjectId: emily.id, title: "Pottery class", price: "65" });
 await w.api(alexis, "POST idea/save", { subjectId: nolan.id, title: "Dinosaur book", price: "18" });
+await w.api(alexis, "POST idea/save", { subjectId: kendall.id, title: "Cozy reading lamp", price: "40", note: "She keeps saying her corner is too dark" });
 await w.api(alexis, "POST done", { subjectIds: [olivia.id], occasion: X, done: true });
 
 // Last Christmas: budgets and what was given (gift history).

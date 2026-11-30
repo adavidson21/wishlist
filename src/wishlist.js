@@ -1927,6 +1927,7 @@ const ideaOut = (r, meId) => ({
   price_cents: r.price_cents,
   note: r.note,
   shared: !!r.shared,
+  household: r.hh_share !== 0, // your household sees it too (the default)
   image_url: r.image_url || null,
   image_checked: !!r.image_checked_at,
   price_checked: !!r.price_checked_at,
@@ -1951,13 +1952,22 @@ const IDEA_SELECT = `SELECT p.*, a.name AS author_name, c.buyer_id, b.name AS bu
    LEFT JOIN idea_claims c ON c.idea_id = p.id AND ${ACTIVE_CLAIM("idea_claims", "idea_id", "p.id")}
    LEFT JOIN members b ON b.id = c.buyer_id`;
 
-// Can `viewer` see this idea? Author always; others only if it's shared (or they already bought it),
-// they aren't the person it's for, and they share a group with both people.
+// Can `viewer` see this idea? Author always; never the person it's for. Others when it's shared with everyone (or
+// they already bought it) and they share a group with both people; or when it's shared with the author's household
+// (hh_share, the default) and they're in it, use the app themselves (not looked after) and can see the person it's for.
 async function canSeeIdea(env, viewerId, idea) {
   if (idea.author_id === viewerId) return true;
   if (idea.subject_id === viewerId) return false;
+  if (idea.hh_share && (await householdMate(env, viewerId, idea.author_id)) && (await sharesGroup(env, viewerId, idea.subject_id))) return true;
   if (!idea.shared && idea.buyer_id !== viewerId) return false;
   return (await sharesGroup(env, viewerId, idea.subject_id)) && (await sharesGroup(env, viewerId, idea.author_id));
+}
+// Is `viewer` in `other`'s household, using the app themselves (not someone looked after)?
+async function householdMate(env, viewerId, otherId) {
+  const row = await env.DB.prepare(
+    `SELECT 1 FROM members v JOIN members o ON o.household_id = v.household_id WHERE v.id = ? AND o.id = ? AND v.household_id IS NOT NULL AND v.managed_by IS NULL`,
+  ).bind(viewerId, otherId).first();
+  return !!row;
 }
 
 // occasion: which of the person's occasions it's for (absent = keep the current one, or the soonest).
@@ -4161,10 +4171,10 @@ const handlers = {
         WHERE i.owner_id = ? AND c.season >= ? ORDER BY c.created_at, c.buyer_id`,
     ).bind(memberId, t).all();
     const marks = surpriseRows(allMarks, surprise, me.id);
-    // Suggestions shared by others, plus your own ideas (shared or not) for this person.
+    // Suggestions shared by others (with everyone, or with your household), plus your own ideas for this person.
     const { results: ideas } = await env.DB.prepare(
       `${IDEA_SELECT}
-        WHERE p.subject_id = ? AND (p.author_id = ? OR p.shared = 1 OR c.buyer_id = ?)
+        WHERE p.subject_id = ? AND (p.author_id = ? OR p.shared = 1 OR p.hh_share = 1 OR c.buyer_id = ?)
         ORDER BY (c.buyer_id IS NOT NULL), p.created_at`,
     )
       .bind(today(), memberId, me.id, me.id)
@@ -4658,6 +4668,7 @@ const handlers = {
       text(b.note, LIMITS.notes, "Note"),
       b.shared ? 1 : 0,
     ];
+    // household: your household sees it too. Absent = on for a new idea, unchanged on an edit.
     const t = now();
     const image = fields[1] ? imageLink(b.image) : null;
     let id = b.id;
@@ -4686,6 +4697,7 @@ const handlers = {
       if (b.alsoFor) await env.DB.prepare("UPDATE private_ideas SET also_for = ? WHERE id = ?").bind(await alsoForValue(env, me.id, b.subjectId, b.alsoFor), id).run();
     }
     await env.DB.prepare("UPDATE private_ideas SET price_auto = ? WHERE id = ?").bind(priceAuto(b, fields), id).run();
+    if (b.household !== undefined) await env.DB.prepare("UPDATE private_ideas SET hh_share = ? WHERE id = ?").bind(b.household ? 1 : 0, id).run();
     // category and priceRange: absent = unchanged; anything unknown clears it.
     if (b.category !== undefined) await env.DB.prepare("UPDATE private_ideas SET category = ? WHERE id = ?").bind(category(b.category), id).run();
     if (b.priceRange !== undefined) await env.DB.prepare("UPDATE private_ideas SET price_range = ? WHERE id = ?").bind(PRICE_RANGES.has(b.priceRange) ? b.priceRange : null, id).run();
@@ -5335,11 +5347,16 @@ const handlers = {
            FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id JOIN members a ON a.id = p.author_id
           WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
       ).bind(...teamIds, t).all(),
-      env.DB.prepare(`${IDEA_SELECT} WHERE p.author_id = ? AND c.buyer_id IS NULL ORDER BY p.updated_at DESC`).bind(t, me.id).all(),
+      // Your open ideas, plus the ones your household shares with you (checked with canSeeIdea below).
+      env.DB.prepare(`${IDEA_SELECT} WHERE (p.author_id = ? OR (p.hh_share = 1 AND p.author_id IN (${inTeam}))) AND c.buyer_id IS NULL ORDER BY p.updated_at DESC`)
+        .bind(t, me.id, ...teamIds).all(),
       env.DB.prepare(
         `SELECT member_id AS subject_id, brand, season, amount_cents, created_at, status, stash, buyer_id FROM gift_card_gifts WHERE buyer_id IN (${inTeam}) AND season >= ? ORDER BY created_at`,
       ).bind(...teamIds, t).all(),
     ]);
+    const okIdeas = [];
+    for (const r of ideas.results) if (r.author_id === me.id || (await canSeeIdea(env, me.id, r))) okIdeas.push(r);
+    ideas.results = okIdeas;
     const nicks = await nicknamesFor(env, me.id);
     const byId = new Map(people.results.map((p) => [p.id, p]));
     // Everyone in the households you plan Christmas for, including people you don't share a circle with, so the
