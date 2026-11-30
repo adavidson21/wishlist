@@ -532,7 +532,6 @@
     min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--card); color: var(--brand); font: inherit; font-size: 13px; font-weight: 700;
     box-shadow: 0 1px 4px rgba(0, 0, 0, .15); cursor: pointer; }
   .iphoto svg { width: 16px; height: 16px; }
-  .i-group .row-top > .tile { width: 72px; height: 72px; }
   /* Simple list: plain text rows in one card, split by hairlines. Name and a quiet store line on the left, price on the right. */
   .vtoggle { flex: none; width: 40px; height: 40px; border: 0; background: none; }
   .vtoggle[aria-pressed="true"] { background: var(--soft); color: var(--soft-ink); }
@@ -1924,12 +1923,8 @@
   /* My list's gift cards: the count and ? sit right after the title, not pushed to the far edge. */
   .label.gc-fold { justify-content: flex-start; }
   .gc-fold .fold-tog { flex: none; }
-  .i-who { margin: 0 0 4px; }
-  .i-tools { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; }
-  .i-tools .i-who { flex: 1; min-width: 0; margin: 0; }
   /* Bought tab: the summary (or empty note) under "I bought a gift" centers under the button. */
   .bought-top + :is(.g-sum, .g-empty) { text-align: center; }
-  .i-who .chip .avatar { margin-left: -4px; }
   .blist { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); margin-top: 10px; overflow: hidden; }
   .brow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
   .brow:first-child { border-top: 0; }
@@ -1940,6 +1935,13 @@
   .brow-check-sp { width: 28px; flex: none; }
   .brow-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .brow-who strong { font-size: 16.5px; overflow-wrap: anywhere; }
+  /* A few of their idea photos under the name, so you can see what you had in mind at a glance. */
+  .bthumbs { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .bthumbs > .tile { width: 40px; height: 40px; border-radius: 10px; font-size: 17px; }
+  .bthumbs > .tile.photo { padding: 3px; }
+  .bthumbs > .tile.photo img { border-radius: 7px; }
+  .bthumbs > .tile svg { width: 20px; height: 20px; }
+  .bthumbs .more { font-size: 13px; font-weight: 700; color: var(--muted); margin-left: 2px; }
   .brow-who > small { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .brow-meter { height: 5px; margin-top: 5px; }
   .brow-amt { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-family: var(--display); font-weight: 700; font-size: 17px; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -2280,10 +2282,10 @@
   .bg-bought .res { margin-top: 0; }
   .slide-card.on .bg-bought .res { animation-delay: 1.1s; }
   .bg-tabs { width: 250px; }
-  .bg-strip { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; padding-bottom: 8px; border-bottom: 1.5px solid var(--line); }
-  .bg-strip i { position: absolute; left: 0; bottom: -1.5px; width: 25%; height: 3px; border-radius: 2px; background: var(--brand); }
+  .bg-strip { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; padding-bottom: 8px; border-bottom: 1.5px solid var(--line); }
+  .bg-strip i { position: absolute; left: 0; bottom: -1.5px; width: 33.34%; height: 3px; border-radius: 2px; background: var(--brand); }
   .slide-card.on .bg-strip i { animation: bgTabs 6s ease-in-out .4s infinite; }
-  @keyframes bgTabs { 0%, 18% { translate: 0 0; } 25%, 43% { translate: 100% 0; } 50%, 68% { translate: 200% 0; } 75%, 93% { translate: 300% 0; } 100% { translate: 0 0; } }
+  @keyframes bgTabs { 0%, 25% { translate: 0 0; } 33%, 58% { translate: 100% 0; } 66%, 91% { translate: 200% 0; } 100% { translate: 0 0; } }
   .note-lines { display: grid; gap: 9px; margin-top: 14px; }
   .note-lines .l { display: block; height: 10px; border-radius: 5px; background: var(--panel); }
   .steps-mini { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; }
@@ -9815,7 +9817,7 @@ const BUDGET_VIEW_KEY = "wishlist-budget-view";
 const BUDGET_TAB_KEY = "wishlist-budget-tab";
 function budgetView() { try { return localStorage.getItem(BUDGET_VIEW_KEY) === "birthday" ? "birthday" : "christmas"; } catch { return "christmas"; } }
 function setBudgetView(v) { try { v === "birthday" ? localStorage.setItem(BUDGET_VIEW_KEY, v) : localStorage.removeItem(BUDGET_VIEW_KEY); } catch {} }
-function budgetTab() { try { const v = localStorage.getItem(BUDGET_TAB_KEY); return v === "gifts" ? "bought" : ["bought", "ideas", "history"].includes(v) ? v : "people"; } catch { return "people"; } }
+function budgetTab() { try { const v = localStorage.getItem(BUDGET_TAB_KEY); return v === "gifts" ? "bought" : ["bought", "history"].includes(v) ? v : "people"; } catch { return "people"; } }
 // Folded (collapsed) Budget sections, remembered on this device: { key: true (folded) | false (open) }.
 // A section with no entry uses its default (Done starts folded, everything else open).
 const BUDGET_FOLD_KEY = "wishlist-budget-folded";
@@ -9896,12 +9898,12 @@ const budgetTitle = () => {
 };
 
 // Draws the tab strip and the chosen tab, from the tracker already loaded (switching tabs doesn't refetch).
-// People (everyone as one checklist), Bought, Ideas and History.
+// People (everyone as one checklist, with each person's idea photos), Bought and History. Ideas live on each person's
+// page (their Ideas tab) and in their Budget sheet, so Budget has no Ideas tab of its own.
 function renderBudgetTab(t) {
   const tab = budgetTab();
   const buys = allBuys(t);
-  const ideaCount = t.people.reduce((n, p) => n + p.ideas.length, 0);
-  const tabs = [["people", "People", ""], ["bought", "Bought", buys.length], ["ideas", "Ideas", ideaCount], ["history", "History", ""]];
+  const tabs = [["people", "People", ""], ["bought", "Bought", buys.length], ["history", "History", ""]];
   const v = $("#view");
   v.innerHTML = `<div class="btabs" role="tablist" aria-label="Budget sections">${tabs.map(([k, l, n]) =>
     `<button type="button" role="tab" data-btab="${k}" aria-selected="${k === tab}">${l}${n ? `<span class="chip-n">${n}</span>` : ""}</button>`).join("")}</div>
@@ -9918,7 +9920,6 @@ function renderBudgetTab(t) {
   }));
   const body = $("#btabBody");
   if (tab === "bought") renderBoughtTab(t, body, buys);
-  else if (tab === "ideas") renderIdeasTab(t, body);
   else if (tab === "history") renderHistoryTab(body);
   else renderPeopleTab(t, body);
 }
@@ -10064,7 +10065,10 @@ function budgetRow(c, view, n = 0) {
   const amount = budget != null ? (over ? `<span class="brow-amt over">${g}${money(o.spent_cents - budget)}<small>over</small></span>`
     : `<span class="brow-amt">${g}${money(budget - o.spent_cents)}<small>left</small></span>`)
     : o.spent_cents ? `<span class="brow-amt quiet">${g}${money(o.spent_cents)}<small>spent</small></span>` : "";
-  const ideas = c.h ? [...new Set(c.members.flatMap((m) => m.p.ideas.map((i) => i.id)))].length : c.p.ideas.length;
+  const ideaList = c.h ? [...new Map(c.members.flatMap((m) => m.p.ideas).map((i) => [i.id, i])).values()] : c.p.ideas;
+  const ideas = ideaList.length;
+  const open = ideaList.filter((i) => !i.claim);
+  const thumbs = open.length ? `<span class="bthumbs" aria-hidden="true">${open.slice(0, 4).map((i) => tile(i, "idea")).join("")}${open.length > 4 ? `<span class="more">+${open.length - 4}</span>` : ""}</span>` : "";
   const what = buys.length ? esc(buys.slice(0, 2).map((x) => x.title).join(", ") + (buys.length > 2 ? ` and ${buys.length - 2} more` : ""))
     : ideas ? plural(ideas, "idea", "ideas") : "Nothing yet";
   const when = view === "birthday" && !c.h ? `${occDay(o)}, ${inDays(o)} · ` : "";
@@ -10081,7 +10085,7 @@ function budgetRow(c, view, n = 0) {
   return `<div class="brow${done ? " is-done" : ""} slide" style="animation-delay:${Math.min(n, 10) * 0.035}s" role="button" tabindex="0" data-card="${esc(cardKey(c))}" aria-label="${esc(c.h ? c.h.label : c.p.name)}: details">
     ${check}${face}
     <span class="brow-who"><strong>${name}</strong><small>${when}${done && !c.h ? `<span class="done-txt">${esc(doneLabel(o))}</span> · ` : ""}${what}</small>
-      ${kids}${budget != null ? `<span class="meter brow-meter${over ? " over" : ""}"><i style="width:${over ? 100 : pct}%"></i></span>` : ""}</span>
+      ${done ? "" : thumbs}${kids}${budget != null ? `<span class="meter brow-meter${over ? " over" : ""}"><i style="width:${over ? 100 : pct}%"></i></span>` : ""}</span>
     ${amount}</div>`;
 }
 
@@ -10103,7 +10107,7 @@ function wireBudgetRow(el, c, t, view) {
 // and one Edit button for the budget (a household's sheet has its Split per person switch in there too).
 // The budget's edit button: just a pencil (a plus when there's no budget yet), named for screen readers.
 const budgetBtn = (has) => { const l = has ? "Edit budget" : "Add budget"; return `<button class="iconbtn bs-edit" type="button" id="bsEdit" aria-label="${l}" title="${l}">${has ? PENCIL : PLUS}</button>`; };
-// A sheet's Bought and Ideas sections, each with a quiet "+ Add" beside its heading (like the Ideas tab).
+// A sheet's Bought and Ideas sections, each with a quiet "+ Add" beside its heading.
 const sheetLists = (nBuys, buysHtml, ideas, extra = "", ideaFor = null) => `
     <div class="label occ-label bs-label"><span>Bought${nBuys ? `<span class="chip-n">${nBuys}</span>` : ""}</span><button class="linkbtn" type="button" id="bsBought" aria-label="I bought a gift">${PLUS} Add</button></div>
     ${nBuys ? buysHtml : extra ? "" : '<p class="subtle">Nothing yet.</p>'}${extra}
@@ -10420,37 +10424,6 @@ const filterChips = (counts, total, filter) => counts.filter(Boolean).length < 2
       <button class="chip" type="button" data-gf="all" aria-pressed="${filter == null}">All<span class="chip-n">${total}</span></button>
       ${STAGES.map((s, n) => counts[n] ? `<button class="chip" type="button" data-gf="${n}" aria-pressed="${filter === n}">${s[2]}<span class="chip-n">${counts[n]}</span></button>` : "").join("")}
     </div>`;
-
-// Ideas: gift ideas you haven't bought yet, by person. Person chips at the top show one person (state.ideaWho),
-// and "No ideas yet" starts folded.
-function renderIdeasTab(t, v) {
-  const withIdeas = t.people.filter((p) => p.ideas.length);
-  const without = t.people.filter((p) => !p.ideas.length && !p.skipped);
-  const ideas = t.people.flatMap((p) => p.ideas);
-  if (state.ideaWho && !withIdeas.some((p) => p.id === state.ideaWho)) state.ideaWho = null;
-  const who = state.ideaWho;
-  const shown = who ? withIdeas.filter((p) => p.id === who) : withIdeas;
-  setHero(budgetTitle());
-  v.innerHTML = `
-    ${withIdeas.length > 1 ? `<div class="i-tools">` : ""}
-    ${withIdeas.length > 1 ? `<div class="chips i-who" role="group" aria-label="Whose ideas">
-      <button class="chip" type="button" data-iwho="" aria-pressed="${!who}">All<span class="chip-n">${ideas.length}</span></button>
-      ${withIdeas.map((p) => `<button class="chip" type="button" data-iwho="${esc(p.id)}" aria-pressed="${who === p.id}">${avatar(p.name, p.id, "xs")}${esc(p.name)}<span class="chip-n">${p.ideas.length}</span></button>`).join("")}
-    </div>` : ""}
-    ${withIdeas.length > 1 ? `</div>` : ""}
-    <div id="ideaGroups">${shown.map((p) => `<section class="i-group">${foldHead(`i:${p.id}`, esc(p.name), { n: p.ideas.length, extra: `<button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button>` })}
-      ${foldBody(`i:${p.id}`, `<div class="stack">${p.ideas.map((i) => ideaRow(i)).join("")}</div>`)}</section>`).join("")}</div>
-    ${!ideas.length ? `<p class="subtle g-empty">Jot one down whenever it comes to you. Only you see it unless you share it.</p>` : ""}
-    <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addIdea">${PLUS} Gift idea</button></div>
-    ${without.length && !who ? `${foldHead("i:none", "No ideas yet", { n: without.length, def: true })}
-      ${foldBody("i:none", `<div class="still-need">${without.map((p) => `<button class="chip" type="button" data-for="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(p.name)}</button>`).join("")}</div>`, true)}` : ""}`;
-  $("#addIdea").addEventListener("click", () => addThing(who));
-  v.querySelectorAll("[data-for]").forEach((b) => (b.onclick = () => addThing(b.dataset.for)));
-  v.querySelectorAll("[data-iwho]").forEach((b) => (b.onclick = () => { state.ideaWho = b.dataset.iwho || null; v.classList.add("still"); renderIdeasTab(t, v); }));
-  v.querySelector('.i-who .chip[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  wireIdeaRows(v, ideas);
-  wireFolds(v);
-}
 
 function buyRow({ x, p }, n, still) {
   const at = stageAt(x.status);
@@ -10795,7 +10768,7 @@ const budgetScenes = {
       <div class="bg-line">${bgCheck(true)}${bgRow("Mrs. Lee", "bg-l", "All set", 75, "$5 left", true)}</div>
     </div></div>`,
   tabs: () => `<div class="scene"><span class="blob"></span><div class="mock bg-tabs">
-      <div class="bg-strip"><span>People</span><span>Bought</span><span>Ideas</span><span>History</span><i></i></div>
+      <div class="bg-strip"><span>People</span><span>Bought</span><span>History</span><i></i></div>
       <div class="note-lines"><span class="l" style="width:88%"></span><span class="l" style="width:64%"></span><span class="l" style="width:76%"></span></div>
     </div></div>`,
 };
@@ -10817,8 +10790,8 @@ function budgetGuide() {
       text: "Tap I bought a gift, right under the money card. Pick who it's for and what you paid. It comes out of their budget and shows up in Bought." },
     { scene: budgetScenes.done(), title: "Done shopping for someone?",
       text: `Tap the circle next to their name. They move down to Done and off your gift reminders, and it starts fresh next time.${hh ? " A household is checked once everyone in it is." : ""} They never see it.` },
-    { scene: budgetScenes.tabs(), title: "Four tabs",
-      text: `Bought is everything you've got so far, from ordered to wrapped. Ideas is your gift ideas${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}. History is what you gave in past years, by person or by year.`,
+    { scene: budgetScenes.tabs(), title: "Three tabs",
+      text: `Bought is everything you've got so far, from ordered to wrapped. History is what you gave in past years, by person or by year. Your gift ideas show as little photos on each person's row${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}, and on their list's Ideas tab.`,
       extra: spots ? '<button class="linkbtn" type="button" id="bgSpots" style="margin-top:18px">Show me on the page</button>' : "" },
   ];
   tourEl.dataset.kind = "budget";
