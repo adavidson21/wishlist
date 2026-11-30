@@ -1809,10 +1809,8 @@
   .done-head .chev-d { color: var(--muted); transition: transform .3s var(--spring); }
   .done-head[aria-expanded="true"] .chev-d { transform: rotate(180deg); }
   .blist.is-done .brow > :not(.done-tog) { opacity: .62; }
+  /* "I bought a gift" near the top of Budget's People and Bought tabs, right under the money summary. */
   .add.bought-top { margin: 12px 0 4px; min-height: 48px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .bought-pill { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; background: var(--brand); color: var(--brand-ink); font: inherit; font-size: 15px; font-weight: 700; padding: 10px 16px; cursor: pointer; }
-  .bought-fab { position: fixed; z-index: 30; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; background: var(--brand); color: var(--brand-ink); font: inherit; font-size: 16px; font-weight: 700; padding: 14px 20px; box-shadow: 0 8px 24px rgba(0,0,0,.22); cursor: pointer; }
-  @media (min-width: 900px) { .bought-fab { bottom: 28px; right: 32px; } }
   .b-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
   .b-quiet { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
   .b-quiet .linkbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; text-decoration: none; font-size: 15px; }
@@ -9270,7 +9268,6 @@ const budgetTitle = () => {
 
 // Draws the tab strip and the chosen tab, from the tracker already loaded (switching tabs doesn't refetch).
 // People (everyone as one checklist), Bought, Ideas and History.
-const BOPT = new URLSearchParams(location.search).get("bopt") || "";
 function renderBudgetTab(t) {
   const tab = budgetTab();
   const buys = allBuys(t);
@@ -9368,12 +9365,10 @@ function renderPeopleTab(t, v) {
       <label class="occ-pick"><select id="occPick" aria-label="Which budget">
         <option value="christmas"${view === "christmas" ? " selected" : ""}>Christmas ${esc(xmasYear(t))}</option>
         <option value="birthday"${view === "birthday" ? " selected" : ""}>Birthdays</option></select>${CHEV_D}</label>
-      ${BOPT === "b" ? `<button class="bought-pill" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>` : `<button class="linkbtn who-link" type="button" id="whoIn">Buying for ${t.people.length - skippedN} of ${t.people.length}</button>`}
+      <button class="linkbtn who-link" type="button" id="whoIn">Buying for ${t.people.length - skippedN} of ${t.people.length}</button>
     </div>
     ${sumHtml}
-    ${BOPT === "b" ? `<button class="linkbtn who-link" type="button" id="whoIn" style="margin-top:8px">Buying for ${t.people.length - skippedN} of ${t.people.length}</button>` : ""}
-    ${BOPT === "a" ? `<button class="add bought-top" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>` : ""}
-    ${BOPT === "c" ? `<button class="bought-fab" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>` : ""}
+    <button class="add bought-top" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>
     ${partnerCardDue() ? `<div class="starter slide partner-card" id="partnerCard" style="margin:12px 0 0"><strong>Shop with a partner?</strong>
       <p>Add them to your household and you'll share one budget per family and see what each other bought.</p>
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="partnerLater">Not now</button><button class="btn primary" type="button" id="partnerAdd">Add someone</button></div></div>` : ""}
@@ -9382,7 +9377,6 @@ function renderPeopleTab(t, v) {
     ${noBday.length ? `${foldHead("p:nobday", "No birthday added yet", { n: noBday.length, extra: tip("They can add it in Profile."), cls: "b-group" })}
       ${foldBody("p:nobday", `<div class="blist">${noBday.map((p) => `<button class="brow" type="button" data-open="${esc(p.id)}"><span class="brow-check-sp"></span>${avatar(p.name, p.id)}<span class="brow-who"><strong>${esc(p.name)}</strong><small>See their list</small></span>${CHEV}</button>`).join("")}</div>`)}` : ""}
     <div class="b-actions">
-      ${BOPT ? "" : `<button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button>`}
       <div class="b-quiet"><button class="linkbtn" type="button" id="addIdea">${PLUS} Gift idea</button><button class="linkbtn" type="button" id="addJustMe">${PLUS} Someone who isn't on Hints</button></div>
     </div></div>`;
   $("#whoIn").addEventListener("click", () => openBudgetWho(t));
@@ -9713,14 +9707,13 @@ function renderBoughtTab(t, v, buys, still = false) {
   const ordered = groups.flatMap((g) => g.list);
   let k = 0;
   v.innerHTML = `
-    ${BOPT === "a" || BOPT === "b" ? `<button class="add bought-top" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>` : BOPT === "c" ? `<button class="bought-fab" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>` : ""}
+    <button class="add bought-top" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>
     ${buys.length ? `
     <p class="subtle g-sum">${esc([`${money(spent)} spent`, `${ready} of ${buys.length} wrapped or given`, next].filter(Boolean).join(" · "))}</p>
     ${filterChips(counts, buys.length, filter)}
     ${groups.map((g) => `${foldHead(`b:${g.key}`, esc(occLabel(g.p, g.o)), { n: g.list.length, small: esc(inDays(g.o)) })}
       ${foldBody(`b:${g.key}`, `<div class="stack">${g.list.map((b) => buyRow(b, k++, still)).join("")}</div>`)}`).join("")}`
-    : `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`}
-    ${BOPT ? "" : `<div class="stack" style="margin-top:14px"><button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button></div>`}`;
+    : `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`}`;
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
   wireFolds(v);
   v.querySelectorAll("[data-gf]").forEach((b) => (b.onclick = () => { state.giftFilter = b.dataset.gf; renderBoughtTab(t, v, buys, true); }));
