@@ -753,7 +753,7 @@
   /* Forms */
   label.field { display: block; margin-bottom: 16px; }
   label.field > span { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
-  label.field > span em { font-style: normal; font-weight: 500; color: var(--faint); }
+  label.field > span em, .photo-slim > span em { font-style: normal; font-weight: 500; color: var(--faint); }
   div.field { margin-bottom: 16px; }
   div.field > span { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
   .input { width: 100%; border: 1.5px solid var(--line); background: var(--card); border-radius: 14px; padding: 13px 15px; font-size: 17px; min-height: 54px; }
@@ -865,6 +865,9 @@
   #itemForm[data-editing] .kind i { font-size: 16px; display: flex; }
   #itemForm[data-editing] .kind b { font-size: 13px; white-space: nowrap; }
   #itemForm[data-editing] .peek { margin-bottom: 0; }
+  /* Edit wish: the photo buttons are smaller, so adding one is easy without two big pink blocks. */
+  .photo-slim .photo-btn { min-height: 42px; font-size: 14px; }
+  .photo-slim .photo-pick .photo-btn { flex: 0 1 auto; }
   #itemForm[data-editing] .peek-card { border-style: solid; border-width: 1px; border-radius: 14px 14px 0 0; border-bottom: 0; }
   #itemForm[data-editing] .see.joined .see-row { border-width: 1px; border-radius: 0 0 14px 14px; border-top: 1px dashed var(--line); background: var(--soft); padding: 10px 14px; }
   .remove-hint { text-align: center; margin: 10px 0 8px; }
@@ -6421,11 +6424,13 @@ function editItem(item, opts = {}) {
       ${catChips}
       ${pick ? rangeField : ""}
       ${pick ? `<div class="k-any">${sizeColorRow()}</div>` : sizeColorRow()}
-      ${pick && isNew ? `<div class="k-thing">${photoField(true, item.own_photo ? item.image_url : "")}</div>` : pick ? "" : photoField(true, item.own_photo ? item.image_url : "")}
+      ${pick && isNew ? `<div class="k-thing">${photoField(true, item.own_photo ? item.image_url : "")}</div>`
+        : pick ? `<div class="k-thing field photo-slim"><span>Photo <em>(optional)</em></span>${photoField(true, item.own_photo ? item.image_url : "")}</div>`
+        : photoField(true, item.own_photo ? item.image_url : "")}
       ${pick ? flexField : ""}
       ${pick ? `<details class="more k-any"${isNew && hasDetails ? " open" : ""}>
         <summary>${CHEV_D.replace('class="chev-d"', "")} <span class="more-t">More details<span class="more-sum" data-more-sum></span></span></summary>
-        <div>${brandField}<div class="two pq">${priceField}${qtyField}</div>${catField}${notesField}${isNew ? "" : `<div class="k-thing field"><span>Your own photo</span>${photoField(true, item.own_photo ? item.image_url : "")}</div>`}${goesSection}</div>
+        <div>${brandField}<div class="two pq">${priceField}${qtyField}</div>${catField}${notesField}${goesSection}</div>
       </details>` : isNew ? `<details class="more"${hasDetails ? " open" : ""}>
         <summary>${CHEV_D.replace('class="chev-d"', "")} Add details <span style="font-weight:500;color:var(--muted)">(brand, price, notes${sibs.length ? ", goes with" : ""})</span></summary>
         <div>${brandField}<div class="two pq">${priceField}${qtyField}</div>${catField}${notesField}${goesSection}</div>
@@ -6528,9 +6533,8 @@ function editItem(item, opts = {}) {
           const bits = [brand, price != null ? money(price) : "", Number(f.quantity?.value) !== 1 ? (f.quantity.value === "0" ? "As many as you like" : `${f.quantity.value} wanted`) : "",
             f.category.value && CAT[f.category.value] && k !== "idea" && k !== "experience" ? CAT[f.category.value].label : "",
             (f.notes?.value || "").trim() ? `"${(f.notes.value.trim().length > 24 ? f.notes.value.trim().slice(0, 24) + "..." : f.notes.value.trim())}"` : "",
-            f.goesWith?.value ? `Goes with ${(sibs.find((o) => o.id === f.goesWith.value) || {}).title || "a wish"}` : "",
-            !isNew && k === "thing" && (form.dataset.photo ?? (form.dataset.hadPhoto ? "1" : "")) ? "Your photo" : ""].filter(Boolean);
-          more.textContent = bits.length ? bits.join(" · ") : `Brand, price, notes${!isNew && k === "thing" ? ", photo" : ""}${sibs.length ? ", goes with" : ""}`;
+            f.goesWith?.value ? `Goes with ${(sibs.find((o) => o.id === f.goesWith.value) || {}).title || "a wish"}` : ""].filter(Boolean);
+          more.textContent = bits.length ? bits.join(" · ") : `Brand, price, notes${sibs.length ? ", goes with" : ""}`;
         }
         // The button says what will happen: publish a Maybe wish, or move a published one back to Maybe.
         const save = $("#itemSave", form);
