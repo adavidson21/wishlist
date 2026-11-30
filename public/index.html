@@ -1674,6 +1674,10 @@
   .ask-btns .btn.primary.danger { background: var(--err); border-color: var(--err); color: var(--card); }
   .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
   .sheet h3 { font-family: var(--display); font-size: 25px; font-weight: 600; line-height: 1.2; margin: 0 52px 16px 0; }
+  /* "See full profile" sits small in the top right, left of the close button. */
+  .bs-profile { position: absolute; top: 24px; right: 70px; display: inline-flex; align-items: center; gap: 2px; padding: 6px 4px; font-size: 14px; font-weight: 700; }
+  .bs-profile svg { width: 14px; height: 14px; }
+  #sheetBody:has(.bs-profile) > h3 { margin-right: 190px; }
   .sheet-sec { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px; }
   .sheet-sec h4 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
   .sheet p { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
@@ -10298,10 +10302,17 @@ const sheetLists = (nBuys, buysHtml, ideas, extra = "", ideaFor = null) => `
     ${nBuys ? buysHtml : extra ? "" : '<p class="subtle">Nothing yet.</p>'}${extra}
     <div class="label occ-label bs-label"><span>Ideas${ideas.length ? `<span class="chip-n">${ideas.length}</span>` : ""}</span><button class="linkbtn" type="button" id="bsIdea" aria-label="Add a gift idea">${PLUS} Add</button></div>
     ${ideas.length ? `<div class="stack">${ideas.map((i) => ideaRow(i, ideaFor?.(i))).join("")}</div>` : '<p class="subtle">No ideas yet.</p>'}`;
-// Their wish lists right under a sheet's heading, as avatar chips ("Open list" for one person), so getting from
-// Budget to someone's page is one obvious tap, the same place it lands from anywhere else in the app.
-const sheetPeople = (people, label = (p) => (people.length === 1 ? "Open list" : p.name)) => (people.length === 1 && people[0].id === state.person && !people[0].justMe ? "" : `<div class="still-need bs-people">${people.map((p) =>
-  `<button class="chip" type="button" data-open="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(label(p))}${CHEV}</button>`).join("")}</div>`);
+// A small "See full profile" link in a sheet's top right, next to the close button (one person), or avatar chips
+// for everyone in a household. Hidden when you're already on that person's page.
+const sheetPeople = (people, label) => {
+  if (people.length === 1) {
+    const p = people[0];
+    if (p.id === state.person && !p.justMe) return "";
+    return `<button class="linkbtn bs-profile" type="button" data-open="${esc(p.id)}">${esc(label ? label(p) : "See full profile")}${CHEV}</button>`;
+  }
+  return `<div class="still-need bs-people">${people.map((p) =>
+    `<button class="chip" type="button" data-open="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(label ? label(p) : p.name)}${CHEV}</button>`).join("")}</div>`;
+};
 function sheetMoney(o, label) {
   const budget = o.budget_cents;
   const over = budget != null && o.spent_cents > budget;
@@ -10335,7 +10346,7 @@ function openBudgetFor(t, p, o) {
 function openPersonSheet(p, o, view) {
   const forWhat = o.christmas && !o.birthday ? `Christmas ${occParts(o)[0]}` : `${occName(o)} · ${occDay(o)}`;
   openSheet(`<h3>${esc(p.name)}${lockTip(budgetPrivacy(p))}</h3>
-    ${sheetPeople([p], p.justMe ? (q) => `Who sees ${q.name}` : undefined)}
+    ${sheetPeople([p], p.justMe ? () => "Who sees them" : undefined)}
     ${sheetMoney(o, forWhat)}
     ${sheetLists(o.purchases.length, buyList(o.purchases.map((x, k) => buyLi(x, k)).join("")), p.ideas)}
     <div id="bsHist"></div>`, (el) => {
