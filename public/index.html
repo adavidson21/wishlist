@@ -1579,30 +1579,33 @@
   /* Add sheet: who it's for */
   fieldset.for { border: 0; padding: 0; margin: -4px 0 16px; min-width: 0; }
   fieldset.for legend { font-size: 16px; font-weight: 700; margin-bottom: 8px; padding: 0; }
-  .for-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1.5px solid var(--line); background: var(--card); border-radius: 999px; }
-  .for-opt { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 999px;
-    font-weight: 700; font-size: 15px; cursor: pointer; color: var(--muted); transition: background .2s, color .2s; }
-  .for-opt input { position: absolute; opacity: 0; pointer-events: none; }
-  .for-opt:has(input:checked) { background: var(--soft); color: var(--soft-ink); box-shadow: inset 0 0 0 1.5px var(--brand); }
-  .for-opt:has(input:focus-visible) { outline: 3px solid var(--brand); outline-offset: 2px; }
-  .for-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; min-width: 0; }
-  .for-note { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
-  .for-note svg { flex: none; }
-  .for-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .for-who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; max-width: 100%; border: 1.5px solid var(--brand); background: var(--soft);
-    color: var(--soft-ink); border-radius: 999px; padding: 5px 12px 5px 5px; min-height: 44px; font-weight: 700; font-size: 15px; transition: transform .14s var(--spring); }
+  .for-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+  .for-lbl { font-size: 16px; font-weight: 700; flex: none; }
+  .for-who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; max-width: 70%; border: 1.5px solid var(--brand); background: var(--soft);
+    color: var(--soft-ink); border-radius: 999px; padding: 4px 12px 4px 4px; min-height: 44px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; transition: transform .14s var(--spring); }
   .for-who:not(:has(.avatar)) { padding-left: 16px; }
   .for-who:active { transform: scale(.97); }
   .for-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .for-who .chev-d { flex: none; transition: transform .3s var(--spring); }
   .for-who[aria-expanded="true"] .chev-d { transform: rotate(180deg); }
-  .for-pick { margin-top: 8px; border: 1.5px solid var(--line); background: var(--card); border-radius: 16px; padding: 6px; }
-  .for-pick .for-search { margin-bottom: 6px; }
-  .for-pick ul { list-style: none; margin: 0; padding: 0; max-height: 264px; overflow-y: auto; overscroll-behavior: contain; }
-  .for-pick li button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border: 0; background: none;
-    border-radius: 12px; font-weight: 600; font-size: 16px; text-align: left; }
-  .for-pick li button:active, .for-pick li button[aria-current] { background: var(--soft); color: var(--soft-ink); }
-  .for-pick .for-none { padding: 10px; color: var(--muted); font-size: 15px; }
+  .for-dd .for-note { justify-content: flex-end; }
+  .for-pick { margin-top: 10px; border: 1.5px solid var(--line); background: var(--card); border-radius: 18px; padding: 6px; }
+  .for-pick[hidden] { display: none; }
+  .for-pick .for-search { margin: 0 0 6px; }
+  .for-pick ul { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+  .for-pick li[hidden] { display: none; }
+  .for-pick .for-h { padding: 10px 10px 4px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  .for-pick li button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border: 0; background: none; color: var(--ink);
+    border-radius: 12px; font: inherit; font-weight: 600; font-size: 16px; text-align: left; cursor: pointer; }
+  .for-pick li button span:not(.avatar) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .for-pick li button svg { flex: none; color: var(--brand); }
+  .for-pick li button:active, .for-pick li button[aria-selected="true"] { background: var(--soft); color: var(--soft-ink); }
+  @media (hover: hover) { .for-pick li button:hover { background: var(--soft); } }
+  .for-note { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 6px 0 0 !important; color: var(--muted); font-size: 14px !important; font-weight: 600; }
+  .for-note svg { flex: none; }
+  .for-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .for-search { margin-top: 10px; }
+  .for-none { margin: 0 !important; padding: 10px 4px; color: var(--muted); font-size: 15px; }
   .avatar.sm { width: 32px; height: 32px; font-size: 14px; }
 
   /* Toasts: the little status messages. They open as a popover so they show above sheets (sheets sit in the top layer).
@@ -5684,26 +5687,41 @@ function addThing(target, opts = {}) {
   if (target === undefined) target = me;
   return target && target === me ? editItem(null, { ...opts, chooser: true }) : editIdea(null, target, { ...opts, chooser: true });
 }
-// "Me" or "Someone else". Someone else shows who's picked (tap to change) and a list to pick from, with search
-// once the family gets big. The last person you picked is remembered until the app reloads, so adding a few ideas
-// for the same person doesn't mean picking them every time.
+// "Who's it for?": one picker. It starts on you; pick anyone else to make it a private gift idea for them. The list
+// is you, then your household, then everyone else, then people only you shop for, with search once it gets big.
+// self: false leaves you out (I bought a gift for someone). The last person you picked is remembered until the app
+// reloads, so "I bought a gift" starts on them.
 let lastWho = null;
-function whoChips(selected) {
-  const people = buyFor();
-  if (!people.length) return "";
-  const mine = selected === state.me.id;
-  const who = !mine && selected ? people.find((p) => p.id === selected) : null;
-  return `<fieldset class="for"><legend>Who's it for?</legend>
-    <div class="for-seg">
-      <label class="for-opt"><input type="radio" name="forMode" value="me"${mine ? " checked" : ""}><span>Me</span></label>
-      <label class="for-opt"><input type="radio" name="forMode" value="other"${mine ? "" : " checked"}><span>Someone else</span></label>
-    </div>
-    ${mine ? "" : `<div class="for-row"><button class="for-who" type="button" aria-expanded="${who ? "false" : "true"}" aria-controls="forPick">${who ? `${avatar(who.name, who.id, "sm")}<span>${esc(who.name)}</span>` : "<span>Choose someone</span>"}${CHEV_D}</button>${who ? `<span class="for-note">${LOCK}<span>${esc(who.name)} never sees this</span></span>` : ""}</div>
+function forPeople() {
+  const hh = state.me.household?.id;
+  const all = buyFor();
+  const home = hh ? all.filter((p) => p.householdId === hh) : [];
+  return { home, rest: all.filter((p) => !home.includes(p)), all };
+}
+function whoChips(selected, { self = true } = {}) {
+  const { home, rest, all } = forPeople();
+  if (!all.length) return "";
+  const me = state.me;
+  const mine = self && selected === me.id;
+  const who = mine ? me : selected ? all.find((p) => p.id === selected) : null;
+  const many = all.length > 8;
+  const note = who && !mine ? `<p class="for-note">${LOCK}<span>Private. ${esc(who.name)} never sees this</span></p>` : "";
+  const search = many ? `<input class="input for-search" type="search" placeholder="Search people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
+  const row = (p, label) => `<li><button type="button" role="option" aria-selected="${p.id === who?.id}" data-who="${esc(p.id)}" data-q="${esc((label || p.name).toLowerCase())}">${avatar(p.name, p.id, "sm")}<span>${esc(label || p.name)}</span>${p.id === who?.id ? CHECK : ""}</button></li>`;
+  const head = (t) => `<li class="for-h" role="presentation">${t}</li>`;
+  return `<fieldset class="for for-dd"><legend class="vh">Who's it for?</legend>
+    <div class="for-row"><span class="for-lbl">Who's it for?</span>
+      <button class="for-who" type="button" aria-haspopup="listbox" aria-expanded="${who ? "false" : "true"}" aria-controls="forPick">${who ? `${avatar(who.name, who.id, "sm")}<span>${mine ? "Me" : esc(who.name)}</span>` : "<span>Choose someone</span>"}${CHEV_D}</button></div>
+    ${note}
     <div class="for-pick" id="forPick"${who ? " hidden" : ""}>
-      ${people.length > 8 ? '<input class="input for-search" type="search" placeholder="Search" aria-label="Search people" autocomplete="off" enterkeyhint="search">' : ""}
-      <ul>${people.map((p) => `<li><button type="button" data-who="${esc(p.id)}"${p.id === selected ? ' aria-current="true"' : ""}>${avatar(p.name, p.id, "sm")}<span>${esc(p.name)}</span></button></li>`).join("")}</ul>
+      ${search}
+      <ul role="listbox" aria-label="Who's it for?">
+        ${self ? row(me, "Me") : ""}
+        ${home.length ? head("Your household") + home.map((p) => row(p)).join("") : ""}
+        ${rest.length ? (home.length || self ? head(home.length ? "Everyone else" : "Your people") : "") + rest.map((p) => row(p)).join("") : ""}
+      </ul>
       <p class="for-none" hidden>No one by that name.</p>
-    </div>`}
+    </div>
   </fieldset>`;
 }
 const toCents = (v) => { const n = parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : null; };
@@ -5714,31 +5732,35 @@ function wireWhoChips(root) {
   const go = (id) => {
     const form = root.querySelector("form"), f = form.elements;
     if (id && id !== state.me.id) lastWho = id;
-    addThing(id, { carry: { kind: form.dataset.kind || "", status: form.elements.bought?.value === "1" ? "getting" : "", title: f.title.value, url: f.url.value, price: f.price?.value, priceAuto: autoPrice(form), notes: (f.notes || f.note)?.value, image: form.dataset.image, imageFor: form.dataset.imageFor } });
+    const purchase = !!root.querySelector("#ideaForm") && form.elements.bought?.value === "1";
+    const carry = { kind: form.dataset.kind || "", status: purchase ? "getting" : "", title: f.title.value, url: f.url.value, price: f.price?.value, priceAuto: autoPrice(form), notes: (f.notes || f.note)?.value, image: form.dataset.image, imageFor: form.dataset.imageFor };
+    addThing(id, { carry });
   };
-  fs.querySelectorAll('[name="forMode"]').forEach((r) => r.addEventListener("change", () => {
-    if (r.value === "me") return go(state.me.id);
-    go(lastWho && others().some((p) => p.id === lastWho) ? lastWho : null);
-  }));
-  const btn = fs.querySelector(".for-who"), pick = fs.querySelector(".for-pick"), search = fs.querySelector(".for-search");
+  const search = fs.querySelector(".for-search");
+  // The button opens and closes the list.
+  const btn = fs.querySelector(".for-who"), pick = fs.querySelector(".for-pick");
   btn?.addEventListener("click", () => {
     pick.hidden = !pick.hidden;
     btn.setAttribute("aria-expanded", String(!pick.hidden));
     // Search gets focus only with a mouse; on a phone the keyboard would cover the list.
-    if (!pick.hidden) ((matchMedia("(pointer: fine)").matches && search) || pick.querySelector("[aria-current]") || pick.querySelector("[data-who]"))?.focus();
+    if (!pick.hidden) ((matchMedia("(pointer: fine)").matches && search) || pick.querySelector('[aria-selected="true"]') || pick.querySelector("[data-who]"))?.focus();
   });
   search?.addEventListener("input", () => {
     const q = search.value.trim().toLowerCase();
     let shown = 0;
-    pick.querySelectorAll("li").forEach((li) => { const hit = li.textContent.toLowerCase().includes(q); li.hidden = !hit; shown += hit; });
-    pick.querySelector(".for-none").hidden = shown > 0;
+    fs.querySelectorAll("[data-q]").forEach((b) => { const hit = b.dataset.q.includes(q); b.closest("li").hidden = !hit; shown += hit; });
+    fs.querySelectorAll(".for-h").forEach((x) => (x.hidden = !!q));
+    fs.querySelector(".for-none").hidden = shown > 0;
   });
   search?.addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    pick.querySelector("li:not([hidden]) button")?.click();
+    fs.querySelector("li:not([hidden]) [data-q]")?.click();
   });
-  pick?.querySelectorAll("[data-who]").forEach((b) => b.addEventListener("click", () => go(b.dataset.who)));
+  fs.querySelectorAll("[data-who]").forEach((b) => b.addEventListener("click", () => {
+    if (b.getAttribute("aria-selected") === "true") { pick.hidden = true; btn.setAttribute("aria-expanded", "false"); return; }
+    go(b.dataset.who);
+  }));
 }
 function restoreImage(form, carry) {
   if (carry?.image) { form.dataset.image = carry.image; form.dataset.imageFor = carry.imageFor || ""; }
@@ -5964,9 +5986,9 @@ function ideaKind(i) {
   return "thing";
 }
 // Gift ideas for someone: the name box's label and example, per kind.
-const IDEA_TITLE = { thing: ["What is it?", "Or type what it is"], idea: ["Idea", "Cozy socks, a good book, anything"],
+const IDEA_TITLE = { thing: ["What is it?", "Type what it is"], idea: ["Idea", "Cozy socks, a good book, anything"],
   experience: ["Experience", "A spa day, concert tickets, a class"], giftcard: ["Which store?", "Target, Amazon, a local cafe"] };
-const KIND_PLACEHOLDER = { thing: "Or type what it is", idea: "Cozy socks, a good book, anything", experience: "Concert tickets, a cooking class, a spa day" };
+const KIND_PLACEHOLDER = { thing: "Type what it is", idea: "Cozy socks, a good book, anything", experience: "Concert tickets, a cooking class, a spa day" };
 // The categories worth a chip on an idea (the rest stay in the Category list under More details).
 const IDEA_CATS = ["clothing", "home", "beauty", "kitchen", "books", "tech", "toys", "outdoors", "treats", "accessories", "shoes"];
 // The kind of an existing wish, for its edit sheet: a link or your own photo is a specific thing, the Experiences
@@ -6052,7 +6074,7 @@ function editItem(item, opts = {}) {
       ${pick ? `<div class="kinds${isNew && !asId ? "" : " three"}" role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => (isNew && !asId) || k !== "giftcard").map(([k, icon, label, sub]) =>
         `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${DI(icon, "1.2em")}</i><b>${label}</b><small>${sub}</small></button>`).join("")}</div>` : ""}
       ${isNew ? `<div class="k-thing">${linkField(item.url, true)}</div>` : ""}
-      <div class="name-row${pick ? " k-any" : ""}"><label class="field"><span${isNew ? ' class="vh"' : ""}>What is it?</span><input class="input" name="title" maxlength="200" value="${esc(item.title ?? opts.title ?? "")}" placeholder="${esc(opts.placeholder || (pick ? KIND_PLACEHOLDER[kind || "thing"] : isNew ? "Or type what it is" : "What is it?"))}" required></label>
+      <div class="name-row${pick ? " k-any" : ""}"><label class="field"><span${isNew ? ' class="vh"' : ""}>What is it?</span><input class="input" name="title" maxlength="200" value="${esc(item.title ?? opts.title ?? "")}" placeholder="${esc(opts.placeholder || (pick ? KIND_PLACEHOLDER[kind || "thing"] : isNew ? "Type what it is" : "What is it?"))}" required></label>
         ${(draft && !pick) || fix ? "" : `<button class="star-btn name-star" type="button" data-must aria-pressed="${item.priority === "must"}" aria-label="Top pick" title="Top pick">${STAR}</button>
         <input type="hidden" name="must" value="${item.priority === "must" ? "1" : ""}">`}</div>
       ${isNew ? "" : pick ? `<div class="k-thing">${linkField(item.url)}</div>` : linkField(item.url)}
@@ -6343,7 +6365,7 @@ function linkField(value, first) {
     <a class="btn small open-link" data-open target="_blank" rel="noopener" href="${/^https?:\/\//i.test(value || "") ? esc(value) : "#"}"${/^https?:\/\//i.test(value || "") ? "" : " hidden"}>Open ${OPEN_I}</a></div>
     <small class="fillmsg" hidden></small></label>`;
 }
-// The photo button. Ideas: "Or snap a photo of it" (we guess what it is and find it in stores; the photo isn't kept).
+// The photo button. Ideas: "Snap a photo" (we guess what it is and find it in stores; the photo isn't kept).
 // Wishes (own): "Add a photo". It becomes the wish's picture, over the store's, and when the wish has no name yet we
 // guess what it is too. ownSrc: the wish's own photo, already saved.
 function photoField(own, ownSrc) {
@@ -6357,7 +6379,7 @@ function photoField(own, ownSrc) {
         <button class="btn small quiet" type="button" data-photo-drop>Remove photo</button>
       </div>` : ""}
       <div class="photo-pick" data-photo-pick${ownSrc ? " hidden" : ""}>
-        <button class="btn photo-btn" type="button" data-photo-btn>${CAMERA} ${own ? "Take a photo" : "Or snap a photo"}</button>
+        <button class="btn photo-btn" type="button" data-photo-btn>${CAMERA} ${own ? "Take a photo" : "Snap a photo"}</button>
         <button class="btn photo-btn" type="button" data-photo-lib>${GALLERY_I} Library</button>
       </div>
       <div class="photo-status" hidden></div>
@@ -10731,7 +10753,7 @@ function editIdea(idea, subjectId, opts = {}) {
   const purchase = isNew && (opts.purchase || c?.status === "getting");
   idea ||= { subject_id: subjectId, ...(c ? { title: c.title, url: c.url, price_cents: toCents(c.price), price_auto: !!c.priceAuto, price_guess: c.priceAuto === "guess", note: c.notes } : {}) };
   const people = buyFor();
-  const chips = isNew && (opts.chooser || purchase) && people.length ? whoChips(subjectId) : "";
+  const chips = isNew && (opts.chooser || purchase) && people.length ? whoChips(subjectId, { self: !purchase }) : "";
   const boughtByOther = idea.claim && !idea.claim.mine;
   const getting = !boughtByOther && (!!idea.claim?.mine || purchase);
   // Editing uses the same layout, with the kind worked out from what the idea has.
@@ -10743,7 +10765,7 @@ function editIdea(idea, subjectId, opts = {}) {
   const catChips = !pick ? "" : `<div class="field k-idea"><span>What kind of thing?</span><input type="hidden" name="category" value="${esc(idea.category || "")}">
     <div class="chips" data-cats>${IDEA_CATS.map((k) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${idea.category === k}">${catIcon(k, 15)}${esc(CAT[k].label)}</button>`).join("")}</div></div>`;
   openSheet(`
-    <h3>${isNew ? "Gift for someone" : getting ? "Edit gift" : "Edit idea"}</h3>
+    <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${esc(name)} like?` : "What would they like?") : "Gift for someone") : getting ? "Edit gift" : "Edit idea"}</h3>
     ${chips}
     ${isNew && subjectId && canManageId(subjectId) ? `<p class="hint" style="margin-top:0">You look after ${esc(name)}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : ""}
     <form id="ideaForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${getting ? " data-getting" : ""}${idea.price_auto ? ` data-price-auto="${esc(priceIn(idea.price_cents))}"` : ""}${idea.price_auto && idea.price_guess ? ' data-price-guess="1"' : ""}>
@@ -10754,16 +10776,15 @@ function editIdea(idea, subjectId, opts = {}) {
       ${pick ? `<div class="kinds" role="radiogroup" aria-label="What kind of gift is it?">${WISH_KINDS.map(([k, icon, label, sub]) =>
         `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${DI(icon, "1.2em")}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`).join("")}</div>` : ""}
       ${isNew ? `<div class="k-thing">${linkField(idea.url, true)}</div>` : ""}
-      <label class="field${pick ? " k-any" : ""}"><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value="${esc(idea.title)}" placeholder="${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"}" required${kind === "giftcard" ? ' list="gcStores"' : ""}></label>
-      ${pick ? `<div class="chips wrap gc-quick k-gc" data-gc>${GC_QUICK.filter((k) => GC[k]).map((k) => `<button class="chip" type="button" data-v="${esc(GC[k].name)}">${esc(GC[k].name)}</button>`).join("")}</div>
-      <datalist id="gcStores">${GIFT_LIST.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist>` : ""}
+      <label class="field${pick ? " k-any" : ""}"><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value="${esc(idea.title)}" placeholder="${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"}" required></label>
+      ${pick ? `<div class="chips wrap gc-quick k-gc" data-gc aria-live="polite">${gcChips(kind === "giftcard" ? idea.title : "")}</div>` : ""}
       <div class="nope-warn" id="nopeWarn" role="status" hidden></div>
       ${catChips}
       ${pick || idea.price_range || idea.price_cents == null ? rangeField : ""}
       <div${pick ? ' class="k-any"' : ""} id="alsoFor"></div>
       ${isNew ? "" : `<div class="k-thing">${linkField(idea.url)}</div>`}
       <div class="k-thing">${photoField()}</div>
-      <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Exact price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
+      <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
       <label class="field${pick ? " k-any" : ""}"><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Their size, where to buy, anything else">${esc(idea.note)}</textarea></label>
       ${boughtByOther ? `<p class="hint">${esc(idea.claim.buyerName)} is getting this.</p>` : `
       ${/* Adding an idea is just an idea; "I bought a gift" and editing keep the Where are you at? choice. */ ""}
@@ -10825,13 +10846,16 @@ function editIdea(idea, subjectId, opts = {}) {
       const seeBtn = $(".see-row", form), seePick = $("#ideaSee", form);
       seeBtn.addEventListener("click", () => { seePick.hidden = !seePick.hidden; seeBtn.setAttribute("aria-expanded", String(!seePick.hidden)); });
       wireSeg($(".see-seg", form), (v) => { form.elements.see.value = v; buzz(); sync(); });
-      // Gift card: tap a popular store, or type any store (the list suggests the rest).
-      $("[data-gc]", form)?.addEventListener("click", (e) => {
+      // Gift card: tap a popular store, or type any store. The chips under the box turn into matching stores as you type.
+      const gcBox = $("[data-gc]", form);
+      gcBox?.addEventListener("click", (e) => {
         const b = e.target.closest("[data-v]"); if (!b) return;
         form.elements.title.value = b.dataset.v;
-        form.querySelectorAll("[data-gc] [data-v]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        gcBox.innerHTML = gcChips(b.dataset.v);
+        buzz();
         form.elements.price.focus();
       });
+      form.elements.title.addEventListener("input", () => { if (gcBox && form.dataset.kind === "giftcard") gcBox.innerHTML = gcChips(form.elements.title.value); });
       // Picking a kind shows that kind's fields and words.
       // init: setting up an existing idea's kind, which never changes what it has.
       const pickKind = (k, focus = true, init = false) => {
@@ -10840,9 +10864,9 @@ function editIdea(idea, subjectId, opts = {}) {
         const [label, ph] = IDEA_TITLE[k];
         $("[data-title-label]", form).textContent = label;
         form.elements.title.placeholder = ph;
-        $("[data-price-label]", form).innerHTML = k === "idea" || k === "experience" ? "Exact price <em>(optional)</em>" : k === "giftcard" ? "Amount" : "Price";
+        $("[data-price-label]", form).innerHTML = k === "idea" || k === "experience" ? "Price <em>(optional)</em>" : k === "giftcard" ? "Amount" : "Price";
         form.elements.price.placeholder = k === "thing" ? "Fills in from the link" : "";
-        if (k === "giftcard") form.elements.title.setAttribute("list", "gcStores"); else form.elements.title.removeAttribute("list");
+        if (k === "giftcard" && gcBox) gcBox.innerHTML = gcChips(form.elements.title.value);
         if (form.elements.category && !init) {
           if (k === "experience") form.elements.category.value = "experiences";
           else if (form.elements.category.value === "experiences" || k !== "idea") form.elements.category.value = "";
@@ -10972,6 +10996,16 @@ const GC_ICON = { "Coffee & food": "mug", Groceries: "bag", Shopping: "bag", Clo
 const GC = Object.fromEntries(GIFT_LIST.map((g) => [g.key, g]));
 // The stores shown as quick picks for a gift card idea (Someone else). Any other store can be typed.
 const GC_QUICK = ["amazon", "target", "visa", "starbucks", "sephora", "apple", "homedepot", "etsy"];
+// The store chips under "Which store?": popular stores while the box is empty, then the stores that match what's
+// typed (names starting with it first). The one that matches the box exactly shows as picked.
+function gcChips(typed = "") {
+  const q = String(typed || "").trim().toLowerCase();
+  const names = !q ? GC_QUICK.filter((k) => GC[k]).map((k) => GC[k].name) : [
+    ...GIFT_LIST.filter((g) => g.name.toLowerCase().startsWith(q)),
+    ...GIFT_LIST.filter((g) => !g.name.toLowerCase().startsWith(q) && g.name.toLowerCase().includes(q)),
+  ].slice(0, 8).map((g) => g.name);
+  return names.map((n) => `<button class="chip" type="button" data-v="${esc(n)}" aria-pressed="${n.toLowerCase() === q}">${esc(n)}</button>`).join("");
+}
 const GC_GROUPS = [...new Set(GIFT_LIST.map((g) => g.group))];
 const gcFindUrl = (g) => `https://www.google.com/search?q=${encodeURIComponent(`${g.name} gift card`)}`;
 const squash = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
