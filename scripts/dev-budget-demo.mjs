@@ -23,6 +23,12 @@ const emily = w.person("Emily", { circle: crew });
 const olivia = w.person("Olivia", { circle: crew, birthday: "01-20" });
 w.household([alexis, mike], "Davidsons");
 w.household([maria, nolan]);
+// Three in one household with one Christmas budget (not split): editing one of them from their list picks
+// just them or the whole household.
+const kendall = w.person("Kendall", { circle: crew });
+const sofia = w.person("Sofia", { circle: crew });
+const vinny = w.person("Vinny", { circle: crew });
+w.household([kendall, sofia, vinny]);
 const grandma = w.person("Grandma", { circle: crew, managedBy: alexis });
 const { id: leeId } = await w.api(alexis, "POST managed/add", { name: "Mrs. Lee", justMe: true });
 const lee = { id: leeId, name: "Mrs. Lee" };
@@ -34,6 +40,7 @@ await budget(emily, "60");
 await budget(grandma, "60");
 await budget(olivia, "40");
 await budget(lee, "20");
+await budget(kendall, "100");
 await w.api(alexis, "POST budget/split", { subjectId: maria.id, occasion: X, on: true });
 await budget(maria, "60");
 await budget(nolan, "60");
