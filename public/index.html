@@ -1989,13 +1989,6 @@
   .brow-kids .kid.on .kid-name { color: var(--muted); }
   .brow-kids .kid.on .kid-check { background: var(--ok); color: #fff; box-shadow: none; }
   .brow-kids .kid:active { transform: scale(.97); }
-  .done-head { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 18px; padding: 12px 14px; border: 0; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow);
-    color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .done-head .done-tog { width: 28px; height: 28px; cursor: inherit; }
-  .done-head-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .done-head-t small { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .done-head .chev-d { color: var(--muted); transition: transform .3s var(--spring); }
-  .done-head[aria-expanded="true"] .chev-d { transform: rotate(180deg); }
   .blist.is-done .brow > :not(.done-tog) { opacity: .62; }
   /* "I bought a gift" near the top of Budget's People and Bought tabs, right under the money summary. */
   .add.bought-top { margin: 12px 0 4px; min-height: 48px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -8294,10 +8287,9 @@ async function toggleDone(t, rows, name) {
         const key = row.dataset.card;
         const landed = key && [...body.querySelectorAll(".brow[data-card]")].find((x) => x.dataset.card === key);
         if (landed?.closest(".is-done")) landed.classList.add("landed");
-        $("#doneHead .done-tog", body)?.classList.add("just");
       }
       if (done && allDoneFor(t, o.code)) {
-        const r = ($("#doneHead", body) || body).getBoundingClientRect();
+        const r = (body.querySelector('[data-fold$=":done"]') || body).getBoundingClientRect();
         setTimeout(() => party(r.left + r.width / 2, r.top + 20, 30), 120);
       }
     }
@@ -10038,16 +10030,14 @@ function renderPeopleTab(t, v) {
   if (view !== "birthday") rows.sort((a, b) => a.p.name.localeCompare(b.p.name, undefined, { sensitivity: "base" }));
   const groups = [["open", ""], ["done", "Done"]].map(([k, l]) => ({ k, l, list: rows.filter((c) => (k === "open") !== !!c.o.done) }));
   const doneKey = `p:${view}:done`;
-  const doneOpen = !isFolded(doneKey, true);
   let n = 0;
   const groupHtml = (g) => {
     if (!g.list.length) return "";
     if (g.k === "done") {
-      const names = peopleNames(g.list.map((c) => c.p.name));
-      return `<button class="done-head" type="button" id="doneHead" aria-expanded="${doneOpen}"><span class="done-tog on" aria-hidden="true">${CHECK}</span>
-          <span class="done-head-t"><strong>Done · ${g.list.length}</strong><small>${esc(names)}</small></span>${CHEV_D}</button>
-        ${doneOpen ? `<div class="blist is-done">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>` : ""}
-        ${doneOpen && sharedNames().length ? `<button class="linkbtn done-share" type="button" id="doneShare">${t.doneShared ? "Your household sees your checks" : "Only you see your checks"}</button>` : ""}`;
+      // Folded by default, the same heading as every other foldable group on Budget.
+      return `${foldHead(doneKey, "Done", { n: g.list.length, cls: "b-group", def: true })}
+        ${foldBody(doneKey, `<div class="blist is-done">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>
+          ${sharedNames().length ? `<button class="linkbtn done-share" type="button" id="doneShare">${t.doneShared ? "Your household sees your checks" : "Only you see your checks"}</button>` : ""}`, true)}`;
     }
     return `<div class="blist b-flat">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>`;
   };
@@ -10072,7 +10062,6 @@ function renderPeopleTab(t, v) {
     </div></div>`;
   $("#whoIn").addEventListener("click", () => openBudgetWho(t));
   $("#doneShare")?.addEventListener("click", () => openDoneShare(t));
-  $("#doneHead")?.addEventListener("click", () => { setFolded(doneKey, doneOpen); v.classList.add("still"); renderPeopleTab(t, v); });
   wireFolds(v);
   $("#setBudgets")?.addEventListener("click", () => openSetBudgets(t, view));
   $("#partnerLater")?.addEventListener("click", () => { try { localStorage.setItem(PARTNER_KEY, "1"); } catch {} $("#partnerCard")?.remove(); });
