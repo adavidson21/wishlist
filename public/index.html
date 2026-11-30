@@ -1064,7 +1064,7 @@
   .cnew .cu > strong { font-size: 13px; }
   .cnew .cu-why { font-size: 12px; font-weight: 800; color: var(--brand); white-space: nowrap; }
   .cnew .cu-post .avatar { background: var(--soft); color: var(--brand); box-shadow: none; }
-  /* Circles home: countdown, Fresh wishes, Your gift pile, Still need a gift for, Gift of the day, then Everyone (rows show up to 3 wish previews). */
+  /* Circles home: countdown, Fresh wishes, Your gift pile, Still need a gift for, Featured gift, then Everyone (rows show up to 3 wish previews). */
   .c-count { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 0; padding: 10px 12px 10px 10px; border: 0; border-radius: var(--r); text-align: left;
     background: linear-gradient(120deg, color-mix(in srgb, var(--hero) 80%, #c2385a), var(--hero)); color: var(--hero-ink); box-shadow: var(--shadow); }
   .cc-days { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 14px;
@@ -7743,7 +7743,7 @@ function giftPile(buys, lbl) {
       ${b.x.image_url ? photoTile(b.x.image_url, b.x.title, `${b.x.id}`) : iconTile(b.x.title, `${b.x.id}`)}<span class="rb-txt"><strong>${esc(b.x.title)}</strong><small>for ${esc(b.p.name)}</small></span></button>`).join("")}</div></div>`;
 }
 
-// "Gift of the day" on Circles: one wish from someone you still need a gift for. The pick changes each day (the same
+// "Featured gift" on Circles: one wish from someone you still need a gift for. The pick changes each day (the same
 // all day), and Shuffle steps to the next one. Uses the wish previews Circles already loads (GET peeks).
 let gotdTurn = 0;
 function giftOfTheDay(need, byId, lbl) {
@@ -7756,7 +7756,7 @@ function giftOfTheDay(need, byId, lbl) {
   const pool = [...turn(all.filter((c) => c.x.must)), ...turn(all.filter((c) => !c.x.must))];
   const { x, m } = pool[gotdTurn % pool.length];
   const price = x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "";
-  return `${lbl("Gift of the day", "", " c-home")}
+  return `${lbl("Featured gift", "", " c-home")}
     <div class="gotd c-home">${x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id)}<span class="gotd-txt">
       <span class="gotd-who">${avatar(m.name, m.id)}${esc(m.name)} would love</span>
       <strong>${esc(x.title)}</strong>${price || x.must ? `<small>${x.must ? `<span class="gotd-fav">${STAR} Top pick</span>` : ""}${price && x.must ? " · " : ""}${price}</small>` : ""}
