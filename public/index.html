@@ -1285,11 +1285,17 @@
   .pf-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--panel); font-size: 14px; font-weight: 700; color: var(--ink); }
   .pf-pill.gold { background: var(--gold-soft); color: var(--gold-ink); }
   /* Profile: whose profile (you, people you look after, pets), the Finish your profile list, the circles row. */
-  .pf-strip { display: flex; gap: 10px; overflow-x: auto; padding: 4px 4px 12px; margin: 0 -4px 4px; scrollbar-width: none; }
+  /* Bleeds to the screen edges with the page's own gutter inside, so the first and last people line up with the
+     cards below. A soft fade marks whichever side has more to scroll, instead of a hard cut through an avatar. */
+  .pf-strip { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    margin: -6px -18px 6px; padding: 8px 18px 10px; scroll-padding-inline: 18px;
+    --fl: #000; --fr: #000; -webkit-mask-image: linear-gradient(90deg, var(--fl), #000 28px, #000 calc(100% - 28px), var(--fr)); mask-image: linear-gradient(90deg, var(--fl), #000 28px, #000 calc(100% - 28px), var(--fr)); }
+  .pf-strip.fl { --fl: transparent; }
+  .pf-strip.fr { --fr: transparent; }
   .pf-strip::-webkit-scrollbar { display: none; }
-  .pf-who { flex: none; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 0 0; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .pf-who { flex: none; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 7px; border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
   .pf-who .avatar { width: 54px; height: 54px; font-size: 22px; transition: box-shadow .2s ease; }
-  .pf-who span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pf-who span { max-width: 100%; overflow: hidden; text-align: center; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .pf-who[aria-pressed="true"] { color: var(--brand); }
   .pf-who[aria-pressed="true"] .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--brand); }
   .pf-todo-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -11955,7 +11961,32 @@ function profileStrip(looked, pets, who) {
     `<button class="pf-who" type="button" data-pf-who="${esc(k)}" aria-pressed="${k === who}">${av}<span>${esc(label)}</span></button>`).join("")}</div>`;
 }
 function wireProfileStrip(v) {
-  v.querySelectorAll("[data-pf-who]").forEach((b) => (b.onclick = () => { state.profileWho = b.dataset.pfWho; window.scrollTo(0, 0); render(); }));
+  const strip = $(".pf-strip", v);
+  if (!strip) return;
+  strip.querySelectorAll("[data-pf-who]").forEach((b) => (b.onclick = () => { state.profileWho = b.dataset.pfWho; state.pfStripX = strip.scrollLeft; window.scrollTo(0, 0); render(); }));
+  // Keep where you were scrolled, but make sure the one you picked is fully in view. Fades show only where there's more.
+  const edge = () => { strip.classList.toggle("fl", strip.scrollLeft > 4); strip.classList.toggle("fr", strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 4); };
+  const place = () => {
+    strip.scrollLeft = state.pfStripX || 0;
+    const on = strip.querySelector('[aria-pressed="true"]');
+    if (on) {
+      // Rects are in screen pixels and scrollLeft in CSS pixels (they differ when the page is zoomed).
+      const sr = strip.getBoundingClientRect(), or = on.getBoundingClientRect(), k = strip.offsetWidth / (sr.width || 1), pad = 30 / k;
+      if (or.left - pad < sr.left) strip.scrollLeft += (or.left - pad - sr.left) * k;
+      else if (or.right + pad > sr.right) strip.scrollLeft += (or.right + pad - sr.right) * k;
+    }
+    edge();
+  };
+  strip.addEventListener("scroll", () => { state.pfStripX = strip.scrollLeft; edge(); }, { passive: true });
+  strip.addEventListener("wheel", (e) => {
+    if (strip.scrollWidth <= strip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    const max = strip.scrollWidth - strip.clientWidth;
+    if ((e.deltaY > 0 && strip.scrollLeft >= max) || (e.deltaY < 0 && strip.scrollLeft <= 0)) return;
+    e.preventDefault();
+    strip.scrollLeft += e.deltaY;
+  }, { passive: false });
+  place();
+  requestAnimationFrame(place);
 }
 const profileHero = () => noHero();
 const wireGear = () => $("#gearBtn")?.addEventListener("click", () => { state.setSec = "app"; setTab("settings"); });
@@ -11969,6 +12000,18 @@ function pickKnowSection() {
   openSheet(`<h3>Good to know</h3><div class="stack">
     <button class="hh-link" type="button" data-sec="sizes"><span class="mg-txt"><strong>Sizes</strong><small>Clothes, shoes, rings and things you already have</small></span>${CHEV}</button>
     <button class="hh-link" type="button" data-sec="style"><span class="mg-txt"><strong>Style</strong><small>Gift style, brands, colors and metals</small></span>${CHEV}</button></div>`, (el) => {
+    el.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => openProfileSection(b.dataset.sec)));
+  });
+}
+// The card's pencil: everything on your profile, one part at a time.
+function pickProfileSection() {
+  const row = (k, t, d) => `<button class="hh-link" type="button" data-sec="${k}"><span class="mg-txt"><strong>${t}</strong><small>${d}</small></span>${CHEV}</button>`;
+  openSheet(`<h3>Edit your profile</h3><div class="stack">
+    ${row("about", "About you", "Photo, cover, name, a line about you and birthday")}
+    ${row("tags", "Loves and nopes", "What you're into and what to skip")}
+    ${row("sizes", "Sizes", "Clothes, shoes, rings and things you already have")}
+    ${row("style", "Style", "Gift style, brands, colors and metals")}
+    ${row("careful", "Allergies and hard nos", "So nobody misses them")}</div>`, (el) => {
     el.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => openProfileSection(b.dataset.sec)));
   });
 }
@@ -12013,7 +12056,7 @@ async function renderProfile() {
   v.innerHTML = `${strip}<div class="pf-layout">
     <section class="pf">
       ${coverHtml(p)}
-      <div class="pf-acts"><button class="pf-ib" type="button" data-edit="about" aria-label="Edit profile" title="Edit profile">${PENCIL}</button>
+      <div class="pf-acts"><button class="pf-ib" type="button" data-edit="all" aria-label="Edit profile" title="Edit profile">${PENCIL}</button>
         <button class="pf-ib" type="button" id="gearBtn" aria-label="Settings" title="Settings">${GEAR}</button></div>
       <div class="pf-body">
         ${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}
@@ -12069,7 +12112,7 @@ async function renderProfile() {
   wireProfileStrip(v);
   wirePetsCard(v, pets, petOwner);
   wireGear();
-  v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => (b.dataset.edit === "know" ? pickKnowSection() : openProfileSection(b.dataset.edit))));
+  v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => (b.dataset.edit === "know" ? pickKnowSection() : b.dataset.edit === "all" ? pickProfileSection() : openProfileSection(b.dataset.edit))));
   // Gift style tiles scroll sideways: touch and trackpads do that on their own; a mouse wheel scrolls them too,
   // and the fade on the right goes away once you reach the end.
   const tiles = $("#pfTiles", v);
