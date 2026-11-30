@@ -3858,7 +3858,7 @@ const handlers = {
     if (hhIds.length) {
       const marks = hhIds.map(() => "?").join(",");
       const [{ results: hhRows }, { results: inCircles }, { results: myPeople }] = await Promise.all([
-        env.DB.prepare(`SELECT id, name, photo_at FROM households WHERE id IN (${marks})`).bind(...hhIds).all(),
+        env.DB.prepare(`SELECT id, name, photo_at, anniversary FROM households WHERE id IN (${marks})`).bind(...hhIds).all(),
         env.DB.prepare(`SELECT group_id, household_id FROM group_households WHERE household_id IN (${marks})`).bind(...hhIds).all(),
         myHh
           ? env.DB.prepare("SELECT id, name, photo_at, pin_hash IS NOT NULL AS has_pin, managed_by IS NULL AS uses_app FROM members WHERE household_id = ? ORDER BY name COLLATE NOCASE").bind(myHh).all()
@@ -3872,6 +3872,7 @@ const handlers = {
           id: h.id,
           name: h.name || null,
           photo: h.photo_at || null,
+          anniversary: h.anniversary || null,
           label: householdLabel(h.name, list.map((p) => (p.id === me.id ? me.name : nicks.get(p.id) || p.name))),
           circles: inCircles.filter((c) => c.household_id === h.id).map((c) => c.group_id),
           // Who's in it (that you can see), you first, for the split household picture.
@@ -6658,6 +6659,13 @@ const handlers = {
     if (!hh) fail(404, "You're not in a household.");
     const name = text(b.name, LIMITS.household, "Household name");
     await env.DB.prepare("UPDATE households SET name = ? WHERE id = ?").bind(name, hh).run();
+    // Optional: the household's anniversary as MM-DD ("" removes it). Left out: unchanged.
+    if (b.anniversary !== undefined) {
+      const a = String(b.anniversary || "");
+      const [mm, dd] = a.split("-").map(Number);
+      if (a && !(/^\d{2}-\d{2}$/.test(a) && mm >= 1 && mm <= 12 && dd >= 1 && dd <= new Date(2024, mm, 0).getDate())) fail(400, "Pick a real date for the anniversary.");
+      await env.DB.prepare("UPDATE households SET anniversary = ? WHERE id = ?").bind(a || null, hh).run();
+    }
     return { ok: true };
   },
 
