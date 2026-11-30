@@ -1029,6 +1029,8 @@
   .gotd-who .avatar { width: 22px; height: 22px; font-size: 10px; }
   .gotd-txt strong { font-family: var(--display); font-size: 18px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .gotd-txt small { color: var(--muted); font-size: 13.5px; }
+  .gotd-fav { display: inline-flex; align-items: center; gap: 3px; color: color-mix(in srgb, var(--gold) 60%, var(--ink)); font-weight: 700; }
+  .gotd-fav svg { width: 14px; height: 14px; fill: var(--gold); stroke: var(--gold); }
   .gotd-btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   @media (min-width: 1024px) { .gotd { max-width: 620px; }
     .gp-wrap { display: flex; align-items: center; gap: 14px; } .gp { flex: none; width: 460px; }
@@ -7339,14 +7341,19 @@ function giftPile(buys, lbl) {
 // all day), and Shuffle steps to the next one. Uses the wish previews Circles already loads (GET peeks).
 let gotdTurn = 0;
 function giftOfTheDay(need, byId, lbl) {
-  const pool = need.flatMap((m) => (state.peeks?.people?.[m.id] || []).map((x) => ({ x, m })));
-  if (!pool.length) return "";
-  const { x, m } = pool[(hash(new Date().toDateString()) + gotdTurn) % pool.length];
+  // Top picks (starred wishes) come first: the day's pick is a top pick whenever there is one, and Shuffle goes
+  // through every top pick before the rest. Each group starts at a different spot each day.
+  const all = need.flatMap((m) => (state.peeks?.people?.[m.id] || []).map((x) => ({ x, m })));
+  if (!all.length) return "";
+  const day = hash(new Date().toDateString());
+  const turn = (list) => list.map((_, i) => list[(i + day) % list.length]);
+  const pool = [...turn(all.filter((c) => c.x.must)), ...turn(all.filter((c) => !c.x.must))];
+  const { x, m } = pool[gotdTurn % pool.length];
   const price = x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "";
   return `${lbl("Gift of the day", "", " c-home")}
     <div class="gotd c-home">${x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id)}<span class="gotd-txt">
       <span class="gotd-who">${avatar(m.name, m.id)}${esc(m.name)} would love</span>
-      <strong>${esc(x.title)}</strong>${price ? `<small>${price}</small>` : ""}
+      <strong>${esc(x.title)}</strong>${price || x.must ? `<small>${x.must ? `<span class="gotd-fav">${STAR} Top pick</span>` : ""}${price && x.must ? " · " : ""}${price}</small>` : ""}
       <span class="gotd-btns"><button class="btn small primary" type="button" data-fw="${esc(m.id)}:${esc(x.id)}">See it</button>
       ${pool.length > 1 ? `<button class="btn small quiet" type="button" data-gotd-shuffle>${DI("dice", 16)} Shuffle</button>` : ""}</span></span></div>`;
 }

@@ -4081,6 +4081,7 @@ const handlers = {
       id: r.id, owner: r.owner_id, title: r.title, image_url: r.image_url || null, price_cents: r.price_cents,
       price_est: r.price_est_cents > 0 ? r.price_est_cents : null, price_range: r.price_range || null,
       category: r.category || r.category_auto || null, created_at: r.created_at,
+      ...(r.priority === "must" ? { must: true } : {}),
     });
     const people = {};
     for (const r of results) (people[r.owner_id] ||= []).length < 3 && people[r.owner_id].push(out(r));
