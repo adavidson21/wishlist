@@ -421,8 +421,12 @@
   .mrow .row-main { gap: 1px; }
   .mrow .row-title { font-size: 16px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   /* List rows: at least as tall as the picture and its price, so short wishes don't make short rows. */
-  .mrow { min-height: 120px; }
+  .mrow { min-height: 118px; }
   .mrow .dchips { gap: 5px; margin: 6px 0 0; }
+  /* One line of details and one line of note, so list rows stay the same height. */
+  .mrow .dchips { flex-wrap: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .mrow .dchip { flex: none; }
+  .mrow .row-notes.clamp { -webkit-line-clamp: 1; line-clamp: 1; }
   .mrow .dchip { min-height: 22px; padding: 0 8px; font-size: 12px; gap: 4px; }
   .mrow .dchip small { font-size: 10px; }
   .dchip.price { background: var(--soft); color: var(--soft-ink); font-family: var(--display); font-weight: 600; font-size: 13px; }
@@ -483,15 +487,14 @@
     padding: 3px 9px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
   .gimg .star-btn.icon { position: absolute; top: 4px; right: 4px; background: color-mix(in srgb, var(--card) 88%, transparent); }
   .gimg .star-btn.icon[aria-pressed="true"] { background: var(--gold-soft); }
-  /* Every card's text area is the same height (room for a brand line, a two-line name, a size line and the store
-     link), whatever a wish has, so cards line up across rows too, not just within one. Name at the top, extras at the bottom. */
-  .gbody { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; min-height: 130px; }
-  .gfoot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; max-width: 100%; padding-top: 6px; }
-  .draft .gbody { min-height: 174px; }
+  /* Every card's text area is the same height: a two-line name (brand in front, like the Simple list) and one quiet
+     line for store, size and color. Cards line up across rows, and a wish with no details only leaves that one line empty. */
+  .gbody { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; min-height: 82px; }
   .gtitle { font-weight: 700; font-size: 15px; line-height: 1.25; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-  .gsub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gfoot .gsub { max-width: 100%; }
-  .gbody .brand-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gtitle b { font-weight: 800; color: var(--soft-ink); }
+  .gsub { font-size: 13px; line-height: 1.35; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gbody .publish-btn { margin-top: auto; align-self: flex-start; }
+  .gsub + .publish-btn, .gtitle + .publish-btn { margin-top: 8px; }
   /* Simple list: plain text rows in one card, split by hairlines. Name and a quiet store line on the left, price on the right. */
   .vtoggle { flex: none; width: 40px; height: 40px; border: 0; background: none; }
   .vtoggle[aria-pressed="true"] { background: var(--soft); color: var(--soft-ink); }
@@ -529,10 +532,9 @@
   .clist .crow.draft .crow-title { font-weight: 600; }
   .maybe-zone .clist { box-shadow: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
   /* The store link on a gallery card: opens the wish's page without opening Edit. */
-  .gshop { max-width: 100%; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px;
-    border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
-  .gshop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gshop svg { flex: none; }
+  .gshop { color: var(--muted); font-weight: 700; text-decoration: none; padding: 6px 0; }
+  .gshop:hover { color: var(--brand); }
+  .gshop svg { width: 11px; height: 11px; margin-left: 2px; vertical-align: -1px; }
   .shelf + .shelf { margin-top: 18px; }
   .shelf-h { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-family: var(--display); font-size: 17px; font-weight: 600; }
   .shelf-h svg { color: var(--brand); }
@@ -598,16 +600,18 @@
   /* Same-size wish cards on someone's list: the name takes at most two lines, details one line, a note one line
      (the full note is in the wish's details), the buttons one row pinned to the bottom, and every card is at least as
      tall as a full one, so cards don't jump around in size. */
-  article.wish:not(.crow) { display: flex; flex-direction: column; gap: 12px; min-height: var(--wish-h, 320px); }
+  article.wish:not(.crow) { display: flex; flex-direction: column; gap: 12px; min-height: var(--wish-h, 270px); }
   /* Ones already being given are a quieter, shorter card (no buttons to get it), all the same height too. */
   article.wish:is(.mine, .taken):not(.crow) { --wish-h: 216px; }
-  article.wish:not(.crow) > :is(.wish-note, .row-sub) { margin-top: 0; }
+  article.wish:not(.crow) > .row-sub { margin-top: 0; }
   article.wish:not(.crow) > .row-foot { margin-top: auto; flex-wrap: nowrap; }
   article.wish:not(.crow) .row-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   article.wish:not(.crow) .row-main .dchips { flex-wrap: nowrap; overflow: hidden; }
   article.wish:not(.crow) .row-main .dchip { flex: none; }
-  article.wish:not(.crow) > .wish-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px 12px; }
-  article.wish:not(.crow) > .wish-note span { display: inline; margin: 0 8px 0 0; }
+  .wish-meta.has-note { flex-wrap: nowrap; min-width: 0; }
+  .meta-note { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+  .meta-note b { font-weight: 700; color: var(--muted); }
+  .wish-meta.has-note > :not(.meta-note) { flex: none; }
   article.wish:not(.crow) .row-foot > * { flex: none; }
   article.wish:not(.crow) .row-foot > .open { flex: 0 1 auto; min-width: 0; display: block; line-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   article.wish:not(.crow) .row-foot > :is(.mine-line, .taken-line) { flex: 0 1 auto; min-width: 0; }
@@ -721,7 +725,8 @@
   .price-sync .btn { margin: 6px 6px 0 0; }
   .side-price.guess, .gprice.guess, .wd-price.guess, .dchip.price.guess, .row-price.guess { color: var(--warn); }
   .side-price.guess { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 55%, transparent); background: none; }
-  .price-check { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: var(--warn); margin-top: 2px; }
+  [data-tip].guess { cursor: help; }
+  [data-tip].guess:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   /* Help button: a small round "?" that reveals one line of guidance under its heading. */
   .tip { display: inline-grid; place-items: center; position: relative; width: 20px; height: 20px; padding: 0; margin-left: 6px; flex: none; vertical-align: 2px;
     border: 1.5px solid var(--faint); border-radius: 50%; background: none; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; }
@@ -3014,8 +3019,11 @@ const estTag = (c, extra = "") => `<span class="side-price est"${extra} title="E
 // A saved price that's only an estimate (converted from another currency, or found by search, not on the page).
 const isGuess = (i, cents = i.price_cents) => !!i.price_guess && cents === i.price_cents;
 const GUESS_TITLE = "Estimated price. The store's exact price couldn't be read.";
+// An estimated price explains itself when tapped (or hovered), instead of a warning line that makes the card taller.
+const GUESS_TIP = "Estimated price. The store's exact price couldn't be read, so open the wish to check it.";
+const guessTip = ` role="button" tabindex="0" aria-expanded="false" aria-label="${GUESS_TITLE}" data-tip="${GUESS_TIP}"`;
 function sidePrice(i, kind, cents = i.price_cents) {
-  if (cents != null && isGuess(i, cents)) return `<span class="side-price est guess" title="${GUESS_TITLE}">~${money(cents)}</span>`;
+  if (cents != null && isGuess(i, cents)) return `<span class="side-price est guess"${guessTip}>~${money(cents)}</span>`;
   if (cents != null) return `<span class="side-price">${money(cents)}</span>`;
   // A ballpark the owner picked beats any estimate.
   if (i.price_range) return `<span class="side-price range">${rangeLabel(i.price_range)}</span>`;
@@ -3176,14 +3184,14 @@ function showTip(b) {
 const hoverable = matchMedia("(hover: hover)");
 document.addEventListener("mouseover", (e) => {
   if (!hoverable.matches) return;
-  const b = e.target.closest?.(".tip");
+  const b = e.target.closest?.("[data-tip]");
   if (b) showTip(b);
   else if (tipFor && tipFor.dataset.pinned !== "1") hideTip();
 });
-document.addEventListener("focusin", (e) => { if (e.target.matches?.(".tip:focus-visible")) showTip(e.target); });
+document.addEventListener("focusin", (e) => { if (e.target.matches?.("[data-tip]:focus-visible")) showTip(e.target); });
 document.addEventListener("focusout", (e) => { if (e.target === tipFor) hideTip(); });
 document.addEventListener("click", (e) => {
-  const b = e.target.closest?.(".tip");
+  const b = e.target.closest?.("[data-tip]");
   if (!b) { if (tipFor) hideTip(); return; }
   e.preventDefault();
   e.stopPropagation();
@@ -5509,7 +5517,6 @@ function itemRow(i, n = 0) {
     <div class="row-main">
       ${nameBlock(i)}
       ${detailChips(i, { store: true })}
-      ${i.price_cents != null && isGuess(i) ? `<span class="price-check">${DI("warn", 15)} Estimated price. Tap to check it</span>` : ""}
       ${i.notes ? `<span class="row-notes clamp">${esc(i.notes)}</span>` : ""}
       ${i.draft ? "" : hiddenTag(i)}
     </div>
@@ -5548,23 +5555,21 @@ function galleryCard(i, n = 0) {
   const brand = brandOf(i);
   let title = i.title;
   if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
-  const sub = [i.size, i.color].filter(Boolean).map(esc).join(" · ");
+  // One quiet line under the name, like the Simple list: the store (a link that opens it without opening Edit), size, color.
+  const shop = i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}">${esc(host(i.url))}${EXT_I}</a>` : "";
+  const sub = [shop, i.size ? esc(i.size) : "", i.color ? esc(i.color) : ""].filter(Boolean).join('<span class="gdot" aria-hidden="true"> · </span>');
   return `<div class="row gcard${i.draft ? " draft" : ""}${top && !i.draft ? " is-top" : ""}${anim}" style="${anim === " slide" ? `animation-delay:${Math.min(n, 12) * 0.03}s` : ""}" role="button" tabindex="0" data-id="${esc(i.id)}" aria-label="Edit ${esc(i.title)}">
     <div class="gimg">${tile(i, "item")}
-      ${i.price_cents != null ? (isGuess(i) ? `<span class="gprice guess" title="${GUESS_TITLE}">~${money(i.price_cents)}</span>` : `<span class="gprice">${money(i.price_cents)}</span>`)
+      ${i.price_cents != null ? (isGuess(i) ? `<span class="gprice guess"${guessTip}>~${money(i.price_cents)}</span>` : `<span class="gprice">${money(i.price_cents)}</span>`)
         : i.price_range ? `<span class="gprice">${rangeLabel(i.price_range)}</span>`
         : i.price_est || estFound.get(`item:${i.id}`) ? `<span class="gprice est" title="Estimated price">~${money(Math.max(100, Math.round((i.price_est || estFound.get(`item:${i.id}`)) / 100) * 100))}</span>` : ""}
       ${i.draft ? "" : starBtn(i)}
       ${linkBadge(i)}
     </div>
     <div class="gbody">
-      ${brand ? `<span class="brand-line">${esc(brand)}</span>` : ""}
-      <span class="gtitle">${esc(title)}</span>
-      <div class="gfoot">
-        ${sub ? `<span class="gsub">${sub}</span>` : ""}
-        ${i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}"><span>${esc(host(i.url))}</span>${EXT_I}</a>` : ""}
-        ${i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : ""}
-      </div>
+      <span class="gtitle">${brand ? `<b>${esc(brand)}</b> ` : ""}${esc(title)}</span>
+      ${sub ? `<span class="gsub">${sub}</span>` : ""}
+      ${i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : ""}
     </div>
   </div>`;
 }
@@ -5746,7 +5751,7 @@ function nameBlock(i) {
 // Size, color, category and (optionally) the store as small chips under a wish's name.
 function detailChips(i, { store = false, price = false, links = true, who = "" } = {}) {
   const out = [];
-  if (price && i.price_cents != null) out.push(isGuess(i) ? `<span class="dchip price guess" title="${GUESS_TITLE}">~${money(i.price_cents)}</span>` : `<span class="dchip price">${money(i.price_cents)}</span>`);
+  if (price && i.price_cents != null) out.push(isGuess(i) ? `<span class="dchip price guess"${guessTip}>~${money(i.price_cents)}</span>` : `<span class="dchip price">${money(i.price_cents)}</span>`);
   else if (price && i.price_range) out.push(`<span class="dchip price">${rangeLabel(i.price_range)}</span>`);
   if (i.size) out.push(`<span class="dchip var"><small>Size</small>${esc(i.size)}</span>`);
   if (i.color) {
@@ -9122,11 +9127,14 @@ function personRow(i, kind, n = 0, simple = false) {
   const notes = kind === "idea" ? i.note : i.notes;
   // Your own price paid replaces the listed one, except a group gift share (the wish's price still matters there).
   const paid = i.claim?.mine && !i.claim.chipIn && i.claim.price_cents != null ? i.claim.price_cents : i.price_cents;
+  const whose = kind === "idea" ? `${esc(i.author_name)}'s note` : `${esc(personName(state.person))}'s note`;
+  // A note takes the place of "Added" on the card, on one line, so cards with and without notes are the same size.
+  // The whole note is in the wish's details.
   const meta = [
-    kind === "idea" ? `<span>Idea from ${esc(i.author_name)}</span>` : i.created_at ? `<span>${addedOn(i.created_at)}</span>` : "",
+    notes ? `<span class="meta-note"><b>${whose}:</b> ${esc(notes)}</span>`
+      : kind === "idea" ? `<span>Idea from ${esc(i.author_name)}</span>` : i.created_at ? `<span>${addedOn(i.created_at)}</span>` : "",
     (i.claim || i.removed) && i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : "",
   ].filter(Boolean).join('<span class="dot" aria-hidden="true"></span>');
-  const whose = kind === "idea" ? `${esc(i.author_name)}'s note` : `${esc(personName(state.person))}'s note`;
   // Simple list: one text row. Who's getting it (or Top pick) shows as a small badge; the card's buttons stay
   // in the row, hidden, so tapping it opens the details sheet with the same actions.
   if (simple) {
@@ -9151,10 +9159,9 @@ function personRow(i, kind, n = 0, simple = false) {
         ${nameBlock(i)}
         ${detailChips(i, { who: kind === "item" ? personName(state.person) : "" })}
         ${i.url && !i.claim && !i.removed ? `<span class="live" data-live="${esc(key)}" data-listed="${i.price_cents ?? ""}" hidden></span>` : ""}
-        <div class="wish-meta">${meta}</div>
+        <div class="wish-meta${notes ? " has-note" : ""}">${meta}</div>
       </div>
     </div>
-    ${notes ? `<div class="wish-note"><span>${whose}</span>${esc(notes)}</div>` : ""}
     ${sub && !i.removed ? `<div class="row-sub">${sub}</div>` : ""}
     <div class="row-foot">${foot}</div>
     ${fresh && !reduceMotion() ? `<span class="burst" aria-hidden="true">${CONFETTI}</span>` : ""}
@@ -10580,8 +10587,7 @@ function ideaRow(i) {
   return `<div class="row${bought ? (i.claim.mine ? " mine" : " taken") : ""}" role="button" tabindex="0" data-idea="${esc(i.id)}" aria-label="Edit idea ${esc(i.title)}">
     <div class="row-top">${tile(i, "idea")}
       <div class="row-main">
-        <div class="row-head"><span class="row-title">${esc(i.title)}</span>${i.price_cents != null ? `<span class="row-price${isGuess(i) ? " guess" : ""}"${isGuess(i) ? ` title="${GUESS_TITLE}"` : ""}>${isGuess(i) ? "~" : ""}${money(i.price_cents)}</span>` : ""}</div>
-        ${i.price_cents != null && isGuess(i) ? `<span class="price-check">${DI("warn", 15)} Estimated price. Tap to check it</span>` : ""}
+        <div class="row-head"><span class="row-title">${esc(i.title)}</span>${i.price_cents != null ? `<span class="row-price${isGuess(i) ? " guess" : ""}"${isGuess(i) ? guessTip : ""}>${isGuess(i) ? "~" : ""}${money(i.price_cents)}</span>` : ""}</div>
         ${i.note ? `<span class="row-notes">${esc(i.note)}</span>` : ""}
         <span class="from">${esc(status)}${i.url ? ` · <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : ""}</span>
       </div>
@@ -10670,8 +10676,9 @@ function editIdea(idea, subjectId, opts = {}) {
       <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Exact price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
       <label class="field${pick ? " k-any" : ""}"><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Their size, where to buy, anything else">${esc(idea.note)}</textarea></label>
       ${boughtByOther ? `<p class="hint">${esc(idea.claim.buyerName)} is getting this.</p>` : `
-      <div class="field${pick ? " k-any" : ""}"><span>Where are you at?</span><input type="hidden" name="bought" value="${getting ? "1" : ""}">
-        ${seg("Where are you at?", [["", "Just an idea"], ["1", "I'm getting it"]], getting ? "1" : "", "two status-seg")}</div>
+      ${/* Adding an idea is just an idea; "I bought a gift" and editing keep the Where are you at? choice. */ ""}
+      ${isNew && !purchase ? `<input type="hidden" name="bought" value="">` : `<div class="field${pick ? " k-any" : ""}"><span>Where are you at?</span><input type="hidden" name="bought" value="${getting ? "1" : ""}">
+        ${seg("Where are you at?", [["", "Just an idea"], ["1", "I'm getting it"]], getting ? "1" : "", "two status-seg")}</div>`}
       <div id="occField" class="k-got"></div>
       <label class="field k-got" id="paidField"><span>Price you paid</span><input class="input" name="paid" inputmode="decimal" value="${esc(priceIn(idea.claim?.price_cents ?? idea.price_cents))}"></label>`}
       <section class="see${pick ? " k-any" : ""}">
