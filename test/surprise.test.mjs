@@ -372,6 +372,7 @@ const ROUTES = {
   "POST managed/handoff": "Answers with a name.",
   "POST managed/invite": "Answers with a link token.",
   "POST managed/uninvite": "Answers ok.",
+  "POST claim/ask": "Signed out \"That's me\": nudges whoever set up a waiting list to send its link. Returns only their name. Covered in lookalike.test.mjs.",
   "POST claim/lookup": "Who a personal link is for: name, wish count, circles. Covered in handover.test.mjs.",
   "POST invite/claim": "Signs in. Covered in handover.test.mjs.",
   "POST me/link": "Answers with a link token.",

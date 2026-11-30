@@ -373,6 +373,106 @@ const clashMsg = (first, last, where) => last
   ? `${first} ${last} is already in ${where}.`
   : `Someone named ${first} is already in ${where}. Add a last name to tell them apart.`;
 
+// ---------- lookalike names (one person, two accounts) ----------
+// Someone set up a list for a person who isn't on Hints yet (members.managed_by). If that person later signs up on
+// their own with a slightly different name ("Mikey", "Michael", "Mike Smith"), they'd get a second, empty account.
+// Joining a circle checks the new name against the people waiting in it first and asks "Is this you?".
+const NICKNAMES = [
+  ["michael", "mike", "mikey", "mick"], ["robert", "rob", "bob", "bobby", "robbie"], ["william", "will", "bill", "billy", "liam"],
+  ["richard", "rich", "rick", "ricky", "richie", "dick"], ["james", "jim", "jimmy", "jamie"], ["john", "johnny", "jack"],
+  ["joseph", "joe", "joey"], ["thomas", "tom", "tommy"], ["david", "dave", "davey"], ["andrew", "andy", "drew"],
+  ["anthony", "tony"], ["edward", "ed", "eddie", "ted", "teddy"], ["charles", "charlie", "chuck"], ["daniel", "dan", "danny"],
+  ["matthew", "matt"], ["christopher", "chris"], ["nicholas", "nick", "nicky"], ["benjamin", "ben", "benny"],
+  ["steven", "stephen", "steve"], ["gregory", "greg"], ["timothy", "tim", "timmy"], ["patrick", "pat"], ["peter", "pete"],
+  ["elizabeth", "liz", "lizzie", "beth", "betty", "eliza"], ["katherine", "catherine", "kathryn", "kate", "katie", "kathy", "cathy", "kat"],
+  ["margaret", "maggie", "meg", "peggy"], ["jennifer", "jen", "jenny"], ["jessica", "jess", "jessie"], ["rebecca", "becca", "becky"],
+  ["samantha", "sam", "sammy"], ["samuel", "sam", "sammy"], ["alexander", "alex", "xander"], ["alexandra", "alex", "lexi", "sandra"],
+  ["alexis", "lexi", "alex"], ["victoria", "vicky", "tori"], ["deborah", "debbie", "deb"], ["susan", "sue", "susie"],
+  ["patricia", "patty", "trish", "pat"], ["abigail", "abby"], ["olivia", "liv", "livvy"], ["isabella", "bella", "izzy"],
+  ["emily", "em", "emmy"], ["nathaniel", "nathan", "nate"], ["zachary", "zach", "zack"], ["joshua", "josh"], ["jacob", "jake"],
+];
+const NICK_SETS = NICKNAMES.map((s) => new Set(s));
+const personKey = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+function editDistance(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return 2;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+// Two spellings of one name: the same, one starting the other (Chris, Christopher), one typo apart, or a nickname.
+function closeName(a, b, nicknames) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const [s, l] = a.length <= b.length ? [a, b] : [b, a];
+  if (s.length >= 3 && l.startsWith(s)) return true;
+  if (s.length >= 4 && editDistance(a, b) <= 1) return true;
+  return nicknames && NICK_SETS.some((set) => set.has(a) && set.has(b));
+}
+// Whether a typed name (first, optional last) could be the waiting person's. "Mike Smith" typed all in the first
+// name box counts as first "Mike", last "Smith". Last names only rule a match out when both are given and differ.
+function lookalike(first, last, theirFirst, theirLast) {
+  const words = String(first || "").trim().split(/\s+/);
+  const f = personKey(words[0]), l = personKey(last || words.slice(1).join(""));
+  const tf = personKey(theirFirst), tl = personKey(theirLast);
+  if (!closeName(f, tf, true)) return false;
+  return !l || !tl || closeName(l, tl, false);
+}
+// People waiting for their list (set up by someone else, not a kid, not someone only one person shops for) in
+// these circles whose name looks like this one. [{ id, name, lastName, by, byId, groupId }]
+async function waitingLookalikes(env, groupIds, first, last, exceptId = null) {
+  const out = [];
+  for (const g of groupIds) {
+    const { results } = await env.DB.prepare(
+      `SELECT m.id, m.name, m.last_name, m.managed_by, b.name AS by_name FROM group_members gm JOIN members m ON m.id = gm.member_id
+         LEFT JOIN members b ON b.id = m.managed_by
+        WHERE gm.group_id = ? AND m.managed_by IS NOT NULL AND m.is_kid = 0 AND m.just_me = 0 AND m.id != COALESCE(?, '')`,
+    ).bind(g, exceptId).all();
+    for (const r of results) {
+      if (out.some((o) => o.id === r.id) || !lookalike(first, last, r.name, r.last_name)) continue;
+      out.push({ id: r.id, name: r.name, lastName: r.last_name || null, by: r.by_name || null, byId: r.managed_by, groupId: g });
+    }
+  }
+  return out;
+}
+// What the app gets back with a 409 so it can ask "Is this you?" (no ids of who set it up).
+const waitingDetail = (list) => ({ detail: { waiting: list.map((w) => ({ id: w.id, name: w.name, lastName: w.lastName, by: w.by })) } });
+// Tell whoever looks after a waiting person (and the circle's admins) that they're trying to get in: they send
+// that person their own link. Once an hour per person, so it can't be used to spam them.
+async function askForLink(env, group, member) {
+  if ((await hit(env, `claimask:${member.id}`, 3600)) !== 1) return;
+  const to = new Set([member.managed_by, ...(await adminIds(env, group.id))].filter(Boolean));
+  for (const id of to) {
+    await pushTo(env, id, {
+      title: `${member.name} is trying to get into Hints`,
+      body: id === member.managed_by
+        ? `Send them their own link so they get the list you set up: Circles > Manage, then Invite next to ${member.name}.`
+        : "Send them their own link: Circles > Manage, then Invite next to their name.",
+      url: "/#family", tag: `claimask:${member.id}`,
+    }).catch((err) => console.error("claim ask push", err));
+  }
+}
+// Who to tell a waiting person to expect their link from: whoever looks after them, or the circle's admin.
+async function linkSender(env, group, member) {
+  const id = member.managed_by || (await adminOf(env, group.id));
+  return id ? (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(id).first())?.name || null : null;
+}
+// Someone said "No, that's not me" and joined anyway: still give the people who set up the lookalike lists a
+// heads up, in case it was them after all (then: send the link, and the extra account can be deleted in Settings).
+async function newLookalikeJoined(env, group, joinerName, list) {
+  for (const w of list) {
+    if (!w.byId || (await hit(env, `lookalike:${w.id}`, 86400)) !== 1) continue;
+    await pushTo(env, w.byId, {
+      title: `${joinerName} just joined ${group.name}`,
+      body: `They said they're not ${w.name}. If they are, send ${w.name}'s own link (Circles > Manage, Invite) so they don't keep two lists.`,
+      url: "/#family", tag: `lookalike:${w.id}`,
+    }).catch((err) => console.error("lookalike push", err));
+  }
+}
+
 // Share buttons in store apps paste text plus a link ("Check out X! https://..."). Keep just the link.
 // Must match splitShared() in public/index.html.
 function sharedUrl(s) {
@@ -3572,16 +3672,9 @@ const handlers = {
       // circle code could take over a list that isn't theirs. The admin gets a nudge to send that person their own
       // link (the admin's OK, without a new approval flow). Older circles (link_claims = 1) work as before.
       if (member.managed_by && !member.is_kid && !group.link_claims) {
-        const admin = await adminOf(env, group.id);
-        const adminName = admin && (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(admin).first())?.name;
-        if (admin && (await hit(env, `claimask:${member.id}`, 3600)) === 1) {
-          await pushTo(env, admin, {
-            title: `${member.name} is trying to get into Hints`,
-            body: "They opened the circle link. Send them their own link: Circles > Manage, then Invite next to their name.",
-            url: "/#family", tag: `claimask:${member.id}`,
-          }).catch((err) => console.error("claim ask push", err));
-        }
-        fail(403, `${adminName || "The circle's admin"} needs to send you your own link to get your list. We let them know.`);
+        await askForLink(env, group, member);
+        const by = await linkSender(env, group, member);
+        fail(403, `${by || "The circle's admin"} needs to send you your own link to get your list. We let them know.`);
       }
       if (member.managed_by && !member.is_kid) {
         const pin = pinValue(b.pin);
@@ -3601,6 +3694,9 @@ const handlers = {
     }
     const name = text(b.name, LIMITS.name, "First name", true);
     const lastName = lastNameOf(b.lastName);
+    // Someone set up a list that looks like this name: ask "Is this you?" first (notThem: true once they say no).
+    const alike = await waitingLookalikes(env, [group.id], name, lastName);
+    if (alike.length && !b.notThem) fail(409, `${alike[0].by || "Someone"} already set up a list for ${alike[0].name}. Is that you?`, waitingDetail(alike));
     // "Yes, add me" always makes someone new. Typing a name that's taken never signs you in as them: returning
     // people tap their name instead, and a different person with the same name adds a last name.
     const taken = await env.DB.prepare(
@@ -3626,6 +3722,7 @@ const handlers = {
         : env.DB.prepare(JOIN_DIRECT).bind(group.id, id, t),
     ]);
     if (group.ask_to_join) await askedToJoin(env, group, name);
+    if (alike.length) await newLookalikeJoined(env, group, name, alike);
     return { token: await signIn(env, id), pending: !!group.ask_to_join };
   },
 
@@ -5591,7 +5688,8 @@ const handlers = {
   async "POST family/join"(req, env) {
     const me = await auth(req, env);
     await rateLimit(env, `lookup:ip:${ipOf(req)}`, ABUSE.lookupPerIp, "Too many tries. Wait a bit, then check the code and try again.");
-    const group = await groupByCode(env, (await body(req)).code);
+    const b = await body(req);
+    const group = await groupByCode(env, b.code);
     const already = await env.DB.prepare("SELECT direct FROM group_members WHERE group_id = ? AND member_id = ?").bind(group.id, me.id).first();
     if (already?.direct) fail(409, `You're already in ${group.name}.`);
     if (already) {
@@ -5604,7 +5702,11 @@ const handlers = {
     )
       .bind(group.id, me.name, me.lastName, await householdOf(env, me.id))
       .first();
+    // Someone in this circle set up a list that looks like yours (you signed up on your own first): "Is this you?"
+    const alike = await waitingLookalikes(env, [group.id], me.name, me.lastName, me.id);
+    if (alike.length && !b.notThem) fail(409, `${alike[0].by || "Someone"} already set up a list for ${alike[0].name} in ${group.name}. Is that you?`, waitingDetail(alike));
     if (clash) fail(409, me.lastName ? `${me.name} ${me.lastName} is already in ${group.name}.` : `Someone named ${me.name} is already in ${group.name}. Add your last name in Profile, then join.`);
+    if (alike.length) await newLookalikeJoined(env, group, me.name, alike);
     await circleSlot(env, me.id);
     await circleRoom(env, group.id);
     if (group.ask_to_join) {
@@ -6100,6 +6202,21 @@ const handlers = {
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
     await env.DB.prepare("UPDATE members SET claim_hash = NULL, claim_expires = NULL WHERE id = ?").bind(String(memberId)).run();
     return { ok: true };
+  },
+
+  // "That's me" on the Is-this-you question when joining a circle: tells whoever set up that list (and the circle's
+  // admins) to send this person their own link. Signed in or not. { code, memberId } -> { by }
+  async "POST claim/ask"(req, env) {
+    const b = await body(req);
+    await rateLimit(env, `lookup:ip:${ipOf(req)}`, ABUSE.lookupPerIp, "Too many tries. Wait a bit and try again.");
+    const group = await groupByCode(env, b.code);
+    const member = await env.DB.prepare(
+      `SELECT m.id, m.name, m.managed_by FROM group_members gm JOIN members m ON m.id = gm.member_id
+        WHERE gm.group_id = ? AND m.id = ? AND m.managed_by IS NOT NULL AND m.is_kid = 0 AND m.just_me = 0`,
+    ).bind(group.id, String(b.memberId || "")).first();
+    if (!member) fail(404, "That list isn't waiting for anyone anymore.");
+    await askForLink(env, group, member);
+    return { by: await linkSender(env, group, member) };
   },
 
   // Opening a personal invite link: who it's for and who set it up. { token }
