@@ -491,6 +491,24 @@
   .gtitle { font-weight: 700; font-size: 15px; line-height: 1.25; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .gsub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gfoot .gsub { max-width: 100%; }
+  /* Your gift ideas for someone, as picture tiles (like My list): Get it on the picture, Add a photo when there's none. */
+  .igrid { margin-bottom: 12px; }
+  .igrid .gimg .tile:not(.photo) { background: var(--soft); }
+  .iget { position: absolute; top: 6px; right: 6px; min-height: 32px; padding: 0 11px; border: 0; border-radius: 999px; background: var(--brand); color: #fff;
+    font: inherit; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); cursor: pointer; }
+  .iget svg { width: 16px; height: 16px; }
+  .iget:focus-visible, .iphoto:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .iband { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 10px; display: flex; gap: 6px; align-items: center; font-size: 12.5px; font-weight: 700;
+    background: var(--ok); color: var(--card); }
+  .iband.other { background: var(--panel); color: var(--muted); }
+  .iband svg { width: 14px; height: 14px; flex: none; }
+  .igrid .gcard.has-band .gprice { bottom: 38px; }
+  .iphoto { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); white-space: nowrap; display: inline-flex; gap: 6px; align-items: center;
+    min-height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--card); color: var(--brand); font: inherit; font-size: 13px; font-weight: 700;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .15); cursor: pointer; }
+  .iphoto svg { width: 16px; height: 16px; }
+  .igrid .inote { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .i-group .row-top > .tile { width: 72px; height: 72px; }
   .gbody .brand-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Simple list: plain text rows in one card, split by hairlines. Name and a quiet store line on the left, price on the right. */
   .vtoggle { flex: none; width: 40px; height: 40px; border: 0; background: none; }
@@ -776,6 +794,7 @@
   /* Gift ideas only: hidden until you're getting it. */
   #ideaForm:not([data-getting]) .k-got { display: none !important; }
   #ideaForm:not([data-kind="giftcard"]) .k-gc { display: none !important; }
+  #ideaForm[data-pick]:is([data-kind=""], [data-kind="giftcard"]) .k-photo { display: none !important; }
   .chips.wrap.gc-quick { margin: -4px 0 14px; }
   .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 18px; }
   .kind { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 14px; min-height: 96px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); }
@@ -5785,7 +5804,8 @@ function sizeColorRow() {
   </div>`;
 }
 // Wires the size and color boxes on a wish form. Returns setters the autofill uses.
-function wireSizeColor(form, item) {
+// mine: whose saved sizes to offer as one-tap buttons ({ sizes, who }); your own by default, the person's for a gift idea.
+function wireSizeColor(form, item, mine = () => ({ sizes: state.me?.profile?.sizes, who: "My" })) {
   const row = form.querySelector("#scRow");
   const lists = { size: [], color: [] };
   const kindOf = () => form.elements.category?.value || catOf({ title: form.elements.title.value });
@@ -5806,9 +5826,9 @@ function wireSizeColor(form, item) {
   };
   // Your own sizes from your profile, one tap to use.
   const paintMine = () => {
-    const sizes = state.me?.profile?.sizes || {};
-    const keys = (MY_SIZE_KEYS[kindOf()] || []).filter((k) => sizes[k]);
-    row.querySelector(".sc-mine").innerHTML = keys.map((k) => `<button type="button" data-my-size="${esc(sizes[k])}">My ${k}: ${esc(sizes[k])}</button>`).join("");
+    const { sizes = {}, who } = mine() || {};
+    const keys = (MY_SIZE_KEYS[kindOf()] || []).filter((k) => sizes?.[k]);
+    row.querySelector(".sc-mine").innerHTML = keys.map((k) => `<button type="button" data-my-size="${esc(sizes[k])}">${esc(who)} ${k}: ${esc(sizes[k])}</button>`).join("");
     row.querySelectorAll("[data-my-size]").forEach((b) => (b.onclick = () => {
       const v = b.dataset.mySize, el = form.elements.size;
       if (el.tagName === "SELECT" && ![...el.options].some((o) => o.value.toLowerCase() === v.toLowerCase())) { lists.size = []; paint("size", v); }
@@ -8229,7 +8249,7 @@ async function renderPerson(id) {
     ${!manage && offApp(everyone().find((m) => m.id === id)) ? `<p class="offapp-note">${esc(name)} isn't on Hints. ${esc(keeperName(everyone().find((m) => m.id === id)))} looks after ${esc(name)}'s list.</p>` : ""}
     ${chatBar(id, name)}
     ${who?.householdId ? "" : homeCard(who, manage)}
-    ${hintsCard(list.member.profile)}
+    ${hintsCard(list.member.profile)}${((state.profileSizes ||= {})[id] = list.member.profile?.sizes || null, "")}
     ${knowCard(list.member.profile, { noBirthday: true })}
     ${theirGiftCards(list.giftCards, name, id)}</div><div class="person-main">
     ${all.length ? `<div class="label lbar"><span>${manage ? "Wishes" : "Wish list"}</span></div>
@@ -8251,8 +8271,8 @@ async function renderPerson(id) {
     ${sugg.length ? `<div class="label">Ideas from others${tip(`Hidden from ${name}.`)}</div>
       <div class="stack">${sugg.map((i, n) => personRow(i, "idea", n)).join("")}</div>` : ""}
     <div class="label">Your ideas for ${esc(name)}${tip(ideaMates().length ? `Your household sees these unless you pick Just me. ${name} never does.` : "Only you see these, unless you share one.")}</div>
+    ${mine.length ? `<div class="mgrid igrid">${mine.map((i, n) => ideaCard(i, n)).join("")}</div>` : ""}
     <div class="stack">
-      ${mine.map(ideaRow).join("")}
       <button class="add soft" type="button" id="addIdea">${PLUS} Add your own idea for ${esc(name)}</button>
     </div></div></div>`;
   $("#backBtn").onclick = () => setTab("family");
@@ -8292,7 +8312,7 @@ async function renderPerson(id) {
   for (const b of v.querySelectorAll("#clearFilters, #clearFilters2")) b.onclick = () => { Object.assign(view, freshView(), { sort: view.sort }); redo(); };
   // Keep the chosen chip in view when the row scrolls sideways.
   v.querySelectorAll('.chip[aria-pressed="true"]').forEach((c) => c.scrollIntoView({ block: "nearest", inline: "nearest" }));
-  wireIdeaRows(v, mine);
+  wireIdeaCards(v, mine, name, id);
   v.querySelectorAll("[data-give]").forEach((b) => (b.onclick = () => giveGiftCard(list.giftCards.find((c) => c.brand === b.dataset.give), list.member, name, id)));
   const byKind = { item: all, idea: sugg };
   state.personItems = all;
@@ -10456,6 +10476,46 @@ function wireIdeaRows(root, ideas) {
   });
 }
 
+// Your own gift idea as a picture tile on that person's page (like My list's gallery). The picture is your photo, the
+// store's, or a drawing with Add a photo. Get it on the picture marks it as something you're getting.
+function ideaCard(i, n = 0) {
+  const c = i.claim;
+  const price = c?.mine && c.price_cents != null ? c.price_cents : i.price_cents;
+  const tag = price != null ? `<span class="gprice${isGuess(i, price) ? " guess" : ""}"${isGuess(i, price) ? ` title="${GUESS_TITLE}"` : ""}>${isGuess(i, price) ? "~" : ""}${money(price)}</span>`
+    : i.price_range ? `<span class="gprice">${rangeLabel(i.price_range)}</span>` : "";
+  const band = !c ? "" : c.mine ? `<span class="iband">${CHECK}You're getting this</span>` : `<span class="iband other">${esc(c.buyerName)} is getting this</span>`;
+  const sub = [i.size ? `Size ${i.size}` : "", i.color || ""].filter(Boolean).map(esc).join(" · ");
+  const pic = i.image_url || imageFound.get(`idea:${i.id}`);
+  return `<div class="row gcard${band ? " has-band" : ""} slide" style="animation-delay:${Math.min(n, 12) * 0.03}s" role="button" tabindex="0" data-idea-card="${esc(i.id)}"
+      aria-label="${esc(i.title)}${c ? `, ${c.mine ? "you're getting this" : `${esc(c.buyerName)} is getting this`}` : ""}. Edit idea">
+    <div class="gimg">${tile(i, "idea")}${tag}
+      ${c ? band : `<button class="iget" type="button" data-iget="${esc(i.id)}">${GIFT_SM}Get it</button>`}
+      ${!pic && !c && ideaKind(i) !== "giftcard" ? `<button class="iphoto" type="button" data-iphoto="${esc(i.id)}">${CAMERA}Add a photo</button>` : ""}
+    </div>
+    <div class="gbody">
+      <span class="gtitle">${esc(i.title)}</span>
+      <div class="gfoot">
+        ${sub ? `<span class="gsub">${sub}</span>` : i.note ? `<span class="gsub inote">${esc(i.note)}</span>` : ""}
+        ${i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}"><span>${esc(host(i.url))}</span>${EXT_I}</a>` : ""}
+      </div>
+    </div>
+  </div>`;
+}
+function wireIdeaCards(root, ideas, name, personId) {
+  const find = (id) => ideas.find((x) => x.id === id);
+  root.querySelectorAll("[data-idea-card]").forEach((el) => {
+    const open = (e) => { if (e.target.closest("a, button")) return; editIdea(find(el.dataset.ideaCard)); };
+    el.onclick = open;
+    el.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); open(e); } };
+  });
+  root.querySelectorAll("[data-iget]").forEach((b) => (b.onclick = () => markPurchased("idea", find(b.dataset.iget), name, personId)));
+  // Add a photo: the edit sheet, scrolled to the photo buttons.
+  root.querySelectorAll("[data-iphoto]").forEach((b) => (b.onclick = () => {
+    editIdea(find(b.dataset.iphoto));
+    setTimeout(() => $("#ideaForm .photo-box")?.scrollIntoView({ block: "center", behavior: "smooth" }), 350);
+  }));
+}
+
 // Nopes: someone's "rather not get" list (from their profile). An idea matches a nope when its name or note
 // has the nope's words in order, singular or plural ("fuzzy sock set" matches "Fuzzy socks"; "steak" doesn't match "Tea").
 const nopesOf = (id, key = "nopes") => { for (const g of state.groups || []) { const m = g.members.find((x) => x.id === id); if (m) return m[key] || []; } return []; };
@@ -10505,7 +10565,7 @@ function editIdea(idea, subjectId, opts = {}) {
     <h3>${isNew ? "Gift for someone" : getting ? "Edit gift" : "Edit idea"}</h3>
     ${chips}
     ${isNew && subjectId && canManageId(subjectId) ? `<p class="hint" style="margin-top:0">You look after ${esc(name)}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : ""}
-    <form id="ideaForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${getting ? " data-getting" : ""}${idea.price_auto ? ` data-price-auto="${esc(priceIn(idea.price_cents))}"` : ""}${idea.price_auto && idea.price_guess ? ' data-price-guess="1"' : ""}>
+    <form id="ideaForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${idea.own_photo ? ' data-had-photo="1"' : ""}${getting ? " data-getting" : ""}${idea.price_auto ? ` data-price-auto="${esc(priceIn(idea.price_cents))}"` : ""}${idea.price_auto && idea.price_guess ? ' data-price-guess="1"' : ""}>
       <div class="err" hidden></div>
       ${chips ? "" : isNew && !subjectId ? `<label class="field"><span>Who's it for?</span><select class="input" name="subjectId" required>
           <option value="">Choose someone</option>${people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>`
@@ -10521,9 +10581,10 @@ function editIdea(idea, subjectId, opts = {}) {
       ${pick || idea.price_range || idea.price_cents == null ? rangeField : ""}
       <div${pick ? ' class="k-any"' : ""} id="alsoFor"></div>
       ${isNew ? "" : `<div class="k-thing">${linkField(idea.url)}</div>`}
-      <div class="k-thing">${photoField()}</div>
+      <div class="k-photo">${photoField(true, idea.own_photo ? idea.image_url : "")}</div>
       <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Exact price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
-      <label class="field${pick ? " k-any" : ""}"><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Their size, where to buy, anything else">${esc(idea.note)}</textarea></label>
+      <div class="k-any">${sizeColorRow()}</div>
+      <label class="field${pick ? " k-any" : ""}"><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Where to buy, anything else">${esc(idea.note)}</textarea></label>
       ${boughtByOther ? `<p class="hint">${esc(idea.claim.buyerName)} is getting this.</p>` : `
       ${/* Adding an idea is just an idea; "I bought a gift" and editing keep the Where are you at? choice. */ ""}
       ${isNew && !purchase ? `<input type="hidden" name="bought" value="">` : `<div class="field${pick ? " k-any" : ""}"><span>Where are you at?</span><input type="hidden" name="bought" value="${getting ? "1" : ""}">
@@ -10548,6 +10609,8 @@ function editIdea(idea, subjectId, opts = {}) {
       wireAutofill(form);
       wireWhoChips(el);
       restoreImage(form, c);
+      // Size and color, with the person's own saved sizes (from their profile, once you've opened their page) one tap away.
+      const sc = wireSizeColor(form, idea, () => { const id = form.subjectId?.value || idea.subject_id; return { sizes: state.profileSizes?.[id], who: `${personName(id)}'s` }; });
       $("#toTheirList", el)?.addEventListener("click", () => {
         const f = form.elements;
         editItem(null, { as: subjectId, carry: { title: f.title.value, url: f.url.value, price: f.price.value, priceAuto: autoPrice(form), notes: f.note.value, image: form.dataset.image, imageFor: form.dataset.imageFor } });
@@ -10695,7 +10758,7 @@ function editIdea(idea, subjectId, opts = {}) {
         // Filled in by a link without typing: show the heads up first, save on the next tap.
         const { hits, was } = checkNopes();
         if (hits.length && !was) return $("#nopeWarn", el).scrollIntoView({ block: "center", behavior: "smooth" });
-        const payload = { id: idea.id, subjectId: d.subjectId || idea.subject_id, title: d.title, url: d.url, price: d.price, priceAuto: autoPrice(form), note: d.note, shared: d.see === "all", household: d.see !== "me", image: imageFor(form), unfilled: form.dataset.unfilled === "1", nameGuess: form.dataset.nameGuess === "1" };
+        const payload = { id: idea.id, subjectId: d.subjectId || idea.subject_id, title: d.title, url: d.url, price: d.price, priceAuto: autoPrice(form), note: d.note, shared: d.see === "all", household: d.see !== "me", image: imageFor(form), photo: form.dataset.photo === undefined ? undefined : form.dataset.photo || null, ...sc.values(), unfilled: form.dataset.unfilled === "1", nameGuess: form.dataset.nameGuess === "1" };
         if ($("#alsoFor [data-also]", el) || idea.for_ids) payload.alsoFor = [...also];
         if (payload.unfilled) refreshSoon();
         if (!boughtByOther) { payload.bought = d.bought === "1"; payload.paid = d.paid; if (payload.bought) payload.occasion = occasion(); }

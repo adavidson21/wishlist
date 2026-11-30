@@ -57,27 +57,35 @@ const dropWishPhoto = (env, id) => env.DB.prepare(
 ).bind(id);
 // What image_url says while a wish uses its own photo (GET photo?i=). Starts with this, so the app can tell.
 const WISH_PHOTO_URL = "/api/photo?i=";
-// Statements for item/save: photo is undefined (leave it), null (remove: back to the store's photo, looked up again),
-// or a data URL. Then, while a wish has its own photo, image_url always points at it, so a new link never replaces it.
-function wishPhotoRows(env, id, photo, storeImage, t) {
+// Statements for item/save and idea/save: photo is undefined (leave it), null (remove: back to the store's photo,
+// looked up again), or a data URL. Then, while a wish or idea has its own photo, image_url always points at it, so a
+// new link never replaces it.
+const OWN_PHOTO = {
+  item: { photos: "item_photos", key: "item_id", table: "items", url: WISH_PHOTO_URL },
+  idea: { photos: "idea_photos", key: "idea_id", table: "private_ideas", url: "/api/photo?d=" },
+};
+const IDEA_PHOTO_URL = OWN_PHOTO.idea.url;
+function ownPhotoRows(env, kind, id, photo, storeImage, t) {
+  const { photos, key, table, url } = OWN_PHOTO[kind];
   const rows = [];
   if (photo === null) {
     rows.push(
-      env.DB.prepare("DELETE FROM item_photos WHERE item_id = ?").bind(id),
-      env.DB.prepare(`UPDATE items SET image_url = ?1, image_checked_at = CASE WHEN ?1 IS NOT NULL THEN ?2 ELSE NULL END WHERE id = ?3 AND image_url LIKE '${WISH_PHOTO_URL}%'`)
+      env.DB.prepare(`DELETE FROM ${photos} WHERE ${key} = ?`).bind(id),
+      env.DB.prepare(`UPDATE ${table} SET image_url = ?1, image_checked_at = CASE WHEN ?1 IS NOT NULL THEN ?2 ELSE NULL END WHERE id = ?3 AND image_url LIKE '${url}%'`)
         .bind(storeImage, t, id),
     );
   } else if (photo) {
     rows.push(env.DB.prepare(
-      "INSERT INTO item_photos (item_id, photo, v, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(item_id) DO UPDATE SET photo = ?2, v = ?3, updated_at = ?4",
+      `INSERT INTO ${photos} (${key}, photo, v, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(${key}) DO UPDATE SET photo = ?2, v = ?3, updated_at = ?4`,
     ).bind(id, photo, Date.now().toString(36), t));
   }
   rows.push(env.DB.prepare(
-    `UPDATE items SET image_url = (SELECT '${WISH_PHOTO_URL}' || p.item_id || '&v=' || p.v FROM item_photos p WHERE p.item_id = items.id),
-       image_checked_at = COALESCE(image_checked_at, ?2) WHERE id = ?1 AND EXISTS (SELECT 1 FROM item_photos p WHERE p.item_id = items.id)`,
+    `UPDATE ${table} SET image_url = (SELECT '${url}' || p.${key} || '&v=' || p.v FROM ${photos} p WHERE p.${key} = ${table}.id),
+       image_checked_at = COALESCE(image_checked_at, ?2) WHERE id = ?1 AND EXISTS (SELECT 1 FROM ${photos} p WHERE p.${key} = ${table}.id)`,
   ).bind(id, t));
   return rows;
 }
+const wishPhotoRows = (env, id, photo, storeImage, t) => ownPhotoRows(env, "item", id, photo, storeImage, t);
 // A profile cover (wider, so a bit bigger than a photo), or null to remove it.
 const MAX_COVER = 250_000;
 function coverValue(v) {
@@ -1658,6 +1666,7 @@ async function deleteMember(env, id) {
   }
   const q = (sql) => rows.push(env.DB.prepare(sql).bind(id));
   q("DELETE FROM idea_claims WHERE buyer_id = ?1 OR idea_id IN (SELECT id FROM private_ideas WHERE author_id = ?1 OR subject_id = ?1)");
+  q("DELETE FROM idea_photos WHERE idea_id IN (SELECT id FROM private_ideas WHERE author_id = ?1 OR subject_id = ?1)");
   q("DELETE FROM private_ideas WHERE author_id = ?1 OR subject_id = ?1");
   q("DELETE FROM claims WHERE buyer_id = ?1 OR item_id IN (SELECT id FROM items WHERE owner_id = ?1)");
   q("DELETE FROM item_hidden WHERE item_id IN (SELECT id FROM items WHERE owner_id = ?1)");
@@ -1929,6 +1938,9 @@ const ideaOut = (r, meId) => ({
   shared: !!r.shared,
   household: r.hh_share !== 0, // your household sees it too (the default)
   image_url: r.image_url || null,
+  own_photo: String(r.image_url || "").startsWith(IDEA_PHOTO_URL), // your own photo, not the store's
+  size: r.size || null,
+  color: r.color || null,
   image_checked: !!r.image_checked_at,
   price_checked: !!r.price_checked_at,
   price_auto: !!r.price_auto,
@@ -4669,6 +4681,8 @@ const handlers = {
       b.shared ? 1 : 0,
     ];
     // household: your household sees it too. Absent = on for a new idea, unchanged on an edit.
+    // photo: your own photo (data URL), null to go back to the store's, absent = unchanged.
+    const photo = b.photo === undefined ? undefined : wishPhotoValue(b.photo);
     const t = now();
     const image = fields[1] ? imageLink(b.image) : null;
     let id = b.id;
@@ -4697,6 +4711,11 @@ const handlers = {
       if (b.alsoFor) await env.DB.prepare("UPDATE private_ideas SET also_for = ? WHERE id = ?").bind(await alsoForValue(env, me.id, b.subjectId, b.alsoFor), id).run();
     }
     await env.DB.prepare("UPDATE private_ideas SET price_auto = ? WHERE id = ?").bind(priceAuto(b, fields), id).run();
+    // Size and color: absent = unchanged. Then your own photo, which wins over the store's (also after a new link).
+    const extra = [];
+    if (b.size !== undefined) extra.push(env.DB.prepare("UPDATE private_ideas SET size = ? WHERE id = ?").bind(text(b.size, LIMITS.size, "Size"), id));
+    if (b.color !== undefined) extra.push(env.DB.prepare("UPDATE private_ideas SET color = ? WHERE id = ?").bind(text(b.color, LIMITS.color, "Color"), id));
+    await env.DB.batch([...extra, ...ownPhotoRows(env, "idea", id, photo, image, t)]);
     if (b.household !== undefined) await env.DB.prepare("UPDATE private_ideas SET hh_share = ? WHERE id = ?").bind(b.household ? 1 : 0, id).run();
     // category and priceRange: absent = unchanged; anything unknown clears it.
     if (b.category !== undefined) await env.DB.prepare("UPDATE private_ideas SET category = ? WHERE id = ?").bind(category(b.category), id).run();
@@ -4716,6 +4735,8 @@ const handlers = {
     if (await env.DB.prepare("SELECT 1 FROM idea_claims WHERE idea_id = ? AND season < ?").bind(id, today()).first()) await snapshotGifts(env);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM idea_claims WHERE idea_id = ?").bind(id),
+      // Its own photo goes too, unless gift history still shows it.
+      env.DB.prepare("DELETE FROM idea_photos WHERE idea_id = ?1 AND NOT EXISTS (SELECT 1 FROM gift_history WHERE kind = 'idea' AND ref_id = ?1)").bind(id),
       env.DB.prepare("DELETE FROM private_ideas WHERE id = ?").bind(id),
     ]);
     return { ok: true };
@@ -4814,8 +4835,8 @@ const handlers = {
       const codes = (await memberOccasions(env, who)).map((o) => o.code);
       return isXmasCode(season) && codes.includes(season) ? season : codes[0];
     };
-    // Your own photo of someone's wish stays with that wish, so a copy only keeps a store photo.
-    const image = src.image_url && !String(src.image_url).startsWith(WISH_PHOTO_URL) ? src.image_url : null;
+    // Your own photo of a wish or idea stays with it, so a copy only keeps a store photo.
+    const image = src.image_url && !/^\/api\/photo\?/.test(String(src.image_url)) ? src.image_url : null;
     const t = now();
     const rows = [];
     const copies = [];
@@ -6736,9 +6757,10 @@ const handlers = {
   // ?m= a person, ?g= a circle, ?h= a household, ?p= a pet, ?c= a person's profile cover.
   async "GET photo"(req, env, url) {
     const q = url.searchParams;
-    if (q.has("i")) {
-      // A wish's own photo (item ids are random, like the others here).
-      const row = await env.DB.prepare("SELECT photo FROM item_photos WHERE item_id = ?").bind(q.get("i") || "").first();
+    if (q.has("i") || q.has("d")) {
+      // A wish's (i) or gift idea's (d) own photo (ids are random, like the others here).
+      const row = q.has("i") ? await env.DB.prepare("SELECT photo FROM item_photos WHERE item_id = ?").bind(q.get("i") || "").first()
+        : await env.DB.prepare("SELECT photo FROM idea_photos WHERE idea_id = ?").bind(q.get("d") || "").first();
       const m = row?.photo && PHOTO_RE.exec(row.photo);
       if (!m) return new Response("Not found", { status: 404 });
       return new Response(Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)),
