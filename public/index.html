@@ -2023,6 +2023,11 @@
   .sb-who small { color: var(--muted); font-size: 13px; }
   .sb-row .money-in { width: 110px; flex: none; }
   .sb-row input::placeholder { color: var(--muted); opacity: .55; }
+  .sb-row .sb-x { flex: none; width: 32px; height: 32px; margin-right: -6px; color: var(--muted); }
+  .sb-off { margin: 18px 0 4px; }
+  .sb-off .label { margin-bottom: 2px; }
+  .sb-row.is-off { padding: 6px 0; }
+  .sb-row.is-off .sb-who strong { color: var(--muted); font-weight: 600; }
   /* Budget > Gifts: Bought, then Ideas */
   .g-sum { margin: 0 0 10px; }
   .g-empty { margin: 6px 0 0; }
@@ -10258,34 +10263,79 @@ function openHhSheet(c, who = "all") {
 
 // Set budgets: everyone in this view on one sheet, with last year's budget and what you gave them as a hint.
 // Only what you change is saved. Never required: Budget works fine with no budgets at all.
-async function openSetBudgets(t, view) {
+// The x on a row means you're not shopping for them (the same switch as "Who I'm buying for": they come off the
+// totals, "Still to shop" and the gift reminders until you add them back). They wait in "Not shopping for" at the
+// bottom. `draft` keeps amounts typed but not saved yet when the sheet repaints after an x or Add back.
+async function openSetBudgets(t, view, draft = new Map(), changed = { any: false }) {
   const cards = budgetCards(t, view).filter((c) => !cardDone(c) || c.o.budget_cents != null);
   // One line per amount: a person, a household with one budget, or each person in a split household.
   const lines = cards.flatMap((c) => {
-    if (c.h && c.o.split) return c.members.map((m) => ({ id: m.p.id, name: m.p.name, face: avatar(m.p.name, m.p.id, "sm"), sub: c.h.label, code: c.o.code,
+    if (c.h && c.o.split) return c.members.map((m) => ({ id: m.p.id, name: m.p.name, face: avatar(m.p.name, m.p.id, "sm"), sub: c.h.label, code: c.o.code, target: `m:${m.p.id}`,
       was: c.o.people?.[m.p.id]?.budget_cents ?? null, last: c.o.people?.[m.p.id]?.last_budget_cents ?? null, gaveIds: [m.p.id] }));
-    if (c.h) return [{ id: c.members[0].p.id, name: c.h.label, face: tileAvatar(c.h.label, `h:${c.h.id}`, "sm"), sub: "One budget for all of them", code: c.o.code,
+    if (c.h) return [{ id: c.members[0].p.id, name: c.h.label, face: tileAvatar(c.h.label, `h:${c.h.id}`, "sm"), sub: "One budget for all of them", code: c.o.code, target: `h:${c.h.id}`,
       was: c.o.budget_cents ?? null, last: c.o.last_budget_cents ?? null, gaveIds: c.members.map((m) => m.p.id) }];
-    return [{ id: c.p.id, name: c.p.name, face: avatar(c.p.name, c.p.id, "sm"), sub: view === "birthday" ? `${occDay(c.o)}, ${inDays(c.o)}` : "", code: c.o.code,
+    return [{ id: c.p.id, name: c.p.name, face: avatar(c.p.name, c.p.id, "sm"), sub: view === "birthday" ? `${occDay(c.o)}, ${inDays(c.o)}` : "", code: c.o.code, target: `m:${c.p.id}`,
       was: c.o.budget_cents ?? null, last: c.o.last_budget_cents ?? null, gaveIds: [c.p.id] }];
   });
-  if (!lines.length) return toast("Nobody to set a budget for yet");
+  // Not shopping for: a whole household you left out as one row, everyone else on their own.
+  const skips = new Set(t.skips || []);
+  const off = [];
+  for (const p of t.people.filter((x) => x.skipped)) {
+    const hh = p.householdId && skips.has(`h:${p.householdId}`) ? p.householdId : null;
+    if (hh && off.some((o) => o.target === `h:${hh}`)) continue;
+    off.push(hh ? { target: `h:${hh}`, name: householdLabel(hh), face: tileAvatar(householdLabel(hh), `h:${hh}`, "sm") }
+      : { target: `m:${p.id}`, name: p.name, face: avatar(p.name, p.id, "sm") });
+  }
+  if (!lines.length && !off.length) return toast("Nobody to set a budget for yet");
   const anyLast = lines.some((l) => l.last != null);
   const toC = (s) => (String(s).trim() === "" ? null : Math.round(parseFloat(String(s).replace(/[$,\s]/g, "")) * 100));
   const shared = sharedNames();
+  const dkey = (l) => `${l.target}:${l.code}`;
   openSheet(`<h3>Set budgets${lockTip(shared.length ? `Shared with ${peopleNames(shared)}. The people they're for never see them.` : "Only you see these.")}</h3>
     <p class="sheet-note">${view === "birthday" ? "Upcoming birthdays" : `Christmas ${esc(xmasYear(t))}`}. Fill in any you like and leave the rest blank.${anyLast ? " Last year's are in grey." : ""}</p>
     ${anyLast ? `<p class="hint sb-last"><button class="linkbtn" type="button" id="sbLast">Use last year's budgets</button></p>` : ""}
     <form id="sbForm" autocomplete="off"><div class="err" hidden></div>
-      ${lines.map((l, k) => `<label class="sb-row">${l.face}<span class="sb-who"><strong>${esc(l.name)}</strong><small data-hint="${k}">${[l.sub, l.last != null ? `Last year ${money(l.last)}` : ""].filter(Boolean).map(esc).join(" · ")}</small></span>
-        <span class="input money-in"><span>$</span><input data-k="${k}" inputmode="decimal" value="${esc(priceIn(l.was))}" placeholder="${l.last != null ? esc(priceIn(l.last)) : ""}" aria-label="Budget for ${esc(l.name)}"></span></label>`).join("")}
-      <p class="split-total">Total <b id="sbSum">${money(0)}</b></p>
-      <button class="btn primary wide" type="submit">Save</button>
+      ${lines.map((l, k) => `<div class="sb-row">${l.face}<label class="sb-who" for="sbIn${k}"><strong>${esc(l.name)}</strong><small data-hint="${k}">${[l.sub, l.last != null ? `Last year ${money(l.last)}` : ""].filter(Boolean).map(esc).join(" · ")}</small></label>
+        <span class="input money-in"><span>$</span><input id="sbIn${k}" data-k="${k}" inputmode="decimal" value="${esc(draft.has(dkey(l)) ? draft.get(dkey(l)) : priceIn(l.was))}" placeholder="${l.last != null ? esc(priceIn(l.last)) : ""}" aria-label="Budget for ${esc(l.name)}"></span>
+        <button class="iconbtn sb-x" type="button" data-x="${k}" aria-label="Not shopping for ${esc(l.name)}" title="Not shopping for them">${CLEAR_I}</button></div>`).join("")}
+      ${lines.length ? `<p class="split-total">Total <b id="sbSum">${money(0)}</b></p>` : ""}
+      ${off.length ? `<div class="sb-off"><div class="label">Not shopping for</div>
+        ${off.map((o, k) => `<div class="sb-row is-off">${o.face}<span class="sb-who"><strong>${esc(o.name)}</strong></span>
+          <button class="btn small" type="button" data-back="${k}">Add back</button></div>`).join("")}</div>` : ""}
+      ${lines.length ? `<button class="btn primary wide" type="submit">Save</button>` : ""}
     </form>`, (el) => {
     const inputs = [...el.querySelectorAll("[data-k]")];
-    const upd = () => { $("#sbSum", el).textContent = money(inputs.reduce((n, i) => n + (toC(i.value) || 0), 0)); };
+    const upd = () => { const sum = $("#sbSum", el); if (sum) sum.textContent = money(inputs.reduce((n, i) => n + (toC(i.value) || 0), 0)); };
     inputs.forEach((i) => (i.oninput = upd));
     upd();
+    if (!changed.wired) {
+      changed.wired = true;
+      sheet.addEventListener("close", () => { if (changed.any) { state.lastLeft = null; render().catch(() => {}); } }, { once: true });
+    }
+    // Leave someone out (x) or add them back, then repaint the sheet with what you'd typed so far.
+    const keep = () => { for (const i of inputs) { const l = lines[+i.dataset.k]; if (toC(i.value) !== l.was) draft.set(dkey(l), i.value); } };
+    const setSkip = async (target, skip) => {
+      const own = target === `h:${state.me.household?.id}` || (state.me.household?.members || []).some((m) => target === `m:${m.id}`);
+      await api("budget/skip", { target, skip, both: (t.sharedWith || []).length > 0 && !own });
+      skip ? skips.add(target) : skips.delete(target);
+      t.skips = [...skips];
+      for (const p of t.people) p.skipped = skips.has(`m:${p.id}`) || (!!p.householdId && skips.has(`h:${p.householdId}`));
+      changed.any = true;
+      buzz();
+      keep();
+      openSetBudgets(t, view, draft, changed);
+    };
+    el.querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => {
+      const l = lines[+b.dataset.x];
+      const mates = (t.sharedWith || []).map((x) => x.name);
+      if (!(await ask(`Not shopping for ${l.name}? They come off your budget totals and gift reminders${mates.length ? ` for you and ${peopleNames(mates)}` : ""}. Gifts and ideas you already have stay, and you can add them back here anytime.`, { yes: "Not shopping", danger: true }))) return;
+      b.disabled = true;
+      try { await setSkip(l.target, true); } catch (e) { b.disabled = false; oops(e.message); }
+    }));
+    el.querySelectorAll("[data-back]").forEach((b) => (b.onclick = async () => {
+      b.disabled = true;
+      try { await setSkip(off[+b.dataset.back].target, false); } catch (e) { b.disabled = false; oops(e.message); }
+    }));
     $("#sbLast", el)?.addEventListener("click", () => {
       let n = 0;
       for (const i of inputs) { const l = lines[+i.dataset.k]; if (i.value.trim() === "" && l.last != null) { i.value = priceIn(l.last); n++; } }
