@@ -1722,6 +1722,7 @@
   .pill.set:active { transform: scale(.96); }
   .amt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
   .sheet-note { margin: -6px 0 14px; color: var(--muted); font-size: 15px; }
+  .budget-who-note { margin: 8px 0 0; font-size: 14px; }
   .hero-top { display: flex; align-items: center; gap: 10px; height: 20px; }
   .hero-help { margin-left: auto; border: 0; background: rgba(255, 255, 255, .12); color: var(--hero-ink); font: inherit; font-size: 14px; font-weight: 700;
     height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; }
@@ -8778,30 +8779,79 @@ function editManagedProfile(member, name) {
 }
 
 // Edit someone: your own name for them ("Grandma" instead of "Jane Doe") and your budget for them. Both only for you.
+// At Christmas someone in another household shares one budget with everyone in it. Here you pick: just this person
+// (the household's budget gets split per person, like Budget's "Split per person") or the whole household.
 function editPerson(member, plan) {
   const real = member.fullName || member.name;
   const next = plan?.occasions[0];
-  const forWhat = !next ? "" : hhOf(next) ? `${hhOf(next).label}, Christmas ${occParts(next)[0]}` : next.christmas && !next.birthday ? `Christmas ${occParts(next)[0]}` : `${member.name}'s ${occName(next)} (${occDay(next)})`;
+  const h = hhOf(next);
+  const year = next ? occParts(next)[0] : "";
+  // A household's Christmas you plan together, with others in it: per person or the whole household.
+  const choose = !!(h && next.shared && h.members.length > 1);
+  const mates = choose ? h.members.filter((x) => x !== member.id).map(personName) : [];
+  const own = choose && next.split ? next.people?.[member.id]?.budget_cents ?? null : null;
+  // Not split yet: their even share of the household's budget (what the header shows).
+  const evenShare = choose && !next.split && next.budget_cents != null ? Math.round(next.budget_cents / h.members.length) : null;
+  const justWas = next?.split ? own : evenShare;
+  const forWhat = !next ? "" : h && !choose ? `${h.label}, Christmas ${year}` : next.christmas && !next.birthday ? `Christmas ${year}` : `${member.name}'s ${occName(next)} (${occDay(next)})`;
   const hasNick = member.name !== real;
   const shared = plan?.shared && sharedNames().length;
+  const justNote = next?.split ? `Part of ${h.label}'s budget, ${money(next.budget_cents || 0)} in all.`
+    : next?.budget_cents != null ? `${andList(mates)} ${mates.length > 1 ? "each keep" : "keeps"} an even share of the ${money(next.budget_cents)}.`
+    : `${andList(mates)} won't have a budget until you add one.`;
+  const budgetField = !next ? "" : !choose
+    ? `<label class="field"><span>Budget for ${esc(forWhat)}</span>
+        <div class="input money-in"><span>$</span><input name="amount" inputmode="decimal" value="${esc(priceIn(next.budget_cents))}" placeholder="100" aria-label="Budget amount"></div></label>`
+    : `<div class="field"><span>Budget for Christmas ${esc(year)}</span>
+        <div class="seg two" role="radiogroup" aria-label="Whose budget" id="budgetWho">
+          <button type="button" role="radio" data-v="just" aria-checked="true">Just ${esc(member.name)}</button>
+          <button type="button" role="radio" data-v="hh" aria-checked="false">Whole household</button></div>
+        <div class="input money-in"><span>$</span><input name="amount" inputmode="decimal" value="${esc(priceIn(justWas))}" placeholder="${next.split ? "0" : "50"}" aria-label="Budget for ${esc(member.name)}"></div>
+        <p class="sheet-note budget-who-note" id="budgetWhoNote">${esc(justNote)}</p></div>`;
   openSheet(`
     <h3>Edit ${esc(member.name)}${lockTip(shared ? `Your nickname is just for you. The budget is shared with ${peopleNames(sharedNames())}.` : "Only you see these.")}</h3>
     <form id="personForm" autocomplete="off">
       <div class="err" hidden></div>
       <label class="field"><span>Nickname</span>
         <input class="input" name="nickname" maxlength="40" value="${hasNick ? esc(member.name) : ""}" placeholder="${esc(real)}"></label>
-      ${next ? `<label class="field"><span>Budget for ${esc(forWhat)}</span>
-        <div class="input money-in"><span>$</span><input name="amount" inputmode="decimal" value="${esc(priceIn(next.budget_cents))}" placeholder="100" aria-label="Budget amount"></div></label>` : ""}
+      ${budgetField}
       <button class="btn primary wide" type="submit">Save</button>
     </form>`, (el) => {
+      let mode = "just";
+      const amt = $("[name=amount]", el);
+      $("#budgetWho", el)?.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
+        if (mode === b.dataset.v) return;
+        mode = b.dataset.v;
+        el.querySelectorAll("#budgetWho [data-v]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+        amt.value = priceIn(mode === "hh" ? next.budget_cents : justWas);
+        amt.placeholder = mode === "hh" ? "100" : next.split ? "0" : "50";
+        amt.setAttribute("aria-label", mode === "hh" ? `Budget for ${h.label}` : `Budget for ${member.name}`);
+        $("#budgetWhoNote", el).textContent = mode === "hh"
+          ? (next.split ? `One budget for all of ${h.label} again, instead of one each.` : `One budget for all of ${h.label}.`)
+          : justNote;
+      }));
       wireForm($("#personForm", el), async ({ nickname, amount }) => {
         const nick = nickname.trim();
-        const jobs = [];
-        if (nick !== (hasNick ? member.name : "")) jobs.push(api("nickname", { subjectId: member.id, nickname: nick }));
-        if (next && amount !== undefined && amount.trim() !== priceIn(next.budget_cents)) jobs.push(api("budget", { subjectId: member.id, amount: amount.trim(), occasion: next.code }));
-        await Promise.all(jobs);
+        const a = (amount ?? "").trim();
+        let changed = false;
+        if (nick !== (hasNick ? member.name : "")) { await api("nickname", { subjectId: member.id, nickname: nick }); changed = true; }
+        if (next && amount !== undefined) {
+          if (!choose) {
+            if (a !== priceIn(next.budget_cents)) { if (!(await saveBudget(member.id, a, next.code, next.budget_cents ?? null))) { render(); return; } changed = true; }
+          } else if (mode === "just" && a !== priceIn(justWas)) {
+            // Split the household's budget per person first (even shares), then set this person's own amount.
+            if (!next.split) await api("budget/split", { subjectId: member.id, occasion: next.code, on: true });
+            if (!(await saveBudget(member.id, a, next.code, next.split ? own : undefined))) { render(); return; }
+            changed = true;
+          } else if (mode === "hh" && (next.split || a !== priceIn(next.budget_cents))) {
+            // Back to one budget for the household (keeps the sum), then the total you typed.
+            if (next.split) await api("budget/split", { subjectId: member.id, occasion: next.code, on: false });
+            if (a !== priceIn(next.budget_cents) && !(await saveBudget(member.id, a, next.code, next.budget_cents ?? null))) { render(); return; }
+            changed = true;
+          }
+        }
         closeSheet();
-        if (jobs.length) { toast("Saved"); state.stale = true; render(); }
+        if (changed) { toast("Saved"); state.stale = true; render(); }
       });
     });
 }
