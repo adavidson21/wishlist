@@ -1883,6 +1883,16 @@
   .occ-pick select { appearance: none; -webkit-appearance: none; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700;
     padding: 7px 34px 7px 14px; border-radius: 999px; min-height: 40px; cursor: pointer; }
   .occ-pick .chev-d { position: absolute; right: 10px; pointer-events: none; color: var(--muted); }
+  .bs-hist-t { color: var(--muted); font-size: 14px; font-weight: 600; }
+  .bs-hist-list .hist-occ:first-child { margin-top: 0; }
+  .bs-hist-all { padding: 8px 0 0; }
+  /* A household's sheet: the heading is a picker (Both / each person). */
+  .hh-pick { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: middle; cursor: pointer; }
+  .hh-pick-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The select sits invisibly over the name, so the heading is only as wide as the name shown. */
+  .hh-pick select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font: inherit; }
+  .hh-pick:focus-within { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 8px; }
+  .hh-pick .chev-d { flex: none; pointer-events: none; color: var(--muted); }
   .who-link { padding: 0; font-weight: 600; color: var(--muted); }
   .b-group { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
   .b-group .chip-n { background: var(--panel); color: var(--muted); }
@@ -10057,11 +10067,11 @@ function wireBudgetRow(el, c, t, view) {
 // The budget's edit button: just a pencil (a plus when there's no budget yet), named for screen readers.
 const budgetBtn = (has) => { const l = has ? "Edit budget" : "Add budget"; return `<button class="iconbtn bs-edit" type="button" id="bsEdit" aria-label="${l}" title="${l}">${has ? PENCIL : PLUS}</button>`; };
 // A sheet's Bought and Ideas sections, each with a quiet "+ Add" beside its heading (like the Ideas tab).
-const sheetLists = (nBuys, buysHtml, ideas, extra = "") => `
+const sheetLists = (nBuys, buysHtml, ideas, extra = "", ideaFor = null) => `
     <div class="label occ-label bs-label"><span>Bought${nBuys ? `<span class="chip-n">${nBuys}</span>` : ""}</span><button class="linkbtn" type="button" id="bsBought" aria-label="I bought a gift">${PLUS} Add</button></div>
     ${nBuys ? buysHtml : extra ? "" : '<p class="subtle">Nothing yet.</p>'}${extra}
     <div class="label occ-label bs-label"><span>Ideas${ideas.length ? `<span class="chip-n">${ideas.length}</span>` : ""}</span><button class="linkbtn" type="button" id="bsIdea" aria-label="Add a gift idea">${PLUS} Add</button></div>
-    ${ideas.length ? `<div class="stack">${ideas.map(ideaRow).join("")}</div>` : '<p class="subtle">No ideas yet.</p>'}`;
+    ${ideas.length ? `<div class="stack">${ideas.map((i) => ideaRow(i, ideaFor?.(i))).join("")}</div>` : '<p class="subtle">No ideas yet.</p>'}`;
 // Their wish lists at the bottom of a sheet, as avatar chips.
 const sheetPeople = (people, label = (p) => `${p.name}'s list`) => `<div class="still-need bs-people">${people.map((p) =>
   `<button class="chip" type="button" data-open="${esc(p.id)}">${avatar(p.name, p.id, "sm")}${esc(label(p))}</button>`).join("")}</div>`;
@@ -10084,7 +10094,9 @@ function openPersonSheet(p, o, view) {
   openSheet(`<h3>${esc(p.name)}${lockTip(budgetPrivacy(p))}</h3>
     ${sheetMoney(o, forWhat)}
     ${sheetLists(o.purchases.length, `<ul class="buys">${o.purchases.map((x, k) => buyLi(x, k)).join("")}</ul>`, p.ideas)}
+    <div id="bsHist"></div>
     ${sheetPeople([p], p.justMe ? (q) => `Who sees ${q.name}` : undefined)}`, (el) => {
+    paintSheetHistory($("#bsHist", el), [p]);
     el.querySelectorAll("[data-sbuy]").forEach((b) => (b.onclick = () => editPurchase(o.purchases[+b.dataset.sbuy], p, o)));
     wireIdeaRows(el, p.ideas);
     $("#bsBought", el).onclick = () => editIdea(null, p.id, { purchase: true, view });
@@ -10094,26 +10106,60 @@ function openPersonSheet(p, o, view) {
   });
 }
 
-// A household's Christmas from Budget: c = { h, o, members: [{ p, o }] }.
-function openHhSheet(c) {
+// A household's Christmas from Budget: c = { h, o, members: [{ p, o }] }. A picker in the heading switches between
+// everyone together (the household's budget, every gift labeled by who it's for) and each person on their own (the
+// same sheet as a single person: their share of the budget, what you got them, their ideas).
+function openHhSheet(c, who = "all") {
   const { h, o, members } = c;
-  const buys = dedupeBuys(members.flatMap((m) => m.o.purchases.map((x) => ({ x, m }))));
-  const ideas = [...new Map(members.flatMap((m) => m.p.ideas).map((i) => [i.id, i])).values()];
   const ids = members.map((m) => m.p.id);
+  const year = `Christmas ${occParts(o)[0]}`;
+  const one = members.find((m) => m.p.id === who);
   const per = o.split ? o.people || {} : null;
-  openSheet(`<h3>${esc(h.label)}${lockTip(budgetPrivacy(members[0].p).replace(` ${members[0].p.name} never sees it.`, " They never see it."))}</h3>
-    ${sheetMoney(o, `Christmas ${occParts(o)[0]}`)}
-    ${per ? `<p class="subtle bs-split">${members.map((m) => `${esc(m.p.name)} ${money(per[m.p.id]?.spent_cents || 0)}${per[m.p.id]?.budget_cents != null ? ` of ${money(per[m.p.id].budget_cents)}` : ""}`).join(" · ")}</p>` : ""}
-    ${sheetLists(buys.length, `<ul class="buys">${buys.map(({ x, m }, k) => buyLi(x, k, `For ${esc(forWho(x, ids) || m.p.name)} · `)).join("")}</ul>`, ideas,
-      o.unseen ? `<p class="subtle unseen-line">${plural(o.unseen.count, "gift", "gifts")} for someone in their household you're not in a circle with · ${money(o.unseen.cents)}</p>` : "")}
-    ${sheetPeople(members.map((m) => m.p))}`, (el) => {
+  const pick = `<label class="hh-pick"><span class="hh-pick-t" aria-hidden="true">${esc(one ? one.p.name : members.length === 2 ? "Both" : "Everyone")}</span><select id="hhPick" aria-label="Whose budget">
+      <option value="all"${one ? "" : " selected"}>${members.length === 2 ? "Both" : "Everyone"}</option>
+      ${members.map((m) => `<option value="${esc(m.p.id)}"${one === m ? " selected" : ""}>${esc(m.p.name)}</option>`).join("")}</select>${CHEV_D}</label>`;
+  const wire = (el, buys, ideas, after) => {
+    $("#hhPick", el).onchange = (e) => { buzz(); openHhSheet(c, e.target.value); };
     el.querySelectorAll("[data-sbuy]").forEach((b) => (b.onclick = () => { const { x, m } = buys[+b.dataset.sbuy]; editPurchase(x, m.p, m.o); }));
     wireIdeaRows(el, ideas);
+    $("#bsEdit", el).onclick = () => editBudget(members[0].p, o, members);
+    after();
+  };
+  if (one) {
+    // One person: their own amount when split, else an even share of the household's budget against only their gifts.
+    const { p, o: mo } = one;
+    const pp = per?.[p.id];
+    const share = per ? { budget_cents: pp?.budget_cents ?? null, spent_cents: pp?.spent_cents || 0 }
+      : { budget_cents: o.budget_cents == null ? null : Math.round(o.budget_cents / members.length), spent_cents: mo.own_spent_cents ?? 0 };
+    const buys = mo.purchases.map((x) => ({ x, m: one }));
+    const note = !per && o.budget_cents != null ? `<p class="subtle bs-split">Even share of ${money(o.budget_cents)} for ${esc(h.label)}</p>` : "";
+    openSheet(`<h3>${pick}${lockTip(budgetPrivacy(p))}</h3>
+      ${sheetMoney(share, year)}${note}
+      ${sheetLists(buys.length, `<ul class="buys">${buys.map(({ x }, k) => buyLi(x, k, forWho(x, ids) ? `For ${esc(forWho(x, ids))} · ` : "")).join("")}</ul>`, p.ideas)}
+      <div id="bsHist"></div>
+      ${sheetPeople([p])}`, (el) => wire(el, buys, p.ideas, () => {
+      paintSheetHistory($("#bsHist", el), [p]);
+      $("#bsBought", el).onclick = () => editIdea(null, p.id, { purchase: true, view: "christmas" });
+      $("#bsIdea", el).onclick = () => addThing(p.id);
+      $("[data-open]", el).onclick = () => { closeSheet(); setTab("family", p.id); };
+    }));
+    return;
+  }
+  const buys = dedupeBuys(members.flatMap((m) => m.o.purchases.map((x) => ({ x, m }))));
+  const ideas = [...new Map(members.flatMap((m) => m.p.ideas).map((i) => [i.id, i])).values()];
+  const ideaFor = (i) => members.find((m) => m.p.id === i.subject_id)?.p.name;
+  openSheet(`<h3>${pick}${lockTip(budgetPrivacy(members[0].p).replace(` ${members[0].p.name} never sees it.`, " They never see it."))}</h3>
+    ${sheetMoney(o, `${h.label} · ${year}`)}
+    ${per ? `<p class="subtle bs-split">${members.map((m) => `${esc(m.p.name)} ${money(per[m.p.id]?.spent_cents || 0)}${per[m.p.id]?.budget_cents != null ? ` of ${money(per[m.p.id].budget_cents)}` : ""}`).join(" · ")}</p>` : ""}
+    ${sheetLists(buys.length, `<ul class="buys">${buys.map(({ x, m }, k) => buyLi(x, k, `For ${esc(forWho(x, ids) || m.p.name)} · `)).join("")}</ul>`, ideas,
+      o.unseen ? `<p class="subtle unseen-line">${plural(o.unseen.count, "gift", "gifts")} for someone in their household you're not in a circle with · ${money(o.unseen.cents)}</p>` : "", ideaFor)}
+    <div id="bsHist"></div>
+    ${sheetPeople(members.map((m) => m.p))}`, (el) => wire(el, buys, ideas, () => {
+    paintSheetHistory($("#bsHist", el), members.map((m) => m.p));
     $("#bsBought", el).onclick = () => editIdea(null, null, { purchase: true, view: "christmas" });
     el.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { closeSheet(); setTab("family", b.dataset.open); }));
     $("#bsIdea", el).onclick = () => addThing(null);
-    $("#bsEdit", el).onclick = () => editBudget(members[0].p, o, members);
-  });
+  }));
 }
 
 // Set budgets: everyone in this view on one sheet, with last year's budget and what you gave them as a hint.
@@ -10358,7 +10404,7 @@ function renderIdeasTab(t, v) {
     ${ideas.length > 5 || withIdeas.length > 1 ? `</div>` : ""}
     ${ideas.length > 5 ? `<div class="i-searchrow" hidden><input class="input i-search" type="search" id="ideaQ" placeholder="Search ${ideas.length} ideas" aria-label="Search ideas or people" autocomplete="off" enterkeyhint="search"></div>` : ""}
     <div id="ideaGroups">${shown.map((p) => `<section class="i-group" data-iname="${esc(p.name.toLowerCase())}">${foldHead(`i:${p.id}`, esc(p.name), { n: p.ideas.length, extra: `<button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button>` })}
-      ${foldBody(`i:${p.id}`, `<div class="stack">${p.ideas.map(ideaRow).join("")}</div>`)}</section>`).join("")}</div>
+      ${foldBody(`i:${p.id}`, `<div class="stack">${p.ideas.map((i) => ideaRow(i)).join("")}</div>`)}</section>`).join("")}</div>
     <p class="subtle g-empty" id="ideaNone" hidden>No ideas match.</p>
     ${!ideas.length ? `<p class="subtle g-empty">Jot one down whenever it comes to you. Only you see it unless you share it.</p>` : ""}
     <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addIdea">${PLUS} Gift idea</button></div>
@@ -10648,6 +10694,42 @@ async function paintGivenCard(slot, id, name) {
   $("#givenAll", slot)?.addEventListener("click", () => { state.histQ = name; setBudgetTab("history"); setTab("notes"); });
 }
 
+// A Budget sheet's "Past years": what you (and your household) gave these people before, newest first, under a
+// label per occasion. Several people (a household's Both view) get "For Sofia" on each gift. Nothing shows without history.
+async function paintSheetHistory(slot, people) {
+  if (!slot) return;
+  let gifts = [];
+  try { gifts = (await Promise.all(people.map((p) => api(`history?member=${encodeURIComponent(p.id)}`).then((r) => r.gifts || [])))).flat(); } catch { return; }
+  if (!gifts.length || !slot.isConnected) return;
+  const many = people.length > 1;
+  // A gift for several of them shows once, for all of them, at what it cost in all.
+  const byKey = new Map();
+  for (const g of gifts) {
+    const k = g.kind === "past" ? `past:${g.id}` : `${g.kind}:${g.id}:${g.season}:${g.by || ""}`;
+    const had = byKey.get(k);
+    if (!had) byKey.set(k, { ...g, names: [g.subjectName] });
+    else { if (!had.names.includes(g.subjectName)) had.names.push(g.subjectName); had.spent_cents = (had.spent_cents || 0) + (g.spent_cents || 0); }
+  }
+  gifts = [...byKey.values()].sort((a, b) => b.season - a.season);
+  const occ = (g) => (g.season % 10000 === 1225 ? `Christmas ${histYear(g.season)}` : `${many ? `${g.subjectName}'s birthday` : "Birthday"} ${histYear(g.season)}`);
+  const total = gifts.reduce((n, g) => n + (g.spent_cents || 0), 0);
+  const MAX = 8;
+  const shown = gifts.slice(0, MAX);
+  let html = "", last = null;
+  for (const g of shown) {
+    const o = occ(g);
+    if (o !== last) { last = o; html += `<div class="hist-occ">${esc(o)}</div>`; }
+    html += histRow(many ? { ...g, subjectName: `For ${peopleNames(g.names)}` } : g, many);
+  }
+  slot.innerHTML = `<div class="label occ-label bs-label"><span>Past years<span class="chip-n">${gifts.length}</span></span>${total ? `<small class="bs-hist-t">${money(total)} given</small>` : ""}</div>
+    <div class="bs-hist-list">${html}</div>
+    ${gifts.length > MAX ? `<button class="linkbtn bs-hist-all" type="button" id="bsHistAll">See all ${gifts.length} in History</button>` : ""}`;
+  $("#bsHistAll", slot)?.addEventListener("click", () => {
+    state.histQ = many ? "" : people[0].name;
+    closeSheet(); setBudgetTab("history"); setTab("notes");
+  });
+}
+
 // ---------- budget walkthrough ----------
 // A few spotlight steps the first time someone opens Budget (People tab with people in it), replayable from
 // "How it works" in the hero. Seen state is per device (wishlist-budget-tour).
@@ -10933,7 +11015,8 @@ function editBudget(p, o, members = null, perPerson = false) {
 const ideaMates = () => (state.me.household?.members || []).filter((m) => m.id !== state.me.id && m.usesApp);
 // Who sees an idea: "all" (everyone shopping for them), "household" (the default) or "me".
 const ideaSee = (i) => (i.shared ? "all" : i.household !== false && ideaMates().length ? "household" : "me");
-function ideaRow(i) {
+// forName: "For Mike · " in front of the status, where ideas for several people are listed together.
+function ideaRow(i, forName = "") {
   const bought = !!i.claim;
   const see = ideaSee(i);
   const status = !bought ? (i.mine === false ? `Idea from ${i.author_name}` : see === "all" ? "Shared with others" : see === "household" ? "Your household sees this" : "Just for you")
@@ -10943,7 +11026,7 @@ function ideaRow(i) {
       <div class="row-main">
         <div class="row-head"><span class="row-title">${esc(i.title)}</span>${i.price_cents != null ? `<span class="row-price${isGuess(i) ? " guess" : ""}"${isGuess(i) ? guessTip : ""}>${isGuess(i) ? "~" : ""}${money(i.price_cents)}</span>` : ""}</div>
         ${i.note ? `<span class="row-notes">${esc(i.note)}</span>` : ""}
-        <span class="from">${esc(status)}${i.url ? ` · <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : ""}</span>
+        <span class="from">${forName ? `For ${esc(forName)} · ` : ""}${esc(status)}${i.url ? ` · <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : ""}</span>
       </div>
     </div>
   </div>`;

@@ -44,6 +44,10 @@ await budget(kendall, "100");
 await w.api(alexis, "POST budget/split", { subjectId: maria.id, occasion: X, on: true });
 await budget(maria, "60");
 await budget(nolan, "60");
+// Kendall's household sheet: gifts for one of them, and one for all three.
+await w.api(alexis, "POST idea/save", { subjectId: sofia.id, title: "Pottery mug", price: "30", bought: true, occasion: X });
+await w.api(alexis, "POST idea/save", { subjectId: vinny.id, title: "Board game night kit", price: "45", bought: true, occasion: X });
+await w.api(alexis, "POST idea/save", { subjectId: sofia.id, title: "Wireless earbuds", price: "60" });
 
 // Wishes and purchases.
 for (const [who, t, p] of [[richie, "Coffee grinder", 4500], [richie, "Hiking boots", 12000], [richie, "Grill tongs", 1800], [emily, "Yoga mat", 3000], [emily, "Novel", 1800],
@@ -71,7 +75,8 @@ for (const [who, c] of [[richie, 9000], [emily, 5000], [grandma, 6000], [olivia,
     alexis.id, `m:${who.id}`, last, c, alexis.id, "2025-11-20T00:00:00Z");
 }
 let g = 0;
-for (const [who, t, c] of [[richie, "Fleece jacket", 8500], [emily, "Candle set", 4200], [grandma, "Photo book", 5500], [olivia, "Paint kit", 3800], [maria, "Mug", 2000], [nolan, "Puzzle", 2500]]) {
+for (const [who, t, c] of [[richie, "Fleece jacket", 8500], [emily, "Candle set", 4200], [grandma, "Photo book", 5500], [olivia, "Paint kit", 3800], [maria, "Mug", 2000], [nolan, "Puzzle", 2500],
+  [kendall, "Throw blanket", 4500], [sofia, "Watercolor set", 3200], [vinny, "Card game", 1800]]) {
   w.run("INSERT INTO gift_history (buyer_id, subject_id, season, kind, ref_id, title, spent_cents, created_at) VALUES (?, ?, ?, 'idea', ?, ?, ?, ?)",
     alexis.id, who.id, last, `hist${++g}`, t, c, "2025-12-20T00:00:00Z");
 }
