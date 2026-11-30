@@ -457,7 +457,7 @@
   /* Search sits behind an icon (like Circles): tapping it swaps layout and sort for the box; X closes and clears. */
   .msearch { flex: 1; min-width: 0; position: relative; display: none; align-items: center; }
   .mtools-row.searching .msearch { display: flex; }
-  .mtools-row.searching :is(.mcount, .mfilter) { display: none; }
+  .mtools-row.searching :is(.mcount, .mfilter, #mShare) { display: none; }
   .mcount { flex: 1; min-width: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
   .mfilter { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line);
     background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
@@ -5010,6 +5010,8 @@ const MINE_LAYOUTS = [
 ];
 // The small "Simple list" switch: one icon button that swaps pictures for plain text rows (name, store, price).
 // pressed: the simple list is showing. Used on My list and on other people's lists.
+// Share your list (the same sheet as before): an icon on My list's toolbar.
+const shareBtn = () => `<button class="iconbtn vtoggle" type="button" id="mShare" aria-label="Share your list" title="${state.me.shareToken ? "Your share link is on" : "Share your list"}">${SHARE_IC}</button>`;
 const simpleBtn = (id, pressed) => `<button class="iconbtn vtoggle" type="button" id="${id}" aria-pressed="${pressed}" aria-label="Simple list" title="${pressed ? "Show pictures" : "Show as a simple list"}">${SIMPLE_I}</button>`;
 const CLOSE_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const SEARCH_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
@@ -5097,7 +5099,7 @@ function mineToolbar(items, side) {
   // They still get the Simple list switch, with how many.
   if (items.length < MINE_TOOLS_AT) {
     Object.assign(f, { q: "", cat: "all", price: "all", top: false });
-    return `<div class="mtools"><div class="mtools-row"><span class="mcount" id="mCount">${plural(items.length, side === "maybe" ? "maybe" : "wish", side === "maybe" ? "maybes" : "wishes")}</span>${simpleBtn("mSimple", f.layout === "compact")}</div></div>`;
+    return `<div class="mtools"><div class="mtools-row"><span class="mcount" id="mCount">${plural(items.length, side === "maybe" ? "maybe" : "wish", side === "maybe" ? "maybes" : "wishes")}</span>${side === "list" ? shareBtn() : ""}${simpleBtn("mSimple", f.layout === "compact")}</div></div>`;
   }
   const { catCount } = mineFacets(items, side);
   const what = side === "maybe" ? "maybes" : "wishes";
@@ -5121,6 +5123,7 @@ function mineToolbar(items, side) {
       <span class="mcount" id="mCount">${count}</span>
       <label class="msearch">${SEARCH_I}<span class="vh">Search your ${what}</span>
         <input type="search" id="mSearch" placeholder="Search ${items.length} ${what}" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>
+      ${side === "list" ? shareBtn() : ""}
       ${simpleBtn("mSimple", f.layout === "compact")}
       <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label="${searching ? "Close search" : `Search your ${what}`}" aria-expanded="${searching}">${searching ? CLOSE_I : SEARCH_I}</button>
       <button class="mfilter" type="button" id="mFilter" aria-haspopup="dialog">${FILTER_I}<span>Filter</span>${on ? `<span class="chip-n">${on}</span>` : ""}</button>
@@ -5497,7 +5500,7 @@ const shareRow = () => !state.groups.length ? `${passkeyNudge()}<div class="star
     <p>Send one link to anyone. They can see your wishes without signing up.</p>
     <div class="actions" style="margin:0"><button class="btn primary" type="button" id="shareOut">${state.me.shareToken ? "Your link · Manage" : "Share my list"}</button></div>
     <p class="hint" style="margin:12px 0 0">Want people to quietly mark what they're getting, so nobody doubles up? <button class="linkbtn" type="button" id="soloCircle" style="padding:0">Start a circle</button></p></div>`
-  : `<p class="hint" style="text-align:center;margin:26px 0 6px"><button class="linkbtn" type="button" id="shareOut">${state.me.shareToken ? "Your share link is on · Manage" : "Share your list with someone outside your circles"}</button></p>`;
+  : "";
 
 // Clicks on cards: open to edit, Top pick, Publish.
 function wireMineItems(root, all) {
@@ -5731,6 +5734,7 @@ function wireMineTools(v, sideItems, all) {
   const clear = () => { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); repaint(); };
   const wireBar = () => {
     $("#mFilter", v)?.addEventListener("click", () => openMineFilter(sideItems, side, repaint));
+    $("#mShare", v)?.addEventListener("click", () => shareOutside(state.me.shareToken || null));
     $("#mSimple", v)?.addEventListener("click", () => {
       f.layout = f.layout === "compact" ? f.pics || picDefault() : "compact";
       saveMinePrefs();
