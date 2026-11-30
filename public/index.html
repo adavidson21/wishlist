@@ -991,7 +991,9 @@
     background: linear-gradient(120deg, color-mix(in srgb, var(--hero) 80%, #c2385a), var(--hero)); color: var(--hero-ink); box-shadow: var(--shadow); }
   .cc-days { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 14px;
     background: color-mix(in srgb, var(--hero-ink) 14%, transparent); line-height: 1; }
-  .cc-days b { font-family: var(--display); font-size: 30px; font-weight: 700; }
+  .cc-days b { font-family: var(--display); font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cc-days b.bump { animation: ccBump .5s var(--spring); }
+  @keyframes ccBump { 40% { transform: scale(1.18); } }
   .cc-days small { margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .06em; }
   .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .cc-txt strong { font-family: var(--display); font-size: 18px; font-weight: 700; line-height: 1.2; }
@@ -2570,6 +2572,39 @@
   .fc-rxrow .fc-emo { font-size: 24px; }
   .fc-circles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
   @keyframes chatFlash { 0%, 60% { box-shadow: 0 0 0 4px var(--gold); } 100% { box-shadow: var(--shadow); } }
+  /* Small touches (animations review, Nov 30 2026). All of it turns off with Reduce Motion, like the rest. */
+  /* Done shopping: the check pops with a green ripple, the row dims, then the list re-sorts and the Done check nods. */
+  .done-tog.just, .kid.just .kid-check { position: relative; animation: checkpop .45s var(--spring) both; }
+  .done-tog.just::after, .kid.just .kid-check::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--ok);
+    pointer-events: none; animation: doneRing .55s ease-out both; }
+  @keyframes doneRing { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2); } }
+  .brow.leaving > :not(.done-tog) { opacity: .62; transition: opacity .3s ease; }
+  .brow.landed, #view.still .brow.landed { animation: landed 1.2s ease both; }
+  @keyframes landed { 0%, 100% { background-color: transparent; } 20%, 45% { background-color: var(--ok-soft); } }
+  /* Budget tabs: the underline glides to the tab you picked. */
+  .btabs { position: relative; }
+  .btab-ink { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--brand); pointer-events: none;
+    transition: transform .38s var(--spring), width .38s var(--spring); }
+  .btabs.inking button[aria-selected="true"] { border-bottom-color: transparent; }
+  /* Segmented controls: the white pill slides over instead of jumping. */
+  .seg { position: relative; }
+  .seg > button { position: relative; z-index: 1; }
+  .seg-pill { position: absolute; left: 0; top: 0; border-radius: 10px; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); pointer-events: none;
+    transition: transform .34s var(--spring), width .34s var(--spring), height .34s var(--spring); }
+  .seg.gliding > button[aria-checked="true"] { background: none; box-shadow: none; }
+  /* Folding sections open with a soft drop and close with a quick fade. */
+  .fold-body.unfold { animation: open .28s ease both; }
+  .fold-body.refold { animation: refold .16s ease-in both; }
+  @keyframes refold { to { opacity: 0; transform: translateY(-6px); } }
+  /* A removed wish shrinks away. */
+  #view .poof, #view.still .poof { animation: poof .3s ease-in both; pointer-events: none; }
+  @keyframes poof { to { opacity: 0; transform: scale(.85); filter: blur(2px); } }
+  /* Chips give a small pop when you pick one. */
+  .chip.picked, #view.still .chip.picked { animation: chipPick .32s var(--spring); }
+  @keyframes chipPick { 40% { transform: scale(1.08); } }
+  /* Toasts slip away instead of vanishing. */
+  .toast.out { animation: toastOut .2s ease-in both; }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(14px) scale(.96); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; } }
   :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after, :root[data-motion="off"] ::backdrop { animation: none !important; transition: none !important; }
   /* Gold accents: the hero's squiggle, carried into headings across the app. */
@@ -3319,15 +3354,64 @@ function toast(msg, undo, label = "Undo", err = false, more = null) {
   msg = String(msg || (err ? "That didn't work. Try again." : ""));
   showToastEl(el, false);
   el.classList.toggle("is-err", err);
+  clearTimeout(el._out);
+  el.classList.remove("out");
   el.innerHTML = (err ? ALERT : CHECK.replace('width="15" height="15"', 'width="20" height="20"')) + `<span>${esc(msg)}</span>` + (undo ? `<button type="button" data-t="undo">${esc(label)}</button>` : "") + (more ? `<button type="button" data-t="more">${esc(more.label)}</button>` : "");
   void el.offsetWidth;
   showToastEl(el, true);
-  if (undo) el.querySelector('[data-t="undo"]').onclick = () => { showToastEl(el, false); undo(); };
-  if (more) el.querySelector('[data-t="more"]').onclick = () => { showToastEl(el, false); more.fn(); };
+  if (undo) el.querySelector('[data-t="undo"]').onclick = () => { toastAway(el); undo(); };
+  if (more) el.querySelector('[data-t="more"]').onclick = () => { toastAway(el); more.fn(); };
   clearTimeout(toastTimer);
   // Longer messages stay up longer so there's time to read them.
   const ms = Math.min(7000, Math.max(undo || more ? 5000 : 2600, msg.length * 65));
-  toastTimer = setTimeout(() => showToastEl(el, false), ms);
+  toastTimer = setTimeout(() => toastAway(el), ms);
+}
+// Segmented controls: the selected pill slides from the old choice to the new one. Each control's own handler does
+// the picking; this only watches (capture phase, before it runs), so it covers every .seg in the app. A control that
+// redraws itself on tap just switches without the slide.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.(".seg > button[role=radio]");
+  const seg = b?.parentElement;
+  const was = seg?.querySelector(':scope > button[aria-checked="true"]');
+  // Loves / Nopes colors its two sides differently, so it keeps its plain switch.
+  if (!was || was === b || b.disabled || seg.matches(".lovenope") || reduceMotion()) return;
+  const from = [was.offsetLeft, was.offsetTop, was.offsetWidth, was.offsetHeight];
+  requestAnimationFrame(() => {
+    const now = seg.isConnected && seg.querySelector(':scope > button[aria-checked="true"]');
+    if (!now || now === was) return;
+    seg.querySelector(":scope > .seg-pill")?.remove();
+    const pill = document.createElement("i");
+    pill.className = "seg-pill";
+    const put = ([x, y, w, h]) => Object.assign(pill.style, { width: `${w}px`, height: `${h}px`, transform: `translate(${x}px, ${y}px)` });
+    pill.style.transition = "none";
+    put(from);
+    seg.appendChild(pill);
+    seg.classList.add("gliding");
+    void pill.offsetWidth;
+    pill.style.transition = "";
+    put([now.offsetLeft, now.offsetTop, now.offsetWidth, now.offsetHeight]);
+    clearTimeout(seg._glide);
+    seg._glide = setTimeout(() => { pill.remove(); seg.classList.remove("gliding"); }, 380);
+  });
+}, true);
+// Chips: a small pop on the one you just picked. Many chip rows redraw on tap, so it finds the chip again by its data.
+document.addEventListener("click", (e) => {
+  const c = e.target.closest?.(".chip[aria-pressed]");
+  if (!c || c.getAttribute("aria-pressed") === "true" || reduceMotion()) return;
+  const key = JSON.stringify(c.dataset), text = c.textContent;
+  requestAnimationFrame(() => {
+    const now = c.isConnected ? c : [...document.querySelectorAll('.chip[aria-pressed="true"]')].find((x) => JSON.stringify(x.dataset) === key && x.textContent === text);
+    if (!now || now.getAttribute("aria-pressed") !== "true") return;
+    now.classList.remove("picked"); void now.offsetWidth; now.classList.add("picked");
+    setTimeout(() => now.classList.remove("picked"), 360);
+  });
+}, true);
+// Hide a toast with a short slide down (instantly with Reduce Motion). A new toast in the meantime cancels it.
+function toastAway(el) {
+  if (el.hidden || reduceMotion()) return showToastEl(el, false);
+  el.classList.add("out");
+  clearTimeout(el._out);
+  el._out = setTimeout(() => { el.classList.remove("out"); showToastEl(el, false); }, 200);
 }
 const oops = (msg) => toast(msg, null, "Undo", true);
 
@@ -4221,7 +4305,8 @@ function finishJoin({ token }, how = {}) {
 }
 
 // Confetti from a point on screen (default: the middle). Skipped with Reduce Motion.
-function party(x = innerWidth / 2, y = innerHeight / 2.6, count = 34) {
+// spread < 1 keeps it small (the little puff on a Done check).
+function party(x = innerWidth / 2, y = innerHeight / 2.6, count = 34, spread = 1) {
   if (reduceMotion()) return;
   const colors = ["#7A1B36", "#D9A94A", "#2F6B4F", "#E8A5B5", "#33407A"];
   const el = document.createElement("div");
@@ -4229,8 +4314,8 @@ function party(x = innerWidth / 2, y = innerHeight / 2.6, count = 34) {
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   el.innerHTML = Array.from({ length: count }, (_, i) => {
-    const a = (i / count) * Math.PI * 2 + Math.random() * 0.4, d = 90 + Math.random() * 140;
-    return `<i class="bit" style="background:${colors[i % colors.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 60}px;--r:${Math.round(Math.random() * 720 - 360)}deg;animation-delay:${Math.random() * 0.12}s"></i>`;
+    const a = (i / count) * Math.PI * 2 + Math.random() * 0.4, d = (90 + Math.random() * 140) * spread;
+    return `<i class="bit" style="background:${colors[i % colors.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 60 * spread}px;--r:${Math.round(Math.random() * 720 - 360)}deg;animation-delay:${Math.random() * 0.12}s"></i>`;
   }).join("");
   // Open dialogs sit above everything else, so the confetti goes inside them.
   (tourEl.open ? tourEl : sheet.open ? sheet : document.body).appendChild(el);
@@ -5333,6 +5418,14 @@ function setMineView(view) {
   render();
 }
 
+// A removed wish shrinks and fades where it sat before the list closes the gap (skipped with Reduce Motion).
+function poofOut(id) {
+  const card = document.querySelector(`#view .row[data-id="${CSS.escape(id)}"]`);
+  if (!card || reduceMotion()) return Promise.resolve();
+  card.classList.add("poof");
+  return new Promise((ok) => setTimeout(ok, 300));
+}
+
 // Publish animation: a ghost of the card shrinks into the Wish list side of the switch.
 function flyToList(id) {
   return new Promise((done) => {
@@ -6134,7 +6227,8 @@ function editItem(item, opts = {}) {
         if (!pick) return;
         try {
           if (pick === "alt") return await toMaybe();
-          await api("item/remove", { id: item.id, as: asId || undefined }); closeSheet(); toast("Removed"); state.stale = true; render();
+          await api("item/remove", { id: item.id, as: asId || undefined }); closeSheet(); toast("Removed"); state.stale = true;
+          await poofOut(item.id); render();
         }
         catch (e) { oops(e.message); }
       });
@@ -7162,6 +7256,23 @@ function openCirclePicker() {
   });
 }
 
+// The countdown's days tick down to today's number, once per app open (not on every refresh), then give a little bump.
+let countTicked = false;
+function tickCountdown(root) {
+  const b = root.querySelector(".cc-days b[data-days]");
+  if (!b || countTicked) return;
+  countTicked = true;
+  const to = +b.dataset.days, from = to + Math.min(9, 60 - to);
+  if (reduceMotion() || from === to) return;
+  const t0 = performance.now(), d = 850;
+  b.textContent = from;
+  const step = (t) => {
+    const p = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - p, 3);
+    b.textContent = Math.round(from - (from - to) * e);
+    if (p < 1) requestAnimationFrame(step); else { b.textContent = to; b.classList.add("bump"); }
+  };
+  requestAnimationFrame(step);
+}
 // The Christmas countdown card on Circles (and My people), for the people on your gift list that keep(id) picks:
 // within 60 days, opens Budget. It tracks people, never money (nobody should feel bad for going over a budget):
 // "6 of 18 people done" counts people checked off as Done shopping (the green check on Circles, the round check on
@@ -7180,7 +7291,7 @@ function xmasCountdown(t, keep) {
   const line = got === xmas.length ? "Done shopping for everyone"
     : `${got} of ${plural(xmas.length, "person", "people")} done${hh.size ? ` · ${hhDone} of ${plural(hh.size, "household", "households")}` : ""}`;
   return `<button class="c-count c-home" type="button" data-count="budget">
-      <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
+      <span class="cc-days">${xDays ? `<b data-days="${xDays}">${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
       <span class="cc-txt"><strong>Christmas</strong>
         <small>${line}</small>
         <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
@@ -7253,6 +7364,7 @@ async function renderMyPeople() {
   wireJmRows(v, t);
   $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll("[data-count]").forEach((b) => (b.onclick = () => setTab("notes")));
+  tickCountdown(v);
   $("[data-add-jm]", v).onclick = () => addJustMe();
   v.querySelector("[data-start-circle]")?.addEventListener("click", () => startCircleSheet());
   v.querySelector("[data-circle-new]")?.addEventListener("click", () => circleNewSheet(true));
@@ -7431,6 +7543,7 @@ async function renderFamily() {
   }
   v.querySelectorAll("[data-activity]").forEach((b) => (b.onclick = () => setTab("activity")));
   v.querySelectorAll("[data-count]").forEach((b) => b.addEventListener("click", (e) => { const to = e.currentTarget.dataset.count; to === "budget" ? setTab("notes") : setTab("family", to); }));
+  tickCountdown(v);
   v.querySelectorAll("[data-fw]").forEach((b) => (b.onclick = () => { const [owner, item] = b.dataset.fw.split(":"); setTab("family", owner); flashWhenReady(item); }));
   $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll(".member[data-id]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.id)));
@@ -7691,7 +7804,10 @@ const doneLabel = (o) => (o.doneMine || !o.doneBy?.length ? "Done shopping" : `$
 const doneToggle = (o, name) => `<span class="done-tog${o.done ? " on" : ""}" role="button" tabindex="0" data-done aria-pressed="${!!o.done}" aria-label="Done shopping for ${esc(name)}">${CHECK}</span>`;
 // Check or uncheck people (a whole household at Christmas) for occasion o, then redraw Budget so they re-sort.
 // A check only someone else in your household made is theirs to undo.
+let doneTap = null; // the check you just tapped, so it can pop before the list re-sorts
 async function toggleDone(t, rows, name) {
+  const tap = doneTap;
+  doneTap = null;
   const o = rows[0].o;
   const done = !rows.every((r) => r.o.done);
   if (!done && !rows.some((r) => r.o.doneMine)) return toast(`${o.doneBy?.[0] || "Someone in your household"} checked off ${name}. Only they can undo it.`);
@@ -7704,14 +7820,42 @@ async function toggleDone(t, rows, name) {
     buzz();
     if (done) toast(`Done shopping for ${name}`, async () => { await toggleDone(t, rows, name); });
     state.lastLeft = null;
+    const row = tap?.closest(".brow");
+    const moves = row && rows.every((r) => r.o.done) && !row.classList.contains("is-done");
+    if (done && tap && !reduceMotion()) {
+      tap.classList.add("on", "just");
+      // A small, low-key puff of confetti for every person you check off (the big one is for the last).
+      const tr = tap.getBoundingClientRect();
+      if (!allDoneFor(t, o.code)) party(tr.left + tr.width / 2, tr.top + tr.height / 2, 12, 0.32);
+      if (moves) row.classList.add("leaving");
+      await new Promise((ok) => setTimeout(ok, moves ? 520 : 0));
+    }
     const body = $("#btabBody");
-    if (body) renderPeopleTab(t, body);
+    if (body) {
+      if (done) $("#view").classList.add("still");
+      renderPeopleTab(t, body);
+      if (done && moves && !reduceMotion()) {
+        const key = row.dataset.card;
+        const landed = key && [...body.querySelectorAll(".brow[data-card]")].find((x) => x.dataset.card === key);
+        if (landed?.closest(".is-done")) landed.classList.add("landed");
+        $("#doneHead .done-tog", body)?.classList.add("just");
+      }
+      if (done && allDoneFor(t, o.code)) {
+        const r = ($("#doneHead", body) || body).getBoundingClientRect();
+        setTimeout(() => party(r.left + r.width / 2, r.top + 20, 30), 120);
+      }
+    }
   } catch (e) { oops(e.message); }
 }
+// Everyone you're buying for is checked off for this occasion (people you turned off don't count).
+const allDoneFor = (t, code) => {
+  const os = (t?.people || []).filter((p) => !p.skipped).map((p) => p.occasions.find((o) => o.code === code)).filter(Boolean);
+  return os.length > 0 && os.every((o) => o.done);
+};
 function wireDone(card, open) {
   card.querySelectorAll("[data-done]").forEach((el) => {
-    el.addEventListener("click", (e) => { e.stopPropagation(); open(); });
-    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); open(); } });
+    el.addEventListener("click", (e) => { e.stopPropagation(); doneTap = el; open(); });
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); doneTap = el; open(); } });
   });
 }
 // Who sees your checks: just you, or your household too (never the people they're about).
@@ -9237,9 +9381,17 @@ function wireFolds(v) {
     const open = b.getAttribute("aria-expanded") !== "true";
     b.setAttribute("aria-expanded", open);
     const body = [...v.querySelectorAll("[data-fold-body]")].find((x) => x.dataset.foldBody === b.dataset.fold);
-    if (body) body.hidden = !open;
+    if (body) foldAnimate(body, open);
     setFolded(b.dataset.fold, !open);
   }));
+}
+// Show or hide a fold's body, with a soft drop open and a quick fade closed.
+function foldAnimate(body, open) {
+  clearTimeout(body._fold);
+  body.classList.remove("unfold", "refold");
+  if (reduceMotion()) { body.hidden = !open; return; }
+  if (open) { body.hidden = false; void body.offsetWidth; body.classList.add("unfold"); body._fold = setTimeout(() => body.classList.remove("unfold"), 320); }
+  else { body.classList.add("refold"); body._fold = setTimeout(() => { body.hidden = true; body.classList.remove("refold"); }, 160); }
 }
 function setBudgetTab(v) { try { v === "people" ? localStorage.removeItem(BUDGET_TAB_KEY) : localStorage.setItem(BUDGET_TAB_KEY, v); } catch {} }
 // The occasion a person's card shows in a view (null: no birthday yet).
@@ -9302,16 +9454,37 @@ function renderBudgetTab(t) {
     <div id="btabBody" role="tabpanel"></div>`;
   v.querySelectorAll("[data-btab]").forEach((b) => (b.onclick = () => {
     if (b.dataset.btab === tab) return;
+    const was = v.querySelector('.btabs [aria-selected="true"]');
+    const from = was && { x: was.offsetLeft, w: was.offsetWidth };
     setBudgetTab(b.dataset.btab);
     state.lastLeft = null;
     v.classList.remove("still");
     renderBudgetTab(t);
+    glideTabInk(v.querySelector(".btabs"), from);
   }));
   const body = $("#btabBody");
   if (tab === "bought") renderBoughtTab(t, body, buys);
   else if (tab === "ideas") renderIdeasTab(t, body);
   else if (tab === "history") renderHistoryTab(body);
   else renderPeopleTab(t, body);
+}
+
+// Slide the Budget tabs' underline from the tab you left to the one you picked, then hand back to the plain border.
+function glideTabInk(bar, from) {
+  const on = bar?.querySelector('[aria-selected="true"]');
+  if (!on || !from || reduceMotion()) return;
+  const ink = document.createElement("i");
+  ink.className = "btab-ink";
+  ink.style.transition = "none";
+  ink.style.width = `${from.w}px`;
+  ink.style.transform = `translateX(${from.x}px)`;
+  bar.appendChild(ink);
+  bar.classList.add("inking");
+  void ink.offsetWidth;
+  ink.style.transition = "";
+  ink.style.width = `${on.offsetWidth}px`;
+  ink.style.transform = `translateX(${on.offsetLeft}px)`;
+  setTimeout(() => { ink.remove(); bar.classList.remove("inking"); }, 420);
 }
 
 // The cards on the People tab for a view: one per person, and at Christmas one per household you plan for as a whole
@@ -9467,7 +9640,7 @@ function wireBudgetRow(el, c, t, view) {
   if (!c.h) wireDone(el, () => toggleDone(t, [{ p: c.p, o: c.o }], c.p.name));
   el.querySelectorAll("[data-done-m]").forEach((k) => {
     const m = c.members.find((x) => x.p.id === k.dataset.doneM);
-    const go = (e) => { e.preventDefault(); e.stopPropagation(); toggleDone(t, [m], m.p.name); };
+    const go = (e) => { e.preventDefault(); e.stopPropagation(); doneTap = k; toggleDone(t, [m], m.p.name); };
     k.addEventListener("click", go);
     k.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") go(e); });
   });
