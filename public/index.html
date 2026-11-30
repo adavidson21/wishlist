@@ -184,6 +184,21 @@
   .hero-stat { margin-top: 18px; }
   .big-num { display: block; font-family: var(--display); font-size: 58px; font-weight: 600; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .hero-sub { margin: 2px 0 0; color: var(--hero-muted); font-size: 15px; }
+  /* Someone's list: a compact header so the Wish list | Ideas tabs show sooner. Small avatar beside the name,
+     one line for shared circles, household and birthday on one row, a tight budget row. */
+  #hero:has(.p-head) { padding-bottom: 6px !important; }
+  #hero:has(.p-head) + main { padding-top: 8px; }
+  .p-head { gap: 12px; margin-top: 10px; }
+  .p-head .avatar.big { width: 44px; height: 44px; font-size: 19px; }
+  #hero .p-head h1 { font-size: 26px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-head .realname { font-size: 13.5px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-head .hero-edit { min-height: 36px; width: 36px !important; }
+  .p-head + .hero-meta { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 10px -20px 0; padding: 0 20px; }
+  .p-head + .hero-meta::-webkit-scrollbar { display: none; }
+  .p-head + .hero-meta > * { flex: none; }
+  .p-head ~ .hero-meter { margin-top: 10px; font-size: 14px; gap: 10px; }
+  .p-head ~ .hero-meter b { font-size: 15px; }
+  .p-head ~ .hero-meter .bar { flex: 0 0 64px; height: 6px; }
   .welcome-logo { width: 64px; height: 64px; border-radius: 18px; display: block; margin-bottom: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
 
   .iconbtn { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--muted);
@@ -2447,6 +2462,9 @@
     .big-num { font-size: 76px; }
     .hero-meter { max-width: 620px; }
     .hero-row .avatar.big { width: 68px; height: 68px; font-size: 30px; }
+    .p-head .avatar.big { width: 56px; height: 56px; font-size: 24px; }
+    #hero .p-head h1 { font-size: 36px !important; }
+    .p-head + .hero-meta { flex-wrap: wrap; margin-inline: 0; padding: 0; }
     .doodle { width: 380px; height: 280px; right: 5%; top: -16px; opacity: .2; }
     .hero::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .55;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='160'%3E%3Ccircle cx='90' cy='80' r='1.8' fill='%23fff' fill-opacity='.5'/%3E%3C/svg%3E"),
@@ -8535,11 +8553,11 @@ const SORTS = [["top", "Their order"], ["must", "Top picks first"], ["low", "Low
 const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, top: false, bought: false });
 const inBucket = (c, k) => { const b = PRICE_BUCKETS.find((x) => x[0] === k); return c != null && c >= b[2] && c < b[3]; };
 
-// "In Holiday Crew and Fam Squad with you", under their name, when you're in 2+ circles.
+// "Holiday Crew · Fam Squad", one short line under their name, when you're in 2+ circles.
 function sharedLine(id) {
   if (!multi()) return "";
-  const gs = state.groups.filter((g) => g.members.some((m) => m.id === id));
-  return gs.length ? `<span class="realname">In ${esc(andList(gs.map((g) => g.name)))} with you</span>` : "";
+  const gs = state.groups.filter((g) => g.members.some((m) => m.id === id)).map((g) => g.name);
+  return gs.length ? `<span class="realname shared" title="In ${esc(andList(gs))} with you">${esc(gs.join(" · "))}</span>` : "";
 }
 
 // Someone's list: the Filter sheet (sort and price), the same look as My list's. Every tap applies right away.
@@ -8640,9 +8658,9 @@ async function renderPerson(id) {
   const heroMeta = hhLabel || bday ? `<div class="hero-meta">${hhLabel ? `<button class="hero-hh" type="button" data-open-hh="${esc(who.householdId)}" aria-label="Household: ${esc(hhLabel)}">${tileAvatar(hhLabel, `h:${who.householdId}`)}<span>${esc(hhLabel)}${hhPets.length ? `<small> · ${petNames(hhPets)}</small>` : ""}</span>${CHEV}</button>` : ""}${bday}</div>` : "";
   const helpBtn = !manage && all.length ? `<button class="hero-help hero-q" type="button" id="personHelp" aria-label="How it works" title="How it works">${HELP_Q}</button>` : "";
   setHero(`${helpBtn ? `<div class="hero-top"><button class="back" type="button" id="backBtn">${BACK} Circles</button>${helpBtn}</div>` : `<button class="back" type="button" id="backBtn">${BACK} Circles</button>`}
-    <div class="hero-row">${avatar(name, id, true)}
-      <div class="who-name"><h1>${esc(name)}'s list</h1>${list.member.fullName && list.member.fullName !== name ? `<span class="realname">${esc(list.member.fullName)}</span>` : ""}${tag && tag !== hhLabel ? `<span class="realname">${esc(tag)}</span>` : ""}${sharedLine(id)}${heroMeta}</div>
-      <button class="hero-edit" type="button" id="editBtn" aria-label="Nickname and budget for ${esc(name)}" title="Nickname and budget">${PENCIL}</button></div>${meter}`, heroCover(list.member));
+    <div class="hero-row p-head">${avatar(name, id, true)}
+      <div class="who-name"><h1>${esc(name)}'s list</h1>${list.member.fullName && list.member.fullName !== name ? `<span class="realname">${esc(list.member.fullName)}</span>` : ""}${tag && tag !== hhLabel ? `<span class="realname">${esc(tag)}</span>` : ""}${sharedLine(id)}</div>
+      <button class="hero-edit" type="button" id="editBtn" aria-label="Nickname and budget for ${esc(name)}" title="Nickname and budget">${PENCIL}</button></div>${heroMeta}${meter}`, heroCover(list.member));
 
   // One quiet row like My list (how many, Simple list, Filter), then quick chips: All, Still available, You're getting,
   // Top picks and categories. Sort and price live in the Filter sheet. Categories and the sheet show from 8 wishes.
