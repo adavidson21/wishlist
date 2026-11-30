@@ -10553,9 +10553,9 @@ const budgetScenes = {
       <div class="bg-occ"><span class="on">Christmas</span><span>Birthdays</span></div>
       ${bgRow("Grandma", "bg-g", "1 gift", 70, "$18 left")}${bgRow("Richie", "bg-r", "2 ideas", 25, "$75 left")}${bgRow("Emily", "bg-e", "No budget", null, "")}
     </div></div>`,
-  budgets: () => `<div class="scene"><span class="blob"></span><div class="pair bg-pair">
-      <div class="mini-card"><small>Per person</small><span class="bg-avs">${avatar("Maria", "bg-m")}</span><b>$60</b><small>Just Maria</small></div>
-      <div class="mini-card"><small>Household</small><span class="bg-avs">${avatar("Kendall", "bg-k1")}${avatar("Sofia", "bg-s")}${avatar("Vinny", "bg-v")}</span><b>$100</b><small>All three</small></div>
+  budgets: (hh) => `<div class="scene"><span class="blob"></span><div class="pair bg-pair">
+      <div class="mini-card"><small>${hh ? "Per person" : "Maria"}</small><span class="bg-avs">${avatar("Maria", "bg-m")}</span><b>$60</b><small>${hh ? "Just Maria" : "Christmas"}</small></div>
+      ${!hh ? `<div class="mini-card"><small>Richie</small><span class="bg-avs">${avatar("Richie", "bg-r")}</span><b>$40</b><small>Birthday</small></div>` : `<div class="mini-card"><small>Household</small><span class="bg-avs">${avatar("Kendall", "bg-k1")}${avatar("Sofia", "bg-s")}${avatar("Vinny", "bg-v")}</span><b>$100</b><small>All three</small></div>`}
     </div></div>`,
   bought: () => `<div class="scene"><span class="blob"></span><div class="mock bg-bought">
       <div class="meter"><i style="width:40%"></i></div>
@@ -10577,17 +10577,19 @@ function budgetGuide() {
   guidedThisVisit = true;
   const names = sharedNames();
   const spots = !!$("#occPick") && !!$(".brow");
+  // Only talk about households when you shop for one; on your own, it reads as just you and your people.
+  const hh = Object.keys(state.tracker?.households || {}).length > 0;
   const slides = [
     { scene: budgetScenes.money(names.length), title: "Plan your gift money",
       text: `The card up top adds up what you plan to spend and what's left. ${names.length ? `${peopleNames(names)} ${names.length > 1 ? "see" : "sees"} the same numbers, so you plan together.` : "Only you see it."} The people you're shopping for never do.` },
     { scene: budgetScenes.people(), title: "Everyone you're shopping for",
       text: "People lists each person with what's left in their budget. Tap someone to see what you got them and your ideas. Switch between Christmas and Birthdays at the top, and tap Buying for to turn off anyone you don't swap gifts with." },
-    { scene: budgetScenes.budgets(), title: "Set budgets, if you want",
-      text: "Tap the pencil on the money card to set everyone at once, with last year's as a starting point. A household shares one Christmas budget. Want a separate amount for each person? Open their row, tap Edit and turn on Split per person." },
+    { scene: budgetScenes.budgets(hh), title: "Set budgets, if you want",
+      text: `Tap the pencil on the money card to set everyone at once, with last year's as a starting point. ${hh ? "A household shares one Christmas budget. Want a separate amount for each person? Open their row, tap Edit and turn on Split per person." : "Or tap someone to set just theirs. Budgets are optional, so skip them if you like."}` },
     { scene: budgetScenes.bought(), title: "Bought something?",
       text: "Tap I bought a gift, right under the money card. Pick who it's for and what you paid. It comes out of their budget and shows up in Bought." },
     { scene: budgetScenes.done(), title: "Done shopping for someone?",
-      text: "Tap the circle next to their name. They move down to Done and off your gift reminders, and it starts fresh next time. A household is checked once everyone in it is. They never see it." },
+      text: `Tap the circle next to their name. They move down to Done and off your gift reminders, and it starts fresh next time.${hh ? " A household is checked once everyone in it is." : ""} They never see it.` },
     { scene: budgetScenes.tabs(), title: "Four tabs",
       text: `Bought is everything you've got so far, from ordered to wrapped. Ideas is your gift ideas${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}. History is what you gave in past years, by person or by year.`,
       extra: spots ? '<button class="linkbtn" type="button" id="bgSpots" style="margin-top:18px">Show me on the page</button>' : "" },
