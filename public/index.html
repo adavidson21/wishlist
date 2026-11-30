@@ -279,6 +279,7 @@
   .mswitch .mind { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 10px; background: var(--card);
     box-shadow: 0 1px 4px rgba(0,0,0,.12); transition: transform .32s var(--spring), background .2s, outline-color .2s; }
   .mswitch[data-on="maybe"] .mind { transform: translateX(100%); background: var(--bg); outline: 1.5px dashed var(--brand); outline-offset: -1.5px; }
+  .mswitch[data-on="ideas"] .mind { transform: translateX(100%); }
   .mswitch button { position: relative; z-index: 1; min-height: 44px; border: 0; background: none; border-radius: 10px; font-weight: 700; font-size: 15px;
     color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 7px; transition: color .2s; }
   .mswitch button[aria-selected="true"] { color: var(--ink); }
@@ -5230,7 +5231,8 @@ async function renderMine() {
     ${drafts.length ? mineToolbar(drafts, "maybe") + itemsBlock : `<div class="maybe-empty">
       <strong>No maybes right now</strong>
       <button class="add" type="button" id="maybeAdd">${PLUS} Add a maybe</button></div>`}
-  </div>`;
+  </div>
+  ${ideasCard(data.items)}`;
   // Gift cards sit above the wishes, like everyone else sees them. With none yet, a quiet "Add gift cards" stays below.
   const hasGc = (data.giftCards || []).some((c) => GC[c.brand]);
   const gcTop = hasGc ? myGiftCards(data.giftCards) : "";
@@ -5243,7 +5245,6 @@ async function renderMine() {
     ${gcTop}
     ${mineToolbar(live, "list")}
     ${itemsBlock}
-    ${ideasCard(data.items)}
     ${showBdayNudge() ? `<div class="starter slide" id="bdayNudge" style="margin:18px 0 0"><strong>When's your birthday?</strong>
       <p>Add it so everyone can plan for it too, not just Christmas.</p>
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="bdayLater">Not now</button><button class="btn primary" type="button" id="bdayAdd">Add birthday</button></div></div>` : ""}
@@ -5460,9 +5461,11 @@ function wireIdeas(v, items) {
       try {
         const product = x.link === "product";
         // Saved to Maybe (a new wish of your own starts there). A store link fills its photo in the background.
-        const { id } = await api("item/save", { title: x.title, url: x.url || "", image: product ? x.image || undefined : undefined, price: product && x.price ? String(x.price) : "",
+        const { id } = await api("item/save", { title: x.title, url: x.url || "", image: x.image || undefined, price: product && x.price ? String(x.price) : "",
           priceAuto: product && x.price ? true : undefined, unfilled: product || undefined });
         items.push({ id, title: x.title, draft: 1 });
+        // Ideas live on the Maybe side, so the new maybe shows up right above them.
+        if (state.mineView === "maybe") { state.stale = true; state.flash = id; state.bumpCount = "maybe"; buzz(); render(); toast("Saved to Maybe", () => api("item/remove", { id }).then(() => { state.stale = true; render(); }, (e) => oops(e.message))); return; }
         state.myItems = items;
         const chip = $("#msMaybe .chip-n", v);
         if (chip) chip.textContent = String(items.filter((i) => i.draft).length);
@@ -8659,6 +8662,13 @@ async function renderPerson(id) {
   const offline = !manage && offApp(everyone().find((m) => m.id === id));
   const simple = peopleSimple();
   const keeper = offline ? keeperName(everyone().find((m) => m.id === id)) : "";
+  // Wish list | Ideas, like My list's Wish list | Maybe. Ideas (yours and others') are never shown to this person.
+  if (state.personTab?.id !== id) state.personTab = { id, tab: "list" };
+  const ptab = state.personTab.tab;
+  const ideaN = sugg.length + mine.length;
+  const pswitch = `<div class="mswitch pswitch" role="tablist" aria-label="${esc(name)}'s list" data-on="${ptab}"><span class="mind"></span>
+    <button type="button" role="tab" id="psList" data-ptab="list" aria-selected="${ptab === "list"}" aria-controls="pPanel">${manage ? "Wishes" : "Wish list"}<span class="chip-n">${all.length}</span></button>
+    <button type="button" role="tab" id="psIdeas" data-ptab="ideas" aria-selected="${ptab === "ideas"}" aria-controls="pPanel">${LOCK} Ideas<span class="chip-n">${ideaN}</span></button></div>`;
   const v = $("#view");
   v.innerHTML = `<div class="person-layout"><div class="person-side">
     ${manage ? manageCard(list, name) + heldCard(list.held, id, name) : ""}
@@ -8668,8 +8678,8 @@ async function renderPerson(id) {
     ${hintsCard(list.member.profile)}${((state.profileSizes ||= {})[id] = list.member.profile?.sizes || null, "")}
     ${knowCard(list.member.profile, { noBirthday: true })}
     ${theirGiftCards(list.giftCards, name, id)}</div><div class="person-main">
-    ${all.length ? `<div class="label lbar"><span>${manage ? "Wishes" : "Wish list"}</span></div>
-    ${toolbar}
+    ${pswitch}<div id="pPanel" role="tabpanel" aria-labelledby="${ptab === "ideas" ? "psIdeas" : "psList"}">
+    ${ptab === "ideas" ? "" : `${all.length ? `${toolbar}
     <div class="${simple && items.length ? "clist" : "stack"}">${items.length ? items.map((i, n) => personRow(i, "item", n, simple)).join("")
       : `<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : `
       <div class="empty">
@@ -8683,17 +8693,23 @@ async function renderPerson(id) {
           : `<button class="add" type="button" id="nudge">${MSG} Send ${esc(name)} a reminder</button>`}</div>
       </div>`}
     ${manage ? receivedSection(list.received, id) : ""}
-    <div id="givenSlot"></div>
+    <div id="givenSlot"></div>`}
+    ${ptab !== "ideas" ? "" : `<p class="maybe-note">${LOCK}<span><strong>${esc(name)} never sees these.</strong> ${ideaMates().length ? "Your household sees yours unless you pick Just me." : "Only you see yours, unless you share one."}</span></p>
     ${sugg.length ? `<div class="label">Ideas from others${tip(`Hidden from ${name}.`)}</div>
       <div class="stack">${sugg.map((i, n) => personRow(i, "idea", n)).join("")}</div>` : ""}
-    <div class="label">Your ideas for ${esc(name)}${tip(ideaMates().length ? `Your household sees these unless you pick Just me. ${name} never does.` : "Only you see these, unless you share one.")}</div>
+    <div class="label">Your ideas for ${esc(name)}</div>
     ${mine.length ? `<div class="mgrid igrid">${mine.map((i, n) => ideaCard(i, n)).join("")}</div>` : ""}
     <div class="stack">
       <button class="add soft" type="button" id="addIdea">${PLUS} Add your own idea for ${esc(name)}</button>
-    </div></div></div>`;
+    </div>`}</div></div></div>`;
   $("#backBtn").onclick = () => setTab("family");
   $("#editBtn").onclick = () => editPerson(list.member, plan);
-  $("#addIdea").onclick = () => addThing(id);
+  $("#addIdea")?.addEventListener("click", () => addThing(id));
+  v.querySelectorAll("[data-ptab]").forEach((b) => (b.onclick = () => {
+    if (state.personTab.tab === b.dataset.ptab) return;
+    state.personTab.tab = b.dataset.ptab;
+    render();
+  }));
   $("#chatBar")?.addEventListener("click", () => openChat(id));
   wireHomeCard(v, everyone().find((m) => m.id === id), manage);
   if (state.chatOnLoad) { const gid = state.chatOnLoad; state.chatOnLoad = null; openChat(id, typeof gid === "string" ? { group: gid } : {}); }
@@ -8710,7 +8726,7 @@ async function renderPerson(id) {
     if (item) editItem(item, { as: id, fix: true });
   }));
   paintGivenCard($("#givenSlot", v), id, name);
-  wireGiftBox(v, () => addThing(id));
+  wireGiftBox(v, () => { state.personTab.tab = "ideas"; addThing(id); });
   const redo = () => render();
   $("#pSimple", v)?.addEventListener("click", () => { peopleSimple(!simple); redo(); });
   $("#hero").querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
