@@ -459,7 +459,7 @@
   .seg.mf-layout { margin: 0; grid-template-columns: repeat(4, 1fr); }
   .mf-layout button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; font-size: 13px; }
   /* The X next to the box closes and clears, so the browser's own clear button would be a second X. */
-  :is(.msearch input, .c-search)::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+  :is(.msearch input, .c-search, .i-search)::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .msearch svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
   .msearch input { width: 100%; height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); padding: 0 12px 0 36px; font: inherit; font-size: 16px; color: var(--ink); }
   .msearch input:focus { outline: 0; border-color: var(--brand); }
@@ -1799,6 +1799,12 @@
   .fold-head small { flex: none; }
   .i-search { margin: 0 0 10px; }
   .i-who { margin: 0 0 4px; }
+  .i-tools { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; }
+  .i-tools .i-who { flex: 1; min-width: 0; margin: 0; }
+  .i-tools .i-stoggle { margin-left: auto; display: grid; place-items: center; color: var(--brand); }
+  .i-searchrow { margin: 6px 0 0; }
+  /* Bought tab: the summary (or empty note) under "I bought a gift" centers under the button. */
+  .bought-top + :is(.g-sum, .g-empty) { text-align: center; }
   .i-who .chip .avatar { margin-left: -4px; }
   .blist { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); margin-top: 10px; overflow: hidden; }
   .brow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
@@ -2113,6 +2119,47 @@
   .phone .app { aspect-ratio: 1; border-radius: 10px; background: var(--line); }
   .phone .app.ours { background: #82263C; display: grid; place-items: center; box-shadow: 0 4px 10px rgba(130, 38, 60, .4); }
   .slide-card.on .phone .app.ours { animation: appIn .9s var(--spring) .5s both; }
+  /* Budget guide scenes (the "?" on Budget) */
+  .bg-k { display: block; font-size: 12px; color: var(--muted); }
+  .bg-money { width: 220px; }
+  .bg-money .bg-big { display: block; font-size: 26px; margin: 2px 0 2px; }
+  .bg-list { width: 250px; padding: 12px; display: grid; gap: 10px; }
+  .bg-occ { display: flex; gap: 4px; background: var(--panel); border-radius: 999px; padding: 3px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .bg-occ span { flex: 1; text-align: center; padding: 4px 0; border-radius: 999px; }
+  .bg-occ .on { background: var(--card); color: var(--ink); box-shadow: 0 1px 4px rgba(var(--tint), .15); }
+  .bg-row { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+  .bg-row .avatar { width: 32px; height: 32px; font-size: 14px; flex: none; }
+  .bg-who { flex: 1; min-width: 0; display: grid; gap: 3px; }
+  .bg-who b { font-size: 14px; line-height: 1.1; } .bg-who small { font-size: 11px; color: var(--muted); line-height: 1.1; }
+  .bg-who .meter { height: 5px; }
+  .bg-right { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  .slide-card.on .bg-list .bg-row { animation: slide .5s ease both; }
+  .slide-card.on .bg-list > :nth-child(2) .bg-row, .slide-card.on .bg-list > .bg-row:nth-child(2) { animation-delay: .15s; }
+  .slide-card.on .bg-list > :nth-child(3) .bg-row, .slide-card.on .bg-list > .bg-row:nth-child(3) { animation-delay: .3s; }
+  .slide-card.on .bg-list > .bg-row:nth-child(4) { animation-delay: .45s; }
+  .bg-line { display: flex; align-items: center; gap: 8px; }
+  .bg-chk { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; color: var(--card); }
+  .bg-chk.on { background: var(--ok); border-color: var(--ok); }
+  .slide-card.on .bg-chk.pop { animation: checkpop .5s var(--spring) .9s both; }
+  .bg-line:has(.done) { opacity: .6; }
+  .bg-pair .mini-card b { font-size: 20px; }
+  .bg-avs { display: flex; justify-content: center; }
+  .bg-avs .avatar { width: 34px; height: 34px; font-size: 14px; border: 2px solid var(--card); }
+  .bg-avs .avatar + .avatar { margin-left: -10px; }
+  .slide-card.on .bg-pair .mini-card { animation: avPop .5s var(--spring) .2s both; }
+  .slide-card.on .bg-pair .mini-card:last-child { animation-delay: .45s; }
+  .bg-bought { display: grid; gap: 12px; }
+  .bg-btn { display: flex; align-items: center; justify-content: center; gap: 6px; height: 38px; border-radius: 12px; background: var(--brand); color: #fff; font-size: 14px; font-weight: 700; }
+  .slide-card.on .bg-btn { animation: checkpop .5s var(--spring) .5s both; }
+  .bg-bought .res { margin-top: 0; }
+  .slide-card.on .bg-bought .res { animation-delay: 1.1s; }
+  .bg-tabs { width: 250px; }
+  .bg-strip { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; padding-bottom: 8px; border-bottom: 1.5px solid var(--line); }
+  .bg-strip i { position: absolute; left: 0; bottom: -1.5px; width: 25%; height: 3px; border-radius: 2px; background: var(--brand); }
+  .slide-card.on .bg-strip i { animation: bgTabs 6s ease-in-out .4s infinite; }
+  @keyframes bgTabs { 0%, 18% { translate: 0 0; } 25%, 43% { translate: 100% 0; } 50%, 68% { translate: 200% 0; } 75%, 93% { translate: 300% 0; } 100% { translate: 0 0; } }
+  .note-lines { display: grid; gap: 9px; margin-top: 14px; }
+  .note-lines .l { display: block; height: 10px; border-radius: 5px; background: var(--panel); }
   .steps-mini { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; }
   .steps-mini li { display: flex; gap: 10px; align-items: center; background: var(--card); border-radius: 14px; padding: 10px 14px; box-shadow: var(--shadow); font-size: 15px; font-weight: 600; }
   .steps-mini li b { width: 26px; height: 26px; border-radius: 50%; background: var(--soft); color: var(--soft-ink); display: grid; place-items: center; font-size: 14px; flex: none; }
@@ -4698,6 +4745,7 @@ tourEl.addEventListener("cancel", (e) => { e.preventDefault(); finishTour(); });
 function finishTour() {
   if (!tourEl.open) return;
   tourEl.close();
+  if (tourEl.dataset.kind === "budget") { delete tourEl.dataset.kind; return; } // the Budget guide: nothing else to do
   state.welcome = null;
   if (state.me && !state.me.onboarded) {
     state.me.onboarded = true;
@@ -9435,10 +9483,10 @@ const budgetTitle = () => {
     ? `Budgets and purchases for people outside your household are shared with ${peopleNames(names)}. The people they're for never see them. Ideas, and budgets for your own household, are just for you.`
     : "Just for you. Nobody else can see your budgets, ideas, or purchases.";
   // Same header as every other tab (heroTitle: kicker, title, squiggle), with How it works as the top-right pill.
-  // In a household you plan together: "Our budget". The kicker says who else sees it. The lock explains who sees what.
+  // The kicker says who else sees it. The lock explains who sees what.
   const kicker = names.length ? `Shared with ${esc(peopleNames(names))}` : "Just for you";
   return `${helpQ("budgetHelp")}
-    <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>${names.length && state.me?.household ? "Our budget" : "Budget"}</h1>${SQUIGGLE}`;
+    <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>Budget</h1>${SQUIGGLE}`;
 };
 
 // Draws the tab strip and the chosen tab, from the tracker already loaded (switching tabs doesn't refetch).
@@ -9590,7 +9638,6 @@ function renderPeopleTab(t, v) {
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view }));
   $("#addIdea").addEventListener("click", () => addThing(null));
   $("#addJustMe").addEventListener("click", () => addJustMe());
-  $("#budgetHelp")?.addEventListener("click", () => budgetTour(true));
   // First visit with people to plan for: walk through it once.
   if (cards.length && !budgetTourSeen()) setTimeout(() => { if ($("#occPick")) budgetTour(); }, 700);
   v.querySelectorAll(".brow[data-open]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.open)));
@@ -9943,11 +9990,14 @@ function renderIdeasTab(t, v) {
   const shown = who ? withIdeas.filter((p) => p.id === who) : withIdeas;
   setHero(budgetTitle());
   v.innerHTML = `
-    ${ideas.length > 5 ? `<input class="input i-search" type="search" id="ideaQ" placeholder="Search ${ideas.length} ideas" aria-label="Search ideas or people" autocomplete="off" enterkeyhint="search">` : ""}
+    ${ideas.length > 5 || withIdeas.length > 1 ? `<div class="i-tools">` : ""}
     ${withIdeas.length > 1 ? `<div class="chips i-who" role="group" aria-label="Whose ideas">
       <button class="chip" type="button" data-iwho="" aria-pressed="${!who}">All<span class="chip-n">${ideas.length}</span></button>
       ${withIdeas.map((p) => `<button class="chip" type="button" data-iwho="${esc(p.id)}" aria-pressed="${who === p.id}">${avatar(p.name, p.id, "xs")}${esc(p.name)}<span class="chip-n">${p.ideas.length}</span></button>`).join("")}
     </div>` : ""}
+    ${ideas.length > 5 ? `<button class="iconbtn stoggle i-stoggle" type="button" id="ideaStoggle" aria-label="Search ideas" aria-expanded="false">${SEARCH_I}</button>` : ""}
+    ${ideas.length > 5 || withIdeas.length > 1 ? `</div>` : ""}
+    ${ideas.length > 5 ? `<div class="i-searchrow" hidden><input class="input i-search" type="search" id="ideaQ" placeholder="Search ${ideas.length} ideas" aria-label="Search ideas or people" autocomplete="off" enterkeyhint="search"></div>` : ""}
     <div id="ideaGroups">${shown.map((p) => `<section class="i-group" data-iname="${esc(p.name.toLowerCase())}">${foldHead(`i:${p.id}`, esc(p.name), { n: p.ideas.length, extra: `<button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button>` })}
       ${foldBody(`i:${p.id}`, `<div class="stack">${p.ideas.map(ideaRow).join("")}</div>`)}</section>`).join("")}</div>
     <p class="subtle g-empty" id="ideaNone" hidden>No ideas match.</p>
@@ -9974,6 +10024,17 @@ function renderIdeasTab(t, v) {
     });
     $("#ideaNone").hidden = any || !q;
   });
+  // The search box sits behind a search icon, like Circles and My list (the icon turns into an X that closes and clears it).
+  const istog = $("#ideaStoggle", v), iq = $("#ideaQ", v);
+  if (istog && iq) istog.onclick = () => {
+    const row = iq.parentElement, open = row.hidden;
+    row.hidden = !open;
+    istog.setAttribute("aria-expanded", String(open));
+    istog.setAttribute("aria-label", open ? "Close search" : "Search ideas");
+    istog.innerHTML = open ? CLOSE_I : SEARCH_I;
+    if (open) iq.focus();
+    else { iq.value = ""; iq.dispatchEvent(new Event("input")); }
+  };
   wireIdeaRows(v, ideas);
   wireFolds(v);
 }
@@ -10252,6 +10313,90 @@ function budgetTour(force = false) {
   coachTour(steps, "How Budget works", !force);
 }
 
+// ---------- budget guide ----------
+// The "?" on Budget: a few swipeable cards in the same full-screen style as My list's welcome tour (tourEl), one per
+// part of the page. The last card can hand off to the spotlight walkthrough (budgetTour) when its spots are on screen.
+const bgRow = (name, id, note, pct, right, done = false) => `<div class="bg-row${done ? " done" : ""}">${avatar(name, id)}
+    <span class="bg-who"><b>${esc(name)}</b><small>${esc(note)}</small>${pct == null ? "" : `<span class="meter"><i style="width:${pct}%"></i></span>`}</span>
+    <span class="bg-right">${right}</span></div>`;
+const bgCheck = (on, cls = "") => `<span class="bg-chk${on ? " on" : ""} ${cls}">${on ? CHECK : ""}</span>`;
+const budgetScenes = {
+  money: (shared) => `<div class="scene"><span class="blob"></span><div class="note bg-money">
+      <span class="lockbadge">${LOCK_BIG}</span>
+      <small class="bg-k">${shared ? "Planning together" : "Just for you"}</small>
+      <strong class="bg-big">$240 left</strong>
+      <div class="meter"><i style="width:40%"></i></div><small class="bg-k">$160 of $400 spent</small>
+    </div></div>`,
+  people: () => `<div class="scene"><span class="blob"></span><div class="mock bg-list">
+      <div class="bg-occ"><span class="on">Christmas</span><span>Birthdays</span></div>
+      ${bgRow("Grandma", "bg-g", "1 gift", 70, "$18 left")}${bgRow("Richie", "bg-r", "2 ideas", 25, "$75 left")}${bgRow("Emily", "bg-e", "No budget", null, "")}
+    </div></div>`,
+  budgets: () => `<div class="scene"><span class="blob"></span><div class="pair bg-pair">
+      <div class="mini-card"><small>Per person</small><span class="bg-avs">${avatar("Maria", "bg-m")}</span><b>$60</b><small>Just Maria</small></div>
+      <div class="mini-card"><small>Household</small><span class="bg-avs">${avatar("Kendall", "bg-k1")}${avatar("Sofia", "bg-s")}${avatar("Vinny", "bg-v")}</span><b>$100</b><small>All three</small></div>
+    </div></div>`,
+  bought: () => `<div class="scene"><span class="blob"></span><div class="mock bg-bought">
+      <div class="meter"><i style="width:40%"></i></div>
+      <span class="bg-btn">${GIFT_I} I bought a gift</span>
+      <div class="res">${tile("Wool scarf", "scarf")}<span><strong>Wool scarf</strong><small class="bg-k">For Grandma · $32</small></span></div>
+    </div></div>`,
+  done: () => `<div class="scene"><span class="blob"></span><div class="mock bg-list bg-done">
+      <div class="bg-line">${bgCheck(false)}${bgRow("Nolan", "bg-n", "Still to shop", 10, "$54 left")}</div>
+      <div class="bg-line">${bgCheck(true, "pop")}${bgRow("Olivia", "bg-o", "All set", 100, "$0 left", true)}</div>
+      <div class="bg-line">${bgCheck(true)}${bgRow("Mrs. Lee", "bg-l", "All set", 75, "$5 left", true)}</div>
+    </div></div>`,
+  tabs: () => `<div class="scene"><span class="blob"></span><div class="mock bg-tabs">
+      <div class="bg-strip"><span>People</span><span>Bought</span><span>Ideas</span><span>History</span><i></i></div>
+      <div class="note-lines"><span class="l" style="width:88%"></span><span class="l" style="width:64%"></span><span class="l" style="width:76%"></span></div>
+    </div></div>`,
+};
+function budgetGuide() {
+  if (tourEl.open || $(".coach")) return;
+  guidedThisVisit = true;
+  const names = sharedNames();
+  const spots = !!$("#occPick") && !!$(".brow");
+  const slides = [
+    { scene: budgetScenes.money(names.length), title: "Plan your gift money",
+      text: `The card up top adds up what you plan to spend and what's left. ${names.length ? `${peopleNames(names)} ${names.length > 1 ? "see" : "sees"} the same numbers, so you plan together.` : "Only you see it."} The people you're shopping for never do.` },
+    { scene: budgetScenes.people(), title: "Everyone you're shopping for",
+      text: "People lists each person with what's left in their budget. Tap someone to see what you got them and your ideas. Switch between Christmas and Birthdays at the top, and tap Buying for to turn off anyone you don't swap gifts with." },
+    { scene: budgetScenes.budgets(), title: "Set budgets, if you want",
+      text: "Tap the pencil on the money card to set everyone at once, with last year's as a starting point. A household shares one Christmas budget. Want a separate amount for each person? Open their row, tap Edit and turn on Split per person." },
+    { scene: budgetScenes.bought(), title: "Bought something?",
+      text: "Tap I bought a gift, right under the money card. Pick who it's for and what you paid. It comes out of their budget and shows up in Bought." },
+    { scene: budgetScenes.done(), title: "Done shopping for someone?",
+      text: "Tap the circle next to their name. They move down to Done and off your gift reminders, and it starts fresh next time. A household is checked once everyone in it is. They never see it." },
+    { scene: budgetScenes.tabs(), title: "Four tabs",
+      text: `Bought is everything you've got so far, from ordered to wrapped. Ideas is your gift ideas${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}. History is what you gave in past years, by person or by year.`,
+      extra: spots ? '<button class="linkbtn" type="button" id="bgSpots" style="margin-top:18px">Show me on the page</button>' : "" },
+  ];
+  tourEl.dataset.kind = "budget";
+  tourEl.innerHTML = `
+    <div class="tour-top"><div class="dots" aria-hidden="true">${slides.map(() => "<i></i>").join("")}</div>
+      <button class="btn quiet" type="button" id="tourSkip">Close</button></div>
+    <div class="track" id="track">${slides.map((sl, i) => `<section class="slide-card" data-i="${i}" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}">
+      ${sl.scene}<h2>${esc(sl.title)}</h2><p>${esc(sl.text)}</p>${sl.extra || ""}</section>`).join("")}</div>
+    <div class="tour-foot"><button class="add big" type="button" id="tourNext" autofocus>Next</button></div>`;
+  tourEl.showModal();
+  const track = $("#track", tourEl), next = $("#tourNext", tourEl), cards = [...tourEl.querySelectorAll(".slide-card")], dots = [...tourEl.querySelectorAll(".dots i")];
+  let idx = -1;
+  const show = (i) => {
+    if (i === idx) return;
+    idx = i;
+    cards.forEach((c, n) => c.classList.toggle("on", n === i));
+    dots.forEach((d, n) => d.classList.toggle("on", n === i));
+    next.textContent = idx === slides.length - 1 ? "Got it" : "Next";
+    $("#tourSkip", tourEl).style.visibility = idx === slides.length - 1 ? "hidden" : "visible";
+  };
+  track.addEventListener("scroll", () => show(Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth)))), { passive: true });
+  show(0);
+  next.onclick = () => (idx === slides.length - 1 ? finishTour() : track.scrollTo({ left: (idx + 1) * track.clientWidth, behavior: reduceMotion() ? "auto" : "smooth" }));
+  $("#tourSkip", tourEl).onclick = finishTour;
+  $("#bgSpots", tourEl)?.addEventListener("click", () => { finishTour(); setTimeout(() => budgetTour(true), 250); });
+}
+// Budget's header is drawn by every tab (and the empty state), so its "?" is wired once here.
+document.addEventListener("click", (e) => { if (e.target.closest?.("#budgetHelp")) budgetGuide(); });
+
 // Spotlight walkthrough shared by Budget and someone's list: dims the page, cuts a hole around each step's element
 // and shows a little card next to it. Steps whose element isn't on the page are dropped.
 // brief: started on its own (not from "How it works"), so show the first tip only, with "Show me around" for the rest.
@@ -10347,7 +10492,7 @@ function editSplitBudget(p, o, members) {
   const per = o.people || {};
   const sum = () => [...document.querySelectorAll("#splitForm [data-per]")].reduce((n, i) => n + (Math.round(parseFloat(i.value.replace(/[$,\s]/g, "")) * 100) || 0), 0);
   openSheet(`
-    <h3>Our budget for ${esc(h.label)}${lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, " They never see it.")} Resets after Christmas.`)}</h3>
+    <h3>Budget for ${esc(h.label)}${lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, " They never see it.")} Resets after Christmas.`)}</h3>
     ${swRow("splitSw", "Split per person", "Each person gets their own amount", true)}
     <form id="splitForm" autocomplete="off">
       <div class="err" hidden></div>
@@ -10395,7 +10540,7 @@ function editBudget(p, o, members = null, perPerson = false) {
   if (canSplit && perPerson) return startSplit(p, o, members).catch((e) => oops(e.message));
   const forWhat = o.christmas && !o.birthday ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} (${occDay(o)})`;
   openSheet(`
-    <h3>${o.shared && sharedNames().length ? "Our budget" : "Budget"} for ${esc(h ? h.label : p.name)}${lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, h ? " They never see it." : ` ${p.name} never sees it.`)} Resets after ${o.christmas && !o.birthday ? "Christmas" : "the big day"}.`)}</h3>
+    <h3>Budget for ${esc(h ? h.label : p.name)}${lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, h ? " They never see it." : ` ${p.name} never sees it.`)} Resets after ${o.christmas && !o.birthday ? "Christmas" : "the big day"}.`)}</h3>
     <form id="budgetForm" autocomplete="off">
       <div class="err" hidden></div>
       <p class="sheet-note">${esc(budgetNote(p, o))}</p>
