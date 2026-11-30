@@ -275,7 +275,7 @@ async function circleSlot(env, memberId) {
 }
 // Checks a PIN. Every try counts (per person and per IP), so 4 digits can't be guessed: 8 tries per 15 minutes
 // and 20 a day per person. Counting tries rather than misses means parallel guesses can't sneak past.
-// On top of that (docs/plans/public-launch.md):
+// On top of that (docs/DEVELOPERS.md, Abuse limits):
 //   - A few wrong PINs for one person: they get "Someone tried to sign in as you" on their signed-in devices.
 //   - Lots of wrong PINs across the whole app in an hour (someone trying a few PINs on everyone): "lockdown" for
 //     the rest of the hour, 3 tries per person, and whoever runs Hints gets a push.
@@ -927,7 +927,7 @@ async function chatCounts(env, meId, subjectId) {
 }
 
 // ---------- activity feed (Circles tab) ----------
-// docs/plans/activity-feed.md. Cards: 'wishes' (someone added wishes), 'profile' (they updated their profile) and
+// docs/FEATURES.md. Cards: 'wishes' (someone added wishes), 'profile' (they updated their profile) and
 // 'post' (something someone shared, optionally with another card). Who may see a card, and which of its wishes,
 // is decided when the feed is read, so a wish hidden or removed later drops out of old cards too.
 // Never anything about claims, purchases, budgets, ideas or the hidden chat.
@@ -3468,7 +3468,7 @@ async function notManaged(env, member) {
   fail(409, `${member.name}'s list is looked after by ${by?.name || "someone in this circle"}. Ask them to tap "Let ${member.name} sign in" on ${member.name}'s list first.`);
 }
 
-// ---------- passkeys (docs/plans/public-launch.md, migration 0049) ----------
+// ---------- passkeys (docs/FEATURES.md, migration 0049) ----------
 // Sign in with Face ID or a fingerprint. The passkey lives in iCloud Keychain or Google Password Manager, so a new
 // phone has it, which is how a solo person who lost their sign-in link and phone gets back in. Passkey sign-in
 // skips the PIN (it's stronger than one). The relying party is whichever Hints domain the page is on.
@@ -3953,7 +3953,7 @@ const handlers = {
     return { ok: true };
   },
 
-  // ---------- activity feed (Circles tab, docs/plans/activity-feed.md) ----------
+  // ---------- activity feed (Circles tab, docs/FEATURES.md) ----------
   // Newest cards first. before: the `next` cursor from the last page. Cards whose wishes all went out of view are
   // skipped, so a page can come back with fewer than 20 while there's still more.
   async "GET feed"(req, env, url) {
