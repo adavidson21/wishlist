@@ -64,8 +64,6 @@ await w.api(alexis, "POST idea/save", { subjectId: richie.id, title: "Smoker woo
 await w.api(alexis, "POST idea/save", { subjectId: emily.id, title: "Pottery class", price: "65" });
 await w.api(alexis, "POST idea/save", { subjectId: nolan.id, title: "Dinosaur book", price: "18" });
 await w.api(alexis, "POST idea/save", { subjectId: kendall.id, title: "Cozy reading lamp", price: "40", note: "She keeps saying her corner is too dark" });
-// Bought for Sofia only: Kendall's and Vinny's lists still show $0 spent of their share.
-await w.api(alexis, "POST idea/save", { subjectId: sofia.id, title: "Pottery mug", price: "30", bought: true, occasion: X });
 await w.api(alexis, "POST done", { subjectIds: [olivia.id], occasion: X, done: true });
 
 // Last Christmas: budgets and what was given (gift history).
