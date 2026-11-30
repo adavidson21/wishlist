@@ -1,4 +1,4 @@
-// Shared household budgets (migration 0029). See docs/plans/household-budgets.md.
+// Shared household budgets (migration 0029). See docs/FEATURES.md, Budget and gift history.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { world, xmasCode } from "./harness.mjs";

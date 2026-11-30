@@ -6746,7 +6746,7 @@ function updateAppBadge() {
 }
 
 // ---------- activity feed (Circles tab) ----------
-// docs/plans/activity-feed.md. Cards come from the server already filtered for privacy: wishes added, profile
+// docs/FEATURES.md. Cards come from the server already filtered for privacy: wishes added, profile
 // updates and posts. Posts and comments are seen by everyone in the circle, including who they're about.
 const FEED_FIELD_LABELS = { photo: "New photo", cover: "New cover", bio: "Bio", likes: "Loves", dislikes: "Nopes", sizes: "Sizes",
   colors: "Favorite colors", brands: "Brands", giftStyle: "Gift style", owns: "Already has" };
@@ -7303,7 +7303,7 @@ async function renderFamily() {
   const topRow = searchHtml ? `<div class="c-toprow" hidden>${searchHtml}</div>` : "";
   const controls = "";
 
-  // The home sections above everyone (docs/DEVELOPERS.md, "Circles home"): a countdown to Christmas (or a birthday
+  // The home sections above everyone (docs/FEATURES.md, "Circles home"): a countdown to Christmas (or a birthday
   // in the next 2 weeks), Fresh wishes (the newest open wishes), and Still need a gift for. All hide while searching.
   const lbl = (name, link, cls = "") => `<div class="c-lbl${cls}"><span>${name}</span>${link ? `<button class="linkbtn" type="button" data-activity>${link} ${CHEV}</button>` : ""}</div>`;
   const ids = new Set(all.map((m) => m.id));
