@@ -142,6 +142,7 @@
   .hero-meter .bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .16); overflow: hidden; }
   .hero-meter .bar i { display: block; height: 100%; border-radius: 4px; background: var(--gold); transform-origin: left; animation: fill 1s var(--spring) .2s both; }
   .hero-meter b { font-family: var(--display); font-size: 17px; font-weight: 600; }
+  .hero-meter-of { display: block; font-size: 13px; font-weight: 400; opacity: .72; margin-top: 2px; }
   .hero-edit { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 11px; border-radius: 999px;
     border: 0; background: rgba(255, 255, 255, .12); color: var(--hero-ink); font-weight: 700; font-size: 14px; }
   .hero-edit:active { transform: scale(.96); }
@@ -8170,8 +8171,10 @@ function personBudget(p, o) {
   const per = o.split ? o.people?.[p.id] : null;
   if (per) return { budget: per.budget_cents ?? null, spent: per.spent_cents || 0 };
   if (o.budget_cents == null) return { budget: null, spent: 0 };
+  // Not split: an even share of the household's budget, against only what was bought for this person (gifts for
+  // the others count toward theirs, not an even slice of everyone's).
   const n = Math.max(1, h.members?.length || 1);
-  return { budget: Math.round(o.budget_cents / n), spent: Math.round((o.spent_cents || 0) / n) };
+  return { budget: Math.round(o.budget_cents / n), spent: o.own_spent_cents ?? 0, ofHousehold: n > 1 ? h : null };
 }
 
 // "Still need a gift for" order: most budget left to spend first (each person's share, as above), then people with no
@@ -8586,7 +8589,7 @@ async function renderPerson(id) {
     const over = share.spent > share.budget;
     const pct = share.budget ? Math.min(100, Math.round((share.spent / share.budget) * 100)) : 100;
     meter = `<div class="hero-meter"><span class="bar"><i style="width:${over ? 100 : pct}%"></i></span>
-      <span><b>${money(share.spent)}</b> of ${money(share.budget)} for ${forWhat}</span></div>`;
+      <span><b>${money(share.spent)}</b> of ${money(share.budget)} for ${forWhat}${share.ofHousehold ? `<small class="hero-meter-of">Even share of ${money(next.budget_cents)} for ${esc(share.ofHousehold.label)}</small>` : ""}</span></div>`;
   }
   // Their household (tap for its page) and birthday sit in the header instead of cards of their own.
   const who = everyone().find((m) => m.id === id);
