@@ -1054,6 +1054,8 @@
   .rb { flex: none; display: flex; align-items: center; gap: 8px; max-width: 200px; padding: 6px 12px 6px 6px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); text-align: left; }
   .rb .tile { width: 36px; height: 36px; border-radius: 10px; flex: none; padding: 0; box-shadow: none; }
   .rb .tile svg { width: 18px; height: 18px; }
+  .rb .tile.photo { padding: 2px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+  .rb .tile.photo img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
   .rb-txt { min-width: 0; display: flex; flex-direction: column; }
   .rb-txt strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rb-txt small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -7657,7 +7659,7 @@ function giftPile(buys, lbl) {
     <div class="gp-wrap c-home"><button class="gp" type="button" data-pile aria-label="Your gift pile: ${n[0]} on the way, ${n[1]} to wrap, ${n[2]} wrapped, ${n[3]} given. Open Bought">
       ${cell(0, "On the way")}${cell(1, "To wrap")}${cell(2, "Wrapped")}${cell(3, "Given")}</button>
     <div class="c-recent" aria-label="Recently bought">${recent.map((b) => `<button class="rb" type="button" data-pile>
-      ${iconTile(b.x.title, `${b.x.id}`)}<span class="rb-txt"><strong>${esc(b.x.title)}</strong><small>for ${esc(b.p.name)}</small></span></button>`).join("")}</div></div>`;
+      ${b.x.image_url ? photoTile(b.x.image_url, b.x.title, `${b.x.id}`) : iconTile(b.x.title, `${b.x.id}`)}<span class="rb-txt"><strong>${esc(b.x.title)}</strong><small>for ${esc(b.p.name)}</small></span></button>`).join("")}</div></div>`;
 }
 
 // "Gift of the day" on Circles: one wish from someone you still need a gift for. The pick changes each day (the same
