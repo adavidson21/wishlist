@@ -1906,6 +1906,9 @@
   .fold-tog[aria-expanded="false"] .chev-d { transform: rotate(-90deg); }
   .fold-tog:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
   .fold-head small { flex: none; }
+  /* My list's gift cards: the count and ? sit right after the title, not pushed to the far edge. */
+  .label.gc-fold { justify-content: flex-start; }
+  .gc-fold .fold-tog { flex: none; }
   .i-search { margin: 0 0 10px; }
   .i-who { margin: 0 0 4px; }
   .i-tools { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; }
@@ -5291,6 +5294,7 @@ async function renderMine() {
     opts.giftCards ? pickGiftCards(data.giftCards) : addThing(undefined, opts);
   }));
   v.querySelectorAll("[data-gc-edit]").forEach((b) => (b.onclick = () => pickGiftCards(data.giftCards)));
+  wireFolds(v);
   if (celebrate) setTimeout(() => { const r = $(".starter", v)?.getBoundingClientRect(); if (r) party(r.left + r.width / 2, r.top + r.height / 2, 30); }, 250);
   wireGiftBox(v, () => addThing());
   wireMineItems(v, data.items);
@@ -11462,17 +11466,21 @@ function shareOutside(token, as = null, asName = "", saved = (t) => { state.me.s
   });
 }
 
+// With some picked, the heading folds the row away (remembered on this device) and keeps the count showing.
 function myGiftCards(cards = []) {
   const list = cards.filter((c) => GC[c.brand]);
   let k = 0;
-  return `<div class="label">Gift cards${tip("They stay on your list every year, and people can give as many as they like.")}</div>
-    <div class="gc-grid${list.length ? " gc-row" : ""}">${list.map((c, n) => {
+  const why = tip("They stay on your list every year, and people can give as many as they like.");
+  const row = `<div class="gc-grid${list.length ? " gc-row" : ""}">${list.map((c, n) => {
       const pop = state.gcNew?.has(c.brand);
       return `<button class="gc-item ${pop ? "gc-pop" : "slide"}" type="button" data-gc-edit style="${pop ? `--d:${k++ * 0.08}s` : `animation-delay:${n * 0.04}s`}"
         aria-label="${esc(GC[c.brand].name)} gift card. Tap to change your gift cards.">${giftCard(GC[c.brand])}</button>`;
     }).join("")}
       <button class="gc-add" type="button" data-gc-edit>${PLUS}<span>${list.length ? "Add or remove" : "Add gift cards"}</span></button></div>`;
+  if (!list.length) return `<div class="label">Gift cards${why}</div>${row}`;
+  return foldHead(GC_FOLD, "Gift cards", { n: list.length, extra: why, cls: "gc-fold" }) + foldBody(GC_FOLD, row);
 }
+const GC_FOLD = "mine:giftcards";
 
 // Pick gift cards: tap stores on and off, then save. Replaces the whole set.
 // as / asName: someone you look after (their gift cards instead of yours).
