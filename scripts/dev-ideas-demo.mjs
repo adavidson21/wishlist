@@ -19,6 +19,7 @@ const mike = w.person("Mike", { circle: crew });
 const kendall = w.person("Kendall", { circle: crew });
 const richie = w.person("Richie", { circle: crew });
 w.household([alexis, mike], "Davidsons");
+for (const [t, p] of [["Wool throw blanket", 6800], ["Pour-over coffee set", 4200], ["Running headlamp", 3500]]) w.item(alexis, t, p);
 for (const [t, p] of [["Hiking socks", 2400], ["Vinyl record cleaner", 3500]]) w.item(kendall, t, p);
 
 const idea = async (who, author, title, o = {}) => {
