@@ -2963,6 +2963,8 @@ For each suggestion give:
   Copy each URL exactly as found. Never guess or build a URL. Product pages only, not search or category pages.
   Use an empty list if you found none.
 - store: of the retailers above (or amazon), the one most likely to carry it, used to search if no link works
+- image: the URL of this exact product's main photo as it appeared in your search results (an image file, usually on
+  the store's or brand's image server), or "" if you didn't see one. Never build or guess a URL.
 - category: the one that fits best: beauty, tech, clothing, shoes, accessories (bags and jewelry), home, kitchen,
   books, toys (games, hobbies and toys: video games, board games, puzzles, LEGO, crafts, collectibles), outdoors (outdoors and fitness), treats (food and drink), experiences, or other
 If the list is too vague to suggest anything, return an empty list.`;
@@ -2971,9 +2973,24 @@ const RECOMMEND_SCHEMA = {
   ...IDENTIFY_SCHEMA,
   properties: { suggestions: { ...IDENTIFY_SCHEMA.properties.suggestions, items: {
     ...IDENTIFY_SCHEMA.properties.suggestions.items,
-    properties: { ...IDENTIFY_SCHEMA.properties.suggestions.items.properties, category: { type: "string", enum: [...CATEGORIES] } },
+    properties: { ...IDENTIFY_SCHEMA.properties.suggestions.items.properties, category: { type: "string", enum: [...CATEGORIES] }, image: { type: "string" } },
     required: [...IDENTIFY_SCHEMA.properties.suggestions.items.required, "category"],
   } } },
+};
+// Finding one "Ideas for you" product that came back with only a store search link, for its photo and product page.
+const FIND_PROMPT = `The input is the name of a product someone might want as a gift. Use Google Search to find this exact
+product (or the closest well known match) sold new by a legitimate seller.
+- found: false if you can't find it. Never invent a product.
+- links: up to 3 product page URLs for it from your search results, best first. Only the brand's official site,
+  these retailers: ${PROMPT_STORE_LIST}, or amazon.com. Never marketplaces, resellers or used sellers. Copy each URL
+  exactly as found; never guess or build one. Product pages only, not search or category pages.
+- brand_domain: the domain of the brand's own official online store, or "" if unknown
+- image: the URL of the product's main photo exactly as it appeared in your search results (an image file), or "".
+  Never build or guess a URL.`;
+const FIND_SCHEMA = {
+  type: "object",
+  properties: { found: { type: "boolean" }, links: { type: "array", items: { type: "string" } }, brand_domain: { type: "string" }, image: { type: "string" } },
+  required: ["found", "links", "brand_domain", "image"],
 };
 // Words that tell two product names apart ("Stanley Quencher 40oz" vs "stanley quencher 40 oz").
 const nameKey = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -5250,6 +5267,11 @@ const handlers = {
     const suggestions = await Promise.all(picked.map(async (x) => {
       const search = clean(x.search, 150) || clean(x.title, 150);
       const where = await bestLink({ ...x, search }, grounded);
+      // No photo from the product page: the one Gemini saw in search, if it's really an image.
+      if (!where.image) {
+        const img = imageLink(clean(x.image, 2000));
+        if (img && (await isImage(img))) where.image = img;
+      }
       return {
         title: clean(x.title, LIMITS.title),
         detail: clean(x.detail, 90),
@@ -5261,6 +5283,43 @@ const handlers = {
       };
     }));
     return { suggestions };
+  },
+
+  // A real product photo for an "Ideas for you" suggestion that came back without one (the app asks for each, after
+  // showing the ideas). { title, url, link }. A product link: look that page up. A store search: find the product
+  // at a store we link to, which also upgrades the search link to its product page. Only the idea's name (written
+  // by Gemini, never anything from the person) is sent. Cached a day per name.
+  async "POST recommend/photo"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim().slice(0, LIMITS.title) : "";
+    if (!title) fail(400, "Which idea?");
+    const none = { image: null };
+    if (!env.GEMINI_API_KEY) return none;
+    const product = b.link === "product" && typeof b.url === "string" && /^https?:/i.test(b.url) ? link(b.url) : null;
+    const key = `idea-photo:${nameKey(title)}:${product || ""}`;
+    const hit = await cachedPreview(key);
+    if (hit) return hit;
+    if (!(await underLimit(env, `image:${me.id}`, ABUSE.imagePerMember))) return none;
+    let out = none;
+    if (product) {
+      const found = await lookupLink(env, product, [title]).catch(() => null);
+      if (found?.image) out = { image: found.image };
+    } else {
+      const r = await callGemini(env, FIND_PROMPT, [{ text: title }], FIND_SCHEMA, 25000, undefined, [{ google_search: {} }]);
+      const d = r.data;
+      if (d?.found) {
+        const where = await bestLink({ links: Array.isArray(d.links) ? d.links : [], brand_domain: d.brand_domain || "", search: title, title }, await groundedUrls(r.grounding));
+        let image = where.link === "product" ? where.image : null;
+        if (!image) {
+          const img = imageLink(typeof d.image === "string" ? d.image.trim() : "");
+          if (img && (await isImage(img))) image = img;
+        }
+        out = where.link === "product" ? { image, url: where.url, store: where.store, link: "product", price: where.price ?? null } : { image };
+      }
+    }
+    await cachePreview(key, out);
+    return out;
   },
 
   // Turns "Ideas for you" on My list on or off (Settings). { on }
