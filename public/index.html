@@ -1008,11 +1008,24 @@
   .mg-hh .avatar { width: 32px; height: 32px; font-size: 14px; }
   .mg-hh .mg-txt { flex: 1; min-width: 0; }
   .mg-hh .linkbtn { display: block; padding: 0; margin-top: 2px; font-size: 14px; }
-  .mg-peek { margin: 0 0 14px; }
+  .mg-peek { margin: 14px 0 0; }
+  .mg-top { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+  .mg-top > div { flex: 1; min-width: 0; }
+  .mg-top .sub { margin-bottom: 0; }
+  .mg-more { flex: none; margin: -6px -8px 0 0; color: var(--muted); }
+  .mg-more .ico-in { color: inherit; vertical-align: 0; margin: 0; }
+  .handoff-find { margin: 12px 0 0; }
+  .mg-pass-list { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+  .mg-pass-head { margin: 0 0 2px; font-weight: 700; font-size: 15px; color: var(--ink); }
+  .mg-pass { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+  .mg-pass:hover { border-color: color-mix(in srgb, var(--brand) 40%, var(--line)); }
+  .mg-pass-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+  .mg-pass-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .mg-pass-txt strong { font-size: 16px; }
+  .mg-pass-txt small { color: var(--muted); font-size: 14px; line-height: 1.35; }
   .mg-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .mg-btns .btn { width: 100%; }
   .mg-btns #mgAdd { grid-column: 1 / -1; }
-  .mg-btns .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .more-list { display: grid; gap: 8px; margin-top: 8px; }
   /* The line under a name on the Circles tab: wish count, then Kid and birthday-soon chips. */
   .pchips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
@@ -8405,6 +8418,7 @@ const inviteText = (g) => `${state.me.name} invited you to ${g.name} on Hints ðŸ
   ? "Your list is already set up: open the link, tap your name, and add a PIN so only you can sign in as you."
   : "Add what you'd love this year, see what everyone's hoping for, and keep gifts a surprise."}`;
 const COPY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const HANDOFF_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13l-4-4M20 15H7l4 4"/></svg>';
 const SEND = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>';
 const QR_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>';
 
@@ -9351,23 +9365,30 @@ function manageCard(list, name) {
       <button class="btn small" type="button" id="mgWho">Who sees</button>
     </div>
   </section>`;
-  const by = list.member.id && everyone().find((m) => m.id === list.member.id)?.managedBy;
+  const m = everyone().find((x) => x.id === list.member.id);
+  const by = m?.managedBy;
   const who = by === state.me.id ? "You added" : by ? `${esc(personName(by))} looks after` : "Someone added";
-  const hhId = everyone().find((m) => m.id === list.member.id)?.householdId;
-  const mineHh = hhId && hhId === state.me.household?.id;
+  // Two ways to pass the list on, up front: send them their own link, or give the list to someone else.
+  const sent = !!m?.inviteSent;
+  const passRow = (id, ic, title, sub) => `<button class="mg-pass" type="button" id="${id}"><span class="mg-pass-ic" aria-hidden="true">${ic}</span>
+    <span class="mg-pass-txt"><strong>${title}</strong><small>${sub}</small></span>${CHEV}</button>`;
   return `<section class="set-card manage-card">
-    <h4>You look after ${esc(name)}'s list</h4>
-    <p class="sub">${who} ${esc(name)}, who doesn't use the app.${list.surprise ? "" : " You can still see what's been bought."}</p>
-    <div class="mg-hh">${hhId ? `${tileAvatar(householdLabel(hhId), `h:${hhId}`, "sm")}<span class="mg-txt">Household: <strong>${esc(householdLabel(hhId))}</strong>${mineHh ? '<button class="linkbtn" type="button" id="mgOut">Not in our household?</button>' : ""}</span>`
-      : `<span class="mg-txt">Not part of a household</span>`}</div>
+    <div class="mg-top"><div><h4>You look after ${esc(name)}'s list</h4>
+      <p class="sub">${who} ${esc(name)}, who isn't on Hints yet.</p></div>
+      <button class="iconbtn mg-more" type="button" id="mgMore" aria-label="More options for ${esc(name)}" title="More">${DOTS}</button></div>
     ${sizesNudge(list.member, name)}
-    ${list.surprise ? `<div class="mg-peek">${swRow("mgPeek", "Show what's been bought",
-      list.surprise.show ? "You see what's taken, never who got it." : "Off, so it's a surprise for you too. You still see what you're getting.", list.surprise.show)}</div>` : ""}
     <div class="mg-btns">
       ${list.items.length ? `<button class="btn primary small" type="button" id="mgAdd">${PLUS} Add a wish for ${esc(name)}</button>` : ""}
       <button class="btn small" type="button" id="mgProfile">${PENCIL} Profile</button>
       <button class="btn small" type="button" id="mgCards">Gift cards</button>
-      <button class="btn small" type="button" id="mgMore" aria-label="More options for ${esc(name)}">More</button>
+    </div>
+    ${list.surprise ? `<div class="mg-peek">${swRow("mgPeek", "Show what's been bought",
+      list.surprise.show ? "You see what's taken, never who got it." : "Off, so it's a surprise for you too. You still see what you're getting.", list.surprise.show)}</div>` : ""}
+    <div class="mg-pass-list" role="group" aria-label="Pass ${esc(name)}'s list on">
+      <p class="mg-pass-head">Ready to pass it on?</p>
+      ${passRow("mgInvite", SEND, sent ? `Resend ${esc(name)}'s invite` : `Invite ${esc(name)} to Hints`,
+        sent ? `Invite sent. ${esc(name)} hasn't opened it yet.` : `${esc(name)} gets a link that signs them in. The list becomes theirs, wishes and all.`)}
+      ${passRow("mgHandoff", HANDOFF_I, "Hand off to someone else", `Someone in ${esc(name)}'s circles looks after the list instead.`)}
     </div>
   </section>`;
 }
@@ -9388,26 +9409,24 @@ function wireManageCard(v, list, name, id) {
     const item = list.items.find((x) => x.id === b.dataset.editWish);
     if (item) editItem(item, { as: id, list: list.items });
   }));
-  $("#mgOut", v)?.addEventListener("click", async () => {
-    if (!(await ask(`Take ${name} out of your household? They stay in the same circles, and you still look after their list.`, { yes: "Take out", danger: true }))) return;
-    try { await api("household/remove", { memberId: id }); toast(`${name} is out of your household`); state.stale = true; render(); } catch (e) { oops(e.message); }
-  });
+  $("#mgInvite", v)?.addEventListener("click", () => sendPersonalInvite(id));
+  $("#mgHandoff", v)?.addEventListener("click", () => handOff(id, name));
   if ($("#mgMore", v)) $("#mgMore", v).onclick = () => {
+    const hhId = everyone().find((m) => m.id === id)?.householdId;
+    const mineHh = hhId && hhId === state.me.household?.id;
     openSheet(`<h3>${esc(name)}'s list</h3>
       <div class="more-list">
         <button class="btn wide" type="button" data-m="share">Share ${esc(name)}'s list outside the circle</button>
-        <button class="btn wide" type="button" data-m="handoff">Hand off to someone else</button>
-        <button class="btn wide" type="button" data-m="invite">Send ${esc(name)} their invite</button>
-        <button class="btn wide" type="button" data-m="release">Let ${esc(name)} sign in</button>
+        ${mineHh ? `<button class="btn wide" type="button" data-m="out">Take ${esc(name)} out of our household</button>` : ""}
         <button class="btn wide quiet danger" type="button" data-m="remove">Remove ${esc(name)}</button>
       </div>`, (el) => {
-      const go = { share: () => shareOutside(list.shareToken || null, id, name, (t) => { list.shareToken = t; }), handoff: () => handOff(id, name), invite: () => sendPersonalInvite(id), release, remove };
+      const go = { share: () => shareOutside(list.shareToken || null, id, name, (t) => { list.shareToken = t; }), out, remove };
       el.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { closeSheet(); setTimeout(go[b.dataset.m], 250); }));
     });
   };
-  const release = async () => {
-    if (!(await ask(`Let ${name} sign in? They'll pick their name on the sign-in screen with your circle's code. From then on it's their own list: they won't see what's been bought, and you won't be able to edit it.`, { yes: "Let them sign in" }))) return;
-    try { await api("managed/release", { memberId: id }); toast(`${name} can sign in now`); state.stale = true; render(); } catch (e) { oops(e.message); }
+  const out = async () => {
+    if (!(await ask(`Take ${name} out of your household? They stay in the same circles, and you still look after their list.`, { yes: "Take out", danger: true }))) return;
+    try { await api("household/remove", { memberId: id }); toast(`${name} is out of your household`); state.stale = true; render(); } catch (e) { oops(e.message); }
   };
   const remove = async () => {
     if (!(await ask(`Remove ${name}? They'll leave every circle and nobody will see their list anymore.`, { yes: "Remove", danger: true }))) return;
@@ -9420,21 +9439,31 @@ function handOff(id, name) {
   const circles = state.groups.filter((g) => g.members.some((m) => m.id === id));
   const seen = new Map();
   for (const g of circles) for (const m of g.members) if (m.id !== id && m.id !== state.me.id && !m.managedBy && !seen.has(m.id)) seen.set(m.id, m);
-  const people = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const baby = everyone().find((m) => m.id === id);
+  // Their household first (the usual pick, a parent), then everyone else by name.
+  const home = (m) => !!m.householdId && m.householdId === baby?.householdId;
+  const people = [...seen.values()].sort((a, b) => home(b) - home(a) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const hhName = (m) => (m.householdId ? householdLabel(m.householdId) : "");
-  const line = (m) => (m.householdId && m.householdId === baby?.householdId ? `Already in ${esc(name)}'s household`
-    : hhName(m) ? `${esc(name)} joins ${esc(hhName(m))}` : "Uses the app");
+  const line = (m) => (home(m) ? `In ${esc(name)}'s household` : hhName(m) ? `${esc(name)} moves into ${esc(hhName(m))}` : "");
+  const finder = people.length > 6 ? `<label class="field handoff-find"><span class="vh">Find someone</span>
+      <input class="input" type="search" id="hoFind" placeholder="Find someone" autocomplete="off" enterkeyhint="search"></label>` : "";
   openSheet(`
     <h3>Who should look after ${esc(name)}?</h3>
-    <p class="subtle">They'll add ${esc(name)}'s wishes and keep the list up to date. ${esc(name)} still doesn't need a login.</p>
-    ${people.length ? `<div class="stack" style="margin-top:12px">${people.map((m) => `<button class="member" type="button" data-to="${esc(m.id)}">${avatar(m.name, m.id)}
-        <span class="who"><strong>${esc(m.name)}</strong><small>${line(m)}</small></span>${CHEV}</button>`).join("")}</div>`
+    <p class="subtle">They add ${esc(name)}'s wishes and keep the list up to date from now on, and you stop managing it. To let ${esc(name)} run it instead, send an invite.</p>
+    ${people.length ? `${finder}<div class="stack" id="hoList" style="margin-top:12px">${people.map((m) => `<button class="member" type="button" data-to="${esc(m.id)}" data-n="${esc(m.name.toLowerCase())}">${avatar(m.name, m.id)}
+        <span class="who"><strong>${esc(m.name)}</strong>${line(m) ? `<small>${line(m)}</small>` : ""}</span>${CHEV}</button>`).join("")}</div>
+      <p class="subtle" id="hoNone" hidden>Nobody by that name in ${esc(name)}'s circles.</p>`
       : `<p class="subtle">Nobody else in ${esc(name)}'s circles uses the app yet.</p>`}`, (el) => {
+    $("#hoFind", el)?.addEventListener("input", (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      let any = false;
+      el.querySelectorAll("[data-to]").forEach((b) => { b.hidden = !!q && !b.dataset.n.includes(q); any ||= !b.hidden; });
+      $("#hoNone", el).hidden = any;
+    });
     el.querySelectorAll("[data-to]").forEach((b) => (b.onclick = async () => {
       const to = seen.get(b.dataset.to);
       const moves = hhName(to) && to.householdId !== baby?.householdId ? ` ${name} will move into ${hhName(to)}.` : "";
-      if (!(await ask(`Hand ${name}'s list to ${to.name}? ${to.name} will look after it from now on.${moves}`, { yes: "Hand it over" }))) return;
+      if (!(await ask(`Hand ${name}'s list to ${to.name}? ${to.name} looks after it from now on and gets a notification.${moves}`, { yes: "Hand it over" }))) return;
       b.disabled = true;
       try {
         const r = await api("managed/handoff", { memberId: id, toId: to.id });
