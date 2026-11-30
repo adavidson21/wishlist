@@ -1433,6 +1433,25 @@
   .both-line { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border-radius: 14px; background: var(--gold-soft); color: var(--gold-ink); font-size: 15px; line-height: 1.35; }
   .both-line b { font-weight: 800; }
   .hcard-bio { margin: 0 0 14px; font-family: var(--display); font-size: 18px; line-height: 1.35; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+  /* A household's page: budget strip, each person's status, gift ideas, key dates, a quiet Add a pet */
+  .hh-budget { width: 100%; margin: 4px 0 4px; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .hh-budget .b-sum-top > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .hh-budget svg { flex: none; color: var(--muted); }
+  .hh-off { margin: 0 0 4px; }
+  .hh-label { margin-top: 26px; }
+  .hh-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); font-size: 14px; }
+  .hh-sub .cbadge { font-size: 12px; font-weight: 700; }
+  .hh-sub .cbadge svg { width: 11px; height: 11px; }
+  .hh-dates { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+  .hh-date { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .hh-date + .hh-date { border-top: 1px solid var(--line); }
+  .hh-date-ico { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); flex: none; }
+  .hh-date-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .hh-date-t small { color: var(--muted); font-size: 13px; }
+  .hh-date-n { color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .hh-date-n.soon { color: var(--gold-ink); }
+  .hh-quiet { margin-top: 14px; }
+  .hh-pets { margin-top: 22px; }
   .hcard-empty { border: 2px dashed var(--line); border-radius: 16px; padding: 16px; text-align: center; color: var(--muted); font-size: 15px; }
   .hcard-empty .btn { margin-top: 10px; }
 
@@ -8955,7 +8974,34 @@ function wireHomeCard(root, m, manage) {
   if (m && !m.householdId) wirePetsCard(root, petsOf(`m:${m.id}`), { as: m.id });
 }
 
-// A household's page: its picture and name, its people, and its pets.
+// A household's page: its picture and name, this Christmas's budget for them, its people (with how shopping for each is
+// going), gift ideas for them, key dates, and its pets.
+// Each person's line under their name: wishes, then where you are with their gift (Christmas, else their next occasion).
+// p: their Budget entry (null: not someone you shop for). Not shopping for them (Budget's x / Who I'm buying for) says so.
+function hhStatus(p) {
+  if (!p) return "";
+  if (p.skipped) return `<span class="cbadge">Not shopping for</span>`;
+  const o = viewOcc(p, "christmas") || p.occasions[0];
+  if (!o) return "";
+  if (o.done) return `<span class="cbadge ok">${CHECK_SM} Done</span>`;
+  if (o.purchases.length) {
+    const { spent } = personBudget(p, o);
+    return `<span class="cbadge ok">Gift bought${spent ? ` · ${money(spent)}` : ""}</span>`;
+  }
+  return `<span class="cbadge gold">Still need a gift</span>`;
+}
+// Key dates: everyone's birthday, the anniversary and the pets' birthdays, soonest first.
+function hhDates(h, people, pets) {
+  const list = [
+    ...people.map((m) => ({ ...m, b: m.birthday || (m.occasions || []).find((o) => o.birthday)?.date?.slice(5) })).filter((m) => m.b).map((m) => ({ b: m.b, what: `${m.id === state.me.id ? "Your" : `${m.name}'s`} birthday`, face: avatar(m.name, m.id, "sm") })),
+    ...(h.anniversary ? [{ b: h.anniversary, what: "Anniversary", face: `<span class="hh-date-ico">${DI("heart", 18)}</span>` }] : []),
+    ...pets.filter((p) => p.birthday).map((p) => ({ b: p.birthday, what: `${p.name}'s birthday`, face: `<span class="hh-date-ico">${DI((PET_KIND[p.kind] || PET_KIND.other).icon, 18)}</span>` })),
+  ].map((d) => ({ ...d, n: bdayIn(d.b) })).sort((a, b) => a.n - b.n);
+  return list.map((d) => {
+    const soon = d.n === 0 ? "Today!" : d.n === 1 ? "Tomorrow" : `In ${d.n} days`;
+    return `<div class="hh-date">${d.face}<span class="hh-date-t"><strong>${esc(d.what)}</strong><small>${esc(bdayText(d.b))}</small></span><span class="hh-date-n${d.n <= 30 ? " soon" : ""}">${soon}</span></div>`;
+  }).join("");
+}
 async function renderHousehold(id) {
   const h = state.households[id];
   if (!h) {
@@ -8969,32 +9015,97 @@ async function renderHousehold(id) {
   const edit = canEditHousehold(id);
   const pets = petsOf(`h:${id}`);
   const known = new Map(everyone().map((m) => [m.id, m]));
-  const people = h.memberIds.map((pid) => known.get(pid) || (pid === state.me.id ? { id: pid, name: state.me.name } : null)).filter(Boolean);
+  const people = h.memberIds.map((pid) => known.get(pid) || (pid === state.me.id ? { id: pid, name: state.me.name, birthday: state.me.birthday } : null)).filter(Boolean);
   setHero(`<button class="back" type="button" id="backBtn">${BACK} Circles</button>
     <div class="hero-row">${tileAvatar(label, `h:${id}`, true)}
       <div class="who-name"><h1>${esc(mine ? "Your household" : label)}</h1>${mine && h.name ? `<span class="realname">${esc(label)}</span>` : ""}</div>
-      ${edit ? `<button class="hero-edit" type="button" id="hhEdit" aria-label="Edit household name and photo">${PENCIL}<span>Edit</span></button>` : ""}</div>`);
-  const v = $("#view");
-  v.innerHTML = `<div class="label">People</div>
-    <div class="stack">${people.map((m) => `<button class="member" type="button" data-open-person="${esc(m.id)}">${avatar(m.name, m.id)}
-      <span class="who"><strong>${esc(m.id === state.me.id ? `${m.name} (you)` : m.name)}</strong>${m.itemCount != null ? `<small>${plural(m.itemCount, "wish", "wishes")}</small>` : ""}</span>${CHEV}</button>`).join("")}</div>
-    <div style="margin-top:22px">${petsCard(pets, { edit, empty: mine ? "Got pets? Add them so your people can spoil them too." : `Add ${label}'s pets so everyone knows about them.` })}</div>`;
+      ${edit ? `<button class="hero-edit" type="button" id="hhEdit" aria-label="Edit household name, photo and anniversary">${PENCIL}<span>Edit</span></button>` : ""}</div>`);
   $("#backBtn").onclick = () => setTab("family");
-  v.querySelectorAll("[data-open-person]").forEach((b) => (b.onclick = () => (b.dataset.openPerson === state.me.id ? setTab("profile") : setTab("family", b.dataset.openPerson))));
-  wirePetsCard(v, pets, { householdId: id });
-  $("#hhEdit")?.addEventListener("click", () => {
+  const v = $("#view");
+  const draw = (t) => {
+    const plan = new Map((t?.people || []).map((p) => [p.id, p]));
+    const others = people.filter((m) => m.id !== state.me.id);
+    // This Christmas's budget for them: the household's own card when you plan for them together, else their cards added up.
+    const cards = t && !mine ? budgetCards(t, "christmas") : [];
+    const hc = cards.find((c) => c.h?.id === id);
+    const mc = hc ? [] : cards.filter((c) => !c.h && others.some((m) => m.id === c.p.id));
+    const o = hc ? hc.o : mc.length ? { budget_cents: mc.some((c) => c.o.budget_cents != null) ? mc.reduce((n, c) => n + (c.o.budget_cents || 0), 0) : null, spent_cents: mc.reduce((n, c) => n + (c.o.spent_cents || 0), 0) } : null;
+    const allOff = !mine && others.length && others.every((m) => plan.get(m.id)?.skipped);
+    let budgetHtml = "";
+    if (o) {
+      const budget = o.budget_cents, spent = o.spent_cents || 0;
+      const over = budget != null && spent > budget;
+      const pct = budget ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
+      const big = budget == null ? `${money(spent)} spent` : over ? `${money(spent - budget)} over` : `${money(budget - spent)} left`;
+      const small = budget == null ? `No budget yet · Christmas ${xmasYear(t)}` : `${money(spent)} of ${money(budget)} · Christmas ${xmasYear(t)}`;
+      budgetHtml = `<button class="b-sum hh-budget" type="button" id="hhBudget" aria-label="${esc(`Budget for ${label}: ${big}`)}">
+        <span class="b-sum-top"><span><b class="${over ? "over" : ""}">${big}</b> <small>${esc(small)}</small></span>${CHEV}</span>
+        ${budget != null ? `<span class="meter b-sum-meter${over ? " over" : ""}"><i style="width:${over ? 100 : pct}%"></i></span>` : ""}</button>`;
+    } else if (allOff) budgetHtml = `<p class="subtle hh-off">You're not shopping for ${esc(label)} this year. Add them back in Budget.</p>`;
+    // Gift ideas for anyone here (one for several of them shows once, "For everyone"). Not on your own household's page.
+    const ids = others.map((m) => m.id);
+    const ideas = mine || !t ? [] : [...new Map(others.flatMap((m) => plan.get(m.id)?.ideas || []).map((i) => [i.id, i])).values()];
+    const ideaFor = (i) => { const w = forWho(i, ids); return w === "everyone" ? "everyone" : w || personName(i.subject_id); };
+    const ideasHtml = mine || !t || !ids.some((pid) => plan.has(pid)) ? "" : `<div class="label occ-label bs-label hh-label"><span>Gift ideas${ideas.length ? `<span class="chip-n">${ideas.length}</span>` : ""}</span>
+        <button class="linkbtn" type="button" id="hhIdea" aria-label="Add a gift idea for ${esc(label)}">${PLUS} Add</button></div>
+      ${ideas.length ? `<div class="stack">${ideas.map((i) => ideaRow(i, others.length > 1 ? ideaFor(i) : "")).join("")}</div>`
+        : `<p class="subtle">${others.length > 1 ? "No ideas yet. Add one for one of them, or something for the whole house." : "No ideas yet."}</p>`}`;
+    const dates = hhDates(h, people, pets);
+    const datesHtml = dates || edit ? `<div class="label hh-label">Key dates</div>
+      ${dates ? `<div class="hh-dates">${dates}</div>` : ""}
+      ${edit && !h.anniversary ? `<div class="b-quiet hh-quiet"><button class="linkbtn" type="button" id="hhAnniv">${PLUS} Add an anniversary</button></div>` : ""}` : "";
+    // No pets: just a quiet link (the full card comes once there's one).
+    const petsHtml = pets.length ? `<div style="margin-top:22px">${petsCard(pets, { edit })}</div>`
+      : edit ? `<div class="b-quiet hh-quiet hh-pets" data-pets><button class="linkbtn" type="button" data-pet-add>${PLUS} Add a pet</button></div>` : "";
+    v.innerHTML = `${budgetHtml}<div class="label hh-label">People</div>
+      <div class="stack">${people.map((m) => `<button class="member" type="button" data-open-person="${esc(m.id)}">${avatar(m.name, m.id)}
+        <span class="who"><strong>${esc(m.id === state.me.id ? `${m.name} (you)` : m.name)}</strong>${m.itemCount != null || (m.id !== state.me.id && plan.get(m.id)) ? `<small class="hh-sub">${m.itemCount != null ? `<span>${plural(m.itemCount, "wish", "wishes")}</span>` : ""}${m.id !== state.me.id ? hhStatus(plan.get(m.id)) : ""}</small>` : ""}</span>${CHEV}</button>`).join("")}</div>
+      ${ideasHtml}${datesHtml}${petsHtml}`;
+    v.querySelectorAll("[data-open-person]").forEach((b) => (b.onclick = () => (b.dataset.openPerson === state.me.id ? setTab("profile") : setTab("family", b.dataset.openPerson))));
+    wirePetsCard(v, pets, { householdId: id });
+    $("#hhBudget", v)?.addEventListener("click", () => {
+      if (hc) return openHhSheet(hc);
+      if (mc.length === 1) return openBudgetFor(t, mc[0].p, mc[0].o);
+      setTab("notes");
+    });
+    wireIdeaRows(v, ideas);
+    $("#hhIdea", v)?.addEventListener("click", () => {
+      const first = others.find((m) => plan.has(m.id)) || others[0];
+      editIdea(null, first.id, { chooser: true, alsoFor: others.filter((m) => m !== first).map((m) => m.id) });
+    });
+    $("#hhAnniv", v)?.addEventListener("click", () => editHh(true));
+  };
+  const editHh = (focusDate = false) => {
     const auto = householdAuto(people.map((m) => m.name));
     const back = (msg) => { closeSheet(); toast(msg); state.stale = true; render(); };
+    const [am, ad] = h.anniversary ? h.anniversary.split("-").map(Number) : [0, 0];
     openSheet(`<h3>Edit household</h3>
       ${photoRowHtml(label, `h:${id}`)}
       <hr class="set-div">
       <form id="hhRename2" autocomplete="off"><div class="err" hidden></div>
         <label class="field"><span>Household name</span><input class="input" name="name" maxlength="40" value="${esc(h.name || "")}" placeholder="${esc(auto)}"></label>
+        <div class="field"><span>Anniversary <em>(optional)</em></span><div class="bday" style="margin:0">
+          <select class="input" name="am" aria-label="Anniversary month"><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${am === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select>
+          <select class="input" name="ad" aria-label="Anniversary day"><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}"${ad === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></div></div>
         <button class="btn primary wide" type="submit">Save</button></form>`, (el) => {
       wirePhotoRow(el, async (photo) => { await api("household/photo", { householdId: id, photo }); back(photo ? "Photo saved" : "Photo removed"); });
-      wireForm($("#hhRename2", el), async ({ name }) => { await api("household/rename", { householdId: id, name }); back("Household name saved"); });
+      if (focusDate) setTimeout(() => $("#hhRename2", el)?.elements.am.focus(), 300);
+      wireForm($("#hhRename2", el), async ({ name, am: m, ad: d }) => {
+        if (!!m !== !!d) throw new Error("Pick a month and a day, or leave both empty.");
+        const anniversary = m ? `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "";
+        await api("household/rename", { householdId: id, name, anniversary });
+        back("Household saved");
+      });
     });
-  });
+  };
+  $("#hhEdit")?.addEventListener("click", () => editHh());
+  // Draw right away from what's loaded, then again once Budget's numbers are in.
+  draw(state.tracker || null);
+  const isLive = renderLive();
+  const t = await loadTracker();
+  if (!isLive() || !t) return;
+  state.tracker = t;
+  draw(t);
 }
 
 // ---------- someone's list walkthrough ----------
@@ -11356,7 +11467,7 @@ function editIdea(idea, subjectId, opts = {}) {
       };
       // Also for others in their household (a board game for the whole family): its price counts evenly against each.
       let alsoSubject = null;
-      const also = new Set((idea.for_ids || []).slice(1));
+      const also = new Set(idea.for_ids ? idea.for_ids.slice(1) : opts.alsoFor || []);
       const syncAlso = () => {
         const box = $("#alsoFor", el);
         const who = form.subjectId?.value || idea.subject_id;
