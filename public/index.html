@@ -8250,7 +8250,7 @@ async function renderPerson(id) {
     <div id="givenSlot"></div>
     ${sugg.length ? `<div class="label">Ideas from others${tip(`Hidden from ${name}.`)}</div>
       <div class="stack">${sugg.map((i, n) => personRow(i, "idea", n)).join("")}</div>` : ""}
-    <div class="label">Your ideas for ${esc(name)}${tip("Only you see these, unless you share one.")}</div>
+    <div class="label">Your ideas for ${esc(name)}${tip(ideaMates().length ? `Your household sees these unless you pick Just me. ${name} never does.` : "Only you see these, unless you share one.")}</div>
     <div class="stack">
       ${mine.map(ideaRow).join("")}
       <button class="add soft" type="button" id="addIdea">${PLUS} Add your own idea for ${esc(name)}</button>
@@ -10423,9 +10423,14 @@ function editBudget(p, o, members = null, perPerson = false) {
     });
 }
 
+// People in your household who use the app (they see your gift ideas unless you keep one to yourself).
+const ideaMates = () => (state.me.household?.members || []).filter((m) => m.id !== state.me.id && m.usesApp);
+// Who sees an idea: "all" (everyone shopping for them), "household" (the default) or "me".
+const ideaSee = (i) => (i.shared ? "all" : i.household !== false && ideaMates().length ? "household" : "me");
 function ideaRow(i) {
   const bought = !!i.claim;
-  const status = !bought ? (i.shared ? "Shared with others" : "Just for you")
+  const see = ideaSee(i);
+  const status = !bought ? (i.mine === false ? `Idea from ${i.author_name}` : see === "all" ? "Shared with others" : see === "household" ? "Your household sees this" : "Just for you")
     : i.claim.mine ? `You're getting this${occTag(i.subject_id, i.claim.occasion) || " one"}` : `${i.claim.buyerName} is getting this${occTag(i.subject_id, i.claim.occasion)}`;
   return `<div class="row${bought ? (i.claim.mine ? " mine" : " taken") : ""}" role="button" tabindex="0" data-idea="${esc(i.id)}" aria-label="Edit idea ${esc(i.title)}">
     <div class="row-top">${tile(i, "idea")}
@@ -10441,7 +10446,13 @@ function ideaRow(i) {
 
 function wireIdeaRows(root, ideas) {
   root.querySelectorAll("[data-idea]").forEach((el) => {
-    el.onclick = (e) => { if (!e.target.closest("a")) editIdea(ideas.find((i) => i.id === el.dataset.idea)); };
+    el.onclick = (e) => {
+      if (e.target.closest("a")) return;
+      const i = ideas.find((x) => x.id === el.dataset.idea);
+      // Someone else in your household's idea: open it on that person's page, where you can get it.
+      if (i && i.mine === false) { closeSheet(); setTab("family", i.subject_id); return; }
+      editIdea(i);
+    };
   });
 }
 
@@ -10521,7 +10532,9 @@ function editIdea(idea, subjectId, opts = {}) {
       <section class="see${pick ? " k-any" : ""}">
         <button type="button" class="see-row" aria-expanded="false" aria-controls="ideaSee"><span class="see-txt"><small>Who sees this</small><b data-see-sum></b></span><span class="see-chg">Change</span></button>
         <div class="see-pick" id="ideaSee" hidden>
-          <label class="check"><span data-share-label>Others shopping for them<small id="shareHint"></small></span><input type="checkbox" name="shared" ${idea.shared ? "checked" : ""}></label>
+          <input type="hidden" name="see" value="${isNew ? (ideaMates().length ? "household" : "me") : ideaSee(idea)}">
+          ${seg("Who sees this", [["me", "Just me"], ...(ideaMates().length ? [["household", "My household"]] : []), ["all", "Everyone"]], isNew ? (ideaMates().length ? "household" : "me") : ideaSee(idea), "see-seg")}
+          <small class="hint" id="shareHint" style="display:block;margin-top:8px"></small>
         </div>
       </section>
       ${isNew ? "" : `<p class="hint remove-hint"><button class="linkbtn" type="button" id="removeIdea">Delete this ${getting ? "gift" : "idea"}</button></p>`}
@@ -10569,6 +10582,7 @@ function editIdea(idea, subjectId, opts = {}) {
       });
       const seeBtn = $(".see-row", form), seePick = $("#ideaSee", form);
       seeBtn.addEventListener("click", () => { seePick.hidden = !seePick.hidden; seeBtn.setAttribute("aria-expanded", String(!seePick.hidden)); });
+      wireSeg($(".see-seg", form), (v) => { form.elements.see.value = v; buzz(); sync(); });
       // Gift card: tap a popular store, or type any store (the list suggests the rest).
       $("[data-gc]", form)?.addEventListener("click", (e) => {
         const b = e.target.closest("[data-v]"); if (!b) return;
@@ -10659,12 +10673,13 @@ function editIdea(idea, subjectId, opts = {}) {
         checkNopes();
         syncOcc();
         syncAlso();
-        const shared = form.shared.checked, them = who() ? personName(who()) : "";
-        $("[data-share-label]", form).firstChild.textContent = them ? `Others shopping for ${them}` : "Others shopping for them";
-        $("#shareHint", el).textContent = shared
-          ? `Everyone in your circles except ${them || "them"} can see it${isGetting() ? " and that you're getting it" : " and get it"}.`
-          : "Off: only you can see it.";
-        $("[data-see-sum]", form).textContent = shared ? `You and others shopping for ${them || "them"}` : "Only you";
+        const see = form.elements.see.value, them = who() ? personName(who()) : "";
+        const mates = andList(ideaMates().map((m) => m.name));
+        const also = isGetting() ? " and that you're getting it" : " and get it";
+        $("#shareHint", el).textContent = see === "all" ? `Everyone in your circles except ${them || "them"} can see it${also}.`
+          : see === "household" ? `${mates} can see it${also}. ${them || "They"} never will.`
+          : "Only you can see it.";
+        $("[data-see-sum]", form).textContent = see === "all" ? `You and others shopping for ${them || "them"}` : see === "household" ? `You and ${mates}` : "Only you";
         $("#ideaSave", form).textContent = $("#nopeWarn", el).hidden
           ? `${isGetting() ? "Save gift" : "Save idea"}${them ? ` for ${them}` : ""}` : "Save anyway";
         // When adding a gift you're getting, the price you type is what you paid.
@@ -10679,7 +10694,7 @@ function editIdea(idea, subjectId, opts = {}) {
         // Filled in by a link without typing: show the heads up first, save on the next tap.
         const { hits, was } = checkNopes();
         if (hits.length && !was) return $("#nopeWarn", el).scrollIntoView({ block: "center", behavior: "smooth" });
-        const payload = { id: idea.id, subjectId: d.subjectId || idea.subject_id, title: d.title, url: d.url, price: d.price, priceAuto: autoPrice(form), note: d.note, shared: d.shared, image: imageFor(form), unfilled: form.dataset.unfilled === "1", nameGuess: form.dataset.nameGuess === "1" };
+        const payload = { id: idea.id, subjectId: d.subjectId || idea.subject_id, title: d.title, url: d.url, price: d.price, priceAuto: autoPrice(form), note: d.note, shared: d.see === "all", household: d.see !== "me", image: imageFor(form), unfilled: form.dataset.unfilled === "1", nameGuess: form.dataset.nameGuess === "1" };
         if ($("#alsoFor [data-also]", el) || idea.for_ids) payload.alsoFor = [...also];
         if (payload.unfilled) refreshSoon();
         if (!boughtByOther) { payload.bought = d.bought === "1"; payload.paid = d.paid; if (payload.bought) payload.occasion = occasion(); }
