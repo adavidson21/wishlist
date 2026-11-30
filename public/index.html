@@ -10525,8 +10525,9 @@ function editIdea(idea, subjectId, opts = {}) {
       <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Exact price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
       <label class="field${pick ? " k-any" : ""}"><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Their size, where to buy, anything else">${esc(idea.note)}</textarea></label>
       ${boughtByOther ? `<p class="hint">${esc(idea.claim.buyerName)} is getting this.</p>` : `
-      <div class="field${pick ? " k-any" : ""}"><span>Where are you at?</span><input type="hidden" name="bought" value="${getting ? "1" : ""}">
-        ${seg("Where are you at?", [["", "Just an idea"], ["1", "I'm getting it"]], getting ? "1" : "", "two status-seg")}</div>
+      ${/* Adding an idea is just an idea; "I bought a gift" and editing keep the Where are you at? choice. */ ""}
+      ${isNew && !purchase ? `<input type="hidden" name="bought" value="">` : `<div class="field${pick ? " k-any" : ""}"><span>Where are you at?</span><input type="hidden" name="bought" value="${getting ? "1" : ""}">
+        ${seg("Where are you at?", [["", "Just an idea"], ["1", "I'm getting it"]], getting ? "1" : "", "two status-seg")}</div>`}
       <div id="occField" class="k-got"></div>
       <label class="field k-got" id="paidField"><span>Price you paid</span><input class="input" name="paid" inputmode="decimal" value="${esc(priceIn(idea.claim?.price_cents ?? idea.price_cents))}"></label>`}
       <section class="see${pick ? " k-any" : ""}">
