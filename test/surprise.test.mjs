@@ -346,6 +346,7 @@ const ROUTES = {
   "POST name": "Tidies a wish name with Gemini. Nothing from the database.",
   "POST identify": "Photo search. Nothing from the database.",
   "POST recommend": "Ideas for your own list. Reads only your own wishes (owner_id = you); nothing about anyone else.",
+  "POST recommend/photo": "A photo for one of your own Ideas for you. Takes only the idea's name from you and reads nothing from the database.",
   "POST ideas/pref": "Your own on/off switch for Ideas. Returns nothing about anyone else.",
   "GET history": "probe",
   "GET tracker": "probe",

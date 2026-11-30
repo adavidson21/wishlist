@@ -57,27 +57,35 @@ const dropWishPhoto = (env, id) => env.DB.prepare(
 ).bind(id);
 // What image_url says while a wish uses its own photo (GET photo?i=). Starts with this, so the app can tell.
 const WISH_PHOTO_URL = "/api/photo?i=";
-// Statements for item/save: photo is undefined (leave it), null (remove: back to the store's photo, looked up again),
-// or a data URL. Then, while a wish has its own photo, image_url always points at it, so a new link never replaces it.
-function wishPhotoRows(env, id, photo, storeImage, t) {
+// Statements for item/save and idea/save: photo is undefined (leave it), null (remove: back to the store's photo,
+// looked up again), or a data URL. Then, while a wish or idea has its own photo, image_url always points at it, so a
+// new link never replaces it.
+const OWN_PHOTO = {
+  item: { photos: "item_photos", key: "item_id", table: "items", url: WISH_PHOTO_URL },
+  idea: { photos: "idea_photos", key: "idea_id", table: "private_ideas", url: "/api/photo?d=" },
+};
+const IDEA_PHOTO_URL = OWN_PHOTO.idea.url;
+function ownPhotoRows(env, kind, id, photo, storeImage, t) {
+  const { photos, key, table, url } = OWN_PHOTO[kind];
   const rows = [];
   if (photo === null) {
     rows.push(
-      env.DB.prepare("DELETE FROM item_photos WHERE item_id = ?").bind(id),
-      env.DB.prepare(`UPDATE items SET image_url = ?1, image_checked_at = CASE WHEN ?1 IS NOT NULL THEN ?2 ELSE NULL END WHERE id = ?3 AND image_url LIKE '${WISH_PHOTO_URL}%'`)
+      env.DB.prepare(`DELETE FROM ${photos} WHERE ${key} = ?`).bind(id),
+      env.DB.prepare(`UPDATE ${table} SET image_url = ?1, image_checked_at = CASE WHEN ?1 IS NOT NULL THEN ?2 ELSE NULL END WHERE id = ?3 AND image_url LIKE '${url}%'`)
         .bind(storeImage, t, id),
     );
   } else if (photo) {
     rows.push(env.DB.prepare(
-      "INSERT INTO item_photos (item_id, photo, v, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(item_id) DO UPDATE SET photo = ?2, v = ?3, updated_at = ?4",
+      `INSERT INTO ${photos} (${key}, photo, v, updated_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(${key}) DO UPDATE SET photo = ?2, v = ?3, updated_at = ?4`,
     ).bind(id, photo, Date.now().toString(36), t));
   }
   rows.push(env.DB.prepare(
-    `UPDATE items SET image_url = (SELECT '${WISH_PHOTO_URL}' || p.item_id || '&v=' || p.v FROM item_photos p WHERE p.item_id = items.id),
-       image_checked_at = COALESCE(image_checked_at, ?2) WHERE id = ?1 AND EXISTS (SELECT 1 FROM item_photos p WHERE p.item_id = items.id)`,
+    `UPDATE ${table} SET image_url = (SELECT '${url}' || p.${key} || '&v=' || p.v FROM ${photos} p WHERE p.${key} = ${table}.id),
+       image_checked_at = COALESCE(image_checked_at, ?2) WHERE id = ?1 AND EXISTS (SELECT 1 FROM ${photos} p WHERE p.${key} = ${table}.id)`,
   ).bind(id, t));
   return rows;
 }
+const wishPhotoRows = (env, id, photo, storeImage, t) => ownPhotoRows(env, "item", id, photo, storeImage, t);
 // A profile cover (wider, so a bit bigger than a photo), or null to remove it.
 const MAX_COVER = 250_000;
 function coverValue(v) {
@@ -1758,6 +1766,7 @@ async function deleteMember(env, id) {
   }
   const q = (sql) => rows.push(env.DB.prepare(sql).bind(id));
   q("DELETE FROM idea_claims WHERE buyer_id = ?1 OR idea_id IN (SELECT id FROM private_ideas WHERE author_id = ?1 OR subject_id = ?1)");
+  q("DELETE FROM idea_photos WHERE idea_id IN (SELECT id FROM private_ideas WHERE author_id = ?1 OR subject_id = ?1)");
   q("DELETE FROM private_ideas WHERE author_id = ?1 OR subject_id = ?1");
   q("DELETE FROM claims WHERE buyer_id = ?1 OR item_id IN (SELECT id FROM items WHERE owner_id = ?1)");
   q("DELETE FROM item_hidden WHERE item_id IN (SELECT id FROM items WHERE owner_id = ?1)");
@@ -2030,6 +2039,9 @@ const ideaOut = (r, meId) => ({
   shared: !!r.shared,
   household: r.hh_share !== 0, // your household sees it too (the default)
   image_url: r.image_url || null,
+  own_photo: String(r.image_url || "").startsWith(IDEA_PHOTO_URL), // your own photo, not the store's
+  size: r.size || null,
+  color: r.color || null,
   image_checked: !!r.image_checked_at,
   price_checked: !!r.price_checked_at,
   price_auto: !!r.price_auto,
@@ -3052,6 +3064,8 @@ For each suggestion give:
   Copy each URL exactly as found. Never guess or build a URL. Product pages only, not search or category pages.
   Use an empty list if you found none.
 - store: of the retailers above (or amazon), the one most likely to carry it, used to search if no link works
+- image: the URL of this exact product's main photo as it appeared in your search results (an image file, usually on
+  the store's or brand's image server), or "" if you didn't see one. Never build or guess a URL.
 - category: the one that fits best: beauty, tech, clothing, shoes, accessories (bags and jewelry), home, kitchen,
   books, toys (games, hobbies and toys: video games, board games, puzzles, LEGO, crafts, collectibles), outdoors (outdoors and fitness), treats (food and drink), experiences, or other
 If the list is too vague to suggest anything, return an empty list.`;
@@ -3060,9 +3074,24 @@ const RECOMMEND_SCHEMA = {
   ...IDENTIFY_SCHEMA,
   properties: { suggestions: { ...IDENTIFY_SCHEMA.properties.suggestions, items: {
     ...IDENTIFY_SCHEMA.properties.suggestions.items,
-    properties: { ...IDENTIFY_SCHEMA.properties.suggestions.items.properties, category: { type: "string", enum: [...CATEGORIES] } },
+    properties: { ...IDENTIFY_SCHEMA.properties.suggestions.items.properties, category: { type: "string", enum: [...CATEGORIES] }, image: { type: "string" } },
     required: [...IDENTIFY_SCHEMA.properties.suggestions.items.required, "category"],
   } } },
+};
+// Finding one "Ideas for you" product that came back with only a store search link, for its photo and product page.
+const FIND_PROMPT = `The input is the name of a product someone might want as a gift. Use Google Search to find this exact
+product (or the closest well known match) sold new by a legitimate seller.
+- found: false if you can't find it. Never invent a product.
+- links: up to 3 product page URLs for it from your search results, best first. Only the brand's official site,
+  these retailers: ${PROMPT_STORE_LIST}, or amazon.com. Never marketplaces, resellers or used sellers. Copy each URL
+  exactly as found; never guess or build one. Product pages only, not search or category pages.
+- brand_domain: the domain of the brand's own official online store, or "" if unknown
+- image: the URL of the product's main photo exactly as it appeared in your search results (an image file), or "".
+  Never build or guess a URL.`;
+const FIND_SCHEMA = {
+  type: "object",
+  properties: { found: { type: "boolean" }, links: { type: "array", items: { type: "string" } }, brand_domain: { type: "string" }, image: { type: "string" } },
+  required: ["found", "links", "brand_domain", "image"],
 };
 // Words that tell two product names apart ("Stanley Quencher 40oz" vs "stanley quencher 40 oz").
 const nameKey = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -4780,6 +4809,8 @@ const handlers = {
       b.shared ? 1 : 0,
     ];
     // household: your household sees it too. Absent = on for a new idea, unchanged on an edit.
+    // photo: your own photo (data URL), null to go back to the store's, absent = unchanged.
+    const photo = b.photo === undefined ? undefined : wishPhotoValue(b.photo);
     const t = now();
     const image = fields[1] ? imageLink(b.image) : null;
     let id = b.id;
@@ -4808,6 +4839,11 @@ const handlers = {
       if (b.alsoFor) await env.DB.prepare("UPDATE private_ideas SET also_for = ? WHERE id = ?").bind(await alsoForValue(env, me.id, b.subjectId, b.alsoFor), id).run();
     }
     await env.DB.prepare("UPDATE private_ideas SET price_auto = ? WHERE id = ?").bind(priceAuto(b, fields), id).run();
+    // Size and color: absent = unchanged. Then your own photo, which wins over the store's (also after a new link).
+    const extra = [];
+    if (b.size !== undefined) extra.push(env.DB.prepare("UPDATE private_ideas SET size = ? WHERE id = ?").bind(text(b.size, LIMITS.size, "Size"), id));
+    if (b.color !== undefined) extra.push(env.DB.prepare("UPDATE private_ideas SET color = ? WHERE id = ?").bind(text(b.color, LIMITS.color, "Color"), id));
+    await env.DB.batch([...extra, ...ownPhotoRows(env, "idea", id, photo, image, t)]);
     if (b.household !== undefined) await env.DB.prepare("UPDATE private_ideas SET hh_share = ? WHERE id = ?").bind(b.household ? 1 : 0, id).run();
     // category and priceRange: absent = unchanged; anything unknown clears it.
     if (b.category !== undefined) await env.DB.prepare("UPDATE private_ideas SET category = ? WHERE id = ?").bind(category(b.category), id).run();
@@ -4827,6 +4863,8 @@ const handlers = {
     if (await env.DB.prepare("SELECT 1 FROM idea_claims WHERE idea_id = ? AND season < ?").bind(id, today()).first()) await snapshotGifts(env);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM idea_claims WHERE idea_id = ?").bind(id),
+      // Its own photo goes too, unless gift history still shows it.
+      env.DB.prepare("DELETE FROM idea_photos WHERE idea_id = ?1 AND NOT EXISTS (SELECT 1 FROM gift_history WHERE kind = 'idea' AND ref_id = ?1)").bind(id),
       env.DB.prepare("DELETE FROM private_ideas WHERE id = ?").bind(id),
     ]);
     return { ok: true };
@@ -4925,8 +4963,8 @@ const handlers = {
       const codes = (await memberOccasions(env, who)).map((o) => o.code);
       return isXmasCode(season) && codes.includes(season) ? season : codes[0];
     };
-    // Your own photo of someone's wish stays with that wish, so a copy only keeps a store photo.
-    const image = src.image_url && !String(src.image_url).startsWith(WISH_PHOTO_URL) ? src.image_url : null;
+    // Your own photo of a wish or idea stays with it, so a copy only keeps a store photo.
+    const image = src.image_url && !/^\/api\/photo\?/.test(String(src.image_url)) ? src.image_url : null;
     const t = now();
     const rows = [];
     const copies = [];
@@ -5340,6 +5378,11 @@ const handlers = {
     const suggestions = await Promise.all(picked.map(async (x) => {
       const search = clean(x.search, 150) || clean(x.title, 150);
       const where = await bestLink({ ...x, search }, grounded);
+      // No photo from the product page: the one Gemini saw in search, if it's really an image.
+      if (!where.image) {
+        const img = imageLink(clean(x.image, 2000));
+        if (img && (await isImage(img))) where.image = img;
+      }
       return {
         title: clean(x.title, LIMITS.title),
         detail: clean(x.detail, 90),
@@ -5351,6 +5394,43 @@ const handlers = {
       };
     }));
     return { suggestions };
+  },
+
+  // A real product photo for an "Ideas for you" suggestion that came back without one (the app asks for each, after
+  // showing the ideas). { title, url, link }. A product link: look that page up. A store search: find the product
+  // at a store we link to, which also upgrades the search link to its product page. Only the idea's name (written
+  // by Gemini, never anything from the person) is sent. Cached a day per name.
+  async "POST recommend/photo"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim().slice(0, LIMITS.title) : "";
+    if (!title) fail(400, "Which idea?");
+    const none = { image: null };
+    if (!env.GEMINI_API_KEY) return none;
+    const product = b.link === "product" && typeof b.url === "string" && /^https?:/i.test(b.url) ? link(b.url) : null;
+    const key = `idea-photo:${nameKey(title)}:${product || ""}`;
+    const hit = await cachedPreview(key);
+    if (hit) return hit;
+    if (!(await underLimit(env, `image:${me.id}`, ABUSE.imagePerMember))) return none;
+    let out = none;
+    if (product) {
+      const found = await lookupLink(env, product, [title]).catch(() => null);
+      if (found?.image) out = { image: found.image };
+    } else {
+      const r = await callGemini(env, FIND_PROMPT, [{ text: title }], FIND_SCHEMA, 25000, undefined, [{ google_search: {} }]);
+      const d = r.data;
+      if (d?.found) {
+        const where = await bestLink({ links: Array.isArray(d.links) ? d.links : [], brand_domain: d.brand_domain || "", search: title, title }, await groundedUrls(r.grounding));
+        let image = where.link === "product" ? where.image : null;
+        if (!image) {
+          const img = imageLink(typeof d.image === "string" ? d.image.trim() : "");
+          if (img && (await isImage(img))) image = img;
+        }
+        out = where.link === "product" ? { image, url: where.url, store: where.store, link: "product", price: where.price ?? null } : { image };
+      }
+    }
+    await cachePreview(key, out);
+    return out;
   },
 
   // Turns "Ideas for you" on My list on or off (Settings). { on }
@@ -6867,9 +6947,10 @@ const handlers = {
   // ?m= a person, ?g= a circle, ?h= a household, ?p= a pet, ?c= a person's profile cover.
   async "GET photo"(req, env, url) {
     const q = url.searchParams;
-    if (q.has("i")) {
-      // A wish's own photo (item ids are random, like the others here).
-      const row = await env.DB.prepare("SELECT photo FROM item_photos WHERE item_id = ?").bind(q.get("i") || "").first();
+    if (q.has("i") || q.has("d")) {
+      // A wish's (i) or gift idea's (d) own photo (ids are random, like the others here).
+      const row = q.has("i") ? await env.DB.prepare("SELECT photo FROM item_photos WHERE item_id = ?").bind(q.get("i") || "").first()
+        : await env.DB.prepare("SELECT photo FROM idea_photos WHERE idea_id = ?").bind(q.get("d") || "").first();
       const m = row?.photo && PHOTO_RE.exec(row.photo);
       if (!m) return new Response("Not found", { status: 404 });
       return new Response(Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)),
