@@ -13,7 +13,7 @@
 
 ## 🎄 What is Hints?
 
-Hints is our family's wish list app. Everyone keeps a list of things they'd love, and everyone else can see it.
+Hints is a wish list app for families and friends. Everyone keeps a list of things they'd love, and the people in their circle can see it.
 
 When you decide to buy something from someone's list, you tap **"I'll get this."** Everyone else sees it's taken, so nobody buys the same thing twice. **The person it's for never finds out.**
 
@@ -33,7 +33,12 @@ A few more things you can do:
 - 📰 **See what your people are up to** in the feed on the Circles tab: new wishes, profile updates, and posts. React, comment, or share a wish with a note ("this is SO you").
 - 💬 **Chat about someone's gifts** ("Is she still a size M?"). Everyone in the circle can read it except that person.
 - 🎂 **Get a heads up** before birthdays and Christmas, and when someone adds new wishes.
-- 💰 **Track a budget** for each person, so you know what you've spent.
+- 💰 **Plan your budget** for Christmas and birthdays, per person or as a household, and check people off when you're done shopping.
+- 🤝 **Go in on a gift together**, or let a wish be bought more than once ("as many as you like").
+- 🏠 **Shop as a household.** Partners share budgets and purchases, and kids or grandparents who don't use the app can have a list someone keeps for them.
+- 🕰️ **Look back at past gifts** by year, so you don't give the same thing twice.
+- 🙂 **Fill in your profile** with sizes, favorite brands, loves and nopes, so people know what fits.
+- 🔗 **Share your list outside your circle** with a private link, for a coworker or a friend of the family.
 - 📸 **Add a photo** to any wish, for stores Hints can't read or things with no link. With no name yet, Hints also works out what it is and where to buy it.
 
 ## 📱 Get it on your phone
@@ -55,7 +60,7 @@ Hints works in your web browser, but it's nicer as an app on your home screen. I
 
 ## 🔒 Your privacy, in plain English
 
-We know family gift lists are personal, and some of you have asked about photos and AI. Here's exactly what happens.
+Gift lists are personal, so here's exactly what happens with your info, your photos and AI.
 
 ### Your face is never used for AI
 
@@ -126,11 +131,25 @@ No. It's free for everyone, with no ads.
 Yes. Go to **[hints.alexisdavidson.org](https://hints.alexisdavidson.org)** in any browser.
 
 **Can I add gifts for someone who doesn't use the app, like a kid or a grandparent?**
-Yes. In the Circles tab, tap "Add someone who doesn't use the app." You can keep their list for them.
+Yes. Tap "Add a person who isn't on Hints" in the Circles tab or in Budget. You can keep their list for them, or just plan gifts for them.
 
 **Something isn't working, or I have an idea.**
 Tell Alexis! The easiest way is **Settings > Help > Questions or problems** in Hints. It goes straight to her.
 
 ---
 
-<sub>🛠️ Developers: the technical guide (setup, deploying, how everything works) is in [docs/DEVELOPERS.md](docs/DEVELOPERS.md).</sub>
+## 🛠️ For developers
+
+Hints is a single Cloudflare Worker (`src/`) serving a no-build single-page app (`public/`) with a D1 database (`migrations/`).
+
+```sh
+npm install
+cp .dev.vars.example .dev.vars
+npx wrangler d1 migrations apply wishlist --local
+npm run dev
+```
+
+`npm run check` runs the same checks as CI. Merging to `main` deploys to staging right away; production only deploys after approval under **Actions > deploy**.
+
+- [docs/DEVELOPERS.md](docs/DEVELOPERS.md): setup, tests, deploys, abuse limits, backups
+- [docs/FEATURES.md](docs/FEATURES.md): how each feature works, with the code behind it
