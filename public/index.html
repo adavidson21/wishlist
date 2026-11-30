@@ -991,7 +991,9 @@
     background: linear-gradient(120deg, color-mix(in srgb, var(--hero) 80%, #c2385a), var(--hero)); color: var(--hero-ink); box-shadow: var(--shadow); }
   .cc-days { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 14px;
     background: color-mix(in srgb, var(--hero-ink) 14%, transparent); line-height: 1; }
-  .cc-days b { font-family: var(--display); font-size: 30px; font-weight: 700; }
+  .cc-days b { font-family: var(--display); font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cc-days b.bump { animation: ccBump .5s var(--spring); }
+  @keyframes ccBump { 40% { transform: scale(1.18); } }
   .cc-days small { margin-top: 2px; font-size: 11px; font-weight: 700; color: var(--hero-muted); text-transform: uppercase; letter-spacing: .06em; }
   .cc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
   .cc-txt strong { font-family: var(--display); font-size: 18px; font-weight: 700; line-height: 1.2; }
@@ -2594,6 +2596,12 @@
   .fold-body.unfold { animation: open .28s ease both; }
   .fold-body.refold { animation: refold .16s ease-in both; }
   @keyframes refold { to { opacity: 0; transform: translateY(-6px); } }
+  /* A removed wish shrinks away. */
+  #view .poof, #view.still .poof { animation: poof .3s ease-in both; pointer-events: none; }
+  @keyframes poof { to { opacity: 0; transform: scale(.85); filter: blur(2px); } }
+  /* Chips give a small pop when you pick one. */
+  .chip.picked, #view.still .chip.picked { animation: chipPick .32s var(--spring); }
+  @keyframes chipPick { 40% { transform: scale(1.08); } }
   /* Toasts slip away instead of vanishing. */
   .toast.out { animation: toastOut .2s ease-in both; }
   @keyframes toastOut { to { opacity: 0; transform: translateY(14px) scale(.96); } }
@@ -3384,6 +3392,18 @@ document.addEventListener("click", (e) => {
     put([now.offsetLeft, now.offsetTop, now.offsetWidth, now.offsetHeight]);
     clearTimeout(seg._glide);
     seg._glide = setTimeout(() => { pill.remove(); seg.classList.remove("gliding"); }, 380);
+  });
+}, true);
+// Chips: a small pop on the one you just picked. Many chip rows redraw on tap, so it finds the chip again by its data.
+document.addEventListener("click", (e) => {
+  const c = e.target.closest?.(".chip[aria-pressed]");
+  if (!c || c.getAttribute("aria-pressed") === "true" || reduceMotion()) return;
+  const key = JSON.stringify(c.dataset), text = c.textContent;
+  requestAnimationFrame(() => {
+    const now = c.isConnected ? c : [...document.querySelectorAll('.chip[aria-pressed="true"]')].find((x) => JSON.stringify(x.dataset) === key && x.textContent === text);
+    if (!now || now.getAttribute("aria-pressed") !== "true") return;
+    now.classList.remove("picked"); void now.offsetWidth; now.classList.add("picked");
+    setTimeout(() => now.classList.remove("picked"), 360);
   });
 }, true);
 // Hide a toast with a short slide down (instantly with Reduce Motion). A new toast in the meantime cancels it.
@@ -4285,7 +4305,8 @@ function finishJoin({ token }, how = {}) {
 }
 
 // Confetti from a point on screen (default: the middle). Skipped with Reduce Motion.
-function party(x = innerWidth / 2, y = innerHeight / 2.6, count = 34) {
+// spread < 1 keeps it small (the little puff on a Done check).
+function party(x = innerWidth / 2, y = innerHeight / 2.6, count = 34, spread = 1) {
   if (reduceMotion()) return;
   const colors = ["#7A1B36", "#D9A94A", "#2F6B4F", "#E8A5B5", "#33407A"];
   const el = document.createElement("div");
@@ -4293,8 +4314,8 @@ function party(x = innerWidth / 2, y = innerHeight / 2.6, count = 34) {
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   el.innerHTML = Array.from({ length: count }, (_, i) => {
-    const a = (i / count) * Math.PI * 2 + Math.random() * 0.4, d = 90 + Math.random() * 140;
-    return `<i class="bit" style="background:${colors[i % colors.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 60}px;--r:${Math.round(Math.random() * 720 - 360)}deg;animation-delay:${Math.random() * 0.12}s"></i>`;
+    const a = (i / count) * Math.PI * 2 + Math.random() * 0.4, d = (90 + Math.random() * 140) * spread;
+    return `<i class="bit" style="background:${colors[i % colors.length]};--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 60 * spread}px;--r:${Math.round(Math.random() * 720 - 360)}deg;animation-delay:${Math.random() * 0.12}s"></i>`;
   }).join("");
   // Open dialogs sit above everything else, so the confetti goes inside them.
   (tourEl.open ? tourEl : sheet.open ? sheet : document.body).appendChild(el);
@@ -5397,6 +5418,14 @@ function setMineView(view) {
   render();
 }
 
+// A removed wish shrinks and fades where it sat before the list closes the gap (skipped with Reduce Motion).
+function poofOut(id) {
+  const card = document.querySelector(`#view .row[data-id="${CSS.escape(id)}"]`);
+  if (!card || reduceMotion()) return Promise.resolve();
+  card.classList.add("poof");
+  return new Promise((ok) => setTimeout(ok, 300));
+}
+
 // Publish animation: a ghost of the card shrinks into the Wish list side of the switch.
 function flyToList(id) {
   return new Promise((done) => {
@@ -6198,7 +6227,8 @@ function editItem(item, opts = {}) {
         if (!pick) return;
         try {
           if (pick === "alt") return await toMaybe();
-          await api("item/remove", { id: item.id, as: asId || undefined }); closeSheet(); toast("Removed"); state.stale = true; render();
+          await api("item/remove", { id: item.id, as: asId || undefined }); closeSheet(); toast("Removed"); state.stale = true;
+          await poofOut(item.id); render();
         }
         catch (e) { oops(e.message); }
       });
@@ -7226,6 +7256,23 @@ function openCirclePicker() {
   });
 }
 
+// The countdown's days tick down to today's number, once per app open (not on every refresh), then give a little bump.
+let countTicked = false;
+function tickCountdown(root) {
+  const b = root.querySelector(".cc-days b[data-days]");
+  if (!b || countTicked) return;
+  countTicked = true;
+  const to = +b.dataset.days, from = to + Math.min(9, 60 - to);
+  if (reduceMotion() || from === to) return;
+  const t0 = performance.now(), d = 850;
+  b.textContent = from;
+  const step = (t) => {
+    const p = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - p, 3);
+    b.textContent = Math.round(from - (from - to) * e);
+    if (p < 1) requestAnimationFrame(step); else { b.textContent = to; b.classList.add("bump"); }
+  };
+  requestAnimationFrame(step);
+}
 // The Christmas countdown card on Circles (and My people), for the people on your gift list that keep(id) picks:
 // within 60 days, opens Budget. It tracks people, never money (nobody should feel bad for going over a budget):
 // "6 of 18 people done" counts people checked off as Done shopping (the green check on Circles, the round check on
@@ -7244,7 +7291,7 @@ function xmasCountdown(t, keep) {
   const line = got === xmas.length ? "Done shopping for everyone"
     : `${got} of ${plural(xmas.length, "person", "people")} done${hh.size ? ` · ${hhDone} of ${plural(hh.size, "household", "households")}` : ""}`;
   return `<button class="c-count c-home" type="button" data-count="budget">
-      <span class="cc-days">${xDays ? `<b>${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
+      <span class="cc-days">${xDays ? `<b data-days="${xDays}">${xDays}</b><small>${xDays === 1 ? "day" : "days"}</small>` : `<b>${DI("tree", 30)}</b><small>today</small>`}</span>
       <span class="cc-txt"><strong>Christmas</strong>
         <small>${line}</small>
         <span class="cc-bar"><i style="width:${pct}%"></i></span></span>${CHEV}</button>`;
@@ -7317,6 +7364,7 @@ async function renderMyPeople() {
   wireJmRows(v, t);
   $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll("[data-count]").forEach((b) => (b.onclick = () => setTab("notes")));
+  tickCountdown(v);
   $("[data-add-jm]", v).onclick = () => addJustMe();
   v.querySelector("[data-start-circle]")?.addEventListener("click", () => startCircleSheet());
   v.querySelector("[data-circle-new]")?.addEventListener("click", () => circleNewSheet(true));
@@ -7495,6 +7543,7 @@ async function renderFamily() {
   }
   v.querySelectorAll("[data-activity]").forEach((b) => (b.onclick = () => setTab("activity")));
   v.querySelectorAll("[data-count]").forEach((b) => b.addEventListener("click", (e) => { const to = e.currentTarget.dataset.count; to === "budget" ? setTab("notes") : setTab("family", to); }));
+  tickCountdown(v);
   v.querySelectorAll("[data-fw]").forEach((b) => (b.onclick = () => { const [owner, item] = b.dataset.fw.split(":"); setTab("family", owner); flashWhenReady(item); }));
   $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll(".member[data-id]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.id)));
@@ -7775,6 +7824,9 @@ async function toggleDone(t, rows, name) {
     const moves = row && rows.every((r) => r.o.done) && !row.classList.contains("is-done");
     if (done && tap && !reduceMotion()) {
       tap.classList.add("on", "just");
+      // A small, low-key puff of confetti for every person you check off (the big one is for the last).
+      const tr = tap.getBoundingClientRect();
+      if (!allDoneFor(t, o.code)) party(tr.left + tr.width / 2, tr.top + tr.height / 2, 12, 0.32);
       if (moves) row.classList.add("leaving");
       await new Promise((ok) => setTimeout(ok, moves ? 520 : 0));
     }
