@@ -6271,6 +6271,12 @@ const handlers = {
       }
     }
     await env.DB.prepare("UPDATE members SET managed_by = ?, claim_hash = NULL, claim_expires = NULL WHERE id = ?").bind(to.id, id).run();
+    // Let the new keeper know it's theirs now (their list opens from the notification).
+    await pushTo(env, to.id, {
+      title: `You look after ${them.name}'s list now`,
+      body: `${me.name} handed it to you. Add ${them.name}'s wishes, or send ${them.name} an invite when they're ready.`,
+      url: `/#person/${id}`, tag: `handoff:${id}`,
+    }).catch((err) => console.error("handoff push", err));
     return { ok: true, name: to.name };
   },
 
