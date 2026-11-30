@@ -1357,18 +1357,18 @@
   .pf-who > span:not(.avatar) { max-width: 100%; overflow: hidden; text-align: center; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .pf-who[aria-pressed="true"] { color: var(--brand); }
   .pf-who[aria-pressed="true"] .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--brand); }
-  /* In Profile's header the faces sit on the kicker's line, top right (where the ? sits on other tabs), so the band
-     is exactly as tall as every other tab's. No names under them: the title says whose profile it is. */
-  .pf-top { justify-content: space-between; }
-  .pf-hh-k { display: inline-flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; overflow: hidden; border: 0; background: none; padding: 0; font: inherit; color: var(--hero-muted); cursor: pointer; white-space: nowrap; }
+  /* Profile's header: the kicker opens your household; under the title, a row of faces (you, your household, people
+     you look after, pets) switches whose profile shows. It bleeds to the band's edges and scrolls sideways when full.
+     No names under the faces: the title says whose profile it is. */
+  .pf-hh-k { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; border: 0; background: none; padding: 0; font: inherit; color: var(--hero-muted); cursor: pointer; white-space: nowrap; }
   .pf-hh-k:hover { color: var(--hero-ink); }
   .pf-hh-k > span { overflow: hidden; text-overflow: ellipsis; }
   .pf-hh-k svg { width: 15px; height: 15px; flex: none; color: currentColor; }
-  .pf-top .pf-strip { flex: 0 0 auto; box-sizing: border-box; height: 50px; align-items: center; margin: -15px -6px -15px 0; padding: 0 6px; gap: 8px; max-width: 62%; scroll-padding-inline: 6px; }
-  .pf-top .pf-who { width: auto; }
-  .pf-top .pf-who span:not(.avatar) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .pf-top .pf-who .avatar { width: 34px; height: 34px; font-size: 14px; border: 0; }
-  .pf-top .pf-who[aria-pressed="true"] .avatar { box-shadow: 0 0 0 2px var(--hero), 0 0 0 4px var(--gold); }
+  .hero .pf-strip { gap: 10px; margin: 12px -20px -6px; padding: 5px 20px; scroll-padding-inline: 20px; }
+  .hero .pf-who { width: auto; }
+  .hero .pf-who span:not(.avatar) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hero .pf-who .avatar { width: 40px; height: 40px; font-size: 16px; border: 0; }
+  .hero .pf-who[aria-pressed="true"] .avatar { box-shadow: 0 0 0 2px var(--hero), 0 0 0 4px var(--gold); }
   .pf-todo-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .pf-todo-h small { color: var(--muted); font-weight: 700; font-size: 14px; white-space: nowrap; }
   .pf-bar { height: 6px; border-radius: 3px; background: var(--panel); overflow: hidden; margin: 10px 0 4px; }
@@ -12238,12 +12238,12 @@ function wireProfileStrip(v) {
   place();
   requestAnimationFrame(place);
 }
-// Profile's header band: the same height as every other tab's. The kicker opens your household; the faces on the
-// right (you, your household, people you look after, pets) switch whose profile the page shows.
+// Profile's header band. The kicker opens your household; the faces under the title (you, your household, people
+// you look after, pets) switch whose profile the page shows.
 function profileHero(strip, title) {
   const hh = myHouseholdId();
   const kicker = hh ? `<button class="kicker pf-hh-k" type="button" id="pfHhBtn"><span>${esc(householdLabel(hh))}</span>${CHEV}</button>` : `<p class="kicker">Hi ${esc(state.me.name)}</p>`;
-  setHero(`<div class="hero-top pf-top">${kicker}${strip}</div><h1>${esc(title)}</h1>${SQUIGGLE}`);
+  setHero(`${kicker}<h1>${esc(title)}</h1>${SQUIGGLE}${strip}`);
   if (hh) $("#pfHhBtn").onclick = () => openHousehold(hh);
   wireProfileStrip($("#hero"));
 }
