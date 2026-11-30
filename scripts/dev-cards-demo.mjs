@@ -15,6 +15,7 @@ const alexis = w.person("Alexis", { circle: crew });
 const richie = w.person("Richie", { circle: crew });
 
 const WISHES = [
+  ["Columbia Women's Minx Shorty IV Boot", 12000, { url: "https://www.columbia.com/x", brand: "Columbia", size: "8.5", color: "Dark Stone, Fig (White)", category: "shoes", price_auto: 2 }],
   ["Coffee grinder", 4500, { url: "https://www.amazon.com/dp/x", brand: "Baratza", notes: "The burr one, not blade" }],
   ["Fuzzy socks", null, {}],
   ["Le Creuset Signature Enameled Cast Iron Round Dutch Oven, 5.5 Qt, Cerise", 41995, { url: "https://www.williams-sonoma.com/x", size: "5.5 qt", color: "Cerise", category: "home" }],

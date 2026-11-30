@@ -220,6 +220,7 @@ async function aliceView(x) {
   await post("did I get held wishes", "POST item/got", "item/got", { all: true, got: true });
   await post("unpublish a marked wish", "POST item/unpublish", "item/unpublish", { id: ids.sweater });
   await post("publish it again", "POST item/publish", "item/publish", { id: ids.sweater });
+  await post("reorder the list", "POST item/order", "item/order", { ids: [ids.sweater] });
   await get("my list after all that", "GET list", "list");
   view.push(["my phone's notifications", "push", 200, A.pushes()]);
   return view;
@@ -314,6 +315,7 @@ const ROUTES = {
   "POST item/link": "Your own wishes. Answers ok. Never reads claims.",
   "POST item/publish": "probe",
   "POST item/unpublish": "probe",
+  "POST item/order": "probe",
   "POST item/got": "probe",
   "POST item/thanked": "Received wishes only (already given). Answers ok.",
   "POST item/unreceive": "Received wishes only (already given). Answers ok.",
@@ -373,6 +375,7 @@ const ROUTES = {
   "POST managed/handoff": "Answers with a name.",
   "POST managed/invite": "Answers with a link token.",
   "POST managed/uninvite": "Answers ok.",
+  "POST claim/ask": "Signed out \"That's me\": nudges whoever set up a waiting list to send its link. Returns only their name. Covered in lookalike.test.mjs.",
   "POST claim/lookup": "Who a personal link is for: name, wish count, circles. Covered in handover.test.mjs.",
   "POST invite/claim": "Signs in. Covered in handover.test.mjs.",
   "POST me/link": "Answers with a link token.",
