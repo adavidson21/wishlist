@@ -421,7 +421,7 @@
   .mrow .row-main { gap: 1px; }
   .mrow .row-title { font-size: 16px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   /* List rows: at least as tall as the picture and its price, so short wishes don't make short rows. */
-  .mrow { min-height: 108px; }
+  .mrow { min-height: 120px; }
   .mrow .dchips { gap: 5px; margin: 6px 0 0; }
   .mrow .dchip { min-height: 22px; padding: 0 8px; font-size: 12px; gap: 4px; }
   .mrow .dchip small { font-size: 10px; }
@@ -483,11 +483,15 @@
     padding: 3px 9px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
   .gimg .star-btn.icon { position: absolute; top: 4px; right: 4px; background: color-mix(in srgb, var(--card) 88%, transparent); }
   .gimg .star-btn.icon[aria-pressed="true"] { background: var(--gold-soft); }
-  .gbody { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  /* Every card's text area is the same height (room for a brand line, a two-line name, a size line and the store
+     link), whatever a wish has, so cards line up across rows too, not just within one. Name at the top, extras at the bottom. */
+  .gbody { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; min-height: 130px; }
+  .gfoot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; max-width: 100%; padding-top: 6px; }
+  .draft .gbody { min-height: 174px; }
   .gtitle { font-weight: 700; font-size: 15px; line-height: 1.25; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .gsub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gfoot .gsub { max-width: 100%; }
   .gbody .brand-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gbody .publish-btn { margin-top: auto; align-self: flex-start; }
   /* Simple list: plain text rows in one card, split by hairlines. Name and a quiet store line on the left, price on the right. */
   .vtoggle { flex: none; width: 40px; height: 40px; border: 0; background: none; }
   .vtoggle[aria-pressed="true"] { background: var(--soft); color: var(--soft-ink); }
@@ -524,11 +528,9 @@
   .clist .crow.taken .side-price { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
   .clist .crow.draft .crow-title { font-weight: 600; }
   .maybe-zone .clist { box-shadow: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
-  .gbody .gsub + .publish-btn, .gbody .gtitle + .publish-btn, .gbody .gshop + .publish-btn { margin-top: 8px; }
   /* The store link on a gallery card: opens the wish's page without opening Edit. */
-  .gshop { margin-top: auto; align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px;
+  .gshop { max-width: 100%; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px;
     border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
-  .gbody .gtitle + .gshop, .gbody .gsub + .gshop { margin-top: 8px; }
   .gshop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gshop svg { flex: none; }
   .shelf + .shelf { margin-top: 18px; }
@@ -593,6 +595,25 @@
   .wish .row-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
   .wish.mine .row-foot, .wish.taken .row-foot { border-top-color: transparent; padding-top: 0; }
   .wish.is-top { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent), var(--shadow); }
+  /* Same-size wish cards on someone's list: the name takes at most two lines, details one line, a note one line
+     (the full note is in the wish's details), the buttons one row pinned to the bottom, and every card is at least as
+     tall as a full one, so cards don't jump around in size. */
+  article.wish:not(.crow) { display: flex; flex-direction: column; gap: 12px; min-height: var(--wish-h, 320px); }
+  /* Ones already being given are a quieter, shorter card (no buttons to get it), all the same height too. */
+  article.wish:is(.mine, .taken):not(.crow) { --wish-h: 216px; }
+  article.wish:not(.crow) > :is(.wish-note, .row-sub) { margin-top: 0; }
+  article.wish:not(.crow) > .row-foot { margin-top: auto; flex-wrap: nowrap; }
+  article.wish:not(.crow) .row-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  article.wish:not(.crow) .row-main .dchips { flex-wrap: nowrap; overflow: hidden; }
+  article.wish:not(.crow) .row-main .dchip { flex: none; }
+  article.wish:not(.crow) > .wish-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px 12px; }
+  article.wish:not(.crow) > .wish-note span { display: inline; margin: 0 8px 0 0; }
+  article.wish:not(.crow) .row-foot > * { flex: none; }
+  article.wish:not(.crow) .row-foot > .open { flex: 0 1 auto; min-width: 0; display: block; line-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  article.wish:not(.crow) .row-foot > :is(.mine-line, .taken-line) { flex: 0 1 auto; min-width: 0; }
+  article.wish:not(.crow) .row-foot > .spacer { flex: 1 1 0; }
+  /* Phones: just the store's name, so the link fits on the button row. */
+  @media (max-width: 520px) { article.wish:not(.crow) .open-at { display: none; } }
   .top-ribbon { position: absolute; top: -9px; right: 14px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px 0 7px; border-radius: 12px;
     background: var(--gold); color: #3B2A06; font-size: 13px; font-weight: 800; box-shadow: 0 2px 6px rgba(var(--tint), .15); }
   .top-ribbon svg { width: 14px; height: 14px; } .top-ribbon path { fill: #FFF6DE; stroke: #3B2A06; }
@@ -5395,9 +5416,11 @@ function galleryCard(i, n = 0) {
     <div class="gbody">
       ${brand ? `<span class="brand-line">${esc(brand)}</span>` : ""}
       <span class="gtitle">${esc(title)}</span>
-      ${sub ? `<span class="gsub">${sub}</span>` : ""}
-      ${i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}"><span>${esc(host(i.url))}</span>${EXT_I}</a>` : ""}
-      ${i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : ""}
+      <div class="gfoot">
+        ${sub ? `<span class="gsub">${sub}</span>` : ""}
+        ${i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}"><span>${esc(host(i.url))}</span>${EXT_I}</a>` : ""}
+        ${i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : ""}
+      </div>
     </div>
   </div>`;
 }
@@ -8806,7 +8829,7 @@ function personRow(i, kind, n = 0, simple = false) {
   const key = `${kind}:${i.id}`;
   const fresh = state.burst === key;
   let foot = "", cls = "", sub = "";
-  const visit = i.url ? `<a class="open" href="${esc(i.url)}" target="_blank" rel="noopener">View at ${esc(host(i.url))} ${OUT}</a>` : "";
+  const visit = i.url ? `<a class="open" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="View at ${esc(host(i.url))}"><span class="open-at">View at </span>${esc(host(i.url))} ${OUT}</a>` : "";
   // Wishes can want more than one, and can have a group gift (gift: see giftOut in src/wishlist.js). Ideas can't.
   const g = kind === "item" ? i.gift : null;
   const grp = g?.group;
