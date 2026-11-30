@@ -4252,8 +4252,46 @@ async function renderWelcome(step = "code", info = {}) {
     $("#backBtn").onclick = () => (starting ? renderWelcome(invite ? "invite" : "code") : renderWelcome("who", info));
     wireForm($("#newForm"), async (d) => {
       if (starting) finishJoin(await api("start", d), { started: d.groupName.trim() });
-      else finishJoin(await api("join", { code: info.code, name: d.name, lastName: d.lastName, pin: d.pin }), { joined: info.group.name });
+      else {
+        const send = { code: info.code, name: d.name, lastName: d.lastName, pin: d.pin };
+        try { finishJoin(await api("join", send), { joined: info.group.name }); }
+        catch (e) {
+          // Someone already set up a list with a name like this one: ask before making a second, empty account.
+          if (e.status === 409 && e.detail?.waiting?.length) return renderWelcome("isyou", { ...info, waiting: e.detail.waiting, send });
+          throw e;
+        }
+      }
     });
+  }
+
+  // "Is this you?" A list someone set up looks like the name just typed. That's me: whoever set it up gets a nudge to
+  // send their own link (or, in older circles, they take it over right here). Not me: join as someone new.
+  if (step === "isyou") {
+    const w = info.waiting[0];
+    const full = `${w.name}${w.lastName ? ` ${w.lastName}` : ""}`;
+    setHero(backBtn + heroTitle(info.group.name, "Is this you?"));
+    v.innerHTML = `<div class="card slide">
+        <div class="err" hidden></div>
+        <div class="member" style="pointer-events:none">${avatar(w.name, w.id)}<span class="who"><strong>${esc(full)}</strong><small>Ready for you${w.by ? `, set up by ${esc(w.by)}` : ""}</small></span></div>
+        <p class="lead">${w.by ? esc(w.by) : "Someone"} already made a wish list for ${esc(w.name)}. If that's you, use it so you don't end up with two lists.</p>
+        <button class="btn primary wide" type="button" id="isMe">That's me</button>
+        <button class="btn quiet wide" type="button" id="notMe" style="margin-top:8px">No, I'm someone else</button>
+      </div>`;
+    const err = (e) => { const el = $(".err", v); el.textContent = e.message; el.hidden = false; };
+    $("#backBtn").onclick = () => renderWelcome("new", info);
+    $("#isMe").onclick = async () => {
+      if (info.group.linkClaims !== false) return renderWelcome("mine", { ...info, member: w });
+      try {
+        const r = await api("claim/ask", { code: info.code, memberId: w.id });
+        renderWelcome("elsewhere", { ...info, member: w, message: `We let ${r.by || "the circle's admin"} know. They'll send you your own link, and it opens your list with everything already on it.` });
+      } catch (e) { err(e); }
+    };
+    $("#notMe").onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      try { finishJoin(await api("join", { ...info.send, notThem: true }), { joined: info.group.name }); }
+      catch (x) { e.currentTarget.disabled = false; err(x); }
+    };
+    return;
   }
 }
 
@@ -4460,8 +4498,9 @@ async function offerJoin(inv) {
       const btn = e.currentTarget;
       btn.disabled = true;
       try {
-        const r = await api("family/join", { code: inv.code });
+        const r = await joinCircle(inv.code);
         closeSheet();
+        if (!r) return;
         if (r.pending) { toast(`Asked to join ${name}. You're in once the admin says yes.`); return; }
         party();
         toast(`You joined ${name}`);
@@ -7402,7 +7441,9 @@ function renderNoCircle() {
   wireForm($("#ncJoin"), async ({ code }) => {
     const c = readPasted(code).code;
     if (!c) throw new Error("That doesn't look like an invite code.");
-    const { group: g, pending } = await api("family/join", { code: c });
+    const r = await joinCircle(c);
+    if (!r) return;
+    const { group: g, pending } = r;
     if (pending) toast(`Asked to join ${g.name}. You're in once the admin says yes.`);
     else { party(); toast(`You joined ${g.name}`); }
     state.stale = true;
@@ -7449,8 +7490,10 @@ function circleNewSheet(first = false) {
     wireForm($("#cnJoin", el), async ({ code }) => {
       const c = readPasted(code).code;
       if (!c) throw new Error("That doesn't look like an invite code.");
-      const { group: g, pending } = await api("family/join", { code: c });
+      const r = await joinCircle(c);
       closeSheet();
+      if (!r) return;
+      const { group: g, pending } = r;
       if (pending) toast(`Asked to join ${g.name}. You're in once the admin says yes.`);
       else { party(); toast(`You joined ${g.name}`); }
       state.stale = true;
@@ -12830,7 +12873,9 @@ async function renderSettings() {
       try { await api("family/leave", { groupId: b.dataset.leave }); reload(`Left ${name}`); } catch (e) { oops(e.message); }
     }));
     wireForm($("#joinForm", v), async ({ code }) => {
-      const { group: g, pending } = await api("family/join", { code });
+      const r = await joinCircle(code);
+      if (!r) return;
+      const { group: g, pending } = r;
       reload(pending ? `Asked to join ${g.name}. You're in once the admin says yes.` : `Joined ${g.name}`);
     });
     $("#startFam", v).onclick = () => startCircleSheet();
@@ -13166,6 +13211,22 @@ function wireHhAsks(root, reload) {
   }));
 }
 // After household/add or household/create: what to say.
+// Join a circle while signed in. If someone there already set up a list that looks like you, ask first: "That's me"
+// nudges whoever set it up to send your own link (returns null, nothing joined); "Not me" joins as you.
+async function joinCircle(code) {
+  try { return await api("family/join", { code }); }
+  catch (e) {
+    const w = e.status === 409 && e.detail?.waiting?.[0];
+    if (!w) throw e;
+    const pick = await ask(`Is ${w.name}${w.lastName ? ` ${w.lastName}` : ""} you? ${w.by || "Someone"} already made a wish list for ${w.name} in this circle. If that's you, they can send you a link that moves your sign-in to that list, so you don't keep two.`, { yes: "That's me", no: "Cancel", alt: "Not me" });
+    if (pick === "alt") return api("family/join", { code, notThem: true });
+    if (pick === true) {
+      const r = await api("claim/ask", { code, memberId: w.id });
+      toast(`We let ${r.by || "the circle's admin"} know. They'll send you ${w.name}'s link.`);
+    }
+    return null;
+  }
+}
 const askedMsg = (r, name) => (r?.asked ? (r.again ? `You already asked ${name}` : `Asked ${name}. They'll join once they say yes.`) : null);
 
 // The moment you start (or stop) sharing budgets with someone: who's in your household using the app, compared
