@@ -421,7 +421,7 @@
   .mrow .row-main { gap: 1px; }
   .mrow .row-title { font-size: 16px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   /* List rows: at least as tall as the picture and its price, so short wishes don't make short rows. */
-  .mrow { min-height: 108px; }
+  .mrow { min-height: 120px; }
   .mrow .dchips { gap: 5px; margin: 6px 0 0; }
   .mrow .dchip { min-height: 22px; padding: 0 8px; font-size: 12px; gap: 4px; }
   .mrow .dchip small { font-size: 10px; }
@@ -483,11 +483,15 @@
     padding: 3px 9px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
   .gimg .star-btn.icon { position: absolute; top: 4px; right: 4px; background: color-mix(in srgb, var(--card) 88%, transparent); }
   .gimg .star-btn.icon[aria-pressed="true"] { background: var(--gold-soft); }
-  .gbody { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  /* Every card's text area is the same height (room for a brand line, a two-line name, a size line and the store
+     link), whatever a wish has, so cards line up across rows too, not just within one. Name at the top, extras at the bottom. */
+  .gbody { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; min-height: 130px; }
+  .gfoot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; max-width: 100%; padding-top: 6px; }
+  .draft .gbody { min-height: 174px; }
   .gtitle { font-weight: 700; font-size: 15px; line-height: 1.25; min-height: 2.5em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .gsub { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gfoot .gsub { max-width: 100%; }
   .gbody .brand-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gbody .publish-btn { margin-top: auto; align-self: flex-start; }
   /* Simple list: plain text rows in one card, split by hairlines. Name and a quiet store line on the left, price on the right. */
   .vtoggle { flex: none; width: 40px; height: 40px; border: 0; background: none; }
   .vtoggle[aria-pressed="true"] { background: var(--soft); color: var(--soft-ink); }
@@ -524,11 +528,9 @@
   .clist .crow.taken .side-price { background: none; box-shadow: inset 0 0 0 1.5px var(--line); }
   .clist .crow.draft .crow-title { font-weight: 600; }
   .maybe-zone .clist { box-shadow: none; outline: 1.5px dashed var(--line); outline-offset: -1.5px; }
-  .gbody .gsub + .publish-btn, .gbody .gtitle + .publish-btn, .gbody .gshop + .publish-btn { margin-top: 8px; }
   /* The store link on a gallery card: opens the wish's page without opening Edit. */
-  .gshop { margin-top: auto; align-self: flex-start; max-width: 100%; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px;
+  .gshop { max-width: 100%; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px;
     border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
-  .gbody .gtitle + .gshop, .gbody .gsub + .gshop { margin-top: 8px; }
   .gshop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gshop svg { flex: none; }
   .shelf + .shelf { margin-top: 18px; }
@@ -593,6 +595,25 @@
   .wish .row-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
   .wish.mine .row-foot, .wish.taken .row-foot { border-top-color: transparent; padding-top: 0; }
   .wish.is-top { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent), var(--shadow); }
+  /* Same-size wish cards on someone's list: the name takes at most two lines, details one line, a note one line
+     (the full note is in the wish's details), the buttons one row pinned to the bottom, and every card is at least as
+     tall as a full one, so cards don't jump around in size. */
+  article.wish:not(.crow) { display: flex; flex-direction: column; gap: 12px; min-height: var(--wish-h, 320px); }
+  /* Ones already being given are a quieter, shorter card (no buttons to get it), all the same height too. */
+  article.wish:is(.mine, .taken):not(.crow) { --wish-h: 216px; }
+  article.wish:not(.crow) > :is(.wish-note, .row-sub) { margin-top: 0; }
+  article.wish:not(.crow) > .row-foot { margin-top: auto; flex-wrap: nowrap; }
+  article.wish:not(.crow) .row-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  article.wish:not(.crow) .row-main .dchips { flex-wrap: nowrap; overflow: hidden; }
+  article.wish:not(.crow) .row-main .dchip { flex: none; }
+  article.wish:not(.crow) > .wish-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 8px 12px; }
+  article.wish:not(.crow) > .wish-note span { display: inline; margin: 0 8px 0 0; }
+  article.wish:not(.crow) .row-foot > * { flex: none; }
+  article.wish:not(.crow) .row-foot > .open { flex: 0 1 auto; min-width: 0; display: block; line-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  article.wish:not(.crow) .row-foot > :is(.mine-line, .taken-line) { flex: 0 1 auto; min-width: 0; }
+  article.wish:not(.crow) .row-foot > .spacer { flex: 1 1 0; }
+  /* Phones: just the store's name, so the link fits on the button row. */
+  @media (max-width: 520px) { article.wish:not(.crow) .open-at { display: none; } }
   .top-ribbon { position: absolute; top: -9px; right: 14px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px 0 7px; border-radius: 12px;
     background: var(--gold); color: #3B2A06; font-size: 13px; font-weight: 800; box-shadow: 0 2px 6px rgba(var(--tint), .15); }
   .top-ribbon svg { width: 14px; height: 14px; } .top-ribbon path { fill: #FFF6DE; stroke: #3B2A06; }
@@ -1809,6 +1830,8 @@
   .done-head .chev-d { color: var(--muted); transition: transform .3s var(--spring); }
   .done-head[aria-expanded="true"] .chev-d { transform: rotate(180deg); }
   .blist.is-done .brow > :not(.done-tog) { opacity: .62; }
+  /* "I bought a gift" near the top of Budget's People and Bought tabs, right under the money summary. */
+  .add.bought-top { margin: 12px 0 4px; min-height: 48px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
   .b-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
   .b-quiet { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
   .b-quiet .linkbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; text-decoration: none; font-size: 15px; }
@@ -5460,9 +5483,11 @@ function galleryCard(i, n = 0) {
     <div class="gbody">
       ${brand ? `<span class="brand-line">${esc(brand)}</span>` : ""}
       <span class="gtitle">${esc(title)}</span>
-      ${sub ? `<span class="gsub">${sub}</span>` : ""}
-      ${i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}"><span>${esc(host(i.url))}</span>${EXT_I}</a>` : ""}
-      ${i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : ""}
+      <div class="gfoot">
+        ${sub ? `<span class="gsub">${sub}</span>` : ""}
+        ${i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}"><span>${esc(host(i.url))}</span>${EXT_I}</a>` : ""}
+        ${i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : ""}
+      </div>
     </div>
   </div>`;
 }
@@ -8948,7 +8973,7 @@ function personRow(i, kind, n = 0, simple = false) {
   const key = `${kind}:${i.id}`;
   const fresh = state.burst === key;
   let foot = "", cls = "", sub = "";
-  const visit = i.url ? `<a class="open" href="${esc(i.url)}" target="_blank" rel="noopener">View at ${esc(host(i.url))} ${OUT}</a>` : "";
+  const visit = i.url ? `<a class="open" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="View at ${esc(host(i.url))}"><span class="open-at">View at </span>${esc(host(i.url))} ${OUT}</a>` : "";
   // Wishes can want more than one, and can have a group gift (gift: see giftOut in src/wishlist.js). Ideas can't.
   const g = kind === "item" ? i.gift : null;
   const grp = g?.group;
@@ -9487,6 +9512,7 @@ function renderPeopleTab(t, v) {
       <button class="linkbtn who-link" type="button" id="whoIn">Buying for ${t.people.length - skippedN} of ${t.people.length}</button>
     </div>
     ${sumHtml}
+    <button class="add bought-top" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>
     ${partnerCardDue() ? `<div class="starter slide partner-card" id="partnerCard" style="margin:12px 0 0"><strong>Shop with a partner?</strong>
       <p>Add them to your household and you'll share one budget per family and see what each other bought.</p>
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="partnerLater">Not now</button><button class="btn primary" type="button" id="partnerAdd">Add someone</button></div></div>` : ""}
@@ -9495,7 +9521,6 @@ function renderPeopleTab(t, v) {
     ${noBday.length ? `${foldHead("p:nobday", "No birthday added yet", { n: noBday.length, extra: tip("They can add it in Profile."), cls: "b-group" })}
       ${foldBody("p:nobday", `<div class="blist">${noBday.map((p) => `<button class="brow" type="button" data-open="${esc(p.id)}"><span class="brow-check-sp"></span>${avatar(p.name, p.id)}<span class="brow-who"><strong>${esc(p.name)}</strong><small>See their list</small></span>${CHEV}</button>`).join("")}</div>`)}` : ""}
     <div class="b-actions">
-      <button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button>
       <div class="b-quiet"><button class="linkbtn" type="button" id="addIdea">${PLUS} Gift idea</button><button class="linkbtn" type="button" id="addJustMe">${PLUS} Someone who isn't on Hints</button></div>
     </div></div>`;
   $("#whoIn").addEventListener("click", () => openBudgetWho(t));
@@ -9826,13 +9851,13 @@ function renderBoughtTab(t, v, buys, still = false) {
   const ordered = groups.flatMap((g) => g.list);
   let k = 0;
   v.innerHTML = `
+    <button class="add bought-top" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>
     ${buys.length ? `
     <p class="subtle g-sum">${esc([`${money(spent)} spent`, `${ready} of ${buys.length} wrapped or given`, next].filter(Boolean).join(" · "))}</p>
     ${filterChips(counts, buys.length, filter)}
     ${groups.map((g) => `${foldHead(`b:${g.key}`, esc(occLabel(g.p, g.o)), { n: g.list.length, small: esc(inDays(g.o)) })}
       ${foldBody(`b:${g.key}`, `<div class="stack">${g.list.map((b) => buyRow(b, k++, still)).join("")}</div>`)}`).join("")}`
-    : `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`}
-    <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addPurchase">${PLUS} I bought a gift</button></div>`;
+    : `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`}`;
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
   wireFolds(v);
   v.querySelectorAll("[data-gf]").forEach((b) => (b.onclick = () => { state.giftFilter = b.dataset.gf; renderBoughtTab(t, v, buys, true); }));
