@@ -1921,7 +1921,8 @@
   .buys li > button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; display: flex; gap: 10px; align-items: center; padding: 10px 0; }
   .buys li > button > span:first-child { flex: 1; min-width: 0; }
   .buys li > button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
-  /* Budget > People: one checklist, grouped Still to shop / Started / Done (Birthdays: Coming up, in date order / Done). */
+  /* Budget > People: one flat checklist of people, with Done folded at the bottom. */
+  .b-flat { margin-top: 14px; }
   .b-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 4px; }
   .occ-pick { position: relative; display: inline-flex; align-items: center; }
   .occ-pick select { appearance: none; -webkit-appearance: none; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700;
@@ -10001,8 +10002,6 @@ function budgetCards(t, view) {
 const cardDone = (c) => (c.h ? c.members.every((m) => m.o.done) : !!c.o.done);
 const cardBuys = (c) => (c.h ? dedupeBuys(c.members.flatMap((m) => m.o.purchases.map((x) => ({ x, m })))).map((b) => b.x) : c.o.purchases);
 const cardKey = (c) => (c.h ? `h:${c.h.id}` : c.p.id);
-// "Still to shop", "Started" (something bought) or "Done".
-const cardStage = (c) => (cardDone(c) ? "done" : cardBuys(c).length || (c.h && c.o.unseen) ? "started" : "todo");
 
 function renderPeopleTab(t, v) {
   const view = budgetView();
@@ -10033,24 +10032,24 @@ function renderPeopleTab(t, v) {
       ${hasBudget ? `<span class="meter b-sum-meter${left < 0 ? " over" : ""}"><i style="width:${left < 0 ? 100 : pct}%"></i></span>` : ""}
       ${extra ? `<small>${esc(extra)}</small>` : ""}</div>` : "";
 
-  // Birthdays stay in date order, soonest first, whether or not you've started; only Done is set apart.
-  const groups = (view === "birthday" ? [["open", "Coming up"], ["done", "Done"]] : [["todo", "Still to shop"], ["started", "Started"], ["done", "Done"]])
-    .map(([k, l]) => ({ k, l, list: cards.filter((c) => (k === "open" ? cardStage(c) !== "done" : cardStage(c) === k)) }));
+  // One flat list of people (someone in a household gets their own row with their share); only Done is set apart,
+  // folded at the bottom. Christmas is by name, birthdays soonest first.
+  const rows = cards.flatMap((c) => (c.h ? c.members.map((m) => ({ p: m.p, o: m.o, hh: c })) : [c]));
+  if (view !== "birthday") rows.sort((a, b) => a.p.name.localeCompare(b.p.name, undefined, { sensitivity: "base" }));
+  const groups = [["open", ""], ["done", "Done"]].map(([k, l]) => ({ k, l, list: rows.filter((c) => (k === "open") !== !!c.o.done) }));
   const doneKey = `p:${view}:done`;
   const doneOpen = !isFolded(doneKey, true);
   let n = 0;
   const groupHtml = (g) => {
     if (!g.list.length) return "";
     if (g.k === "done") {
-      const names = peopleNames(g.list.map((c) => (c.h ? c.h.label : c.p.name)));
+      const names = peopleNames(g.list.map((c) => c.p.name));
       return `<button class="done-head" type="button" id="doneHead" aria-expanded="${doneOpen}"><span class="done-tog on" aria-hidden="true">${CHECK}</span>
           <span class="done-head-t"><strong>Done · ${g.list.length}</strong><small>${esc(names)}</small></span>${CHEV_D}</button>
         ${doneOpen ? `<div class="blist is-done">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>` : ""}
         ${doneOpen && sharedNames().length ? `<button class="linkbtn done-share" type="button" id="doneShare">${t.doneShared ? "Your household sees your checks" : "Only you see your checks"}</button>` : ""}`;
     }
-    const key = `p:${view}:${g.k}`;
-    return `${foldHead(key, g.l, { n: g.list.length, cls: "b-group" })}
-      ${foldBody(key, `<div class="blist">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>`)}`;
+    return `<div class="blist b-flat">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>`;
   };
   v.innerHTML = `<div class="b-people">
     <div class="b-bar">
@@ -10089,13 +10088,23 @@ function renderPeopleTab(t, v) {
   // First visit with people to plan for: walk through it once.
   if (cards.length && !budgetTourSeen()) setTimeout(() => { if ($("#occPick")) budgetTour(); }, 700);
   v.querySelectorAll(".brow[data-open]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.open)));
-  v.querySelectorAll(".brow[data-card]").forEach((el) => wireBudgetRow(el, cards.find((c) => cardKey(c) === el.dataset.card), t, view));
+  v.querySelectorAll(".brow[data-card]").forEach((el) => wireBudgetRow(el, rows.find((c) => cardKey(c) === el.dataset.card), t, view));
 }
 
+// What one row counts: someone in a household with one Christmas budget gets their own amount when it's split, else
+// an even share against only the gifts for them (like their list's budget bar).
+function rowShare(c) {
+  if (!c.hh) return { budget: c.o.budget_cents ?? null, spent: c.o.spent_cents || 0 };
+  const ho = c.hh.o;
+  const per = ho.split ? ho.people?.[c.p.id] : null;
+  if (per) return { budget: per.budget_cents ?? null, spent: per.spent_cents || 0 };
+  return { budget: ho.budget_cents == null ? null : Math.round(ho.budget_cents / c.hh.members.length), spent: c.o.own_spent_cents ?? 0 };
+}
 // One row on the People tab: the Done check, who, what's going on, a thin meter and what's left. Tap a person for
 // their page; tap a household for its budget sheet. A household's check is on once everyone in it is checked off.
 function budgetRow(c, view, n = 0) {
-  const { o } = c;
+  const share = rowShare(c);
+  const o = { ...c.o, budget_cents: share.budget, spent_cents: share.spent };
   const budget = o.budget_cents;
   const over = budget != null && o.spent_cents > budget;
   const pct = budget ? Math.min(100, Math.round((o.spent_cents / budget) * 100)) : o.spent_cents ? 100 : 0;
@@ -10766,7 +10775,7 @@ function budgetTour(force = false) {
     { sel: ".b-sum", title: "Your gift budget",
       text: `This adds up what you plan to spend and shows what's left. ${names.length ? `${peopleNames(names)} ${names.length > 1 ? "see" : "sees"} the same numbers, so you plan together.` : "Only you see it."} The people you're shopping for never do.` },
     { sel: ".brow", title: "Everyone you're shopping for",
-      text: `Tap someone to open their list. The budget bar at the top of it shows what you got them and your ideas.${hasHh ? " People in the same household share one row and one budget at Christmas. Tap the household for its budget." : ""}` },
+      text: `Tap someone to open their list. The budget bar at the top of it shows what you got them and your ideas.${hasHh ? " People in a household each get their own row, with their share of the household's Christmas budget." : ""}` },
     { sel: ".brow-check", title: "Done shopping for someone?", text: "Tap the circle next to their name. They move down to Done and off your reminders, and it starts fresh next time. They never see it." },
     { sel: "#occPick", title: "Christmas and birthdays", text: "Switch here to plan birthdays. Each birthday gets its own budget." },
     { sel: "#setBudgets", title: "Budgets are optional", text: "Set budgets for everyone in one place whenever you like, with last year's as a starting point. Or skip them." },
@@ -10826,11 +10835,11 @@ function budgetGuide() {
     { scene: budgetScenes.people(), title: "Everyone you're shopping for",
       text: "People lists each person with what's left in their budget. Tap someone to open their list, where the budget bar shows what you got them. Switch between Christmas and Birthdays at the top, and tap Buying for to turn off anyone you don't swap gifts with." },
     { scene: budgetScenes.budgets(hh), title: "Set budgets, if you want",
-      text: `Tap the pencil on the money card to set everyone at once, with last year's as a starting point. ${hh ? "A household shares one Christmas budget. Want a separate amount for each person? Open the household's row, tap Edit and turn on Split per person." : "Or open someone's list and tap the pencil to set just theirs. Budgets are optional, so skip them if you like."}` },
+      text: `Tap the pencil on the money card to set everyone at once, with last year's as a starting point. ${hh ? "A household shares one Christmas budget. Want a separate amount for each person? Open someone in it, tap the budget bar, then Edit and turn on Split per person." : "Or open someone's list and tap the pencil to set just theirs. Budgets are optional, so skip them if you like."}` },
     { scene: budgetScenes.bought(), title: "Bought something?",
       text: "Tap I bought a gift, right under the money card. Pick who it's for and what you paid. It comes out of their budget and shows up in Bought." },
     { scene: budgetScenes.done(), title: "Done shopping for someone?",
-      text: `Tap the circle next to their name. They move down to Done and off your gift reminders, and it starts fresh next time.${hh ? " A household is checked once everyone in it is." : ""} They never see it.` },
+      text: `Tap the circle next to their name. They move down to Done and off your gift reminders, and it starts fresh next time. They never see it.` },
     { scene: budgetScenes.tabs(), title: "Three tabs",
       text: `Bought is everyone you've got something for. Tap someone to see their gifts, from ordered to wrapped. History is what you gave in past years, by person or by year. Your gift ideas show as little photos on each person's row${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}, and on their list's Ideas tab.`,
       extra: spots ? '<button class="linkbtn" type="button" id="bgSpots" style="margin-top:18px">Show me on the page</button>' : "" },
