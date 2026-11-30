@@ -11867,7 +11867,7 @@ function detailsHtml(p, { noSizes = false, noStyle = false } = {}) {
   const chip = (inner, cls = "") => `<span class="gk${cls}">${inner}</span>`;
   const rows = [];
   if (sizes.length) rows.push(["Sizes", sizes.map(([k, l]) => chip(`<small>${l.replace(" / top", "")}</small>${esc(p.sizes[k])}`)).join("")]);
-  if (p.giftStyle?.length && !noStyle) rows.push(["Gift style", p.giftStyle.filter((k) => STYLE_LABEL[k]).map((k) => styleChip(k)).join("")]);
+  if (p.giftStyle?.length && !noStyle) rows.push(["Gift style", p.giftStyle.filter((k) => STYLE_LABEL[k]).sort((x, y) => styleName(x).localeCompare(styleName(y))).map((k) => styleChip(k)).join("")]);
   if (p.brands?.length) rows.push(["Brands", p.brands.map((x) => chip(esc(x))).join("")]);
   const colors = (keys) => keys.filter((k) => COLOR_OF[k]).map((k) => chip(`<i style="--c:${COLOR_OF[k].c}"></i>${COLOR_OF[k].l}`));
   if (p.colors?.length) rows.push(["Colors", colors(p.colors).join("")]);
@@ -12050,7 +12050,8 @@ async function renderProfile() {
   const hh = myHouseholdId();
   // The card's quick facts: sizes in one line, up to 3 gift styles, and counts (wishes, loves, circles).
   const sizes = SIZE_ALL.filter(([k]) => p.sizes?.[k]);
-  const styles = (p.giftStyle || []).filter((k) => STYLE_LABEL[k]);
+  // Selection order isn't kept (they save in the picker's order), so A to Z reads best.
+  const styles = (p.giftStyle || []).filter((k) => STYLE_LABEL[k]).sort((x, y) => styleName(x).localeCompare(styleName(y)));
   const wishN = everyone().find((m) => m.id === state.me.id)?.itemCount ?? null;
   const v = $("#view");
   v.innerHTML = `${strip}<div class="pf-layout">
