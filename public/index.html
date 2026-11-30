@@ -2500,7 +2500,6 @@
     .add.soft { max-width: 520px; justify-self: start; }
     .gc-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 16px; }
     .gc-row { grid-template-columns: none; grid-auto-columns: 170px; gap: 16px; margin: 6px -8px 4px; padding: 6px 8px 12px; scroll-padding-inline: 8px; }
-    .person-side .gc-row { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto; gap: 14px 12px; overflow: visible; margin: 12px 0 16px; padding: 0; }
     .ticket, .install-card, .starter:not(.done) { max-width: 560px; }
     .starter.done { max-width: 560px; }
     .empty { padding-top: 40px; }
@@ -5265,7 +5264,7 @@ async function renderMine() {
       <button class="add" type="button" id="maybeAdd">${PLUS} Add a maybe</button></div>`}
   </div>
   ${ideasCard(data.items)}`;
-  // Gift cards sit above the wishes, like everyone else sees them. With none yet, a quiet "Add gift cards" stays below.
+  // Gift cards sit below the wishes, so the list starts with what you'd love. With none yet, a quiet "Add gift cards" shows there instead.
   const hasGc = (data.giftCards || []).some((c) => GC[c.brand]);
   const gcTop = hasGc ? myGiftCards(data.giftCards) : "";
   const liveSection = n ? `
@@ -5274,21 +5273,21 @@ async function renderMine() {
     ${showStaleNudge(live) ? `<div class="starter slide" id="staleNudge" style="margin:0 0 14px"><strong>Your list hasn't changed since last year</strong>
       <p>Everyone's starting to shop. Tap a wish to update or remove it, and add anything new you'd love.</p>
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="staleOk">Looks good</button><button class="btn primary" type="button" id="staleAdd">${PLUS} Drop a hint</button></div></div>` : ""}
-    ${gcTop}
     ${mineToolbar(live, "list")}
     ${itemsBlock}
+    ${gcTop}
     ${showBdayNudge() ? `<div class="starter slide" id="bdayNudge" style="margin:18px 0 0"><strong>When's your birthday?</strong>
       <p>Add it so everyone can plan for it too, not just Christmas.</p>
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="bdayLater">Not now</button><button class="btn primary" type="button" id="bdayAdd">Add birthday</button></div></div>` : ""}
     ${learning ? '<p class="footnote">Surprises stay hidden from you.</p>' : ""}` : `
     ${heldCard(held)}
-    ${gcTop}
     <div class="maybe-empty slide">
       ${giftBox("Drop a hint")}
       <strong>Nothing on your wish list yet</strong>
       <p>${drafts.length ? `You have ${plural(drafts.length, "maybe", "maybes")}. Publish one when you're ready ${state.groups.length ? "for your circles to see it" : "to share it"}.` : "Drop a hint about something you'd love."}</p>
       ${drafts.length ? `<button class="add" type="button" data-mview="maybe">${LOCK} See my maybes</button>` : `<button class="add" type="button" id="listAdd">${PLUS} Drop a hint</button>`}
-    </div>`;
+    </div>
+    ${gcTop}`;
   const nameTwin = !state.me.lastName && everyone().some((x) => x.id !== state.me.id && x.name.toLowerCase() === state.me.name.toLowerCase());
   const lastNotice = !nameTwin ? "" : `<form class="starter slide" id="lastNotice" style="margin:0 0 14px" autocomplete="off"><strong>Add your last name</strong>
       <p>So your people can tell you apart from anyone else named ${esc(state.me.name)}.</p><div class="err" hidden></div>
@@ -8707,8 +8706,7 @@ async function renderPerson(id) {
     ${chatBar(id, name)}
     ${who?.householdId ? "" : homeCard(who, manage)}
     ${hintsCard(list.member.profile)}${((state.profileSizes ||= {})[id] = list.member.profile?.sizes || null, "")}
-    ${knowCard(list.member.profile, { noBirthday: true })}
-    ${theirGiftCards(list.giftCards, name, id)}</div><div class="person-main">
+    ${knowCard(list.member.profile, { noBirthday: true })}</div><div class="person-main">
     ${pswitch}<div id="pPanel" role="tabpanel" aria-labelledby="${ptab === "ideas" ? "psIdeas" : "psList"}">
     ${ptab === "ideas" ? "" : `${all.length ? `${toolbar}
     <div class="${simple && items.length ? "clist" : "stack"}">${items.length ? items.map((i, n) => personRow(i, "item", n, simple)).join("")
@@ -8723,6 +8721,7 @@ async function renderPerson(id) {
           : offline ? (chatCircles(id).length ? `<button class="add" type="button" id="askChat">${MSG} Ask in the chat</button>` : "")
           : `<button class="add" type="button" id="nudge">${MSG} Send ${esc(name)} a reminder</button>`}</div>
       </div>`}
+    ${theirGiftCards(list.giftCards, name, id)}
     ${manage ? receivedSection(list.received, id) : ""}
     <div id="givenSlot"></div>`}
     ${ptab !== "ideas" ? "" : `<div class="maybe-head"><span class="lockdot">${LOCK}</span><strong>${esc(name)} never sees these</strong>${tip(ideaMates().length ? "Your household sees yours unless you pick Just me." : "Only you see yours, unless you share one.")}</div>
