@@ -366,6 +366,14 @@
   body.lk-dragging, body.lk-dragging * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
   .lk-ghost { position: fixed !important; z-index: 1000; margin: 0 !important; pointer-events: none; rotate: -2deg; scale: 1.03; box-shadow: 0 18px 40px rgba(0,0,0,.25); opacity: .96; }
   .lk-lifted { opacity: .35; }
+  /* Drag to reorder (My order, List and Simple): a grip on the right. touch-action: none so a finger on it drags instead of scrolling. */
+  .grip { flex: none; display: inline-grid; place-items: center; width: 36px; height: 44px; padding: 0; margin: 0 -6px 0 0; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
+  .grip:hover { color: var(--ink); background: color-mix(in srgb, var(--panel) 70%, transparent); }
+  .grip:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+  .mrow-act:has(.grip) { display: flex; align-items: center; gap: 2px; }
+  .ro-hole { opacity: .3; }
+  .ro-ghost { position: fixed !important; z-index: 1000; margin: 0 !important; pointer-events: none; scale: 1.02; box-shadow: 0 16px 36px rgba(0,0,0,.22); opacity: .97; }
+  .ro-ghost { border-radius: var(--r); }
   .lk-over { outline: 3px dashed var(--gold, #C9A227); outline-offset: 3px; scale: 1.02; transition: scale .15s ease; }
   .lk-pair { display: grid; gap: 0; justify-items: center; margin: 4px 0 14px; }
   .lk-pair .lk-card { cursor: default; }
@@ -4779,7 +4787,7 @@ const MAYBE_NOTE = `<p class="maybe-note">${LOCK}<span><strong>Only you can see 
 // Filters, sort and layout for My list. Shared by both sides; layout and sort are remembered per device.
 const SIMPLE_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
 const MINE_PREFS_KEY = "wishlist-mine-view";
-const MINE_SORTS = [["top", "Top picks first"], ["new", "Newest"], ["low", "Lowest price"], ["high", "Highest price"], ["az", "A to Z"], ["store", "By store"]];
+const MINE_SORTS = [["mine", "My order"], ["top", "Top picks first"], ["new", "Newest"], ["low", "Lowest price"], ["high", "Highest price"], ["az", "A to Z"], ["store", "By store"]];
 const MINE_LAYOUTS = [
   ["list", "List", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><rect x="3" y="4.5" width="3" height="3" rx="1"/><rect x="3" y="10.5" width="3" height="3" rx="1"/><rect x="3" y="16.5" width="3" height="3" rx="1"/></svg>'],
   ["grid", "Gallery", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>'],
@@ -4797,9 +4805,9 @@ function mineFilter() {
     try { saved = JSON.parse(localStorage.getItem(MINE_PREFS_KEY) || "{}"); } catch {}
     state.mineF = {
       q: "", cat: "all", price: "all", top: false,
-      // Top picks first (then newest) by default, like everyone else sees your list. Kept as sortV2 so a sort saved
-      // before this became the default doesn't keep Newest.
-      sort: MINE_SORTS.some(([k]) => k === saved.sortV2) ? saved.sortV2 : "top",
+      // My order by default (what everyone else sees first). Kept as sortV3 so a sort saved before this became the
+      // default doesn't stick. Until you drag, My order is top picks first, then newest.
+      sort: MINE_SORTS.some(([k]) => k === saved.sortV3) ? saved.sortV3 : "mine",
       layout: MINE_LAYOUTS.some(([k]) => k === saved[layoutPref()]) ? saved[layoutPref()] : picDefault(),
       // The picture layout the Simple list switch goes back to.
       pics: MINE_LAYOUTS.some(([k]) => k !== "compact" && k === saved[layoutPref() + "Pics"]) ? saved[layoutPref() + "Pics"] : picDefault(),
@@ -4816,14 +4824,27 @@ function saveMinePrefs() {
   const f = mineFilter();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(MINE_PREFS_KEY) || "{}"); } catch {}
-  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sortV2: f.sort, [layoutPref()]: f.layout, [layoutPref() + "Pics"]: f.pics })); } catch {}
+  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sortV3: f.sort, [layoutPref()]: f.layout, [layoutPref() + "Pics"]: f.pics })); } catch {}
 }
+// The owner's own order (drag to reorder). Wishes not placed yet come first: top picks, then newest.
+// Others see the same order by default (Their order).
+const ownOrder = (a, b) => (a.pos != null) - (b.pos != null) || (a.pos ?? 0) - (b.pos ?? 0)
+  || (b.priority === "must") - (a.priority === "must") || String(b.created_at).localeCompare(String(a.created_at));
+// Drag handles show on the Wish list in My order, List or Simple, with nothing filtered or searched.
+function mineCanReorder(all) {
+  const f = mineFilter();
+  return all.length > 1 && !all[0].draft && f.sort === "mine" && (f.layout === "list" || f.layout === "compact")
+    && !f.q.trim() && f.cat === "all" && f.price === "all" && !f.top;
+}
+const GRIP_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
+const gripBtn = (i) => state.mineReorder ? `<button class="grip" type="button" data-grip="${esc(i.id)}" aria-label="Move ${esc(i.title)}. Up and down arrows move it." title="Drag to reorder">${GRIP_I}</button>` : "";
 function mineVisible(items) {
   const f = mineFilter();
   const q = f.q.trim().toLowerCase();
   const byPrice = (dir) => (a, b) => (a.price_cents == null) - (b.price_cents == null) || dir * ((a.price_cents ?? 0) - (b.price_cents ?? 0));
   const newest = (a, b) => String(b.created_at).localeCompare(String(a.created_at));
   const sorter = {
+    mine: ownOrder,
     new: newest,
     top: (a, b) => (b.priority === "must") - (a.priority === "must") || newest(a, b),
     low: byPrice(1),
@@ -4911,7 +4932,7 @@ function openMineFilter(items, side, apply) {
     el.querySelectorAll("[data-fsort]").forEach((b) => (b.onclick = () => { f.sort = b.dataset.fsort; saveMinePrefs(); redo(); }));
     el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; if (f.layout !== "compact") f.pics = f.layout; saveMinePrefs(); redo(); }));
     el.querySelectorAll("[data-fprice]").forEach((b) => (b.onclick = () => { f.price = f.price === b.dataset.fprice ? "all" : b.dataset.fprice; redo(); }));
-    $("#mfReset", el).onclick = () => { Object.assign(f, { price: "all", sort: "top" }); saveMinePrefs(); redo(); };
+    $("#mfReset", el).onclick = () => { Object.assign(f, { price: "all", sort: "mine" }); saveMinePrefs(); redo(); };
     $("#mfDone", el).onclick = closeSheet;
   };
   openSheet(body(), wire);
@@ -4920,6 +4941,7 @@ function openMineFilter(items, side, apply) {
 // Draws the cards for one side in the chosen layout.
 function mineItemsHtml(items, all, anim) {
   const f = mineFilter();
+  state.mineReorder = mineCanReorder(all);
   if (!items.length) return `<div class="nomatch"><strong>Nothing matches</strong><p>Try another filter or search.</p><button class="btn small" type="button" data-mclear>Show everything</button></div>`;
   if (f.layout === "grid") return `<div class="mgrid">${items.map((i, k) => galleryCard(i, anim ? k : -1)).join("")}</div>`;
   if (f.layout === "shelves") {
@@ -5253,8 +5275,110 @@ function wireMineItems(root, all) {
     el.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); editItem(item); } };
   });
   wireLinkDrag(root, all);
+  wireReorder(root, all);
   root.querySelectorAll("[data-star]").forEach((b) => (b.onclick = () => toggleTopPick(all.find((i) => i.id === b.dataset.star), b)));
   root.querySelectorAll("[data-publish]").forEach((b) => (b.onclick = () => confirmPublish(all.find((i) => i.id === b.dataset.publish))));
+}
+
+// Drag to reorder: grab the grip and drag (touch or mouse), or focus it and use the up and down arrows.
+// The row itself moves through the list as you drag; the new order saves when you let go.
+function wireReorder(root, all) {
+  root.querySelectorAll("[data-grip]").forEach((grip) => {
+    const row = grip.closest(".row[data-id]");
+    const box = row?.parentElement;
+    if (!box) return;
+    grip.onclick = (e) => e.stopPropagation();
+    grip.addEventListener("contextmenu", (e) => e.preventDefault());
+    grip.onkeydown = (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      const to = e.key === "ArrowUp" ? row.previousElementSibling : row.nextElementSibling?.nextElementSibling;
+      if (e.key === "ArrowUp" && !to) return;
+      if (e.key === "ArrowDown" && !row.nextElementSibling) return;
+      box.insertBefore(row, to || null);
+      grip.focus();
+      saveOrder(box, all);
+    };
+    grip.addEventListener("pointerdown", (e) => {
+      if (e.button > 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragRow(grip, row, box, e, all);
+    });
+  });
+}
+function dragRow(grip, row, box, e, all) {
+  const before = [...box.children].map((r) => r.dataset.id).join();
+  const r = row.getBoundingClientRect();
+  // The lifted copy sits in a wrapper with the list's own class, so it keeps the list's look.
+  const ghost = document.createElement("div");
+  ghost.className = box.className + " ro-ghost";
+  const copy = row.cloneNode(true);
+  copy.classList.remove("slide", "drop");
+  copy.style.animation = "none";
+  ghost.append(copy);
+  Object.assign(ghost.style, { width: r.width + "px", left: r.left + "px", top: r.top + "px" });
+  document.body.append(ghost);
+  row.classList.add("ro-hole");
+  document.body.classList.add("lk-dragging");
+  buzz();
+  const y0 = e.clientY, top0 = r.top;
+  let y = y0, raf = 0;
+  // Slide the rows that make room (FLIP), so the list doesn't jump.
+  const shift = (move) => {
+    const rows = [...box.children];
+    const was = new Map(rows.map((n) => [n, n.getBoundingClientRect().top]));
+    move();
+    for (const n of rows) {
+      const d = was.get(n) - n.getBoundingClientRect().top;
+      if (!d || n === row) continue;
+      n.style.transition = "none";
+      n.style.transform = `translateY(${d}px)`;
+      requestAnimationFrame(() => { n.style.transition = "transform .16s ease"; n.style.transform = ""; });
+    }
+  };
+  const place = () => {
+    ghost.style.translate = `0 ${y - y0}px`;
+    const mid = top0 + (y - y0) + r.height / 2;
+    const others = [...box.children].filter((n) => n !== row);
+    const next = others.find((n) => { const b = n.getBoundingClientRect(); return mid < b.top + b.height / 2; }) || null;
+    if (next !== row.nextElementSibling) { shift(() => box.insertBefore(row, next)); buzz(); }
+  };
+  // Scroll the page when the row is held near the top or bottom.
+  const edge = () => {
+    const d = y < 90 ? -10 : y > innerHeight - 110 ? 10 : 0;
+    if (d) { const s = scrollY; scrollBy(0, d); if (scrollY !== s) place(); }
+    raf = requestAnimationFrame(edge);
+  };
+  raf = requestAnimationFrame(edge);
+  // On the window, not the grip: moving the row through the list drops the grip's pointer capture.
+  const onMove = (ev) => { if (ev.pointerId === e.pointerId) { y = ev.clientY; place(); } };
+  const noScroll = (ev) => ev.preventDefault();
+  const done = (ev) => {
+    if (ev.pointerId !== e.pointerId) return;
+    cancelAnimationFrame(raf);
+    removeEventListener("pointermove", onMove);
+    removeEventListener("pointerup", done);
+    removeEventListener("pointercancel", done);
+    removeEventListener("touchmove", noScroll);
+    ghost.remove();
+    row.classList.remove("ro-hole");
+    document.body.classList.remove("lk-dragging");
+    dragDoneAt = Date.now();
+    if ([...box.children].map((n) => n.dataset.id).join() !== before) saveOrder(box, all);
+  };
+  addEventListener("pointermove", onMove);
+  addEventListener("pointerup", done);
+  addEventListener("pointercancel", done);
+  addEventListener("touchmove", noScroll, { passive: false });
+}
+// Saves the order on screen (the whole Wish list, since nothing is filtered while the grips show).
+let orderSave = 0;
+function saveOrder(box, all) {
+  const ids = [...box.children].map((n) => n.dataset.id).filter(Boolean);
+  ids.forEach((id, k) => { const i = all.find((x) => x.id === id); if (i) i.pos = k; });
+  clearTimeout(orderSave);
+  orderSave = setTimeout(() => api("item/order", { ids }).catch((e) => { oops(e.message); state.stale = true; render(); }), 300);
 }
 
 // Drag to link: press and hold a wish on My list, drag it onto another, and drop to link them (Goes with).
@@ -5465,7 +5589,7 @@ function itemRow(i, n = 0) {
       ${i.notes ? `<span class="row-notes clamp">${esc(i.notes)}</span>` : ""}
       ${i.draft ? "" : hiddenTag(i)}
     </div>
-    <div class="mrow-act">${action}</div>
+    <div class="mrow-act">${action}${gripBtn(i)}</div>
     ${state.burst === "pub:" + i.id && !reduceMotion() ? `<span class="burst" aria-hidden="true">${CONFETTI}</span>` : ""}
   </div>`;
 }
@@ -5477,7 +5601,7 @@ function simpleRow(i, n = 0) {
   return `<div class="row crow${i.draft ? " draft" : ""}${anim}" style="${anim === " slide" ? `animation-delay:${Math.min(n, 12) * 0.02}s` : ""}" role="button" tabindex="0" data-id="${esc(i.id)}" aria-label="Edit ${esc(i.title)}">
     ${simpleText(i)}
     ${sidePrice(i, "item")}
-    <span class="crow-act">${action}</span>
+    <span class="crow-act">${action}${gripBtn(i)}</span>
   </div>`;
 }
 // Name (with the brand in front, once) and one line of store, size and color, plus any small badges.
@@ -8090,7 +8214,7 @@ function peopleSimple(set) {
   if (state.peopleSimple === undefined) { try { state.peopleSimple = localStorage.getItem(PEOPLE_SIMPLE_KEY) === "1"; } catch { state.peopleSimple = false; } }
   return state.peopleSimple;
 }
-const SORTS = [["top", "Top picks first"], ["low", "Lowest price"], ["high", "Highest price"], ["new", "Newest"]];
+const SORTS = [["top", "Their order"], ["must", "Top picks first"], ["low", "Lowest price"], ["high", "Highest price"], ["new", "Newest"]];
 const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, top: false, bought: false });
 const inBucket = (c, k) => { const b = PRICE_BUCKETS.find((x) => x[0] === k); return c != null && c >= b[2] && c < b[3]; };
 
@@ -8160,7 +8284,8 @@ async function renderPerson(id) {
   const rank = (i) => (!i.claim ? 0 : i.claim.mine ? 1 : 2);
   const byPrice = (dir) => (a, b) => (a.price_cents == null) - (b.price_cents == null) || dir * ((a.price_cents ?? 0) - (b.price_cents ?? 0));
   const sorter = {
-    top: (a, b) => rank(a) - rank(b) || (b.priority === "must") - (a.priority === "must"),
+    top: (a, b) => rank(a) - rank(b) || ownOrder(a, b),
+    must: (a, b) => rank(a) - rank(b) || (b.priority === "must") - (a.priority === "must") || ownOrder(a, b),
     low: byPrice(1),
     high: byPrice(-1),
     new: (a, b) => String(b.created_at).localeCompare(String(a.created_at)),

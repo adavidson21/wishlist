@@ -783,7 +783,7 @@ footer{text-align:center;color:var(--muted);padding:10px 16px 40px;font-size:14p
   const { results: all } = await env.DB.prepare(
     `SELECT * FROM items i WHERE i.owner_id = ? AND i.draft = 0 AND i.removed_at IS NULL AND i.held_season IS NULL AND i.received_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM item_hidden h WHERE h.item_id = i.id)
-      ORDER BY (i.priority = 'must') DESC, i.created_at`,
+      ORDER BY i.sort_pos IS NOT NULL, i.sort_pos, (i.priority = 'must') DESC, i.created_at DESC`,
   ).bind(m.id).all();
   // Linked wishes: same rule as the app, with what this page shows as what the viewer can see.
   const { results: linkRows } = await env.DB.prepare(`SELECT ${LINK_COLS} FROM items WHERE owner_id = ?`).bind(m.id).all();
@@ -1877,6 +1877,7 @@ const itemOut = (r) => ({
   color: r.color || null,
   brand: r.brand || null,
   priority: r.priority,
+  pos: r.sort_pos ?? null, // the owner's own order (drag to reorder); null = not placed yet
   category: r.category || null,
   category_auto: r.category_auto || null, // Gemini's guess, used when the owner didn't pick one
   quantity: r.quantity ?? 1, // how many they want; 0 = as many as you like
@@ -4335,12 +4336,24 @@ const handlers = {
     const { id } = await body(req);
     const t = now();
     const res = await env.DB.prepare(
-      "UPDATE items SET draft = 0, created_at = ?, updated_at = ? WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND draft = 1",
+      "UPDATE items SET draft = 0, sort_pos = NULL, created_at = ?, updated_at = ? WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND draft = 1",
     )
       .bind(t, t, id, me.id)
       .run();
     if (!res.meta.changes) fail(404, "Item not found or already on your list.");
     await feedWish(env, me.id, String(id));
+    return { ok: true };
+  },
+
+  // Drag to reorder: your wish list's order, top to bottom. ids not yours are skipped. Doesn't count as an edit
+  // (updated_at stays), so nobody sees "updated". as: someone you look after.
+  async "POST item/order"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const owner = await ownerFor(env, me, b.as);
+    const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(String))].slice(0, 500) : [];
+    if (!ids.length) fail(400, "Nothing to order.");
+    await env.DB.batch(ids.map((id, k) => env.DB.prepare("UPDATE items SET sort_pos = ? WHERE id = ? AND owner_id = ?").bind(k, id, owner)));
     return { ok: true };
   },
 
@@ -4351,7 +4364,7 @@ const handlers = {
     const me = await auth(req, env);
     const { id } = await body(req);
     const res = await env.DB.prepare(
-      `UPDATE items SET draft = 1, priority = NULL, updated_at = ?
+      `UPDATE items SET draft = 1, priority = NULL, sort_pos = NULL, updated_at = ?
         WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND draft = 0 AND held_season IS NULL AND received_at IS NULL`,
     )
       .bind(now(), String(id || ""), me.id)
