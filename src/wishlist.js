@@ -5528,12 +5528,12 @@ const handlers = {
         ? env.DB.prepare("SELECT target, season, amount_cents, updated_by, updated_at, split FROM household_budgets WHERE household_id = ? AND season >= ?").bind(myHh, t).all()
         : Promise.resolve({ results: [] }),
       env.DB.prepare(
-        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.price_cents AS list_cents, i.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.qty, c.chip_in, c.buyer_id,
+        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.image_url, i.price_cents AS list_cents, i.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.qty, c.chip_in, c.buyer_id,
                 c.lead, c.total_cents, CASE WHEN c.lead = 1 THEN ${GROUP_OTHERS_SQL} END AS others_cents
            FROM claims c JOIN items i ON i.id = c.item_id WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
       ).bind(...teamIds, t).all(),
       env.DB.prepare(
-        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.price_cents AS list_cents, p.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.buyer_id,
+        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.image_url, p.price_cents AS list_cents, p.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.buyer_id,
                 p.author_id, a.name AS author_name
            FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id JOIN members a ON a.id = p.author_id
           WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
@@ -5572,6 +5572,7 @@ const handlers = {
       occasion: r.season,
       title: r.title,
       url: r.url,
+      image_url: r.image_url || null,
       list_cents: r.list_cents,
       paid_cents: r.paid_cents,
       // A group gift counts only your share (nothing until you enter it; the buyer: what's left once everyone
