@@ -986,7 +986,7 @@
   .cnew .cu > strong { font-size: 13px; }
   .cnew .cu-why { font-size: 12px; font-weight: 800; color: var(--brand); white-space: nowrap; }
   .cnew .cu-post .avatar { background: var(--soft); color: var(--brand); box-shadow: none; }
-  /* Circles home: countdown, Fresh wishes, Still need a gift for, then Everyone (rows show up to 3 wish previews). */
+  /* Circles home: countdown, Fresh wishes, Your gift pile, Still need a gift for, Gift of the day, then Everyone (rows show up to 3 wish previews). */
   .c-count { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 0; padding: 10px 12px 10px 10px; border: 0; border-radius: var(--r); text-align: left;
     background: linear-gradient(120deg, color-mix(in srgb, var(--hero) 80%, #c2385a), var(--hero)); color: var(--hero-ink); box-shadow: var(--shadow); }
   .cc-days { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 14px;
@@ -1001,6 +1001,38 @@
   .cc-bar { height: 5px; margin-top: 6px; border-radius: 3px; background: color-mix(in srgb, var(--hero-ink) 22%, transparent); overflow: hidden; }
   .cc-bar i { display: block; height: 100%; border-radius: 3px; background: var(--gold); }
   .c-count .chev { color: var(--hero-muted); }
+  .snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .snow i { position: absolute; top: -8px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; animation: snowFall linear infinite; }
+  @keyframes snowFall { to { transform: translate(var(--x), 260px); } }
+  .gp { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 10px 6px; border: 0; border-radius: var(--r); background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+  .gp-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 2px 0; border-radius: 12px; }
+  .gp-cell b { font-family: var(--display); font-size: 19px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .gp-cell small { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .gp-stack { display: flex; height: 22px; align-items: flex-end; }
+  .gp-stack > * + * { margin-left: -5px; }
+  .gp-none .gp-stack { opacity: .35; filter: grayscale(1); }
+  .gp-hot { background: color-mix(in srgb, var(--gold) 16%, transparent); }
+  .gp-hot small { color: color-mix(in srgb, var(--gold) 55%, var(--ink)); }
+  .c-recent { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 8px -18px 0; padding: 2px 18px 4px; }
+  .c-recent::-webkit-scrollbar { display: none; }
+  .rb { flex: none; display: flex; align-items: center; gap: 8px; max-width: 200px; padding: 6px 12px 6px 6px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); text-align: left; }
+  .rb .tile { width: 36px; height: 36px; border-radius: 10px; flex: none; padding: 0; box-shadow: none; }
+  .rb .tile svg { width: 18px; height: 18px; }
+  .rb-txt { min-width: 0; display: flex; flex-direction: column; }
+  .rb-txt strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rb-txt small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gotd { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
+  .gotd > .tile { width: 96px; height: 96px; border-radius: 16px; flex: none; }
+  .gotd > .tile svg { width: 40px; height: 40px; }
+  .gotd-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .gotd-who { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 700; }
+  .gotd-who .avatar { width: 22px; height: 22px; font-size: 10px; }
+  .gotd-txt strong { font-family: var(--display); font-size: 18px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .gotd-txt small { color: var(--muted); font-size: 13.5px; }
+  .gotd-btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  @media (min-width: 1024px) { .gotd { max-width: 620px; }
+    .gp-wrap { display: flex; align-items: center; gap: 14px; } .gp { flex: none; width: 460px; }
+    .gp-wrap .c-recent { flex: 1; min-width: 0; margin: 0; padding: 2px; flex-wrap: wrap; overflow: visible; } }
   .c-fresh, .c-need { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 2px 18px 4px; scroll-snap-type: x proximity; scroll-padding-inline: 18px; }
   .c-fresh::-webkit-scrollbar, .c-need::-webkit-scrollbar { display: none; }
   .fw { flex: none; width: 112px; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; text-align: left; color: var(--ink); scroll-snap-align: start; }
@@ -3433,10 +3465,22 @@ function buzz() { try { navigator.vibrate?.(12); } catch {} }
 // ---------- header band ----------
 // cover: optional markup behind the header (someone's cover, see heroCover).
 // tint: a colour for the hero instead of the app's (Circles shows the picked circle's colour). Every other screen resets it.
+// December: light snow drifts down the header band. Never with motion off (Settings or the system setting).
+// Negative delays put flakes mid-fall right away, so a re-render doesn't restart them all from the top.
+function snowHtml() {
+  if (new Date().getMonth() !== 11 || reduceMotion()) return "";
+  let out = "";
+  for (let i = 0; i < 22; i++) {
+    const r = (n) => (hash(`snow${i}:${n}`) % 1000) / 1000;
+    const dur = 9 + r(1) * 9;
+    out += `<i style="left:${(r(0) * 100).toFixed(1)}%;--s:${(2 + r(2) * 3).toFixed(1)}px;--x:${Math.round(r(3) * 40 - 20)}px;opacity:${(.35 + r(4) * .45).toFixed(2)};animation-duration:${dur.toFixed(1)}s;animation-delay:-${(r(5) * dur).toFixed(1)}s"></i>`;
+  }
+  return `<div class="snow" aria-hidden="true">${out}</div>`;
+}
 function setHero(html, cover = "", tint = "") {
   const h = $("#hero");
   h.hidden = false; document.body.classList.remove("no-hero");
-  h.innerHTML = DOODLE + cover + `<div class="hero-in">${html}</div>`;
+  h.innerHTML = DOODLE + cover + snowHtml() + `<div class="hero-in">${html}</div>`;
   h.style.background = tint ? `color-mix(in srgb, ${tint} 62%, #12060B)` : "";
 }
 // Profile has no header band (its card is the header); the page starts right under the status bar.
@@ -7273,6 +7317,40 @@ function tickCountdown(root) {
   };
   requestAnimationFrame(step);
 }
+// "Your gift pile" on Circles: your (and your household's) Christmas gifts for the people in view, by stage, as small
+// stacks of gift doodles, then the newest few you bought. Tapping it opens Budget > Bought. Hidden until there's a gift.
+function giftPile(buys, lbl) {
+  if (!buys.length) return "";
+  const n = [0, 0, 0, 0];
+  for (const b of buys) n[stageAt(b.x.status)]++;
+  const icons = ["box", "gift", "gift", "tree"];
+  const cell = (i, name) => `<span class="gp-cell${i === 1 && n[1] ? " gp-hot" : ""}${n[i] ? "" : " gp-none"}">
+      <span class="gp-stack">${n[i] ? Array.from({ length: Math.min(n[i], 3) }, () => DI(icons[i], 18)).join("") : DI(icons[i], 18)}</span>
+      <b>${n[i]}</b><small>${name}</small></span>`;
+  const recent = buys.slice().sort((a, b) => String(b.x.date).localeCompare(String(a.x.date))).slice(0, 8);
+  return `${lbl("Your gift pile", "", " c-home")}
+    <div class="gp-wrap c-home"><button class="gp" type="button" data-pile aria-label="Your gift pile: ${n[0]} on the way, ${n[1]} to wrap, ${n[2]} wrapped, ${n[3]} given. Open Bought">
+      ${cell(0, "On the way")}${cell(1, "To wrap")}${cell(2, "Wrapped")}${cell(3, "Given")}</button>
+    <div class="c-recent" aria-label="Recently bought">${recent.map((b) => `<button class="rb" type="button" data-pile>
+      ${iconTile(b.x.title, `${b.x.id}`)}<span class="rb-txt"><strong>${esc(b.x.title)}</strong><small>for ${esc(b.p.name)}</small></span></button>`).join("")}</div></div>`;
+}
+
+// "Gift of the day" on Circles: one wish from someone you still need a gift for. The pick changes each day (the same
+// all day), and Shuffle steps to the next one. Uses the wish previews Circles already loads (GET peeks).
+let gotdTurn = 0;
+function giftOfTheDay(need, byId, lbl) {
+  const pool = need.flatMap((m) => (state.peeks?.people?.[m.id] || []).map((x) => ({ x, m })));
+  if (!pool.length) return "";
+  const { x, m } = pool[(hash(new Date().toDateString()) + gotdTurn) % pool.length];
+  const price = x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "";
+  return `${lbl("Gift of the day", "", " c-home")}
+    <div class="gotd c-home">${x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id)}<span class="gotd-txt">
+      <span class="gotd-who">${avatar(m.name, m.id)}${esc(m.name)} would love</span>
+      <strong>${esc(x.title)}</strong>${price ? `<small>${price}</small>` : ""}
+      <span class="gotd-btns"><button class="btn small primary" type="button" data-fw="${esc(m.id)}:${esc(x.id)}">See it</button>
+      ${pool.length > 1 ? `<button class="btn small quiet" type="button" data-gotd-shuffle>${DI("dice", 16)} Shuffle</button>` : ""}</span></span></div>`;
+}
+
 // The Christmas countdown card on Circles (and My people), for the people on your gift list that keep(id) picks:
 // within 60 days, opens Budget. It tracks people, never money (nobody should feel bad for going over a budget):
 // "6 of 18 people done" counts people checked off as Done shopping (the green check on Circles, the round check on
@@ -7439,7 +7517,10 @@ async function renderFamily() {
       ? `<button class="cn" type="button" data-jm="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong><small>${LOCK} My people</small></button>`
       : `<button class="cn" type="button" data-cu="${esc(m.id)}">${avatar(m.name, m.id)}<strong>${esc(m.name)}</strong>
       <small>${m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No list yet"}</small></button>`).join("")}</div>` : "";
-  const catchUpHtml = `${countHtml}${freshHtml}${needHtml}`;
+  const xbuys = t ? allBuys(t).filter((b) => b.o.christmas && onList(b.p.id)) : [];
+  const pileHtml = giftPile(xbuys, lbl);
+  const gotdHtml = giftOfTheDay(need.filter((m) => !jmIds.has(m.id)), byId, lbl);
+  const catchUpHtml = `${countHtml}${freshHtml}${pileHtml}${needHtml}${gotdHtml}`;
 
   // One card per person: name and badges, then wishes and what you're getting, Kid and birthday chips, budget bar.
   // Inside a household card the card's header names the household, so the row doesn't repeat it.
@@ -7545,6 +7626,8 @@ async function renderFamily() {
   v.querySelectorAll("[data-count]").forEach((b) => b.addEventListener("click", (e) => { const to = e.currentTarget.dataset.count; to === "budget" ? setTab("notes") : setTab("family", to); }));
   tickCountdown(v);
   v.querySelectorAll("[data-fw]").forEach((b) => (b.onclick = () => { const [owner, item] = b.dataset.fw.split(":"); setTab("family", owner); flashWhenReady(item); }));
+  v.querySelectorAll("[data-pile]").forEach((b) => (b.onclick = () => { setBudgetTab("bought"); setTab("notes"); }));
+  v.querySelector("[data-gotd-shuffle]")?.addEventListener("click", () => { gotdTurn++; buzz(); renderFamily(); });
   $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   v.querySelectorAll(".member[data-id]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.id)));
   v.querySelectorAll("[data-cu]").forEach((b) => (b.onclick = () => {
