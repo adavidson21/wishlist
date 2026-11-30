@@ -476,7 +476,7 @@
   .seg.mf-layout { margin: 0; grid-template-columns: repeat(4, 1fr); }
   .mf-layout button { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; font-size: 13px; }
   /* The X next to the box closes and clears, so the browser's own clear button would be a second X. */
-  :is(.msearch input, .c-search, .i-search)::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+  :is(.msearch input, .c-search)::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
   .msearch svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
   .msearch input { width: 100%; height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); padding: 0 12px 0 36px; font: inherit; font-size: 16px; color: var(--ink); }
   .msearch input:focus { outline: 0; border-color: var(--brand); }
@@ -1913,12 +1913,9 @@
   /* My list's gift cards: the count and ? sit right after the title, not pushed to the far edge. */
   .label.gc-fold { justify-content: flex-start; }
   .gc-fold .fold-tog { flex: none; }
-  .i-search { margin: 0 0 10px; }
   .i-who { margin: 0 0 4px; }
   .i-tools { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; }
   .i-tools .i-who { flex: 1; min-width: 0; margin: 0; }
-  .i-tools .i-stoggle { margin-left: auto; display: grid; place-items: center; color: var(--brand); }
-  .i-searchrow { margin: 6px 0 0; }
   /* Bought tab: the summary (or empty note) under "I bought a gift" centers under the button. */
   .bought-top + :is(.g-sum, .g-empty) { text-align: center; }
   .i-who .chip .avatar { margin-left: -4px; }
@@ -10395,7 +10392,7 @@ const filterChips = (counts, total, filter) => counts.filter(Boolean).length < 2
     </div>`;
 
 // Ideas: gift ideas you haven't bought yet, by person. Person chips at the top show one person (state.ideaWho),
-// a search box (with more than 5 ideas) filters by idea or name as you type, and "No ideas yet" starts folded.
+// and "No ideas yet" starts folded.
 function renderIdeasTab(t, v) {
   const withIdeas = t.people.filter((p) => p.ideas.length);
   const without = t.people.filter((p) => !p.ideas.length && !p.skipped);
@@ -10405,17 +10402,14 @@ function renderIdeasTab(t, v) {
   const shown = who ? withIdeas.filter((p) => p.id === who) : withIdeas;
   setHero(budgetTitle());
   v.innerHTML = `
-    ${ideas.length > 5 || withIdeas.length > 1 ? `<div class="i-tools">` : ""}
+    ${withIdeas.length > 1 ? `<div class="i-tools">` : ""}
     ${withIdeas.length > 1 ? `<div class="chips i-who" role="group" aria-label="Whose ideas">
       <button class="chip" type="button" data-iwho="" aria-pressed="${!who}">All<span class="chip-n">${ideas.length}</span></button>
       ${withIdeas.map((p) => `<button class="chip" type="button" data-iwho="${esc(p.id)}" aria-pressed="${who === p.id}">${avatar(p.name, p.id, "xs")}${esc(p.name)}<span class="chip-n">${p.ideas.length}</span></button>`).join("")}
     </div>` : ""}
-    ${ideas.length > 5 ? `<button class="iconbtn stoggle i-stoggle" type="button" id="ideaStoggle" aria-label="Search ideas" aria-expanded="false">${SEARCH_I}</button>` : ""}
-    ${ideas.length > 5 || withIdeas.length > 1 ? `</div>` : ""}
-    ${ideas.length > 5 ? `<div class="i-searchrow" hidden><input class="input i-search" type="search" id="ideaQ" placeholder="Search ${ideas.length} ideas" aria-label="Search ideas or people" autocomplete="off" enterkeyhint="search"></div>` : ""}
-    <div id="ideaGroups">${shown.map((p) => `<section class="i-group" data-iname="${esc(p.name.toLowerCase())}">${foldHead(`i:${p.id}`, esc(p.name), { n: p.ideas.length, extra: `<button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button>` })}
+    ${withIdeas.length > 1 ? `</div>` : ""}
+    <div id="ideaGroups">${shown.map((p) => `<section class="i-group">${foldHead(`i:${p.id}`, esc(p.name), { n: p.ideas.length, extra: `<button class="linkbtn" type="button" data-for="${esc(p.id)}">${PLUS} Add</button>` })}
       ${foldBody(`i:${p.id}`, `<div class="stack">${p.ideas.map((i) => ideaRow(i)).join("")}</div>`)}</section>`).join("")}</div>
-    <p class="subtle g-empty" id="ideaNone" hidden>No ideas match.</p>
     ${!ideas.length ? `<p class="subtle g-empty">Jot one down whenever it comes to you. Only you see it unless you share it.</p>` : ""}
     <div class="stack" style="margin-top:14px"><button class="add" type="button" id="addIdea">${PLUS} Gift idea</button></div>
     ${without.length && !who ? `${foldHead("i:none", "No ideas yet", { n: without.length, def: true })}
@@ -10424,32 +10418,6 @@ function renderIdeasTab(t, v) {
   v.querySelectorAll("[data-for]").forEach((b) => (b.onclick = () => addThing(b.dataset.for)));
   v.querySelectorAll("[data-iwho]").forEach((b) => (b.onclick = () => { state.ideaWho = b.dataset.iwho || null; v.classList.add("still"); renderIdeasTab(t, v); }));
   v.querySelector('.i-who .chip[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  // Search: hides ideas that don't match (a person's name matches all of theirs), and opens folded groups while typing.
-  $("#ideaQ")?.addEventListener("input", (e) => {
-    const q = e.target.value.trim().toLowerCase();
-    let any = false;
-    v.querySelectorAll(".i-group").forEach((g) => {
-      const byName = !q || g.dataset.iname.includes(q);
-      let hits = 0;
-      g.querySelectorAll(".row[data-idea]").forEach((r) => { const on = byName || r.textContent.toLowerCase().includes(q); r.hidden = !on; hits += on; });
-      g.hidden = !hits;
-      const body = g.querySelector(".fold-body");
-      if (body) body.hidden = q ? false : g.querySelector(".fold-tog").getAttribute("aria-expanded") !== "true";
-      any ||= hits > 0;
-    });
-    $("#ideaNone").hidden = any || !q;
-  });
-  // The search box sits behind a search icon, like Circles and My list (the icon turns into an X that closes and clears it).
-  const istog = $("#ideaStoggle", v), iq = $("#ideaQ", v);
-  if (istog && iq) istog.onclick = () => {
-    const row = iq.parentElement, open = row.hidden;
-    row.hidden = !open;
-    istog.setAttribute("aria-expanded", String(open));
-    istog.setAttribute("aria-label", open ? "Close search" : "Search ideas");
-    istog.innerHTML = open ? CLOSE_I : SEARCH_I;
-    if (open) iq.focus();
-    else { iq.value = ""; iq.dispatchEvent(new Event("input")); }
-  };
   wireIdeaRows(v, ideas);
   wireFolds(v);
 }
