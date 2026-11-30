@@ -1936,11 +1936,13 @@
   .brow-amt.over { color: var(--warn); }
   .brow-amt.quiet { color: var(--muted); font-size: 15px; }
   .brow.is-done > :not(.done-tog) { opacity: .62; }
-  .brow-kids { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
-  .brow-kids .kid { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--line); font-size: 13.5px; font-weight: 700; cursor: pointer; }
-  .brow-kids .kid small { color: var(--muted); font-weight: 600; font-size: 12px; }
-  .kid-check { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
-  .brow-kids .kid.on { background: var(--ok-soft); box-shadow: none; }
+  /* A household's people: one line each, name on the left and their amount lined up on the right. */
+  .brow-kids { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+  .brow-kids .kid { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 6px 2px 0; border-radius: 10px; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+  .brow-kids .kid-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .brow-kids .kid small { flex: none; color: var(--muted); font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .kid-check { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .brow-kids .kid.on .kid-name { color: var(--muted); }
   .brow-kids .kid.on .kid-check { background: var(--ok); color: #fff; box-shadow: none; }
   .brow-kids .kid:active { transform: scale(.97); }
   .done-head { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 18px; padding: 12px 14px; border: 0; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow);
@@ -10043,7 +10045,7 @@ function budgetRow(c, view, n = 0) {
   const kids = c.h ? `<span class="brow-kids">${c.members.map((m) => {
     const pp = per?.[m.p.id];
     const sub = pp?.budget_cents != null ? `${money(pp.spent_cents || 0)} of ${money(pp.budget_cents)}` : m.o.purchases.length ? "Has a gift" : "";
-    return `<span class="kid${m.o.done ? " on" : ""}" role="button" tabindex="0" data-done-m="${esc(m.p.id)}" aria-pressed="${!!m.o.done}" aria-label="Done shopping for ${esc(m.p.name)}"><span class="kid-check">${CHECK_SM}</span>${esc(m.p.name)}${sub ? `<small>${sub}</small>` : ""}</span>`;
+    return `<span class="kid${m.o.done ? " on" : ""}" role="button" tabindex="0" data-done-m="${esc(m.p.id)}" aria-pressed="${!!m.o.done}" aria-label="Done shopping for ${esc(m.p.name)}"><span class="kid-check">${CHECK_SM}</span><span class="kid-name">${esc(m.p.name)}</span>${sub ? `<small>${sub}</small>` : ""}</span>`;
   }).join("")}</span>` : "";
   return `<div class="brow${done ? " is-done" : ""} slide" style="animation-delay:${Math.min(n, 10) * 0.035}s" role="button" tabindex="0" data-card="${esc(cardKey(c))}" aria-label="${esc(c.h ? c.h.label : c.p.name)}: details">
     ${check}${face}
