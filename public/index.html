@@ -1354,9 +1354,21 @@
   .pf-strip::-webkit-scrollbar { display: none; }
   .pf-who { flex: none; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 7px; border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
   .pf-who .avatar { width: 54px; height: 54px; font-size: 22px; transition: box-shadow .2s ease; }
-  .pf-who span { max-width: 100%; overflow: hidden; text-align: center; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .pf-who > span:not(.avatar) { max-width: 100%; overflow: hidden; text-align: center; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .pf-who[aria-pressed="true"] { color: var(--brand); }
   .pf-who[aria-pressed="true"] .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--brand); }
+  /* In Profile's header the faces sit on the kicker's line, top right (where the ? sits on other tabs), so the band
+     is exactly as tall as every other tab's. No names under them: the title says whose profile it is. */
+  .pf-top { justify-content: space-between; }
+  .pf-hh-k { display: inline-flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; overflow: hidden; border: 0; background: none; padding: 0; font: inherit; color: var(--hero-muted); cursor: pointer; white-space: nowrap; }
+  .pf-hh-k:hover { color: var(--hero-ink); }
+  .pf-hh-k > span { overflow: hidden; text-overflow: ellipsis; }
+  .pf-hh-k svg { width: 15px; height: 15px; flex: none; color: currentColor; }
+  .pf-top .pf-strip { flex: 0 0 auto; box-sizing: border-box; height: 50px; align-items: center; margin: -15px -6px -15px 0; padding: 0 6px; gap: 8px; max-width: 62%; scroll-padding-inline: 6px; }
+  .pf-top .pf-who { width: auto; }
+  .pf-top .pf-who span:not(.avatar) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .pf-top .pf-who .avatar { width: 34px; height: 34px; font-size: 14px; border: 0; }
+  .pf-top .pf-who[aria-pressed="true"] .avatar { box-shadow: 0 0 0 2px var(--hero), 0 0 0 4px var(--gold); }
   .pf-todo-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .pf-todo-h small { color: var(--muted); font-weight: 700; font-size: 14px; white-space: nowrap; }
   .pf-bar { height: 6px; border-radius: 3px; background: var(--panel); overflow: hidden; margin: 10px 0 4px; }
@@ -3705,7 +3717,7 @@ function setHero(html, cover = "", tint = "") {
   h.innerHTML = DOODLE + cover + snowHtml() + `<div class="hero-in">${html}</div>`;
   h.style.background = tint ? `color-mix(in srgb, ${tint} 62%, #12060B)` : "";
 }
-// Profile has no header band (its card is the header); the page starts right under the status bar.
+// A screen with no header band; the page starts right under the status bar.
 function noHero() { const h = $("#hero"); h.innerHTML = ""; h.hidden = true; document.body.classList.add("no-hero"); }
 const heroTitle = (kicker, title) => `${kicker ? `<p class="kicker">${esc(kicker)}</p>` : ""}<h1>${esc(title)}</h1>${SQUIGGLE}`;
 
@@ -12196,7 +12208,7 @@ function profileStrip(looked, pets, who) {
   const items = [["", avatar(state.me.name, state.me.id), "You"], ...looked.map((m) => [`m:${m.id}`, avatar(m.name, m.id), m.name]),
     ...pets.map((p) => [`p:${p.id}`, petAvatar(p), p.name])];
   return `<div class="pf-strip" role="group" aria-label="Whose profile">${items.map(([k, av, label]) =>
-    `<button class="pf-who" type="button" data-pf-who="${esc(k)}" aria-pressed="${k === who}">${av}<span>${esc(label)}</span></button>`).join("")}</div>`;
+    `<button class="pf-who" type="button" data-pf-who="${esc(k)}" aria-pressed="${k === who}" title="${esc(label)}">${av}<span>${esc(label)}</span></button>`).join("")}</div>`;
 }
 function wireProfileStrip(v) {
   const strip = $(".pf-strip", v);
@@ -12226,7 +12238,15 @@ function wireProfileStrip(v) {
   place();
   requestAnimationFrame(place);
 }
-const profileHero = () => noHero();
+// Profile's header band: the same height as every other tab's. The kicker opens your household; the faces on the
+// right (you, your household, people you look after, pets) switch whose profile the page shows.
+function profileHero(strip, title) {
+  const hh = myHouseholdId();
+  const kicker = hh ? `<button class="kicker pf-hh-k" type="button" id="pfHhBtn"><span>${esc(householdLabel(hh))}</span>${CHEV}</button>` : `<p class="kicker">Hi ${esc(state.me.name)}</p>`;
+  setHero(`<div class="hero-top pf-top">${kicker}${strip}</div><h1>${esc(title)}</h1>${SQUIGGLE}`);
+  if (hh) $("#pfHhBtn").onclick = () => openHousehold(hh);
+  wireProfileStrip($("#hero"));
+}
 const wireGear = () => $("#gearBtn")?.addEventListener("click", () => { state.setSec = "app"; setTab("settings"); });
 // "Holiday Crew and Fam Squad", or "your 3 circles".
 function circlesSeeing() {
@@ -12280,7 +12300,7 @@ async function renderProfile() {
 
   const p = state.me.profile || { sizes: {} };
   const likes = p.likes || [], nopes = p.dislikes || [], owns = p.owns || [];
-  profileHero();
+  profileHero(strip, "Your profile");
   const todo = profileTodo(p), left = todo.filter((t) => !t[3]);
   const showTodo = left.length > 0 && !todoHidden();
   const details = detailsHtml(p, { noSizes: true, noStyle: true });
@@ -12292,7 +12312,7 @@ async function renderProfile() {
   const styles = (p.giftStyle || []).filter((k) => STYLE_LABEL[k]).sort((x, y) => styleName(x).localeCompare(styleName(y)));
   const wishN = everyone().find((m) => m.id === state.me.id)?.itemCount ?? null;
   const v = $("#view");
-  v.innerHTML = `${strip}<div class="pf-layout">
+  v.innerHTML = `<div class="pf-layout">
     <section class="pf">
       ${coverHtml(p)}
       <div class="pf-acts"><button class="pf-ib" type="button" data-edit="all" aria-label="Edit profile" title="Edit profile">${PENCIL}</button>
@@ -12348,7 +12368,6 @@ async function renderProfile() {
       ${state.groups.length ? `<p class="pf-seen">Everyone in ${circlesSeeing()} sees this page. <button class="linkbtn" type="button" id="pfPreview">Preview</button></p>` : ""}
     </div>
   </div>`;
-  wireProfileStrip(v);
   wirePetsCard(v, pets, petOwner);
   wireGear();
   v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => (b.dataset.edit === "know" ? pickKnowSection() : b.dataset.edit === "all" ? pickProfileSection() : openProfileSection(b.dataset.edit))));
@@ -12405,7 +12424,7 @@ function renderProfilePreview() {
 // their profile sheet; their list has the rest (add wishes, hand it over, remove them).
 async function renderLookedAfterProfile(m, strip) {
   const name = m.name;
-  profileHero();
+  profileHero(strip, `${name}'s profile`);
   const v = $("#view");
   const list = await load(`list?member=${encodeURIComponent(m.id)}`);
   if (state.tab !== "profile" || state.profileWho !== `m:${m.id}`) return;
@@ -12415,7 +12434,7 @@ async function renderLookedAfterProfile(m, strip) {
   // Someone in your household with their own account: their page, view only.
   const edit = canEditMember(m);
   const bio = p.bio ? esc(p.bio) : edit ? `You look after ${esc(name)}'s list${m.kid ? "" : `. ${esc(name)} isn't on Hints`}.` : "";
-  v.innerHTML = `${strip}<div class="pf-layout">
+  v.innerHTML = `<div class="pf-layout">
     <section class="pf">
       ${coverHtml(p, "", m.id)}
       ${edit ? `<div class="pf-acts"><button class="pf-ib" type="button" id="laEdit" aria-label="Edit ${esc(name)}'s profile" title="Edit ${esc(name)}'s profile">${PENCIL}</button></div>` : ""}
@@ -12433,7 +12452,6 @@ async function renderLookedAfterProfile(m, strip) {
       <button class="hh-link" type="button" id="laList">${avatar(name, m.id)}<span class="mg-txt"><strong>${esc(name)}'s wish list</strong><small>${plural(n, "wish", "wishes")}${edit ? ". Add wishes, hand the list over" : ""}</small></span>${CHEV}</button>
     </div>
   </div>`;
-  wireProfileStrip(v);
   wireGear();
   const editIt = () => editManagedProfile(member, name);
   $("#laEdit", v)?.addEventListener("click", editIt);
@@ -12443,10 +12461,10 @@ async function renderLookedAfterProfile(m, strip) {
 
 // A pet's page: photo, kind, birthday, favorite things and notes.
 function renderPetProfile(pet, strip, owner) {
-  profileHero();
+  profileHero(strip, `${pet.name}'s profile`);
   const favs = petFavs(pet);
   const v = $("#view");
-  v.innerHTML = `${strip}<div class="pf-layout">
+  v.innerHTML = `<div class="pf-layout">
     <section class="pf">
       ${coverHtml(null)}
       <div class="pf-acts"><button class="pf-ib" type="button" id="petEdit" aria-label="Edit ${esc(pet.name)}" title="Edit ${esc(pet.name)}">${PENCIL}</button></div>
@@ -12465,7 +12483,6 @@ function renderPetProfile(pet, strip, owner) {
         <br><button class="btn small" type="button" id="petEdit2">${PLUS} Add details</button></div></section>`}
     </div>
   </div>`;
-  wireProfileStrip(v);
   wireGear();
   const editIt = () => editPet(pet, owner);
   $("#petEdit", v).onclick = editIt;
