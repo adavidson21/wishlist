@@ -93,7 +93,7 @@ function coverValue(v) {
   if (cover && (cover.length > MAX_COVER || !PHOTO_RE.test(cover))) fail(400, "That cover photo didn't work. Try another one.");
   return cover;
 }
-const LIMITS = { chat: 500, tag: 40, tags: 30, bio: 100, stash: 80, color: 40, household: 40, loves: 200, nickname: 40, name: 40, lastName: 40, size: 30, avoid: 300, brand: 40, brands: 20, giftCards: 60, group: 60, petName: 40, petNotes: 200, petFavorites: 120, title: 200, url: 2000, notes: 1000 };
+const LIMITS = { chat: 500, tag: 40, tags: 30, bio: 100, stash: 80, color: 40, household: 40, loves: 200, nickname: 40, name: 40, lastName: 40, size: 30, avoid: 300, brand: 40, brands: 20, giftCards: 60, group: 60, petName: 40, petNotes: 200, petFavorites: 120, title: 200, url: 2000, notes: 1000, extraLabel: 24 };
 // Wish categories. Must match CATS in public/index.html. NULL means "guess from the title" (done in the app).
 const CATEGORIES = new Set(["beauty", "tech", "clothing", "shoes", "accessories", "home", "kitchen", "books", "toys", "outdoors", "treats", "experiences", "other"]);
 const category = (v) => (typeof v === "string" && CATEGORIES.has(v) ? v : null);
@@ -1984,6 +1984,7 @@ const itemOut = (r) => ({
   notes: r.notes,
   size: r.size || null,
   color: r.color || null,
+  extras: extrasOut(r.extras), // other details that make it this exact one: [{ label, value }]
   brand: r.brand || null,
   priority: r.priority,
   pos: r.sort_pos ?? null, // the owner's own order (drag to reorder); null = not placed yet
@@ -2116,8 +2117,30 @@ const PRICE_RANGES = new Set(["u25", "25-50", "50-100", "100+"]);
 const FLEX = new Set(["exact", "similar", "surprise"]);
 // What a range counts toward a budget when there is no price: the low end (under $25 has none, so $25).
 const RANGE_LOW = { u25: 2500, "25-50": 2500, "50-100": 5000, "100+": 10000 };
+// Details past size and color ("Storage" / "256 GB"), stored as JSON [label, value] pairs (migration 0062).
+const EXTRAS_MAX = 6;
+function extrasOut(raw) {
+  let list = [];
+  try { list = JSON.parse(raw || "[]"); } catch {}
+  return Array.isArray(list) ? list.filter((p) => Array.isArray(p) && p[0] && p[1]).map(([label, value]) => ({ label: String(label), value: String(value) })) : [];
+}
+function extrasIn(v) {
+  if (!Array.isArray(v)) return null;
+  const seen = new Set();
+  const out = [];
+  for (const p of v) {
+    const label = text(p?.label, LIMITS.extraLabel, "Detail name") || "", value = text(p?.value, LIMITS.color, "Detail") || "";
+    const key = label.toLowerCase();
+    if (!label || !value || /^(size|colou?r)$/i.test(label) || seen.has(key)) continue;
+    seen.add(key);
+    out.push([label, value]);
+  }
+  if (out.length > EXTRAS_MAX) fail(400, `Up to ${EXTRAS_MAX} details.`);
+  return out.length ? JSON.stringify(out) : null;
+}
 function sizeColorRows(env, id, b) {
   const rows = [];
+  if (b.extras !== undefined) rows.push(env.DB.prepare("UPDATE items SET extras = ? WHERE id = ?").bind(extrasIn(b.extras), id));
   if (b.brand !== undefined) rows.push(env.DB.prepare("UPDATE items SET brand = ? WHERE id = ?").bind(text(b.brand, LIMITS.brand, "Brand"), id));
   if (b.size !== undefined) rows.push(env.DB.prepare("UPDATE items SET size = ? WHERE id = ?").bind(text(b.size, LIMITS.size, "Size"), id));
   if (b.color !== undefined) rows.push(env.DB.prepare("UPDATE items SET color = ? WHERE id = ?").bind(text(b.color, LIMITS.color, "Color"), id));
@@ -2200,8 +2223,13 @@ async function optionsFromShopify(url, html) {
     const values = (i) => (i < 0 ? [] : uniq([].concat(opts[i]?.values || (p.variants || []).map((v) => v[`option${i + 1}`]))));
     const vid = url.searchParams.get("variant");
     const chosen = vid ? (p.variants || []).find((v) => String(v.id) === vid) : null;
+    // Every other choice the store offers (Storage, Scent, Style), except Shopify's placeholder "Title" option.
+    const more = opts.map((o, i) => ({ i, name: tidyOption(typeof o === "object" ? o.name : o) }))
+      .filter(({ i, name }) => i !== si && i !== ci && name && !/^title$/i.test(name))
+      .map(({ i, name }) => ({ name: name.slice(0, 24), values: values(i), value: chosen ? tidyOption(chosen[`option${i + 1}`]) : "" }))
+      .filter((o) => o.values.length > 1 || o.value);
     return {
-      sizes: values(si), colors: values(ci),
+      sizes: values(si), colors: values(ci), more,
       size: chosen && si >= 0 ? tidyOption(chosen[`option${si + 1}`]) : "",
       color: chosen && ci >= 0 ? tidyOption(chosen[`option${ci + 1}`]) : "",
       title: p.title ? decode(p.title) : null,
@@ -2232,6 +2260,7 @@ async function linkOptions(url, html) {
     shop,
     sizes: shop?.sizes.length ? shop.sizes : ld.sizes,
     colors: shop?.colors.length ? shop.colors : ld.colors,
+    more: shop?.more || [],
     size: shop?.size || ld.size || q.size,
     color: shop?.color || ld.color || q.color,
   };
@@ -2556,6 +2585,8 @@ Open the URL (use Google Search if you can't open it) and report the product on 
 - in_stock: true if that store currently shows it available to buy new, false if sold out or unavailable, null if unclear.
 - sizes, colors: the size and color choices that page offers (as written there), or empty lists if none.
 - size, color: the size and color this exact link has selected (for example from the URL), or "" if none.
+- other_options: any other choices that page offers besides size and color (for example "Storage", "Scent", "Style",
+  "Flavor"), each with its name, the choices as written there, and the one this link has selected ("" if none). Empty if none.
 - brand: the brand that makes the product (for example "Nike" or "Zara"), not the store selling it unless they're the same, or "" if unclear.`;
 const LINK_SCHEMA = {
   type: "object",
@@ -2570,6 +2601,7 @@ const LINK_SCHEMA = {
     colors: { type: "array", items: { type: "string" } },
     size: { type: "string" },
     color: { type: "string" },
+    other_options: { type: "array", items: { type: "object", properties: { name: { type: "string" }, values: { type: "array", items: { type: "string" } }, selected: { type: "string" } }, required: ["name", "values", "selected"] } },
     brand: { type: "string" },
   },
   required: ["found", "title", "price", "image", "in_stock", "sizes", "colors", "size", "color", "brand"],
@@ -2642,7 +2674,13 @@ async function lookupLink(env, url, hints = []) {
   let image = imageLink(d.image?.trim() || "");
   if (image && !(await isImage(image))) image = null;
   return { opened, title: decode(d.title).slice(0, LIMITS.title), price: toPrice(d.price), currency: currencyCode(d.currency), image, inStock: typeof d.in_stock === "boolean" ? d.in_stock : null,
-    sizes: uniq(Array.isArray(d.sizes) ? d.sizes : []), colors: uniq(Array.isArray(d.colors) ? d.colors : []), size: tidyOption(d.size), color: tidyOption(d.color), brand: tidyBrand(d.brand) };
+    sizes: uniq(Array.isArray(d.sizes) ? d.sizes : []), colors: uniq(Array.isArray(d.colors) ? d.colors : []), size: tidyOption(d.size), color: tidyOption(d.color), brand: tidyBrand(d.brand),
+    more: moreOptions(d.other_options) };
+}
+// Other choices from the lookup, tidied like the store's own: a name, its choices, and the one picked.
+function moreOptions(list) {
+  return (Array.isArray(list) ? list : []).map((o) => ({ name: tidyOption(o?.name).slice(0, 24), values: uniq(Array.isArray(o?.values) ? o.values : []), value: tidyOption(o?.selected) }))
+    .filter((o) => o.name && !SIZE_NAME.test(o.name) && !COLOR_NAME.test(o.name) && (o.values.length > 1 || o.value)).slice(0, 4);
 }
 // A brand name worth showing: trimmed, not a placeholder, short enough for the label.
 function tidyBrand(v) {
@@ -2776,7 +2814,7 @@ async function previewLink(env, rawUrl, { ai = false, hint = "" } = {}) {
   price = conv.price;
   if (!imageUrl && opts.shop?.image && title) imageUrl = imageLink(opts.shop.image);
   let out = { url: finalUrl.toString(), title: title || guess, price, priceGuess: conv.guess, image: imageUrl, site, found: !!title, guessed: !title && !!guess,
-    sizes: opts.sizes, colors: opts.colors, size: opts.size, color: opts.color, brand: tidyBrand(brand) };
+    sizes: opts.sizes, colors: opts.colors, size: opts.size, color: opts.color, more: opts.more, brand: tidyBrand(brand) };
   // The page gave us no name, photo or price (blocked, a bot check, or an empty shell): look it up. The page's own
   // details win; the lookup only fills what's missing.
   if (ai && (!title || !imageUrl || out.price == null)) {
@@ -2790,7 +2828,7 @@ async function previewLink(env, rawUrl, { ai = false, hint = "" } = {}) {
       }
       out = { ...out, title: title || found.title, price: price ?? fp.price, priceGuess: price != null ? out.priceGuess : fp.guess, image: imageUrl || found.image, found: true, guessed: false, via: "search",
         sizes: out.sizes.length ? out.sizes : found.sizes, colors: out.colors.length ? out.colors : found.colors,
-        size: out.size || found.size, color: out.color || found.color, brand: out.brand || found.brand };
+        size: out.size || found.size, color: out.color || found.color, more: out.more.length ? out.more : found.more, brand: out.brand || found.brand };
     }
   }
   // Amazon photo straight from its ASIN when neither the page nor the lookup gave one.
