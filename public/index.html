@@ -6692,7 +6692,8 @@ function editItem(item, opts = {}) {
         seeBtn?.addEventListener("click", () => { seePick.hidden = !seePick.hidden; seeBtn.setAttribute("aria-expanded", String(!seePick.hidden)); });
         const syncPrivate = () => {
           const on = !!form.elements.keepPrivate?.checked;
-          if (isNew) $("#addBtn", form).innerHTML = on ? `${LOCK} Add to Maybe` : "Add to my list";
+          const addBtn = $("#addBtn", form);
+          if (addBtn) addBtn.innerHTML = on ? `${LOCK} Add to Maybe` : "Add to my list";
           form.querySelectorAll("[data-fam]").forEach((x) => (x.disabled = on));
           form.toggleAttribute("data-maybe", on);
         };
