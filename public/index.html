@@ -859,17 +859,14 @@
   details.more summary .more-t { display: grid; min-width: 0; flex: 1; line-height: 1.25; }
   details.more summary .more-sum { font-size: 13px; }
   details.more[open] summary .more-sum { display: none; }
-  /* Edit wish: a slimmer kind row (icon and label on one line), and Who sees this joined to the preview card. */
+  /* Edit wish: a slimmer kind row (icon and label on one line). */
   #itemForm[data-editing] .kinds { margin-bottom: 16px; }
   #itemForm[data-editing] .kind { grid-auto-flow: column; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; min-height: 40px; border-radius: 999px; border-width: 1px; }
   #itemForm[data-editing] .kind i { font-size: 16px; display: flex; }
   #itemForm[data-editing] .kind b { font-size: 13px; white-space: nowrap; }
-  #itemForm[data-editing] .peek { margin-bottom: 0; }
   /* Edit wish: the photo buttons are smaller, so adding one is easy without two big pink blocks. */
   .photo-slim .photo-btn { min-height: 42px; font-size: 14px; }
   .photo-slim .photo-pick .photo-btn { flex: 0 1 auto; }
-  #itemForm[data-editing] .peek-card { border-style: solid; border-width: 1px; border-radius: 14px 14px 0 0; border-bottom: 0; }
-  #itemForm[data-editing] .see.joined .see-row { border-width: 1px; border-radius: 0 0 14px 14px; border-top: 1px dashed var(--line); background: var(--soft); padding: 10px 14px; }
   .remove-hint { text-align: center; margin: 10px 0 8px; }
   .add.copy-buy { margin: 6px 0 14px; }
   .remove-hint .linkbtn { color: var(--muted); font-weight: 600; }
@@ -880,13 +877,15 @@
   .chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; }
   [data-cats].chips, [data-range].chips { margin: 0; }
   [data-cats] .chip, [data-range] .chip { min-height: 40px; font-size: 14px; padding: 0 14px; }
-  .peek { display: grid; gap: 6px; margin: 4px 0 14px; }
-  .peek-k { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-  .peek-card { border: 1.5px dashed var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; background: var(--card); }
-  .peek-t { font-family: var(--display); font-weight: 600; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; }
-  .peek-t small { display: block; font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
-  .peek-card .dchips { margin: 0; }
   .see { margin: 0 0 14px; }
+  /* More details on a wish: Category is one line with a small picker, Notes a short box, Goes with a plain link. */
+  details.more .cat-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  details.more .cat-line > span { margin: 0; }
+  details.more .cat-line select { width: auto; max-width: 62%; min-height: 42px; }
+  details.more textarea.input { min-height: 64px; }
+  details.more [data-goes] { border-top: 0; padding-top: 0; margin-top: 0; }
+  details.more [data-goes] .fsec-h { display: none; }
+  details.more .goes-add { border: 0; padding: 8px 0; justify-content: flex-start; width: auto; }
   /* Where should it go: Wish list or Maybe, two big choices always in view on your own wish. */
   .goto { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .goto button { display: grid; justify-items: start; align-content: start; gap: 2px; text-align: left; padding: 12px 14px; min-height: 72px; border-radius: 14px;
@@ -900,8 +899,6 @@
   .goto button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
   /* In Maybe nobody else sees it, so Who sees this has nothing to change. */
   #itemForm[data-maybe] .see { display: none; }
-  #itemForm[data-editing][data-maybe] .peek { margin-bottom: 14px; }
-  #itemForm[data-editing][data-maybe] .peek-card { border-radius: 14px; border-bottom: 1px solid var(--line); }
   .see-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); text-align: left; min-height: 56px; }
   .see-txt { display: grid; min-width: 0; }
   .see-txt small { font-size: 13px; color: var(--muted); font-weight: 600; }
@@ -6504,9 +6501,10 @@ function editItem(item, opts = {}) {
     <div class="chips" data-cats>${IDEA_CATS.map((k) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${item.category === k}">${catIcon(k, 15)}${esc(CAT[k].label)}</button>`).join("")}</div></div>`;
   // Your own published wish can go back to Maybe (Remove offers it too).
   const canMaybe = !asId && !isNew && !draft && !item.held && !item.received_at;
-  const hasDetails = item.price_cents != null || !!item.notes || !!item.category || !!item.brand;
+  // Price is in view on a specific thing, so only what's under More details counts here.
+  const hasDetails = !!item.notes || !!item.category || !!item.brand || (item.quantity ?? 1) !== 1;
   const priceField = `<label class="field"><span>Price</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(item.price_cents))}" placeholder="${isNew ? "Fills in from the link" : item.price_est ? `About ${money(item.price_est)} (a guess)` : "From the link"}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>`;
-  const catField = `<label class="field"><span>Category</span>
+  const catField = `<label class="field${pick ? " cat-line k-thing" : ""}"><span>Category</span>
     <select class="input" name="category"><option value="">${isNew ? "Pick for me" : "Auto"}${item.title ? ` (${esc(CAT[catOf({ ...item, category: null })].label)})` : ""}</option>
       ${CATS.map(([k, label]) => `<option value="${k}"${item.category === k ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></label>`;
   const brandField = `<label class="field"><span>Brand</span><input class="input" name="brand" maxlength="40" value="${esc(item.brand || "")}" placeholder="Store or brand" autocomplete="off"></label>`;
@@ -6545,6 +6543,7 @@ function editItem(item, opts = {}) {
         <input type="hidden" name="must" value="${item.priority === "must" ? "1" : ""}">`}</div>
       ${isNew ? "" : pick ? `<div class="k-thing">${linkField(item.url)}</div>` : linkField(item.url)}
       ${isNew || pick ? "" : brandField}
+      ${pick ? `<div class="${item.price_cents != null ? "k-any" : "k-thing"}">${priceField}</div>` : ""}
       ${catChips}
       ${pick ? rangeField : ""}
       ${pick ? `<div class="k-any">${sizeColorRow()}</div>` : sizeColorRow()}
@@ -6554,7 +6553,7 @@ function editItem(item, opts = {}) {
       ${pick ? flexField : ""}
       ${pick ? `<details class="more k-any"${isNew && hasDetails ? " open" : ""}>
         <summary>${CHEV_D.replace('class="chev-d"', "")} <span class="more-t">More details<span class="more-sum" data-more-sum></span></span></summary>
-        <div>${brandField}<div class="two pq">${priceField}${qtyField}</div>${catField}${notesField}${goesSection}</div>
+        <div><div class="two pq">${brandField}${qtyField}</div>${catField}${notesField}${goesSection}</div>
       </details>` : isNew ? `<details class="more"${hasDetails ? " open" : ""}>
         <summary>${CHEV_D.replace('class="chev-d"', "")} Add details <span style="font-weight:500;color:var(--muted)">(brand, price, notes${sibs.length ? ", goes with" : ""})</span></summary>
         <div>${brandField}<div class="two pq">${priceField}${qtyField}</div>${catField}${notesField}${goesSection}</div>
@@ -6569,8 +6568,7 @@ function editItem(item, opts = {}) {
           <button type="button" role="radio" data-goto="list" aria-checked="${!startMaybe}">${PUBLISH_ICON}<b>Wish list</b><small>${multi() || state.groups.length ? "Your people can see it" : "Ready to share"}</small></button>
           <button type="button" role="radio" data-goto="maybe" aria-checked="${startMaybe}">${LOCK}<b>Maybe</b><small>Only you, until you're sure</small></button>
         </div></div>` : ""}
-      ${pick ? `<div class="peek k-any" aria-live="polite"><span class="peek-k" data-peek-who></span><div class="peek-card" data-peek></div></div>
-      ${asId ? "" : `<section class="see k-any${isNew ? "" : " joined"}">
+      ${pick ? `${asId ? "" : `<section class="see k-any">
         <button type="button" class="see-row" aria-expanded="false" aria-controls="seePick"><span class="see-txt"><small>Who sees this</small><b data-see-sum></b></span><span class="see-chg">Change</span></button>
         <div class="see-pick" id="seePick" hidden>
           ${familySwitches(item.hiddenFrom || [], false)}
@@ -6613,7 +6611,7 @@ function editItem(item, opts = {}) {
         const v = form.elements.priceRange.value === b.dataset.v ? "" : b.dataset.v;
         setRange(v);
         if (v && form.elements.price) form.elements.price.value = "";
-        buzz(); paintPeek();
+        buzz(); paintSums();
       });
       form.elements.price?.addEventListener("input", () => { if (form.elements.price.value.trim() && rangeBox) setRange(""); });
       const flexSeg = $(".flex-seg", form);
@@ -6624,7 +6622,7 @@ function editItem(item, opts = {}) {
         if (!flexBox || !moreBox) return;
         if (form.dataset.kind === "thing") moreBox.querySelector(":scope > div").prepend(flexBox);
         else moreBox.before(flexBox);
-        paintPeek();
+        paintSums();
       };
       placeFlex();
       new MutationObserver(placeFlex).observe(form, { attributes: true, attributeFilter: ["data-kind"] });
@@ -6633,7 +6631,7 @@ function editItem(item, opts = {}) {
         const v = form.elements.flex.value === b.dataset.v ? "" : b.dataset.v;
         form.elements.flex.value = v;
         flexSeg.querySelectorAll("[data-v]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.v === v)));
-        paintPeek();
+        paintSums();
       }));
       // Category chips on an idea fill the Category list under More details.
       $("[data-cats]", form)?.addEventListener("click", (e) => {
@@ -6642,41 +6640,27 @@ function editItem(item, opts = {}) {
         const sel = form.elements.category, v = sel.value === b.dataset.v ? "" : b.dataset.v;
         sel.value = v;
         sel.dispatchEvent(new Event("change"));
-        buzz(); paintPeek();
+        buzz(); paintSums();
       });
       form.elements.category?.addEventListener("change", () => {
         $("[data-cats]", form)?.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === form.elements.category.value)));
       });
-      // What the people shopping will see: the wish as a small card, updated as you type.
-      function paintPeek() {
-        const box = $("[data-peek]", form);
-        if (!box) return;
+      // Keeps the Who sees this line, the More details summary and the Save button in step with the form.
+      function paintSums() {
+        if (!pick) return;
         const f = form.elements, k = form.dataset.kind;
-        const price = toCents(f.price?.value);
-        const cat = f.category.value || (k === "experience" ? "experiences" : f.title.value.trim() ? catOf({ title: f.title.value }) : "");
-        const chips = [
-          price != null ? `<span class="dchip price">${money(price)}</span>` : f.priceRange?.value ? `<span class="dchip price">${rangeLabel(f.priceRange.value)}</span>` : "",
-          ...["size", "color"].map((n) => { const v = (f[n]?.value || "").trim(); return v && v !== "__other" ? (n === "color" ? colorChip(v) : `<span class="dchip var"><small>Size</small>${esc(v)}</span>`) : ""; }),
-          ...sc.details().map((x) => `<span class="dchip var"><small>${esc(x.label)}</small>${esc(x.value)}</span>`),
-          cat && CAT[cat] ? `<span class="dchip cat">${catIcon(cat, 13)}${esc(CAT[cat].label)}</span>` : "",
-          f.flex?.value ? `<span class="dchip flex">${esc(FLEX_SAY[f.flex.value])}</span>` : "",
-        ].filter(Boolean).join("");
         const brand = (f.brand?.value || "").trim();
-        box.innerHTML = `<span class="peek-t">${brand ? `<small>${esc(brand)}</small>` : ""}${esc(f.title.value.trim() || "Your wish")}</span>${chips ? `<div class="dchips">${chips}</div>` : ""}`;
-        const priv = f.keepPrivate?.checked;
-        const groups = state.groups.filter((g) => !new Set(hiddenFromForm(form)).has(g.id));
-        $("[data-peek-who]", form).textContent = asId ? "What their family sees" : priv ? "How it'll look once you publish it" : groups.length === 1 ? `What ${groups[0].name} sees` : "What your family sees";
         const sum = $("[data-see-sum]", form);
         if (sum) sum.textContent = seeSummary(form);
         // More details: a one-line summary of what's set in there.
         const more = $("[data-more-sum]", form);
         if (more) {
           const thing = k === "thing";
-          const bits = [thing && f.flex?.value ? FLEX.find(([v]) => v === f.flex.value)?.[1] : "", brand, price != null ? money(price) : "", Number(f.quantity?.value) !== 1 ? (f.quantity.value === "0" ? "As many as you like" : `${f.quantity.value} wanted`) : "",
+          const bits = [thing && f.flex?.value ? FLEX.find(([v]) => v === f.flex.value)?.[1] : "", brand, Number(f.quantity?.value) !== 1 ? (f.quantity.value === "0" ? "As many as you like" : `${f.quantity.value} wanted`) : "",
             f.category.value && CAT[f.category.value] && k !== "idea" && k !== "experience" ? CAT[f.category.value].label : "",
             (f.notes?.value || "").trim() ? `"${(f.notes.value.trim().length > 24 ? f.notes.value.trim().slice(0, 24) + "..." : f.notes.value.trim())}"` : "",
             f.goesWith?.value ? `Goes with ${(sibs.find((o) => o.id === f.goesWith.value) || {}).title || "a wish"}` : ""].filter(Boolean);
-          more.textContent = bits.length ? bits.join(" · ") : `${thing ? "How picky, brand" : "Brand"}, price, notes${sibs.length ? ", goes with" : ""}`;
+          more.textContent = bits.length ? bits.join(" · ") : `${thing ? "How picky, brand" : "Brand"}, how many, notes${sibs.length ? ", goes with" : ""}`;
         }
         // The button says what will happen: publish a Maybe wish, or move a published one back to Maybe.
         const save = $("#itemSave", form);
@@ -6686,8 +6670,8 @@ function editItem(item, opts = {}) {
         }
       }
       if (pick) {
-        form.addEventListener("input", paintPeek);
-        form.addEventListener("change", paintPeek);
+        form.addEventListener("input", paintSums);
+        form.addEventListener("change", paintSums);
         const seeBtn = $(".see-row", form), seePick = $("#seePick", form);
         seeBtn?.addEventListener("click", () => { seePick.hidden = !seePick.hidden; seeBtn.setAttribute("aria-expanded", String(!seePick.hidden)); });
         const syncPrivate = () => {
@@ -6715,13 +6699,13 @@ function editItem(item, opts = {}) {
           form.elements.title.placeholder = opts.placeholder || KIND_PLACEHOLDER[k];
           if (!init && k === "experience") { form.elements.category.value = "experiences"; form.elements.category.dispatchEvent(new Event("change")); }
           else if (!init && form.elements.category.value === "experiences") { form.elements.category.value = ""; form.elements.category.dispatchEvent(new Event("change")); }
-          paintPeek();
+          paintSums();
           // On a phone the keyboard would cover the choices, so only a mouse gets focus.
           if (focus && matchMedia("(pointer: fine)").matches) (k === "thing" && !form.elements.title.value ? form.elements.url : form.elements.title).focus();
         };
         form.querySelectorAll("[data-kind-pick]").forEach((b) => b.addEventListener("click", () => { buzz(); pickKind(b.dataset.kindPick); }));
         if (kind) pickKind(kind, false, true);
-        paintPeek();
+        paintSums();
         $("#toPurchase", el)?.addEventListener("click", () => editIdea(null, lastWho && others().some((p) => p.id === lastWho) ? lastWho : null, { purchase: true }));
       }
       if (isNew && (!pick || form.dataset.kind)) setTimeout(() => {
@@ -6747,7 +6731,7 @@ function editItem(item, opts = {}) {
         $("[data-goes-now]", goes).innerHTML = p
           ? lkCard(p, { tag: "Linked", sub: p.draft ? "In Maybe" : p.price_cents != null ? money(p.price_cents) : "", on: true, attrs: "data-goes-change",
             extra: `<button type="button" class="lk-x" data-goes-off aria-label="Unlink">×</button>` })
-          : pick.hidden ? `<button type="button" class="goes-add" data-goes-open>${LINK_I} Link another wish</button>` : "";
+          : pick.hidden ? `<button type="button" class="goes-add" data-goes-open>${LINK_I} Goes with another wish</button>` : "";
         kindEl.hidden = !p;
         const k = form.elements.goesKind.value, name2 = p ? esc(p.title) : "";
         $("[data-goes-why]", goes).innerHTML = !p ? "" : k === "needs"
