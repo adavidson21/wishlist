@@ -6498,7 +6498,7 @@ function editItem(item, opts = {}) {
     <div class="chips wrap" data-range>${PRICE_RANGES.map(([k, l]) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${item.price_range === k}">${l}</button>`).join("")}</div></div>`;
   // How picky is only ever what the person tapped: nothing is picked for them.
   const flexNow = item.flex || "";
-  const flexField = fix ? "" : `<div class="field${pick ? " k-any" : ""}"><span>How picky are you?</span><input type="hidden" name="flex" value="${esc(flexNow)}">
+  const flexField = fix ? "" : `<div class="field${pick ? " k-any" : ""}" data-flex-field><span>How picky are you?</span><input type="hidden" name="flex" value="${esc(flexNow)}">
     ${seg("How picky are you?", FLEX, flexNow, "flex-seg")}</div>`;
   const catChips = !pick ? "" : `<div class="field k-idea"><span>What kind of thing?</span>
     <div class="chips" data-cats>${IDEA_CATS.map((k) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${item.category === k}">${catIcon(k, 15)}${esc(CAT[k].label)}</button>`).join("")}</div></div>`;
@@ -6617,6 +6617,17 @@ function editItem(item, opts = {}) {
       });
       form.elements.price?.addEventListener("input", () => { if (form.elements.price.value.trim() && rangeBox) setRange(""); });
       const flexSeg = $(".flex-seg", form);
+      // How picky sits under More details on a specific thing (Which one? already says what you want), and in view
+      // for ideas and experiences, where "Similar is OK" matters most.
+      const flexBox = $("[data-flex-field]", form), moreBox = $("details.more.k-any", form);
+      const placeFlex = () => {
+        if (!flexBox || !moreBox) return;
+        if (form.dataset.kind === "thing") moreBox.querySelector(":scope > div").prepend(flexBox);
+        else moreBox.before(flexBox);
+        paintPeek();
+      };
+      placeFlex();
+      new MutationObserver(placeFlex).observe(form, { attributes: true, attributeFilter: ["data-kind"] });
       // Tap to pick, tap the picked one again to clear it.
       flexSeg?.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
         const v = form.elements.flex.value === b.dataset.v ? "" : b.dataset.v;
@@ -6660,11 +6671,12 @@ function editItem(item, opts = {}) {
         // More details: a one-line summary of what's set in there.
         const more = $("[data-more-sum]", form);
         if (more) {
-          const bits = [brand, price != null ? money(price) : "", Number(f.quantity?.value) !== 1 ? (f.quantity.value === "0" ? "As many as you like" : `${f.quantity.value} wanted`) : "",
+          const thing = k === "thing";
+          const bits = [thing && f.flex?.value ? FLEX.find(([v]) => v === f.flex.value)?.[1] : "", brand, price != null ? money(price) : "", Number(f.quantity?.value) !== 1 ? (f.quantity.value === "0" ? "As many as you like" : `${f.quantity.value} wanted`) : "",
             f.category.value && CAT[f.category.value] && k !== "idea" && k !== "experience" ? CAT[f.category.value].label : "",
             (f.notes?.value || "").trim() ? `"${(f.notes.value.trim().length > 24 ? f.notes.value.trim().slice(0, 24) + "..." : f.notes.value.trim())}"` : "",
             f.goesWith?.value ? `Goes with ${(sibs.find((o) => o.id === f.goesWith.value) || {}).title || "a wish"}` : ""].filter(Boolean);
-          more.textContent = bits.length ? bits.join(" · ") : `Brand, price, notes${sibs.length ? ", goes with" : ""}`;
+          more.textContent = bits.length ? bits.join(" · ") : `${thing ? "How picky, brand" : "Brand"}, price, notes${sibs.length ? ", goes with" : ""}`;
         }
         // The button says what will happen: publish a Maybe wish, or move a published one back to Maybe.
         const save = $("#itemSave", form);
