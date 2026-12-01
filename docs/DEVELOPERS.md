@@ -54,8 +54,8 @@ Before a risky budget change, `npm run compare-budgets -- backups/<file>.sql` lo
 Everything goes through `.github/workflows/deploy.yml`:
 
 - **Staging:** every push to `main` runs the checks, then uploads to the preview Worker as `staging`, no approval: `https://staging-wishlist-preview.<subdomain>.workers.dev`. It always shows `main` on the preview database.
-- **Production:** the same push then waits on the `production` environment. Open the run (Actions > deploy) and tap **Review deployments > Approve and deploy**. On approval it runs `npm run migrate` then `npm run deploy`, so migrations land before the code. Until then the live app and database are untouched. Only the approved run ships, so `main` is everything merged and live is whatever was last approved.
-- **Redeploy:** Actions > deploy > Run workflow (still needs approval). By hand: `npm run migrate && npm run deploy`.
+- **Production:** never starts on a push. To release, go to Actions > deploy > **Run workflow** (on `main`), then tap **Review deployments > Approve and deploy** on that run. On approval it runs `npm run migrate` then `npm run deploy`, so migrations land before the code. Until then the live app and database are untouched. `main` is everything merged; live is whatever was last released.
+- **By hand:** `npm run migrate && npm run deploy`.
 - **PR previews** (`.github/workflows/preview.yml`): each same-repo PR gets `https://pr-<N>-wishlist-preview.<subdomain>.workers.dev`, posted as a PR comment and updated on each push. If a push came from a token that can't start workflows, use Actions > preview > Run workflow.
 
 Previews and staging run on a separate Worker, `wishlist-preview` (`env.preview` in `wrangler.jsonc`), with its own D1 database, `wishlist-preview`, shared by all PRs. The workflows refuse to run if that database is the live one. No custom domains, no hourly notifications, lower Gemini caps, and production has preview URLs turned off (`preview_urls: false`), so no preview can reach live data. A preview installed on a phone is a separate app with its own sign-in.
