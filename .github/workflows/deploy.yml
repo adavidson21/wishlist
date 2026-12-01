@@ -1,12 +1,12 @@
-# Production deploy, gated on Alexis's approval (docs/DEVELOPERS.md, "Deploy").
-# Every push to main runs the checks, then waits on the "production" environment. Nothing goes live (no migration,
-# no new code) until a required reviewer taps Approve and deploy on the run (Actions tab, or the email GitHub sends).
+# Staging on every push to main; production only when started by hand (docs/DEVELOPERS.md, "Deploying").
+# A push to main runs the checks and updates staging, nothing else, so there's no waiting production run to cancel.
+# To release: Actions > deploy > Run workflow (on main). That run waits on the "production" environment, and nothing
+# goes live (no migration, no new code) until a required reviewer taps Approve and deploy.
 # Then it applies new migrations to the live wishlist database and deploys, same as `npm run migrate && npm run deploy`.
 # Needs: the "production" environment (Settings > Environments) with a required reviewer and main as its only branch,
 # and Cloudflare Workers Builds disconnected so it doesn't also deploy main on its own. Uses the same
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets as the preview and backup workflows.
-# Every push to main also goes to staging (preview Worker, preview database) right away, with no approval.
-# Actions > deploy > Run workflow (on main) redeploys main, also only after approval.
+# Every push to main goes to staging (preview Worker, preview database) right away, with no approval.
 name: deploy
 on:
   push:
@@ -31,6 +31,7 @@ jobs:
   # Never touches the live Worker or the live database.
   staging:
     needs: checks
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     # Its own queue, so staging never waits behind a production deploy that's waiting for approval.
     concurrency:
@@ -62,8 +63,9 @@ jobs:
           npx wrangler versions upload --env preview --preview-alias staging --message "staging: main ${GITHUB_SHA::7}" | tee staging.log
           url=$(grep -o 'Version Preview Alias URL: https://[^ ]*' staging.log | sed 's/.*: //')
           echo "Staging: $url" >> "$GITHUB_STEP_SUMMARY"
+  # Production only runs when someone starts it (Run workflow), never on a push.
   gate:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       # If the environment is missing or has no reviewer, GitHub would run the deploy job straight away (it creates a
@@ -87,6 +89,7 @@ jobs:
             core.info(`Approval needed from: ${reviewers.reviewers.map((r) => r.reviewer?.login || r.reviewer?.name).join(", ")}`);
   deploy:
     needs: [checks, gate]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # One production deploy at a time; a newer one waits (it never cancels one in progress).
     concurrency:
