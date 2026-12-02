@@ -9523,14 +9523,21 @@ function manageCard(list, name) {
   </section>`;
   const m = everyone().find((x) => x.id === list.member.id);
   const by = m?.managedBy;
-  const who = by === state.me.id ? "You added" : by ? `${esc(personName(by))} looks after` : "Someone added";
+  // You added them, or you help: you share their household, or you run one of their circles (canManage).
+  const mine = by === state.me.id;
+  const keeper = !by ? "Someone" : everyone().some((x) => x.id === by) ? esc(personName(by)) : "Someone in your circle";
+  const sameHh = !!m?.householdId && m.householdId === state.me.household?.id;
+  const why = sameHh ? "you share a household" : "you run their circle";
+  const title = mine ? `You look after ${esc(name)}'s list` : `You help with ${esc(name)}'s list`;
+  const sub = mine ? `You added ${esc(name)}, who isn't on Hints yet.`
+    : `${keeper} looks after ${esc(name)}, who isn't on Hints yet. You can edit it too since ${why}.`;
   // Two ways to pass the list on, up front: send them their own link, or give the list to someone else.
   const sent = !!m?.inviteSent;
   const passRow = (id, ic, title, sub) => `<button class="mg-pass" type="button" id="${id}"><span class="mg-pass-ic" aria-hidden="true">${ic}</span>
     <span class="mg-pass-txt"><strong>${title}</strong><small>${sub}</small></span>${CHEV}</button>`;
   return `<section class="set-card manage-card">
-    <div class="mg-top"><div><h4>You look after ${esc(name)}'s list</h4>
-      <p class="sub">${who} ${esc(name)}, who isn't on Hints yet.</p></div>
+    <div class="mg-top"><div><h4>${title}</h4>
+      <p class="sub">${sub}</p></div>
       <button class="iconbtn mg-more" type="button" id="mgMore" aria-label="More options for ${esc(name)}" title="More">${DOTS}</button></div>
     ${sizesNudge(list.member, name)}
     <div class="mg-btns">
@@ -9594,8 +9601,9 @@ function wireManageCard(v, list, name, id) {
 function handOff(id, name) {
   const circles = state.groups.filter((g) => g.members.some((m) => m.id === id));
   const seen = new Map();
-  for (const g of circles) for (const m of g.members) if (m.id !== id && m.id !== state.me.id && !m.managedBy && !seen.has(m.id)) seen.set(m.id, m);
-  const baby = everyone().find((m) => m.id === id);
+const baby = everyone().find((m) => m.id === id);
+  // Not you, and not whoever already looks after them (handing it to them changes nothing).
+  for (const g of circles) for (const m of g.members) if (m.id !== id && m.id !== state.me.id && m.id !== baby?.managedBy && !m.managedBy && !seen.has(m.id)) seen.set(m.id, m);
   // Their household first (the usual pick, a parent), then everyone else by name.
   const home = (m) => !!m.householdId && m.householdId === baby?.householdId;
   const people = [...seen.values()].sort((a, b) => home(b) - home(a) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
@@ -9605,7 +9613,7 @@ function handOff(id, name) {
       <input class="input" type="search" id="hoFind" placeholder="Find someone" autocomplete="off" enterkeyhint="search"></label>` : "";
   openSheet(`
     <h3>Who should look after ${esc(name)}?</h3>
-    <p class="subtle">They add ${esc(name)}'s wishes and keep the list up to date from now on, and you stop managing it. To let ${esc(name)} run it instead, send an invite.</p>
+    <p class="subtle">They add ${esc(name)}'s wishes and keep the list up to date from now on, and ${baby?.managedBy && baby.managedBy !== state.me.id ? esc(personName(baby.managedBy)) : "you"} ${baby?.managedBy && baby.managedBy !== state.me.id ? "stops" : "stop"} managing it. To let ${esc(name)} run it instead, send an invite.</p>
     ${people.length ? `${finder}<div class="stack" id="hoList" style="margin-top:12px">${people.map((m) => `<button class="member" type="button" data-to="${esc(m.id)}" data-n="${esc(m.name.toLowerCase())}">${avatar(m.name, m.id)}
         <span class="who"><strong>${esc(m.name)}</strong>${line(m) ? `<small>${line(m)}</small>` : ""}</span>${CHEV}</button>`).join("")}</div>
       <p class="subtle" id="hoNone" hidden>Nobody by that name in ${esc(name)}'s circles.</p>`
