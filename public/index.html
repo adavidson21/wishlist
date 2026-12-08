@@ -913,13 +913,12 @@
   .quick .linkrow { margin-bottom: 10px; }
   .quick .linkrow .input { min-height: 54px; font-size: 16px; }
   .quick .linkrow .btn { min-height: 54px; }
-  .quick .photo-pick { display: flex; gap: 10px; }
-  .quick .photo-pick .photo-btn { flex: 1; }
-  .quick-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; font-weight: 700; margin: 16px 0; }
-  .quick-or::before, .quick-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
-  .quick-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .quick-kinds .btn { min-height: 52px; gap: 8px; }
-  .quick-hint { margin: 14px 2px 4px; }
+  .quick-more { display: flex; flex-wrap: wrap; gap: 4px 2px; margin: 0 -8px 6px; }
+  .quick-more button { min-height: 44px; padding: 0 8px; border: 0; background: none; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .quick-more button:hover { color: var(--ink); background: var(--panel); }
+  .quick-more button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+  .quick-more svg { width: 17px; height: 17px; flex: none; }
   #itemForm .actions.sticky:has([data-save]) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   #itemForm .actions.sticky [data-save] { padding: 0 8px; gap: 6px; }
   [data-cats].chips, [data-range].chips { margin: 0; }
@@ -6730,11 +6729,10 @@ function editItem(item, opts = {}) {
         <div class="linkrow"><div class="inwrap"><input class="input" data-quick-in type="text" enterkeyhint="next" placeholder="Paste a link or type what it is" aria-label="Paste a link or type what it is" autocomplete="off"></div>
           <button class="btn small primary" type="button" data-quick-paste>${PASTE_I} Paste</button>
           <button class="btn small primary" type="button" data-quick-go hidden>Next</button></div>
-        <div class="photo-pick"><button class="btn photo-btn" type="button" data-quick-photo="cam">${CAMERA} Take a photo</button><button class="btn photo-btn" type="button" data-quick-photo="lib">${GALLERY_I} Library</button></div>
-        <p class="quick-or"><span>or</span></p>
-        <div class="quick-kinds">${WISH_KINDS.filter(([k]) => k === "experience" || k === "giftcard").map(([k, icon, label]) =>
-          `<button type="button" class="btn" data-kind-pick="${k}">${DI(icon, "1.2em")} ${k === "giftcard" ? "Gift cards" : label}</button>`).join("")}</div>
-        <p class="hint quick-hint">A link or photo makes it a specific thing. A name makes it an idea. You can change it next.</p>
+        <div class="quick-more" role="group" aria-label="Or add another way">
+          <button type="button" data-quick-photo="cam">${CAMERA} Camera</button><button type="button" data-quick-photo="lib">${GALLERY_I} Library</button>
+          ${WISH_KINDS.filter(([k]) => k === "experience" || k === "giftcard").map(([k, icon, label]) =>
+            `<button type="button" data-kind-pick="${k}">${DI(icon, "1.1em")} ${k === "giftcard" ? "Gift card" : "Experience"}</button>`).join("")}</div>
       </div>` : ""}
       ${pick ? `<div class="kinds${isNew && !asId ? "" : " three"}" role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => (isNew && !asId) || k !== "giftcard").map(([k, icon, label, sub]) =>
         `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${DI(icon, "1.2em")}</i><b>${label}</b><small>${sub}</small></button>`).join("")}</div>` : ""}
