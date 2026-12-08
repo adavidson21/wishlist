@@ -2041,7 +2041,7 @@
   /* My list's gift cards: the count and ? sit right after the title, not pushed to the far edge. */
   .label.gc-fold { justify-content: flex-start; }
   .gc-fold .fold-tog { flex: none; }
-  /* Bought tab: the summary (or empty note) under "I bought a gift" centers under the button. */
+  /* To do tab: the summary (or empty note) under "I bought a gift" centers under the button. */
   .bought-top + :is(.g-sum, .g-empty) { text-align: center; }
   .blist { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); margin-top: 10px; overflow: hidden; }
   .brow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
@@ -2077,7 +2077,7 @@
   .brow-kids .kid.on .kid-check { background: var(--ok); color: #fff; box-shadow: none; }
   .brow-kids .kid:active { transform: scale(.97); }
   .blist.is-done .brow > :not(.done-tog) { opacity: .62; }
-  /* "I bought a gift" near the top of Budget's People and Bought tabs, right under the money summary. */
+  /* "I bought a gift" near the top of Budget's People and To do tabs, right under the money summary. */
   .add.bought-top { margin: 12px 0 4px; min-height: 48px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
   .b-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
   .b-quiet { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
@@ -2150,11 +2150,10 @@
   .stash { display: inline-flex; align-items: center; gap: 5px; color: var(--soft-ink); font-size: 14px; font-weight: 600; margin-top: 4px; }
   .stash svg { flex: none; color: var(--brand); }
   .stage { font-size: 13px; font-weight: 700; padding: 4px 9px; border-radius: 9px; white-space: nowrap; background: var(--panel); color: var(--muted); }
-  .stage.s1 { background: var(--gold-soft); color: var(--gold-ink); }
-  .stage.s2 { background: var(--soft); color: var(--brand); }
-  .stage.s3 { background: var(--ok-soft); color: var(--ok); }
-  .seg.stages { grid-template-columns: repeat(4, 1fr); }
-  .seg.stages button { font-size: 14px; padding: 0 4px; }
+  .stage.s1 { background: var(--ship-soft); color: var(--ship-ink); }
+  .stage.s2 { background: var(--gold-soft); color: var(--gold-ink); }
+  .stage.s3 { background: var(--soft); color: var(--brand); }
+  .stage.s4 { background: var(--ok-soft); color: var(--ok); }
 
   /* Invite landing (/join/CODE): an envelope opens, the invite card rises, the family pops in. */
   .hero.tall .hero-in { text-align: center; padding: 4px 0 6px; }
@@ -2910,6 +2909,72 @@
   .ts-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.45); }
   .ts-overlay .card { width: 100%; max-width: 360px; }
   .ts-widget { display: flex; justify-content: center; min-height: 70px; margin: 12px 0; }
+
+  /* Budget > To do and the purchase timeline. Shipped gets its own calm blue; late is the warn color. */
+  :root { --ship: #6F88C9; --ship-soft: #E4EAF7; --ship-ink: #34508F; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ship: #8FA3D6; --ship-soft: #262F45; --ship-ink: #B7C5EE; } }
+  :root[data-theme="dark"] { --ship: #8FA3D6; --ship-soft: #262F45; --ship-ink: #B7C5EE; }
+  .td-count { background: var(--card); border-radius: 18px; padding: 14px 16px 12px; box-shadow: inset 0 0 0 1px var(--line); margin: 12px 0 12px; }
+  .td-count-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .td-count-top b { font-family: var(--display); font-size: 24px; line-height: 1.1; }
+  .td-count-top span { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .td-bar { display: flex; gap: 3px; height: 12px; margin: 10px 0 8px; }
+  .td-bar i { flex: 1; min-width: 2px; border-radius: 4px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+  .td-bar i.s1 { background: var(--ship); box-shadow: none; } .td-bar i.s2 { background: var(--gold); box-shadow: none; } .td-bar i.s3 { background: var(--brand); box-shadow: none; } .td-bar i.s4 { background: var(--ok); box-shadow: none; } .td-bar i.late { background: repeating-linear-gradient(135deg, var(--warn) 0 4px, transparent 4px 7px); box-shadow: inset 0 0 0 1.5px var(--warn); }
+  .td-key { display: flex; gap: 4px 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .td-key span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 5px; background: var(--c); }
+  .seg.td-seg { grid-template-columns: 1fr 1fr; margin: 0 0 4px; }
+  .td-sec { margin: 22px 0 10px; justify-content: flex-start; align-items: center; }
+  .td-sec > span { display: inline-flex; align-items: center; gap: 8px; }
+  .td-sec small { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .td-sec.warn > span { color: var(--warn); }
+  .td-card { display: flex; gap: 12px; align-items: center; background: var(--card); border-radius: var(--r); padding: 12px; box-shadow: var(--shadow); margin-bottom: 10px; cursor: pointer; }
+  .td-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .td-card .tile, .td-li .tile { width: 48px; height: 48px; border-radius: 12px; font-size: 20px; }
+  .td-card .tile svg, .td-li .tile svg { width: 26px; height: 26px; }
+  .td-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+  .td-t { font-weight: 700; font-size: 16px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .td-s { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; color: var(--muted); }
+  .td-s .stage { font-size: 12.5px; padding: 3px 8px; }
+  .td-for { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--ink); }
+  .td-spot { display: inline-flex; align-items: center; gap: 4px; }
+  .td-late { color: var(--warn); font-weight: 700; }
+  .td-date { flex: none; width: 48px; text-align: center; border-radius: 12px; background: var(--panel); padding: 6px 0; line-height: 1.1; }
+  .td-date small { display: block; font-size: 11px; font-weight: 800; color: var(--brand); text-transform: uppercase; }
+  .td-date b { font-family: var(--display); font-size: 20px; }
+  .td-go { flex: none; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); color: var(--brand); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; cursor: pointer; }
+  .td-go.solid { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+  .td-go:disabled { opacity: .55; }
+  .td-hint { margin: 10px 2px 12px; font-size: 14px; }
+  .td-spot-card { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 4px 14px 6px; margin-bottom: 12px; }
+  .td-spot-h { display: flex; align-items: center; gap: 8px; padding: 10px 0 6px; font-size: 16px; }
+  .td-spot-h > svg { color: var(--brand); width: 18px; height: 18px; flex: none; }
+  .td-spot-h small { margin-left: auto; font-weight: 600; color: var(--muted); font-size: 13px; }
+  .td-li { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+  .td-li-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+  .td-li .td-t { font-size: 15px; }
+  .td-tick { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none; padding: 0; cursor: pointer; color: transparent; }
+  .td-tick svg { width: 30px; height: 30px; padding: 7px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); box-sizing: border-box; }
+  .td-tick.on { color: #fff; } .td-tick.on svg { background: var(--brand); box-shadow: none; }
+  .td-away-list { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+  .tl { margin: 2px 0 16px; }
+  .tl-r { display: flex; gap: 12px; align-items: flex-start; position: relative; padding-bottom: 14px; }
+  .tl-r::before { content: ""; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: var(--line); }
+  .tl-r:last-child { padding-bottom: 0; } .tl-r:last-child::before { display: none; }
+  .tl-r.done:not(.now)::before { background: var(--brand); }
+  .tl-dot { width: 32px; height: 32px; flex: none; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); color: #fff; cursor: pointer; }
+  .tl-r.done .tl-dot { background: var(--brand); box-shadow: none; color: var(--brand-ink); }
+  .tl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 5px; }
+  .tl-name { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; font-size: 16px; color: var(--muted); text-align: left; cursor: pointer; }
+  .tl-r.done .tl-name { color: var(--ink); }
+  .tl-main small { font-size: 13.5px; color: var(--muted); }
+  .tl-main small a { color: var(--brand); font-weight: 700; text-decoration: none; }
+  .tl-r .td-go { min-height: 40px; align-self: center; }
+  .tl-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .tl-grid .field { margin-bottom: 0; }
+  .tl-form .field { margin-bottom: 12px; }
+  .tl-saved { display: flex; justify-content: space-between; align-items: center; margin: 2px 2px 14px; font-size: 13px; color: var(--muted); }
+  .tl-saved span { color: var(--ok); font-weight: 700; display: inline-flex; gap: 4px; align-items: center; }
 </style>
 </head>
 <body>
@@ -7878,18 +7943,18 @@ function tickCountdown(root) {
   requestAnimationFrame(step);
 }
 // "Your gift pile" on Circles: your (and your household's) Christmas gifts for the people in view, by stage, as small
-// stacks of gift doodles, then the newest few you bought. Tapping it opens Budget > Bought. Hidden until there's a gift.
+// stacks of gift doodles, then the newest few you bought. Tapping it opens Budget > To do. Hidden until there's a gift.
 function giftPile(buys, lbl) {
   if (!buys.length) return "";
   const n = [0, 0, 0, 0];
-  for (const b of buys) n[stageAt(b.x.status)]++;
+  for (const b of buys) n[[0, 0, 1, 2, 3][stageAt(b.x.status)]]++;
   const icons = ["box", "gift", "gift", "tree"];
   const cell = (i, name) => `<span class="gp-cell${i === 1 && n[1] ? " gp-hot" : ""}${n[i] ? "" : " gp-none"}">
       <span class="gp-stack">${n[i] ? Array.from({ length: Math.min(n[i], 3) }, () => DI(icons[i], 18)).join("") : DI(icons[i], 18)}</span>
       <b>${n[i]}</b><small>${name}</small></span>`;
   const recent = buys.slice().sort((a, b) => String(b.x.date).localeCompare(String(a.x.date))).slice(0, 8);
   return `${lbl("Your gift pile", "", " c-home")}
-    <div class="gp-wrap c-home"><button class="gp" type="button" data-pile aria-label="Your gift pile: ${n[0]} on the way, ${n[1]} to wrap, ${n[2]} wrapped, ${n[3]} given. Open Bought">
+    <div class="gp-wrap c-home"><button class="gp" type="button" data-pile aria-label="Your gift pile: ${n[0]} on the way, ${n[1]} to wrap, ${n[2]} wrapped, ${n[3]} given. Open To do">
       ${cell(0, "On the way")}${cell(1, "To wrap")}${cell(2, "Wrapped")}${cell(3, "Given")}</button>
     <div class="c-recent" aria-label="Recently bought">${recent.map((b) => `<button class="rb" type="button" data-pile>
       ${b.x.image_url ? photoTile(b.x.image_url, b.x.title, `${b.x.id}`) : iconTile(b.x.title, `${b.x.id}`)}<span class="rb-txt"><strong>${esc(b.x.title)}</strong><small>for ${esc(b.p.name)}</small></span></button>`).join("")}</div></div>`;
@@ -10196,9 +10261,9 @@ function setBudgetTab(v) { try { v === "people" ? localStorage.removeItem(BUDGET
 const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.birthday : o.christmas)) || null;
 const xmasYear = (t) => { const o = t.people[0] && viewOcc(t.people[0], "christmas"); return o ? occParts(o)[0] : ""; };
 
-// How a gift you bought is coming along. null = ordered / on the way. Must match PURCHASE_STAGES in src/wishlist.js.
-// [status, name, filter chip label, quick-advance button label (to reach this stage)]
-const STAGES = [[null, "Ordered", "On the way", ""], ["home", "Have it", "To wrap", "Got it"], ["wrapped", "Wrapped", "Wrapped", "Wrapped"], ["given", "Given", "Given", "Given"]];
+// How a gift you bought is coming along, in order: [status, name]. null = ordered, "home" = arrived. One name per
+// step everywhere in the app. Must match PURCHASE_ORDER in src/wishlist.js.
+const STAGES = [[null, "Ordered"], ["shipped", "Shipped"], ["home", "Arrived"], ["wrapped", "Wrapped"], ["given", "Given"]];
 const stageAt = (status) => Math.max(0, STAGES.findIndex((s) => s[0] === (status || null)));
 const PIN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 // Every purchase for an upcoming occasion, with who it's for and the occasion, soonest occasion first.
@@ -10240,12 +10305,13 @@ const budgetTitle = () => {
 };
 
 // Draws the tab strip and the chosen tab, from the tracker already loaded (switching tabs doesn't refetch).
-// People (everyone as one checklist, with each person's idea photos), Bought and History. Ideas live on each person's
+// People (everyone as one checklist, with each person's idea photos), To do (what you bought, by what it needs next) and History. Ideas live on each person's
 // page (their Ideas tab) and in their Budget sheet, so Budget has no Ideas tab of its own.
 function renderBudgetTab(t) {
   const tab = budgetTab();
   const buys = allBuys(t);
-  const tabs = [["people", "People", ""], ["bought", "Bought", buys.length], ["history", "History", ""]];
+  // To do counts what still needs something from you (not wrapped or given yet).
+  const tabs = [["people", "People", ""], ["bought", "To do", buys.filter((b) => stageAt(b.x.status) < 3).length], ["history", "History", ""]];
   const v = $("#view");
   v.innerHTML = `<div class="btabs" role="tablist" aria-label="Budget sections">${tabs.map(([k, l, n]) =>
     `<button type="button" role="tab" data-btab="${k}" aria-selected="${k === tab}">${l}${n ? `<span class="chip-n">${n}</span>` : ""}</button>`).join("")}</div>
@@ -10484,7 +10550,7 @@ function sheetMoney(o, label) {
     ${budget != null ? `<span class="meter${over ? " over" : ""}"><i style="width:${over ? 100 : pct}%"></i></span>` : ""}</div>`;
 }
 // A gift on a budget sheet: a card like the Ideas below it (photo or drawing, name, price, where it came from) with
-// where it is (Ordered, Have it...) under the name.
+// where it is (Ordered, Shipped, Arrived...) under the name.
 const buyLi = (x, k, forLine = "") => `<button type="button" class="row buy-card" data-sbuy="${k}" aria-label="${esc(x.title)}, ${STAGES[stageAt(x.status)][1]}. Edit">
   <span class="row-top">${tile(x)}
     <span class="row-main">
@@ -10792,100 +10858,221 @@ function openBudgetWho(t, after = () => { state.lastLeft = null; renderTracker()
   });
 }
 
-// Bought: everything you've bought for anyone's upcoming occasions, grouped by occasion, with where each gift is (on
-// the way, have it, wrapped, given, and where you hid it). Filter chips by stage.
+// To do: everything you (and your household, for a shared budget) bought for upcoming occasions, sorted by what
+// it needs next. A countdown card with one block per gift, then Check on this (late), Coming soon, To wrap, and
+// folded Ready to give / Given. Every gift is one tap from its next step (with Undo); tapping the card opens it.
+// "Where it's hidden" groups what's at home by hiding spot, as a checklist for wrapping night.
+const isLate = (x) => stageAt(x.status) < 2 && !!x.arrivesOn && x.arrivesOn < localDay();
+const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+// "2026-12-10" -> "Thu, Dec 10" (date-only strings read as local days, not UTC).
+const dayLabel = (s, wd = true) => { if (!s) return ""; const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { ...(wd ? { weekday: "short" } : {}), month: "short", day: "numeric" }); };
+const isoDay = (iso) => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const arriveLine = (x) => {
+  if (!x.arrivesOn) return "";
+  if (isLate(x)) return `Was due ${dayLabel(x.arrivesOn, false)}`;
+  const t = localDay();
+  const tm = new Date(); tm.setDate(tm.getDate() + 1);
+  return x.arrivesOn === t ? "Arrives today" : x.arrivesOn === isoDay(tm.toISOString()) ? "Arrives tomorrow" : `Arrives ${dayLabel(x.arrivesOn)}`;
+};
+// The button that moves a gift to its next step, by where it is now.
+const NEXT_BTN = ["Here", "Here", "Wrapped", "Given", ""];
+// Every copy of one purchase in the loaded tracker (a gift for several people sits under each of them).
+const sameBuy = (t, x) => t.people.flatMap((p) => p.occasions.flatMap((o) => o.purchases)).filter((y) => y.kind === x.kind && y.id === x.id && y.buyerId === x.buyerId && (x.kind !== "giftcard" || y.subject_id === x.subject_id));
+// Move a purchase to a step: saves, updates the loaded tracker in place, redraws, and offers Undo.
+async function moveBuy(x, p, o, n, { redraw, undoable = true } = {}) {
+  const was = x.status || null;
+  const status = STAGES[n][0];
+  try {
+    await api("purchase/progress", { kind: x.kind, id: x.id, subjectId: p.id, occasion: o.code, status: status || "", buyerId: x.mine === false ? x.buyerId : undefined });
+  } catch (e) { oops(e.message); return false; }
+  const t = state.tracker;
+  const stamp = new Date().toISOString();
+  for (const y of t ? sameBuy(t, x) : [x]) { y.status = status; y.stageAt = { ...(y.stageAt || {}), ...(status ? { [status]: stamp } : {}) }; }
+  x.status = status;
+  buzz();
+  redraw?.();
+  if (undoable) toast(`${x.title}: ${STAGES[n][1]}`, async () => { await moveBuy(x, p, o, stageAt(was), { redraw, undoable: false }); });
+  return true;
+}
+
 function renderBoughtTab(t, v, buys, still = false) {
-  const counts = STAGES.map((s, n) => buys.filter((b) => stageAt(b.x.status) === n).length);
-  const ready = counts[2] + counts[3];
-  const spent = buys.reduce((n, b) => n + b.x.spent_cents, 0);
-  const next = [counts[0] ? `${counts[0]} on the way` : "", counts[1] ? `${counts[1]} to wrap` : ""].filter(Boolean).join(" · ");
   setHero(budgetTitle());
-  const f = state.giftFilter ?? "all";
-  const filter = f !== "all" && counts[+f] ? +f : null;
-  const shown = filter == null ? buys : buys.filter((b) => stageAt(b.x.status) === filter);
-  // Group by occasion: one Christmas for everyone, each birthday on its own.
-  const groups = [];
-  for (const b of shown) {
-    const key = b.o.christmas && !b.o.birthday ? `x${b.o.code}` : `${b.o.code}:${b.p.id}`;
-    let g = groups.find((x) => x.key === key);
-    if (!g) groups.push((g = { key, o: b.o, p: b.p, list: [] }));
-    g.list.push(b);
+  // Keep the tab's count in step after a one-tap move (the tab strip isn't redrawn).
+  const tabN = document.querySelector('.btabs [data-btab="bought"]');
+  if (tabN) { const n = buys.filter((b) => stageAt(b.x.status) < 3).length; tabN.innerHTML = `To do${n ? `<span class="chip-n">${n}</span>` : ""}`; }
+  const redraw = () => renderBoughtTab(t, v, allBuys(t), true);
+  const at = (b) => stageAt(b.x.status);
+  const late = buys.filter((b) => isLate(b.x));
+  const coming = buys.filter((b) => at(b) < 2 && !isLate(b.x)).sort((a, b) => (a.x.arrivesOn || "9").localeCompare(b.x.arrivesOn || "9"));
+  const wrap = buys.filter((b) => at(b) === 2);
+  const ready = buys.filter((b) => at(b) === 3);
+  const given = buys.filter((b) => at(b) === 4);
+  // Name the occasion on a card only when gifts for more than one are on the list.
+  const occKeys = new Set(buys.map((b) => (b.o.christmas && !b.o.birthday ? "x" : `${b.o.code}:${b.p.id}`)));
+  const occOf = (b) => (occKeys.size > 1 ? (b.o.christmas && !b.o.birthday ? "Christmas" : `${b.p.name}'s birthday`) : "");
+  // The countdown is to the soonest occasion that still has a gift on its way to being given.
+  const open = buys.filter((b) => at(b) < 4);
+  const next = (open.length ? open : buys).slice().sort((a, b) => a.o.code - b.o.code)[0];
+  const cards = [];
+  const card = (b, btn = true, solid = false) => {
+    const k = cards.push(b) - 1;
+    const x = b.x, n = at(b), lateX = isLate(x);
+    const arr = arriveLine(x);
+    const dateBadge = n < 2 && x.arrivesOn && !lateX ? (() => { const [y, m, d] = x.arrivesOn.split("-").map(Number); const dt = new Date(y, m - 1, d);
+      return `<span class="td-date" aria-hidden="true"><small>${dt.toLocaleDateString(undefined, { weekday: "short" })}</small><b>${d}</b></span>`; })() : tile(x);
+    const sub = [
+      `<span class="td-for">${avatar(b.p.name, b.p.id, "xs")}${esc(b.p.name)}</span>`,
+      occOf(b) ? esc(occOf(b)) : "",
+      n < 2 ? (lateX ? `<span class="td-late">${esc(arr)}</span>` : `<span class="stage s${n}">${STAGES[n][1]}</span>`) : "",
+      n >= 2 && x.stash ? `<span class="td-spot">${PIN} ${esc(x.stash)}</span>` : "",
+      x.mine === false ? `${esc(x.buyerName)} got it` : "",
+    ].filter(Boolean).join("");
+    const nb = lateX && x.trackUrl ? `<a class="td-go" href="${esc(x.trackUrl)}" target="_blank" rel="noopener" data-stop>Track</a>`
+      : btn && NEXT_BTN[n] ? `<button class="td-go${solid ? " solid" : ""}" type="button" data-next="${k}" aria-label="${esc(x.title)}: mark ${STAGES[Math.max(n + 1, 2)][1].toLowerCase()}">${CHECK} ${NEXT_BTN[n]}</button>` : "";
+    return `<div class="td-card${still ? "" : " slide"}" role="button" tabindex="0" data-tcard="${k}" aria-label="${esc(x.title)} for ${esc(b.p.name)}, ${lateX ? "late" : STAGES[n][1]}. Open">
+      ${dateBadge}<span class="td-main"><span class="td-t">${esc(x.title)}</span><span class="td-s">${sub}</span></span>${nb}</div>`;
+  };
+  const sec = (title, list, opts = {}) => list.length ? `<div class="label occ-label td-sec${opts.warn ? " warn" : ""}"><span>${title}<span class="chip-n">${list.length}</span></span>${opts.small ? `<small>${opts.small}</small>` : ""}</div>
+    ${list.map((b) => card(b, opts.btn !== false, opts.solid)).join("")}` : "";
+  const fold = (key, title, list, solid) => list.length ? `${foldHead(`td:${key}`, title, { n: list.length, def: true })}${foldBody(`td:${key}`, list.map((b) => card(b, true, solid)).join(""), true)}` : "";
+  const view = state.todoView === "hidden" ? "hidden" : "todo";
+  const countdown = buys.length ? (() => {
+    const d = daysUntil(next.o);
+    const to = next.o.christmas && !next.o.birthday ? "Christmas" : `${next.p.name}'s birthday`;
+    const big = d <= 0 ? `${to} is today` : d === 1 ? `1 day to ${to}` : `${d} days to ${to}`;
+    const key = [[late.length, "late", "repeating-linear-gradient(135deg, var(--warn) 0 2px, transparent 2px 4px)"], [coming.length, "on the way", "var(--ship)"], [wrap.length, "to wrap", "var(--gold)"], [ready.length, "wrapped", "var(--brand)"], [given.length, "given", "var(--ok)"]].filter(([c]) => c);
+    const blocks = [...late, ...coming, ...wrap, ...ready, ...given].map((b) => `<i class="${isLate(b.x) ? "late" : `s${at(b)}`}"></i>`).join("");
+    return `<div class="td-count"><div class="td-count-top"><b>${esc(big)}</b><span>${ready.length + given.length} of ${buys.length} ready to give</span></div>
+      <div class="td-bar" aria-hidden="true">${blocks}</div>
+      <div class="td-key">${key.map(([c, l, col]) => `<span style="--c:${col}">${c} ${l}</span>`).join("")}</div></div>`;
+  })() : "";
+  let body;
+  if (!buys.length) body = `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`;
+  else if (view === "todo") {
+    body = [
+      sec("Check on this", late, { warn: true }),
+      sec("Coming soon", coming, { small: "Tap Here when it shows up" }),
+      sec("To wrap", wrap, { solid: true }),
+      fold("ready", "Ready to give", ready),
+      fold("given", "Given", given),
+    ].join("") || "";
+  } else {
+    // Hiding spots: what's at home (arrived or wrapped), by where it is. Tick to mark it wrapped.
+    const home = buys.filter((b) => at(b) === 2 || at(b) === 3);
+    const spots = new Map();
+    for (const b of home) { const s = (b.x.stash || "").trim(); const k = s.toLowerCase() || "\u0000"; if (!spots.has(k)) spots.set(k, { name: s, list: [] }); spots.get(k).list.push(b); }
+    const order = [...spots.values()].sort((a, b) => (!a.name) - (!b.name) || b.list.length - a.list.length || a.name.localeCompare(b.name));
+    const away = buys.filter((b) => at(b) < 2);
+    body = `<p class="subtle td-hint">${home.length ? "Wrapping night: tick each one off as you wrap it." : "Nothing at home yet. Gifts show up here once they arrive."}</p>
+      ${order.map((s) => `<div class="td-spot-card"><div class="td-spot-h">${PIN}<b>${s.name ? esc(s.name) : "No spot yet"}</b><small>${s.list.filter((b) => at(b) === 3).length} of ${s.list.length} wrapped</small></div>
+        ${s.list.map((b) => { const k = cards.push(b) - 1; const done = at(b) === 3; return `<div class="td-li"><button class="td-li-main" type="button" data-tcard="${k}">${tile(b.x)}<span class="td-main"><span class="td-t">${esc(b.x.title)}</span><span class="td-s"><span class="td-for">${avatar(b.p.name, b.p.id, "xs")}${esc(b.p.name)}</span>${b.x.mine === false ? `${esc(b.x.buyerName)} got it` : ""}</span></span></button>
+          <button class="td-tick${done ? " on" : ""}" type="button" data-wrap="${k}" aria-pressed="${done}" aria-label="${esc(b.x.title)} wrapped">${CHECK}</button></div>`; }).join("")}</div>`).join("")}
+      ${away.length ? `<div class="td-spot-card td-away"><div class="td-spot-h">${DI("box", 18)}<b>Not here yet</b><small>${away.length}</small></div><p class="td-away-list">${esc(away.map((b) => b.x.title).join(", "))}</p></div>` : ""}`;
   }
-  // Each occasion lists the people you bought for (only them); tapping one slides up their budget sheet.
-  const people = (g) => {
-    const by = new Map();
-    for (const b of g.list) { if (!by.has(b.p.id)) by.set(b.p.id, { p: b.p, o: b.o, list: [] }); by.get(b.p.id).list.push(b); }
-    return [...by.values()];
-  };
-  const rows = [];
-  const personRow = (r) => {
-    const n = rows.push(r) - 1;
-    const total = r.list.reduce((s, b) => s + (b.x.total_cents ?? b.x.spent_cents), 0);
-    const stages = STAGES.map((st, i) => [st, r.list.filter((b) => stageAt(b.x.status) === i).length]).filter(([, c]) => c);
-    return `<button type="button" class="row buy-person${still ? "" : " slide"}" style="animation-delay:${Math.min(n, 8) * 0.04}s" data-bperson="${n}" aria-label="${esc(r.p.name)}: ${plural(r.list.length, "gift", "gifts")}. Open">
-      <span class="row-top">${avatar(r.p.name, r.p.id)}
-        <span class="row-main">
-          <span class="row-head"><span class="row-title">${esc(r.p.name)}</span>${total ? `<span class="row-price">${money(total)}</span>` : ""}</span>
-          <span class="from">${esc(r.list.slice(0, 2).map((b) => b.x.title).join(", ") + (r.list.length > 2 ? ` and ${r.list.length - 2} more` : ""))}</span>
-          <span class="buy-card-foot">${stages.map(([st, c]) => `<span class="stage s${STAGES.indexOf(st)}">${c > 1 ? `${c} ` : ""}${st[1]}</span>`).join("")}</span>
-        </span>${CHEV_R}</span></button>`;
-  };
   v.innerHTML = `
     <button class="add bought-top" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>
-    ${buys.length ? `
-    <p class="subtle g-sum">${esc([`${money(spent)} spent`, `${ready} of ${buys.length} wrapped or given`, next].filter(Boolean).join(" · "))}</p>
-    ${filterChips(counts, buys.length, filter)}
-    ${groups.map((g) => { const ps = people(g); return `${foldHead(`b:${g.key}`, esc(occLabel(g.p, g.o)), { n: ps.length, small: esc(inDays(g.o)) })}
-      ${foldBody(`b:${g.key}`, `<div class="stack">${ps.map(personRow).join("")}</div>`)}`; }).join("")}`
-    : `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`}`;
+    ${countdown}
+    ${buys.length ? `<div class="seg td-seg" role="radiogroup" aria-label="Show"><button type="button" role="radio" data-tv="todo" aria-checked="${view === "todo"}">What's next</button><button type="button" role="radio" data-tv="hidden" aria-checked="${view === "hidden"}">Where it's hidden</button></div>` : ""}
+    ${body}`;
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
   wireFolds(v);
-  v.querySelectorAll("[data-gf]").forEach((b) => (b.onclick = () => { state.giftFilter = b.dataset.gf; renderBoughtTab(t, v, buys, true); }));
-  v.querySelectorAll('.chip[aria-pressed="true"]').forEach((c) => c.scrollIntoView({ block: "nearest", inline: "nearest" }));
-  v.querySelectorAll("[data-bperson]").forEach((el) => {
-    const r = rows[+el.dataset.bperson];
-    el.onclick = () => openBudgetFor(t, r.p, r.o);
+  v.querySelectorAll("[data-tv]").forEach((b) => (b.onclick = () => { if (state.todoView === b.dataset.tv) return; state.todoView = b.dataset.tv; buzz(); redraw(); }));
+  v.querySelectorAll("[data-tcard]").forEach((el) => {
+    const b = cards[+el.dataset.tcard];
+    const go = (e) => { if (e.target.closest("[data-next], [data-stop], [data-wrap]")) return; editPurchase(b.x, b.p, b.o); };
+    el.addEventListener("click", go);
+    if (el.getAttribute("role") === "button") el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(e); } });
   });
+  v.querySelectorAll("[data-next]").forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    const b = cards[+el.dataset.next];
+    el.disabled = true;
+    moveBuy(b.x, b.p, b.o, Math.max(stageAt(b.x.status) + 1, 2), { redraw }).then((ok) => { if (!ok) el.disabled = false; });
+  }));
+  v.querySelectorAll("[data-wrap]").forEach((el) => (el.onclick = () => {
+    const b = cards[+el.dataset.wrap];
+    el.disabled = true;
+    moveBuy(b.x, b.p, b.o, stageAt(b.x.status) === 3 ? 2 : 3, { redraw }).then((ok) => { if (!ok) el.disabled = false; });
+  }));
 }
-// Stage filter chips for the Bought tab. Only shown when there's more than one stage to pick between.
-const filterChips = (counts, total, filter) => counts.filter(Boolean).length < 2 ? "" : `
-    <div class="chips" role="group" aria-label="Filter by how it's going">
-      <button class="chip" type="button" data-gf="all" aria-pressed="${filter == null}">All<span class="chip-n">${total}</span></button>
-      ${STAGES.map((s, n) => counts[n] ? `<button class="chip" type="button" data-gf="${n}" aria-pressed="${filter === n}">${s[2]}<span class="chip-n">${counts[n]}</span></button>` : "").join("")}
-    </div>`;
 
-// Edit a purchase: how it's going, where it's hidden, what you paid. Or take it back.
-// A housemate's purchase (shared budget): you can move it along and say where it's hidden; the price and
-// taking it back stay with whoever bought it.
+// A purchase: a timeline of where it is (tap a step to jump there, or the big button for the next one), when it
+// should arrive, its tracking link, where it's hidden and what you paid. Everything saves as you go.
+// A housemate's purchase (shared budget): you can move it along and fill in the rest; the price and taking it back
+// stay with whoever bought it.
 function editPurchase(x, p, o) {
-  const at = stageAt(x.status);
   const theirs = x.mine === false;
+  let dirty = false;
+  const paint = () => {
+    const n = stageAt(x.status);
+    const lateX = isLate(x);
+    const when = (k) => {
+      if (k === 0) return dayLabel(isoDay(x.date));
+      const at = x.stageAt?.[STAGES[k][0]];
+      return k <= n && at ? dayLabel(isoDay(at)) : "";
+    };
+    const rows = STAGES.map((s, k) => {
+      const done = k <= n;
+      const bits = [when(k)];
+      if (k === 1 && x.trackUrl) bits.push(`<a href="${esc(x.trackUrl)}" target="_blank" rel="noopener">Track package ›</a>`);
+      if (k === 2 && n < 2 && x.arrivesOn) bits.push(lateX ? `<span class="td-late">Was due ${esc(dayLabel(x.arrivesOn, false))}</span>` : `Expected ${esc(dayLabel(x.arrivesOn))}`);
+      const big = k === (n < 2 ? 2 : n + 1);
+      return `<div class="tl-r${done ? " done" : ""}${k === n ? " now" : ""}">
+        <button class="tl-dot" type="button" data-step="${k}" aria-label="${STAGES[k][1]}" aria-pressed="${done}">${done ? CHECK : ""}</button>
+        <span class="tl-main"><button class="tl-name" type="button" data-step="${k}">${STAGES[k][1]}</button>${bits.filter(Boolean).length ? `<small>${bits.filter(Boolean).join(" · ")}</small>` : ""}</span>
+        ${big ? `<button class="td-go solid" type="button" data-step="${k}">${CHECK} ${k === 2 ? "It's here" : STAGES[k][1]}</button>` : ""}</div>`;
+    }).join("");
+    $("#tlBox").innerHTML = rows;
+    $("#tlBox").querySelectorAll("[data-step]").forEach((b) => (b.onclick = async () => {
+      let k = +b.dataset.step;
+      if (k === stageAt(x.status)) k = Math.max(0, k - 1); // tapping the current step's check takes it back one
+      if (await moveBuy(x, p, o, k, { undoable: false })) { dirty = true; paint(); }
+    }));
+  };
   openSheet(`
     <h3>${esc(x.title)}${lockTip(p.shared && sharedNames().length ? `Your household sees this. ${p.name} never will.` : `Only you see this. ${p.name} never will.`)}</h3>
-    <p class="what">For ${esc(p.name)} · ${esc(occLabel(p, o))} · ${theirs ? `${esc(x.buyerName)} got it` : esc(x.from)}</p>
-    <form id="buyForm" autocomplete="off">
+    <p class="what">For ${esc(p.name)} · ${esc(occLabel(p, o))} · ${theirs ? `${esc(x.buyerName)} got it` : esc(x.from)}${(x.total_cents ?? x.spent_cents) ? ` · ${estMoney(x, x.total_cents ?? x.spent_cents)}` : ""}</p>
+    <div class="tl" id="tlBox"></div>
+    <form id="buyForm" autocomplete="off" class="tl-form">
       <div class="err" hidden></div>
-      <div class="field"><span>How's it going?</span>
-        <div class="seg stages" role="radiogroup" aria-label="How's it going" data-stage>${STAGES.map((s, n) =>
-          `<button type="button" role="radio" data-v="${n}" aria-checked="${n === at}">${s[1]}</button>`).join("")}</div></div>
-      <label class="field"><span>Where it's hidden</span><input class="input" name="stash" maxlength="80" value="${esc(x.stash)}" placeholder="Hall closet, top shelf"></label>
-      ${theirs ? `<p class="subtle">${(x.total_cents ?? x.spent_cents) ? `${money(x.total_cents ?? x.spent_cents)}. ` : ""}Only ${esc(x.buyerName)} can change the price or take it back.</p>` : `<label class="field"><span>${x.kind === "giftcard" ? "Amount" : "Price you paid"}</span>
-        <div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(x.paid_cents ?? x.list_cents))}" aria-label="Price you paid"></div></label>`}
+      <div class="tl-grid">
+        <label class="field"><span>Arrives by</span><input class="input" type="date" name="arrivesOn" value="${esc(x.arrivesOn || "")}"></label>
+        ${theirs ? "" : `<label class="field"><span>${x.kind === "giftcard" ? "Amount" : "Price you paid"}</span>
+          <div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(x.paid_cents ?? x.list_cents))}" aria-label="Price you paid"></div></label>`}
+      </div>
+      <label class="field"><span>Tracking link</span><input class="input" type="url" inputmode="url" name="trackUrl" maxlength="2000" value="${esc(x.trackUrl || "")}" placeholder="Paste the link from your shipping email"></label>
+      <label class="field"><span>Where it's hidden</span><input class="input" name="stash" maxlength="80" value="${esc(x.stash || "")}" placeholder="Hall closet, top shelf"></label>
+      ${theirs ? `<p class="subtle">Only ${esc(x.buyerName)} can change the price or take it back.</p>` : ""}
+      <p class="tl-saved" aria-live="polite"><span hidden>${CHECK} Saved</span><small>Saves as you go</small></p>
       ${theirs ? "" : `<button class="add soft copy-buy" type="button" id="copyBuy">${PLUS} Got one for someone else too</button>`}
-      <button class="btn primary wide" type="submit">Save</button>
       ${theirs ? "" : `<p class="hint remove-hint"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}
     </form>`, (el) => {
-      const stageEl = $("[data-stage]", el);
-      wireSeg(stageEl, () => buzz());
+      paint();
       const form = $("#buyForm", el);
-      wireForm(form, async ({ stash, paid }) => {
-        const n = +stageEl.querySelector('[aria-checked="true"]').dataset.v;
-        if (!theirs && paid.trim() !== priceIn(x.paid_cents ?? x.list_cents)) await setPurchase(x, p, o, true, paid.trim());
-        await api("purchase/progress", { kind: x.kind, id: x.id, subjectId: p.id, occasion: o.code, status: STAGES[n][0] || "", stash, buyerId: theirs ? x.buyerId : undefined });
-        closeSheet();
-        toast("Saved");
-        render();
-      });
+      const saved = $(".tl-saved span", el);
+      const flash = () => { saved.hidden = false; clearTimeout(saved._t); saved._t = setTimeout(() => (saved.hidden = true), 1600); };
+      const errEl = $(".err", form);
+      const save = async (field, value, apply) => {
+        errEl.hidden = true;
+        try {
+          if (field === "paid") await setPurchase(x, p, o, true, value);
+          else await api("purchase/progress", { kind: x.kind, id: x.id, subjectId: p.id, occasion: o.code, [field]: value, buyerId: theirs ? x.buyerId : undefined });
+          const t = state.tracker;
+          for (const y of t ? sameBuy(t, x) : [x]) apply(y);
+          apply(x);
+          dirty = true;
+          flash();
+          if (field === "arrivesOn") paint();
+        } catch (e) { errEl.textContent = e.message; errEl.hidden = false; }
+      };
+      form.addEventListener("submit", (e) => e.preventDefault());
+      const on = (name, fn) => { const i = form.elements[name]; if (!i) return; let last = i.value; i.addEventListener("change", () => { if (i.value.trim() === last.trim()) return; last = i.value; fn(i.value.trim()); }); };
+      on("arrivesOn", (v) => save("arrivesOn", v, (y) => (y.arrivesOn = v || null)));
+      on("trackUrl", (v) => save("trackUrl", v, (y) => (y.trackUrl = v ? (/^https?:\/\//i.test(v) ? v : `https://${v}`) : null)));
+      on("stash", (v) => save("stash", v, (y) => (y.stash = v || null)));
+      on("paid", (v) => save("paid", v, () => {}));
+      const done = () => { sheet.removeEventListener("close", done); if (dirty) render(); };
+      sheet.addEventListener("close", done);
       $("#copyBuy", el)?.addEventListener("click", () => copyPurchase(x, p, o));
       $("#unbuy", el)?.addEventListener("click", async () => {
         if (!(await ask(`Take back "${x.title}"? It won't count as purchased anymore.`, { yes: "Take back", danger: true }))) return;
@@ -11129,7 +11316,7 @@ function budgetTour(force = false) {
     { sel: "#occPick", title: "Christmas and birthdays", text: "Switch here to plan birthdays. Each birthday gets its own budget." },
     { sel: "#setBudgets", title: "Budgets are optional", text: "Set budgets for everyone in one place whenever you like, with last year's as a starting point. Or skip them." },
     { sel: "#whoIn", title: "Not doing gifts with someone?", text: "Tap here to turn people off. They come off your budget and gift reminders. Only you see this." },
-    { sel: "#addPurchase", title: "Bought something?", text: "Add it here. It comes out of their budget, and you can tap a name to see what you got them." },
+    { sel: "#addPurchase", title: "Bought something?", text: "Add it here. It comes out of their budget, and you can follow it in To do from ordered to given." },
   ];
   coachTour(steps, "How Budget works", !force);
 }
@@ -11167,7 +11354,7 @@ const budgetScenes = {
       <div class="bg-line">${bgCheck(true)}${bgRow("Mrs. Lee", "bg-l", "All set", 75, "$5 left", true)}</div>
     </div></div>`,
   tabs: () => `<div class="scene"><span class="blob"></span><div class="mock bg-tabs">
-      <div class="bg-strip"><span>People</span><span>Bought</span><span>History</span><i></i></div>
+      <div class="bg-strip"><span>People</span><span>To do</span><span>History</span><i></i></div>
       <div class="note-lines"><span class="l" style="width:88%"></span><span class="l" style="width:64%"></span><span class="l" style="width:76%"></span></div>
     </div></div>`,
 };
@@ -11186,11 +11373,11 @@ function budgetGuide() {
     { scene: budgetScenes.budgets(hh), title: "Set budgets, if you want",
       text: `Tap the pencil on the money card to set everyone at once, with last year's as a starting point. ${hh ? "A household shares one Christmas budget. Want a separate amount for each person? Open someone in it, tap the budget bar, then Edit and turn on Split per person." : "Or open someone's list and tap the pencil to set just theirs. Budgets are optional, so skip them if you like."}` },
     { scene: budgetScenes.bought(), title: "Bought something?",
-      text: "Tap I bought a gift, right under the money card. Pick who it's for and what you paid. It comes out of their budget and shows up in Bought." },
+      text: "Tap I bought a gift, right under the money card. Pick who it's for and what you paid. It comes out of their budget and shows up in To do." },
     { scene: budgetScenes.done(), title: "Done shopping for someone?",
       text: `Tap the circle next to their name. They move down to Done and off your gift reminders, and it starts fresh next time. They never see it.` },
     { scene: budgetScenes.tabs(), title: "Three tabs",
-      text: `Bought is everyone you've got something for. Tap someone to see their gifts, from ordered to wrapped. History is what you gave in past years, by person or by year. Your gift ideas show as little photos on each person's row${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}, and on their list's Ideas tab.`,
+      text: `To do is everything you bought, sorted by what it needs next: check on late orders, tap Here when a package shows up, then Wrapped. Tap a gift to add its tracking link and when it should arrive. Where it's hidden lists what's at home by hiding spot, for wrapping night. History is what you gave in past years, by person or by year. Your gift ideas show as little photos on each person's row${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}, and on their list's Ideas tab.`,
       extra: spots ? '<button class="linkbtn" type="button" id="bgSpots" style="margin-top:18px">Show me on the page</button>' : "" },
   ];
   tourEl.dataset.kind = "budget";
