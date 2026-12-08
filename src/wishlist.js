@@ -7263,8 +7263,8 @@ const handlers = {
   },
   // App-wide numbers for the Metrics tab: who's active, wishes added, gifts bought, what's popular. Same rules as
   // the rest of the dashboard: gifts for the owner (and for anyone they can't see marks for) are left out of every
-  // number, so nothing here can hint at the owner's own surprises. Never who bought what, never idea titles, no
-  // budget amounts (only how many people use budgets), and Maybe wishes only as counts.
+  // number, so nothing here can hint at the owner's own surprises. Never who bought what, no ideas (they're private
+  // to whoever wrote them), no budget amounts (only how many people use budgets), and Maybe wishes only as counts.
   async "GET owner/metrics"(req, env) {
     const { me } = await dashboardAuth(req, env);
     const seen = await dashSeen(env, me.id);
@@ -7274,18 +7274,18 @@ const handlers = {
     const since = ago(WEEKS * 7);
     const q = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results);
     const one = (sql, ...args) => env.DB.prepare(sql).bind(...args).first();
-    const [people, wishRows, claimRows, ideaRows, cardRows, pastRows, circles, members, counts] = await Promise.all([
+    const [people, wishRows, claimRows, cardRows, pastRows, circles, members, counts] = await Promise.all([
       q("SELECT id, name, last_name, created_at, managed_by, (SELECT MAX(d.last_seen) FROM devices d WHERE d.member_id = members.id) AS last_seen FROM members"),
-      q("SELECT owner_id, created_at, draft, COALESCE(category, category_auto) AS category FROM items WHERE created_at >= ?", since),
+      // Removed, received and held wishes are left out: a removed wish someone marked is kept (and an unmarked one
+      // deleted), so counting them could hint at the owner's surprises.
+      q("SELECT owner_id, created_at, draft, COALESCE(category, category_auto) AS category FROM items WHERE created_at >= ? AND removed_at IS NULL AND received_at IS NULL AND held_season IS NULL", since),
       // Gifts for occasions still ahead (older ones are in gift_history, read below).
       q(`SELECT 'item' AS kind, i.id AS ref, i.owner_id AS subject_id, i.title, i.url, c.created_at, c.chip_in, COALESCE(c.qty, 1) AS qty,
            COALESCE(i.category, i.category_auto) AS category,
            COALESCE(c.price_cents, CASE WHEN c.chip_in = 1 THEN ${GROUP_SHARE_SQL} ELSE COALESCE(i.price_cents, 0) * COALESCE(c.qty, 1) END) AS spent
            FROM claims c JOIN items i ON i.id = c.item_id WHERE c.season >= ?`, t),
-      q(`SELECT 'idea' AS kind, p.id AS ref, p.subject_id, c.created_at, COALESCE(c.price_cents, p.price_cents, 0) AS spent
-           FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id WHERE c.season >= ?`, t),
       q("SELECT 'card' AS kind, brand AS ref, member_id AS subject_id, brand AS title, created_at, COALESCE(amount_cents, 0) AS spent FROM gift_card_gifts WHERE season >= ?", t),
-      q("SELECT subject_id, season, kind, ref_id AS ref, spent_cents AS spent FROM gift_history"),
+      q("SELECT subject_id, season, kind, ref_id AS ref, spent_cents AS spent FROM gift_history WHERE kind <> 'idea'"),
       q("SELECT g.id, g.name FROM groups g ORDER BY g.name COLLATE NOCASE"),
       q("SELECT group_id, member_id FROM group_members"),
       one(`SELECT
@@ -7294,10 +7294,11 @@ const handlers = {
           (SELECT COUNT(DISTINCT member_id) FROM passkeys) AS passkeys,
           (SELECT COUNT(DISTINCT member_id) FROM push_subs) AS push,
           (SELECT COUNT(*) FROM item_photos) AS photos,
-          (SELECT COUNT(DISTINCT author_id) FROM budgets WHERE season >= ?1) AS budget_people,
-          (SELECT COUNT(DISTINCT household_id) FROM household_budgets WHERE season >= ?1) AS budget_households,
+          (SELECT COUNT(DISTINCT author_id) FROM budgets WHERE season >= ?1 AND subject_id <> ?3) AS budget_people,
+          (SELECT COUNT(DISTINCT household_id) FROM household_budgets WHERE season >= ?1 AND target <> 'm:' || ?3
+             AND target <> 'h:' || COALESCE((SELECT household_id FROM members WHERE id = ?3), '')) AS budget_households,
           (SELECT COUNT(*) FROM feed WHERE deleted_at IS NULL AND created_at >= ?2) AS posts,
-          (SELECT COUNT(*) FROM shopping_done WHERE season >= ?1) AS done_shopping`, t, ago(30)),
+          (SELECT COUNT(*) FROM shopping_done WHERE season >= ?1 AND subject_id <> ?3) AS done_shopping`, t, ago(30), me.id),
     ]);
     const shown = (id) => dashMarks(id, me.id, seen);
     const nameOf = new Map(people.map((p) => [p.id, p.name]));
@@ -7320,7 +7321,7 @@ const handlers = {
     }
 
     // Gifts bought, only for people the owner can see marks for. A group gift is one gift, however many chip in.
-    const current = [...claimRows, ...ideaRows, ...cardRows].filter((r) => shown(r.subject_id));
+    const current = [...claimRows, ...cardRows].filter((r) => shown(r.subject_id));
     const gifts = new Map();
     for (const r of current) {
       const key = `${r.kind}:${r.ref}:${r.subject_id}`;

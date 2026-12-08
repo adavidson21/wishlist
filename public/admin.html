@@ -64,7 +64,7 @@
   .tabs button { border: 0; background: transparent; padding: 6px 14px; border-radius: 9px; color: var(--muted); }
   .tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
   .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; margin-bottom: 20px; align-items: start; }
-  td a { color: var(--accent); }
+  td a, .tile a { color: var(--accent); }
   .chart { display: flex; align-items: flex-end; gap: 2px; height: 140px; padding-top: 8px; border-bottom: 1px solid var(--line); }
   .chart .col { flex: 1; height: 100%; display: flex; align-items: flex-end; position: relative; cursor: default; }
   .chart .bar { width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 1px; }
@@ -184,6 +184,7 @@ async function load() {
   clearTimeout(state.lockTimer);
   state.lockTimer = setTimeout(() => gate("Locked again after 30 minutes."), Math.max(0, until - Date.now()));
   state.metrics = null;
+  markDupes(state.data.people);
   show();
 }
 
@@ -259,7 +260,7 @@ async function metrics() {
         <thead><tr><th>Name</th><th class="num">People</th><th class="num">Active, 30 days</th><th class="num">Wishes added, 30 days</th><th class="num">Gifts this season</th></tr></thead>
         <tbody>${m.circles.map((c) => `<tr><td>${esc(c.name)}</td><td class="num">${c.people}</td><td class="num">${c.active30}</td><td class="num">${c.wishes30}</td><td class="num">${c.gifts ?? `<span class="muted">Hidden</span>`}</td></tr>`).join("")}</tbody>
       </table></div></div>
-    <div class="note">Gifts for you, and for anyone whose marks you can't see in the app, are left out of every number here, so nothing can hint at your surprises. Never who bought what, no idea titles, no budget amounts, and Maybe wishes only as counts.</div>`;
+    <div class="note">Gifts for you, and for anyone whose marks you can't see in the app, are left out of every number here, so nothing can hint at your surprises. Never who bought what, no gift ideas, no budget amounts, and Maybe wishes only as counts.</div>`;
 }
 
 const cap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
@@ -292,6 +293,7 @@ function render() {
       ${tile(sum("maybes"), "In Maybe", staleMaybes ? `${staleMaybes} ${staleMaybes === 1 ? "person has" : "people have"} one over ${STALE_MAYBE} days old` : "")}
       ${tile(sum("noPrice") + sum("noCategory"), "Wishes to tidy", `${sum("noPrice")} no price, ${sum("noCategory")} no category`)}
       ${tile(d.openReports, "Open in Inbox", d.openReports ? `<a href="#" data-go="inbox">Open Inbox</a>` : "", d.openReports > 0)}
+      ${(() => { const n = people.filter((p) => p.dupes.length).length; return tile(n, "Possible duplicates", n ? `<a href="#" data-dupes>Show them</a>` : "", n > 0); })()}
       ${tile(noPin, "No PIN", noPin ? "Anyone with the link could sign in as them" : "", noPin > 0)}
     </div>
     <div class="layout">
@@ -299,6 +301,7 @@ function render() {
         <div class="card">
           <div class="toolbar">
             <h2 style="margin:0">People</h2><span class="grow" style="flex:1"></span>
+            ${d.people.some((p) => p.dupes.length) ? `<label><input type="checkbox" id="dupesOnly"${state.dupesOnly ? " checked" : ""}> Possible duplicates only</label>` : ""}
             <label>Find <input id="filter" type="search" value="${esc(state.filter)}" placeholder="Name or circle"></label>
           </div>
           <div class="scroll"><table id="people"></table></div>
@@ -315,11 +318,20 @@ function render() {
       <aside class="card panel" id="panel"><p class="muted">Pick someone to see their list.</p></aside>
     </div>`;
   $("#filter").addEventListener("input", (e) => { state.filter = e.target.value; paintPeople(); });
+  $("#dupesOnly")?.addEventListener("change", (e) => { state.dupesOnly = e.target.checked; paintPeople(); });
   paintPeople();
 }
 
 function tile(n, label, sub = "", warn = false) {
   return `<div class="card tile"><div class="n${warn ? " warn-text" : ""}">${n}</div><div class="l">${esc(label)}</div>${sub ? `<div class="l">${sub}</div>` : ""}</div>`;
+}
+
+// Possible duplicates: same first name, and the same last name or one of them has none. Only a hint (two real
+// people can share a name), so the panel shows both side by side before anything is deleted.
+const firstOf = (p) => p.name.split(" ")[0].toLowerCase();
+const lastOf = (p) => p.name.split(" ").slice(1).join(" ").toLowerCase();
+function markDupes(people) {
+  for (const p of people) p.dupes = people.filter((o) => o.id !== p.id && firstOf(o) === firstOf(p) && (!lastOf(o) || !lastOf(p) || lastOf(o) === lastOf(p))).map((o) => o.id);
 }
 
 const COLS = [
@@ -331,6 +343,7 @@ function paintPeople() {
   const q = state.filter.trim().toLowerCase();
   const rows = state.data.people
     .filter((p) => !q || p.name.toLowerCase().includes(q) || p.circles.toLowerCase().includes(q))
+    .filter((p) => !state.dupesOnly || p.dupes.length)
     .sort((a, b) => {
       const k = state.sort, x = a[k], y = b[k];
       if (x == null && y == null) return 0;
@@ -360,6 +373,7 @@ function personRow(p) {
     p.you ? `<span class="chip you">You</span>` : "",
     p.lookedAfterBy ? `<span class="chip" title="Looked after by ${esc(p.lookedAfterBy)}">${p.kid ? "Kid" : "Looked after"}</span>` : "",
     !p.hasPin && !p.lookedAfterBy ? `<span class="chip warn">No PIN</span>` : "",
+    p.dupes.length ? `<span class="chip warn" title="Same name as someone else. Check before deleting: two real people can share a name.">Possible duplicate</span>` : "",
   ].join("");
   const staleMaybe = p.maybes && daysAgo(p.oldestMaybe) >= STALE_MAYBE;
   const away = !p.lookedAfterBy && (p.lastSeen == null || daysAgo(p.lastSeen) >= AWAY);
@@ -404,11 +418,20 @@ async function openPerson(id) {
 }
 
 // ---------- cleanup actions on one person (owner/trust, owner/delete) ----------
+function dupeCompare(p) {
+  if (!p?.dupes.length) return "";
+  const all = [p, ...p.dupes.map((id) => state.data.people.find((x) => x.id === id)).filter(Boolean)];
+  return `<div class="note"><strong>Possible duplicate.</strong> Same name as ${p.dupes.length === 1 ? "another account" : `${p.dupes.length} other accounts`}. Keep the one they actually use.
+    <table style="margin-top:8px"><thead><tr><th>Account</th><th class="num">Wishes</th><th>Joined</th><th>Last seen</th></tr></thead><tbody>
+    ${all.map((x) => `<tr><td>${x.id === p.id ? `<strong>This one</strong>` : `<a href="#" data-open="${esc(x.id)}">${esc(x.name)}</a>`}${x.you ? `<span class="chip you">You</span>` : ""}${x.lookedAfterBy ? `<span class="chip">Looked after</span>` : ""}<div class="muted" style="font-size:12px">${esc(x.circles)}</div></td>
+      <td class="num">${x.wishes + (x.maybes || 0)}</td><td class="muted">${day(x.since)}</td><td class="muted">${x.lookedAfterBy ? `By ${esc(x.lookedAfterBy)}` : ago(x.lastSeen)}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
 function personActions(member) {
-  if (member.you) return "";
   const p = state.data.people.find((x) => x.id === member.id);
   if (!p) return "";
-  return `<div class="actions" id="actions">
+  if (member.you) return dupeCompare(p);
+  return `${dupeCompare(p)}<div class="actions" id="actions">
       <button class="small" id="trustBtn" title="Raised: only the app's daily AI cap applies to them, no per-person limits">${p.trusted ? "AI limits: raised. Set back to normal" : "Raise AI limits"}</button>
       <button class="small danger" id="delBtn">Delete account</button>
     </div><div id="confirmBox"></div>`;
@@ -416,6 +439,9 @@ function personActions(member) {
 document.addEventListener("click", async (e) => {
   const go = e.target.closest("[data-go]");
   if (go) { e.preventDefault(); state.view = go.dataset.go; return show(); }
+  if (e.target.closest("[data-dupes]")) { e.preventDefault(); state.dupesOnly = true; state.view = "people"; return show(); }
+  const pick = e.target.closest("[data-open]");
+  if (pick) { e.preventDefault(); return openPerson(pick.dataset.open); }
   const id = state.selected;
   const p = id && state.data?.people.find((x) => x.id === id);
   if (!p) return;

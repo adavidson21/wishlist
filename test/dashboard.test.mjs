@@ -101,7 +101,7 @@ test("metrics leave out the owner's own gifts, buyers, idea titles and Maybe tit
   assert.equal((await A.raw("owner/metrics")).status, 403, "needs the PIN");
   await A.api("owner/unlock", { pin: "1111" });
   const m = await A.api("owner/metrics");
-  assert.equal(m.gifts.count, 2, "Mike's blanket and the idea, not the owner's own gift");
+  assert.equal(m.gifts.count, 1, "Mike's blanket only: not the owner's own gift, and ideas stay private");
   assert.equal(m.gifts.forWhom.length, 1);
   assert.equal(m.gifts.forWhom[0].name, "Mike");
   assert.equal(m.wishes.maybes, 1);
