@@ -911,8 +911,8 @@
   /* New wish: one box first (paste a link or type), photo buttons, then Experience and Gift cards. The kinds row shows once it knows. */
   form[data-quick]:not([data-kind=""]) .quick, form[data-quick][data-kind=""] .kinds { display: none !important; }
   .quick .linkrow { margin-bottom: 10px; }
-  .quick .linkrow .input { min-height: 54px; font-size: 16px; }
-  .quick .linkrow .btn { min-height: 54px; }
+  .quick .linkrow .input { min-height: 48px; font-size: 16px; }
+  .quick .linkrow .btn { min-height: 48px; padding: 0 14px; }
   .quick-more { display: flex; flex-wrap: wrap; gap: 4px 2px; margin: 0 -8px 6px; }
   .quick-more button { min-height: 44px; padding: 0 8px; border: 0; background: none; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted);
     display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
@@ -1783,7 +1783,10 @@
   fieldset.for { border: 0; padding: 0; margin: -4px 0 16px; min-width: 0; }
   fieldset.for legend { font-size: 16px; font-weight: 700; margin-bottom: 8px; padding: 0; }
   .for-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
-  .for-lbl { font-size: 16px; font-weight: 700; flex: none; }
+  .for-lbl { font-size: 17px; font-weight: 700; flex: none; }
+  /* The picker reads as a dropdown: wide, the name on the left and the arrow at the far right. */
+  .for-dd .for-who { flex: 1; max-width: 230px; justify-content: flex-start; border-radius: 14px; border-width: 1.5px; min-height: 44px; padding: 3px 12px 3px 4px; font-size: 16px; }
+  .for-dd .for-who .chev-d { margin-left: auto; }
   .for-who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; max-width: 70%; border: 1.5px solid var(--brand); background: var(--soft);
     color: var(--soft-ink); border-radius: 999px; padding: 4px 12px 4px 4px; min-height: 44px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; transition: transform .14s var(--spring); }
   .for-who:not(:has(.avatar)) { padding-left: 16px; }
