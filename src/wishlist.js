@@ -98,7 +98,15 @@ const LIMITS = { chat: 500, tag: 40, tags: 30, bio: 100, stash: 80, color: 40, h
 const CATEGORIES = new Set(["beauty", "tech", "clothing", "shoes", "accessories", "home", "kitchen", "books", "toys", "outdoors", "treats", "experiences", "other"]);
 const category = (v) => (typeof v === "string" && CATEGORIES.has(v) ? v : null);
 // Progress stages for a gift you bought (NULL = ordered / on the way). Must match STAGES in public/index.html.
-const PURCHASE_STAGES = new Set(["home", "wrapped", "given"]);
+// How far along a purchase is, in order. NULL in the database is "ordered"; "home" means it arrived.
+const PURCHASE_ORDER = [null, "shipped", "home", "wrapped", "given"];
+const PURCHASE_STAGES = new Set(PURCHASE_ORDER.filter(Boolean));
+// A purchase's follow-along details for the app: when it should arrive, its tracking link, and the day each step happened.
+function tracking(r) {
+  let stageAt = null;
+  try { stageAt = r.stage_at ? JSON.parse(r.stage_at) : null; } catch {}
+  return { arrivesOn: r.arrives_on || null, trackUrl: r.track_url || null, stageAt };
+}
 // Where people pay back the buyer of a group gift (members.pay_app). Handles are letters, numbers, - _ . only.
 const dollars = (c) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
 const PAY_APPS = new Set(["venmo", "paypal", "cashapp"]);
@@ -4917,16 +4925,29 @@ const handlers = {
     return { ok: true };
   },
 
-  // How a gift you bought is coming along: status (null = ordered / on the way, "home", "wrapped",
-  // "given") and stash (where it's hidden). Only for your own purchases; nobody else ever sees these.
+  // How a gift you bought is coming along. Every field is optional and only the ones sent change:
+  // status (null / "" = ordered, "shipped", "home" = arrived, "wrapped", "given"), stash (where it's hidden),
+  // arrivesOn (YYYY-MM-DD, "" clears) and trackUrl (a tracking link, "" clears). Moving to a step stamps the day
+  // it happened (stage_at); moving back drops the later steps' days. Only for your own purchases, or your
+  // household's for a shared budget; the person it's for never sees any of it.
   // kind "item" / "idea": id is the item or idea. kind "giftcard": id is the brand, subjectId who it's for.
   // occasion: the purchase's occasion code (YYYYMMDD).
   async "POST purchase/progress"(req, env) {
     const me = await auth(req, env);
     const b = await body(req);
-    const status = b.status == null || b.status === "" ? null : String(b.status);
-    if (status !== null && !PURCHASE_STAGES.has(status)) fail(400, "Pick how it's going.");
-    const stash = text(b.stash, LIMITS.stash, "Where it's hidden");
+    const set = {};
+    if ("status" in b) {
+      const status = b.status == null || b.status === "" ? null : String(b.status);
+      if (status !== null && !PURCHASE_STAGES.has(status)) fail(400, "Pick how it's going.");
+      set.status = status;
+    }
+    if ("stash" in b) set.stash = text(b.stash, LIMITS.stash, "Where it's hidden");
+    if ("arrivesOn" in b) {
+      const d = b.arrivesOn == null ? "" : String(b.arrivesOn);
+      if (d && !/^\d{4}-\d{2}-\d{2}$/.test(d)) fail(400, "Pick the day it should arrive.");
+      set.arrives_on = d || null;
+    }
+    if ("trackUrl" in b) set.track_url = link(b.trackUrl);
     const season = Number(b.occasion);
     if (!Number.isInteger(season) || season < today()) fail(400, "That occasion has passed.");
     const id = String(b.id || "");
@@ -4943,18 +4964,24 @@ const handlers = {
       ]);
       if (!myHh || them !== myHh || !subject || !sharesBudget(myHh, subject)) fail(404, "Purchase not found.");
     }
-    let res;
-    if (b.kind === "item") {
-      res = await env.DB.prepare("UPDATE claims SET status = ?, stash = ? WHERE item_id = ? AND season = ? AND buyer_id = ?")
-        .bind(status, stash, id, season, buyer).run();
-    } else if (b.kind === "idea") {
-      res = await env.DB.prepare("UPDATE idea_claims SET status = ?, stash = ? WHERE idea_id = ? AND season = ? AND buyer_id = ?")
-        .bind(status, stash, id, season, buyer).run();
-    } else if (b.kind === "giftcard") {
-      res = await env.DB.prepare("UPDATE gift_card_gifts SET status = ?, stash = ? WHERE member_id = ? AND brand = ? AND season = ? AND buyer_id = ?")
-        .bind(status, stash, String(b.subjectId || ""), id, season, buyer).run();
-    } else fail(400, "Pick a purchase.");
-    if (!res.meta?.changes) fail(404, "Purchase not found.");
+    let table, where, keys;
+    if (b.kind === "item") { table = "claims"; where = "item_id = ? AND season = ? AND buyer_id = ?"; keys = [id, season, buyer]; }
+    else if (b.kind === "idea") { table = "idea_claims"; where = "idea_id = ? AND season = ? AND buyer_id = ?"; keys = [id, season, buyer]; }
+    else if (b.kind === "giftcard") { table = "gift_card_gifts"; where = "member_id = ? AND brand = ? AND season = ? AND buyer_id = ?"; keys = [String(b.subjectId || ""), id, season, buyer]; }
+    else fail(400, "Pick a purchase.");
+    const row = await env.DB.prepare(`SELECT status, stage_at FROM ${table} WHERE ${where}`).bind(...keys).first();
+    if (!row) fail(404, "Purchase not found.");
+    if (!Object.keys(set).length) fail(400, "Nothing to change.");
+    if ("status" in set && set.status !== (row.status || null)) {
+      let at = {};
+      try { at = JSON.parse(row.stage_at || "{}") || {}; } catch {}
+      const n = PURCHASE_ORDER.indexOf(set.status);
+      for (const k of Object.keys(at)) if (PURCHASE_ORDER.indexOf(k) > n || PURCHASE_ORDER.indexOf(k) < 0) delete at[k];
+      if (set.status) at[set.status] = now();
+      set.stage_at = Object.keys(at).length ? JSON.stringify(at) : null;
+    }
+    const cols = Object.keys(set);
+    await env.DB.prepare(`UPDATE ${table} SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE ${where}`).bind(...cols.map((c) => set[c]), ...keys).run();
     return { ok: true };
   },
 
@@ -5567,12 +5594,12 @@ const handlers = {
         ? env.DB.prepare("SELECT target, season, amount_cents, updated_by, updated_at, split FROM household_budgets WHERE household_id = ? AND season >= ?").bind(myHh, t).all()
         : Promise.resolve({ results: [] }),
       env.DB.prepare(
-        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.image_url, i.price_cents AS list_cents, i.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.qty, c.chip_in, c.buyer_id,
+        `SELECT i.owner_id AS subject_id, i.id, i.title, i.url, i.image_url, i.price_cents AS list_cents, i.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.arrives_on, c.track_url, c.stage_at, c.qty, c.chip_in, c.buyer_id,
                 c.lead, c.total_cents, CASE WHEN c.lead = 1 THEN ${GROUP_OTHERS_SQL} END AS others_cents
            FROM claims c JOIN items i ON i.id = c.item_id WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
       ).bind(...teamIds, t).all(),
       env.DB.prepare(
-        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.image_url, p.price_cents AS list_cents, p.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.buyer_id,
+        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.image_url, p.price_cents AS list_cents, p.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.arrives_on, c.track_url, c.stage_at, c.buyer_id,
                 p.author_id, a.name AS author_name
            FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id JOIN members a ON a.id = p.author_id
           WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
@@ -5581,7 +5608,7 @@ const handlers = {
       env.DB.prepare(`${IDEA_SELECT} WHERE (p.author_id = ? OR (p.hh_share = 1 AND p.author_id IN (${inTeam}))) AND c.buyer_id IS NULL ORDER BY p.updated_at DESC`)
         .bind(t, me.id, ...teamIds).all(),
       env.DB.prepare(
-        `SELECT member_id AS subject_id, brand, season, amount_cents, created_at, status, stash, buyer_id FROM gift_card_gifts WHERE buyer_id IN (${inTeam}) AND season >= ? ORDER BY created_at`,
+        `SELECT member_id AS subject_id, brand, season, amount_cents, created_at, status, stash, arrives_on, track_url, stage_at, buyer_id FROM gift_card_gifts WHERE buyer_id IN (${inTeam}) AND season >= ? ORDER BY created_at`,
       ).bind(...teamIds, t).all(),
     ]);
     const okIdeas = [];
@@ -5625,6 +5652,7 @@ const handlers = {
       date: r.created_at,
       status: r.status || null,
       stash: r.stash || null,
+      ...tracking(r),
       mine: r.buyer_id === me.id,
       buyerId: r.buyer_id,
       buyerName: buyerName(r.buyer_id),
@@ -5648,6 +5676,7 @@ const handlers = {
       date: r.created_at,
       status: r.status || null,
       stash: r.stash || null,
+      ...tracking(r),
       mine: r.buyer_id === me.id,
       buyerId: r.buyer_id,
       buyerName: buyerName(r.buyer_id),

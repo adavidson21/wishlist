@@ -65,6 +65,14 @@ await w.api(alexis, "POST idea/save", { subjectId: emily.id, title: "Pottery cla
 await w.api(alexis, "POST idea/save", { subjectId: nolan.id, title: "Dinosaur book", price: "18" });
 await w.api(alexis, "POST idea/save", { subjectId: kendall.id, title: "Cozy reading lamp", price: "40", note: "She keeps saying her corner is too dark" });
 await w.api(alexis, "POST done", { subjectIds: [olivia.id], occasion: X, done: true });
+// Follow-along details for the To do tab: one late order, one shipped with tracking, one arriving soon.
+const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const mug = (await w.api(alexis, "GET tracker")).people.flatMap((p) => p.occasions.flatMap((o) => o.purchases)).find((x) => x.title === "Pottery mug");
+if (mug) await w.api(alexis, "POST purchase/progress", { kind: "idea", id: mug.id, occasion: X, arrivesOn: inDays(-3) });
+const kit = (await w.api(alexis, "GET tracker")).people.flatMap((p) => p.occasions.flatMap((o) => o.purchases)).find((x) => x.title === "Board game night kit");
+if (kit) await w.api(alexis, "POST purchase/progress", { kind: "idea", id: kit.id, occasion: X, status: "shipped", arrivesOn: inDays(1), trackUrl: "https://example.com/track/123" });
+const candle = (await w.api(alexis, "GET tracker")).people.flatMap((p) => p.occasions.flatMap((o) => o.purchases)).find((x) => x.title === "Candle");
+if (candle) await w.api(alexis, "POST purchase/progress", { kind: "idea", id: candle.id, occasion: X, arrivesOn: inDays(4) });
 
 // Last Christmas: budgets and what was given (gift history).
 const last = X - 10000;
