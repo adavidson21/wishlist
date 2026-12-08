@@ -123,3 +123,23 @@ test("cleanup from the dashboard: raise AI limits and delete someone", async () 
   await A.api("owner/delete", { memberId: M.id });
   assert.ok(!(await A.api("owner/dashboard")).people.some((p) => p.name === "Mike"));
 });
+
+test("the owner can fix price and category on a listed wish, never on Maybe", async () => {
+  const { A, M, wish } = await setup();
+  const id = await wish(M, "Blanket");
+  const draft = await wish(M, "Draft thing", false);
+  assert.equal((await A.raw("owner/wish", { itemId: id, price: 30 })).status, 403, "needs the PIN");
+  assert.equal((await M.raw("owner/wish", { itemId: id, price: 30 })).status, 404, "owner only");
+  await A.api("owner/unlock", { pin: "1111" });
+  const r = await A.api("owner/wish", { itemId: id, price: "34.50", category: "home" });
+  assert.equal(r.price_cents, 3450);
+  assert.equal(r.category, "home");
+  const list = await M.api(`list?member=${M.id}`);
+  const item = list.items.find((i) => i.id === id);
+  assert.equal(item.price_cents, 3450);
+  assert.equal(item.category, "home");
+  assert.equal((await A.raw("owner/wish", { itemId: draft, price: 5 })).status, 404, "Maybe stays private");
+  assert.equal((await A.raw("owner/wish", { itemId: id, category: "spaceships" })).status, 400);
+  await A.api("owner/wish", { itemId: id, price: "" });
+  assert.equal((await A.api(`owner/person?member=${M.id}`)).wishes[0].price_cents, null);
+});

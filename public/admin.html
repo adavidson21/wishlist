@@ -412,7 +412,7 @@ async function openPerson(id) {
     ${personActions(d.member)}
     ${d.marksShown ? "" : `<div class="note">${d.member.you ? "Taken marks are hidden on your own list." : "Taken marks are hidden: you don't share a circle with them."}</div>`}
     <h2 class="section">On their list <span class="muted">(${d.wishes.length})</span></h2>
-    ${d.wishes.length ? d.wishes.map((i) => itemHtml(i, d.marksShown)).join("") : `<p class="muted">Nothing on their list yet.</p>`}
+    ${d.wishes.length ? d.wishes.map((i) => itemHtml(i, d.marksShown, true)).join("") : `<p class="muted">Nothing on their list yet.</p>`}
     <h2 class="section">Maybe</h2>
     ${maybe}`;
 }
@@ -463,6 +463,41 @@ document.addEventListener("click", async (e) => {
     $("#delName").focus();
     $("#delName").addEventListener("input", (ev) => { $("#delYes").disabled = ev.target.value.trim().toLowerCase() !== p.name.toLowerCase(); });
   }
+  const fix = e.target.closest("[data-fix]");
+  if (fix) {
+    const box = fix.closest(".item").querySelector(".fixbox");
+    if (box.innerHTML) { box.innerHTML = ""; return; }
+    box.innerHTML = `<form class="confirm" style="border-color:var(--line-strong);background:var(--panel)" data-item="${esc(fix.dataset.fix)}">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <label class="muted" style="font-size:13px">Price $ <input name="price" inputmode="decimal" style="width:90px" value="${esc(fix.dataset.price)}" placeholder="None"></label>
+        <label class="muted" style="font-size:13px">Category <select name="category" style="font:inherit;padding:6px;border-radius:8px">
+          <option value="">None</option>${CATS.map((c) => `<option value="${c}"${c === fix.dataset.cat ? " selected" : ""}>${cap(c)}</option>`).join("")}</select></label>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:6px">${esc(p.name)} will see the change on their list.</div>
+      <div class="actions"><button class="small primary" type="submit">Save</button><button class="small" type="button" data-fixno>Cancel</button></div></form>`;
+    box.querySelector("input").focus();
+    box.querySelector("form").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const f = ev.target, btn = f.querySelector("[type=submit]");
+      btn.disabled = true;
+      const change = {};
+      if (f.price.value.trim() !== String(fix.dataset.price)) change.price = f.price.value.trim();
+      if (f.category.value !== fix.dataset.cat) change.category = f.category.value || null;
+      if (!Object.keys(change).length) { box.innerHTML = ""; return; }
+      try {
+        await api("owner/wish", { itemId: f.dataset.item, ...change });
+        toast("Saved");
+        const scroll = $("#panel").scrollTop;
+        await load();
+        $("#panel").scrollTop = scroll;
+      } catch (x) {
+        if (x.status === 403 && x.out?.locked) return gate("Locked again after 30 minutes.");
+        toast(x.message); btn.disabled = false;
+      }
+    });
+    return;
+  }
+  if (e.target.closest("[data-fixno]")) { e.target.closest(".fixbox").innerHTML = ""; return; }
   if (e.target.id === "delNo") $("#confirmBox").innerHTML = "";
   if (e.target.id === "delYes") {
     e.target.disabled = true;
@@ -535,7 +570,8 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.remove(), 3000);
 }
 
-function itemHtml(i, marks) {
+const CATS = ["beauty", "tech", "clothing", "shoes", "accessories", "home", "kitchen", "books", "toys", "outdoors", "treats", "experiences", "other"];
+function itemHtml(i, marks, editable = false) {
   const src = i.image_url && (safeUrl(i.image_url) || String(i.image_url).startsWith("/api/photo?")) ? i.image_url : null;
   const img = src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : `<div class="ph"></div>`;
   const bits = [money(i.price_cents), i.category, i.brand, i.size && `Size ${i.size}`, i.color].filter(Boolean).map(esc);
@@ -544,6 +580,7 @@ function itemHtml(i, marks) {
     i.quantity !== 1 ? `<span class="chip">${i.quantity === 0 ? "Any number" : `Wants ${i.quantity}`}</span>` : "",
     i.price_cents == null ? `<span class="chip warn">No price</span>` : "",
     !i.category ? `<span class="chip warn">No category</span>` : "",
+    editable ? `<button class="small" style="margin-left:6px" data-fix="${esc(i.id)}" data-price="${i.price_cents == null ? "" : i.price_cents / 100}" data-cat="${esc(i.category || "")}">Fix price or category</button>` : "",
   ].join("");
   let taken = "";
   if (marks && i.taken) {
@@ -556,6 +593,7 @@ function itemHtml(i, marks) {
     <div class="muted" style="font-size:13px">${bits.join(" · ")}</div>
     <div>${flags}</div>
     ${i.notes ? `<div class="muted" style="font-size:13px">${esc(i.notes)}</div>` : ""}
+    <div class="fixbox"></div>
     <div class="muted" style="font-size:12px">Added ${day(i.created_at)}${i.updated_at && i.updated_at !== i.created_at ? `, edited ${day(i.updated_at)}` : ""}</div>
   </div></div>`;
 }

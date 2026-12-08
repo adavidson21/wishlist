@@ -423,6 +423,7 @@ const ROUTES = {
   "GET owner/dashboard": "probe",
   "GET owner/person": "probe",
   "GET owner/metrics": "probe",
+  "POST owner/wish": "Owner only, after the PIN. Changes a listed wish's price or category and answers just those.",
   "POST signout": "Answers ok.",
 };
 

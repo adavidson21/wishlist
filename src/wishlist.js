@@ -7419,6 +7419,25 @@ const handlers = {
       circles: circleRows,
     };
   },
+  // Fix a missing or wrong price or category on someone's wish (dashboard, owner only, after the PIN). Only wishes on a
+  // list right now, never Maybe. { itemId, price?, category? }: a field left out stays as is; price "" clears it.
+  async "POST owner/wish"(req, env) {
+    await dashboardAuth(req, env);
+    const b = await body(req);
+    const item = await env.DB.prepare(`SELECT i.id FROM items i WHERE i.id = ? AND ${DASH_LISTED}`).bind(String(b.itemId || "")).first();
+    if (!item) fail(404, "That wish isn't on a list anymore.");
+    const rows = [];
+    if (b.price !== undefined) rows.push(env.DB.prepare("UPDATE items SET price_cents = ?, price_auto = 0 WHERE id = ?").bind(cents(b.price), item.id));
+    if (b.category !== undefined) {
+      if (b.category !== null && b.category !== "" && !category(b.category)) fail(400, "Pick a category from the list.");
+      rows.push(env.DB.prepare("UPDATE items SET category = ?, details_v = ? WHERE id = ?").bind(category(b.category), DETAILS_V, item.id));
+    }
+    if (!rows.length) fail(400, "Nothing to change.");
+    rows.push(env.DB.prepare("UPDATE items SET updated_at = ? WHERE id = ?").bind(now(), item.id));
+    await env.DB.batch(rows);
+    const r = await env.DB.prepare("SELECT price_cents, category, category_auto FROM items WHERE id = ?").bind(item.id).first();
+    return { ok: true, price_cents: r.price_cents, category: r.category || r.category_auto || null };
+  },
   async "POST owner/delete"(req, env) {
     const me = await auth(req, env);
     await ownerOnly(env, me);
