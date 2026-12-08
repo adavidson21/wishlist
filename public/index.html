@@ -405,6 +405,39 @@
   .grip:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
   .mrow-act:has(.grip) { display: flex; align-items: center; gap: 2px; }
   .ro-hole { opacity: .3; }
+  /* ••• on each wish (My list) and the menu it opens. */
+  .more-btn { flex: none; width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); display: inline-grid; place-items: center; }
+  .more-btn:hover { color: var(--ink); }
+  .more-btn .ico-in { color: inherit; vertical-align: 0; margin: 0; }
+  .more-btn:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; border-radius: 10px; }
+  .mrow-act { display: flex; align-items: center; gap: 0; }
+  .gbody { position: relative; }
+  .gbody .more-btn { position: absolute; top: 2px; right: 0; width: 36px; height: 40px; }
+  .gbody .gtitle { padding-right: 24px; }
+  .wm-head { display: flex; gap: 12px; align-items: center; margin: 0 48px 14px 0; }
+  .wm-head .tile { width: 52px; height: 52px; border-radius: 13px; }
+  .wm-head .tile svg { width: 26px; height: 26px; }
+  .wm-head h3 { margin: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .wm-head .what { margin: 2px 0 0; }
+  .wm-list { background: var(--card); border-radius: 16px; box-shadow: var(--shadow); overflow: hidden; margin-bottom: 12px; }
+  .wm-row { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 16px; border: 0; border-top: 1px solid var(--line); background: none;
+    color: var(--ink); font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
+  .wm-row:first-child { border-top: 0; }
+  .wm-row > svg { flex: none; color: var(--brand); width: 20px; height: 20px; }
+  .wm-row small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .wm-row[data-wm="top"] > svg { fill: none; stroke: var(--gold-ink); }
+  .wm-row.on[data-wm="top"] > svg { fill: var(--gold); stroke: var(--gold-ink); }
+  .wm-row.danger, .wm-row.danger > svg { color: var(--warn); }
+  .wm-row:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+  /* Reorder mode: every wish as a slim row with a grip. */
+  .rolist .rorow { display: flex; align-items: center; gap: 12px; padding: 8px 6px 8px 10px; min-height: 64px; cursor: default; }
+  .rorow .tile { width: 46px; height: 46px; border-radius: 12px; }
+  .rorow .tile svg { width: 24px; height: 24px; }
+  .rorow .crow-main { flex: 1; min-width: 0; }
+  .rorow .grip { width: 48px; height: 48px; color: var(--brand); }
+  .stack.rolist > * + * { margin-top: 8px; }
+  .mtools-row.ro-on .mcount { color: var(--ink); }
+  #mReorder svg { width: 16px; height: 16px; }
   .ro-ghost { position: fixed !important; z-index: 1000; margin: 0 !important; pointer-events: none; scale: 1.02; box-shadow: 0 16px 36px rgba(0,0,0,.22); opacity: .97; }
   .ro-ghost { border-radius: var(--r); }
   .lk-over { outline: 3px dashed var(--gold, #C9A227); outline-offset: 3px; scale: 1.02; transition: scale .15s ease; }
@@ -875,6 +908,19 @@
   form[data-pick]:not([data-kind=""]) .kind b { font-size: 12px; font-family: var(--body, inherit); font-weight: 700; line-height: 1.2; }
   form[data-pick]:not([data-kind=""]) .kind i { font-size: 18px; }
   .chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; }
+  /* New wish: one box first (paste a link or type), photo buttons, then Experience and Gift cards. The kinds row shows once it knows. */
+  form[data-quick]:not([data-kind=""]) .quick, form[data-quick][data-kind=""] .kinds { display: none !important; }
+  .quick .linkrow { margin-bottom: 10px; }
+  .quick .linkrow .input { min-height: 48px; font-size: 16px; }
+  .quick .linkrow .btn { min-height: 48px; padding: 0 14px; }
+  .quick-more { display: flex; flex-wrap: wrap; gap: 4px 2px; margin: 0 -8px 6px; }
+  .quick-more button { min-height: 44px; padding: 0 8px; border: 0; background: none; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .quick-more button:hover { color: var(--ink); background: var(--panel); }
+  .quick-more button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+  .quick-more svg { width: 17px; height: 17px; flex: none; }
+  #itemForm .actions.sticky:has([data-save]) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #itemForm .actions.sticky [data-save] { padding: 0 8px; gap: 6px; }
   [data-cats].chips, [data-range].chips { margin: 0; }
   [data-cats] .chip, [data-range] .chip { min-height: 40px; font-size: 14px; padding: 0 14px; }
   .see { margin: 0 0 14px; }
@@ -1737,7 +1783,10 @@
   fieldset.for { border: 0; padding: 0; margin: -4px 0 16px; min-width: 0; }
   fieldset.for legend { font-size: 16px; font-weight: 700; margin-bottom: 8px; padding: 0; }
   .for-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
-  .for-lbl { font-size: 16px; font-weight: 700; flex: none; }
+  .for-lbl { font-size: 17px; font-weight: 700; flex: none; }
+  /* The picker reads as a dropdown: wide, the name on the left and the arrow at the far right. */
+  .for-dd .for-who { flex: 1; max-width: 230px; justify-content: flex-start; border-radius: 14px; border-width: 1.5px; min-height: 44px; padding: 3px 12px 3px 4px; font-size: 16px; }
+  .for-dd .for-who .chev-d { margin-left: auto; }
   .for-who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; max-width: 70%; border: 1.5px solid var(--brand); background: var(--soft);
     color: var(--soft-ink); border-radius: 999px; padding: 4px 12px 4px 4px; min-height: 44px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; transition: transform .14s var(--spring); }
   .for-who:not(:has(.avatar)) { padding-left: 16px; }
@@ -5231,11 +5280,12 @@ function saveMinePrefs() {
 // Others see the same order by default (Their order).
 const ownOrder = (a, b) => (a.pos != null) - (b.pos != null) || (a.pos ?? 0) - (b.pos ?? 0)
   || (b.priority === "must") - (a.priority === "must") || String(b.created_at).localeCompare(String(a.created_at));
-// Drag handles show on the Wish list in My order, List or Simple, with nothing filtered or searched.
-function mineCanReorder(all) {
-  const f = mineFilter();
-  return all.length > 1 && !all[0].draft && f.sort === "mine" && (f.layout === "list" || f.layout === "compact")
-    && !f.q.trim() && f.cat === "all" && f.price === "all" && !f.top;
+// Reorder mode (the Reorder button on the Wish list): every wish, in your order, as slim rows with a grip, whatever
+// the layout, sort or filters are. Done goes back to the layout you had, sorted by My order.
+const mineCanReorder = (all) => !!state.mineReordering && all.length > 1 && !all[0].draft;
+const reorderBtn = () => `<button class="mfilter" type="button" id="mReorder" title="Drag your wishes into the order you like">${GRIP_I}<span>Reorder</span></button>`;
+function reorderRow(i) {
+  return `<div class="row rorow" data-id="${esc(i.id)}">${tile(i, "item")}${simpleText(i)}${gripBtn(i)}</div>`;
 }
 const GRIP_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
 const gripBtn = (i) => state.mineReorder ? `<button class="grip" type="button" data-grip="${esc(i.id)}" aria-label="Move ${esc(i.title)}. Up and down arrows move it." title="Drag to reorder">${GRIP_I}</button>` : "";
@@ -5282,9 +5332,12 @@ function mineToolbar(items, side) {
   const f = mineFilter();
   // Short lists don't need search, sort or filters (and a leftover filter would hide wishes with no way to clear it).
   // They still get the Simple list switch, with how many.
+  if (side === "list" && mineCanReorder(items)) return `<div class="mtools"><div class="mtools-row ro-on"><span class="mcount">Drag to put your favorites first</span>
+    <button class="btn small primary" type="button" id="mRoDone">${CHECK_SM} Done</button></div></div>`;
+  const ro = side === "list" && items.length > 1 ? reorderBtn() : "";
   if (items.length < MINE_TOOLS_AT) {
     Object.assign(f, { q: "", cat: "all", price: "all", top: false });
-    return `<div class="mtools"><div class="mtools-row"><span class="mcount" id="mCount">${plural(items.length, side === "maybe" ? "maybe" : "wish", side === "maybe" ? "maybes" : "wishes")}</span>${side === "list" ? shareBtn() : ""}${simpleBtn("mSimple", f.layout === "compact")}</div></div>`;
+    return `<div class="mtools"><div class="mtools-row"><span class="mcount" id="mCount">${plural(items.length, side === "maybe" ? "maybe" : "wish", side === "maybe" ? "maybes" : "wishes")}</span>${side === "list" ? shareBtn() : ""}${simpleBtn("mSimple", f.layout === "compact")}${ro}</div></div>`;
   }
   const { catCount } = mineFacets(items, side);
   const what = side === "maybe" ? "maybes" : "wishes";
@@ -5309,9 +5362,9 @@ function mineToolbar(items, side) {
       <label class="msearch">${SEARCH_I}<span class="vh">Search your ${what}</span>
         <input type="search" id="mSearch" placeholder="Search ${items.length} ${what}" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>
       ${side === "list" ? shareBtn() : ""}
-      ${simpleBtn("mSimple", f.layout === "compact")}
       <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label="${searching ? "Close search" : `Search your ${what}`}" aria-expanded="${searching}">${searching ? CLOSE_I : SEARCH_I}</button>
-      <button class="mfilter" type="button" id="mFilter" aria-haspopup="dialog">${FILTER_I}<span>Filter</span>${on ? `<span class="chip-n">${on}</span>` : ""}</button>
+      ${ro}
+      <button class="mfilter" type="button" id="mFilter" aria-haspopup="dialog" aria-label="Sort and view">${FILTER_I}${on ? `<span class="chip-n">${on}</span>` : ""}</button>
     </div>
     ${quick ? `<div class="chips mchips" role="group" aria-label="Filter">${quick}</div>` : ""}
   </div>`;
@@ -5344,6 +5397,7 @@ function openMineFilter(items, side, apply) {
 function mineItemsHtml(items, all, anim) {
   const f = mineFilter();
   state.mineReorder = mineCanReorder(all);
+  if (state.mineReorder) return `<div class="stack mlist rolist">${[...all].sort(ownOrder).map(reorderRow).join("")}</div>`;
   if (!items.length) return `<div class="nomatch"><strong>Nothing matches</strong><p>Try another filter or search.</p><button class="btn small" type="button" data-mclear>Show everything</button></div>`;
   if (f.layout === "grid") return `<div class="mgrid">${items.map((i, k) => galleryCard(i, anim ? k : -1)).join("")}</div>`;
   if (f.layout === "shelves") {
@@ -5367,6 +5421,7 @@ async function renderMine() {
   const data = await load("list");
   if (!isLive()) return;
   state.myItems = data.items;
+  state.mineReordering = false;
   const drafts = data.items.filter((i) => i.draft);
   // Held: an occasion passed with these marked, waiting on "Did you get these?" (shown in their own card).
   const held = data.items.filter((i) => !i.draft && i.held);
@@ -5691,7 +5746,7 @@ const shareRow = () => !state.groups.length ? `${passkeyNudge()}<div class="star
 
 // Clicks on cards: open to edit, Top pick, Publish.
 function wireMineItems(root, all) {
-  root.querySelectorAll(".row[data-id]").forEach((el) => {
+  root.querySelectorAll(".row[data-id]:not(.rorow)").forEach((el) => {
     const item = all.find((i) => i.id === el.dataset.id);
     el.onclick = (e) => { if (!e.target.closest("a, button") && Date.now() - dragDoneAt > 400) editItem(item); };
     el.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); editItem(item); } };
@@ -5700,6 +5755,7 @@ function wireMineItems(root, all) {
   wireReorder(root, all);
   root.querySelectorAll("[data-star]").forEach((b) => (b.onclick = () => toggleTopPick(all.find((i) => i.id === b.dataset.star), b)));
   root.querySelectorAll("[data-publish]").forEach((b) => (b.onclick = () => confirmPublish(all.find((i) => i.id === b.dataset.publish))));
+  root.querySelectorAll("[data-more]").forEach((b) => (b.onclick = () => wishMenu(all.find((i) => i.id === b.dataset.more), all)));
 }
 
 // Drag to reorder: grab the grip and drag (touch or mouse), or focus it and use the up and down arrows.
@@ -5922,6 +5978,16 @@ function wireMineTools(v, sideItems, all) {
   const wireBar = () => {
     $("#mFilter", v)?.addEventListener("click", () => openMineFilter(sideItems, side, repaint));
     $("#mShare", v)?.addEventListener("click", () => shareOutside(state.me.shareToken || null));
+    $("#mReorder", v)?.addEventListener("click", () => {
+      state.mineReordering = true;
+      repaint();
+      $(".mtools", v)?.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "auto" : "smooth" });
+    });
+    $("#mRoDone", v)?.addEventListener("click", () => {
+      state.mineReordering = false;
+      if (f.sort !== "mine") { f.sort = "mine"; saveMinePrefs(); }
+      repaint();
+    });
     $("#mSimple", v)?.addEventListener("click", () => {
       f.layout = f.layout === "compact" ? f.pics || picDefault() : "compact";
       saveMinePrefs();
@@ -6011,7 +6077,7 @@ function itemRow(i, n = 0) {
       ${i.notes ? `<span class="row-notes clamp">${esc(i.notes)}</span>` : ""}
       ${i.draft ? "" : hiddenTag(i)}
     </div>
-    <div class="mrow-act">${action}${gripBtn(i)}</div>
+    <div class="mrow-act">${action}${moreBtn(i)}</div>
     ${state.burst === "pub:" + i.id && !reduceMotion() ? `<span class="burst" aria-hidden="true">${CONFETTI}</span>` : ""}
   </div>`;
 }
@@ -6023,7 +6089,7 @@ function simpleRow(i, n = 0) {
   return `<div class="row crow${i.draft ? " draft" : ""}${anim}" style="${anim === " slide" ? `animation-delay:${Math.min(n, 12) * 0.02}s` : ""}" role="button" tabindex="0" data-id="${esc(i.id)}" aria-label="Edit ${esc(i.title)}">
     ${simpleText(i)}
     ${sidePrice(i, "item")}
-    <span class="crow-act">${action}${gripBtn(i)}</span>
+    <span class="crow-act">${action}${moreBtn(i)}</span>
   </div>`;
 }
 // Name (with the brand in front, once) and one line of store, size and color, plus any small badges.
@@ -6039,6 +6105,65 @@ const starBtn = (i) => {
   const top = i.priority === "must";
   return `<button class="star-btn icon${state.pop === i.id ? " pop" : ""}" type="button" data-star="${esc(i.id)}" aria-pressed="${top}" aria-label="Top pick" title="Top pick">${STAR}${state.pop === i.id && top ? SPARKS : ""}</button>`;
 };
+// ••• on every wish on My list: the things you'd otherwise open Edit and scroll for.
+const moreBtn = (i) => `<button class="iconbtn more-btn" type="button" data-more="${esc(i.id)}" aria-label="More for ${esc(i.title)}" title="More">${DOTS}</button>`;
+const TRASH_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+const TOP_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg>';
+function wishMenu(item, all) {
+  if (!item) return;
+  const live = all.filter((i) => !i.draft && !i.held);
+  const top = item.priority === "must";
+  const first = !item.draft && live.length > 1 && [...live].sort(ownOrder)[0].id !== item.id;
+  const meta = [item.price_cents != null ? money(item.price_cents) : item.price_range ? rangeLabel(item.price_range) : "", item.url ? host(item.url) : "", [item.size, item.color].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  const row = (k, icon, label, sub = "", cls = "") => `<button class="wm-row${cls}" type="button" data-wm="${k}">${icon}<span>${label}${sub ? `<small>${sub}</small>` : ""}</span></button>`;
+  openSheet(`<div class="wm-head">${tile(item, "item")}<span><h3>${esc(item.title)}</h3>${meta ? `<p class="what">${esc(meta)}</p>` : ""}</span></div>
+    <div class="wm-list">
+      ${row("edit", PENCIL, "Edit details")}
+      ${item.draft ? row("publish", PUBLISH_ICON, "Put it on your wish list", "Your people can see it")
+        : row("top", STAR, top ? "Not a top pick" : "Make it a top pick", top ? "It's a top pick now" : "It shows first for everyone", top ? " on" : "")}
+      ${first ? row("first", TOP_I, "Move to the top", "First on your list, for everyone") : ""}
+      ${item.draft ? "" : row("maybe", LOCK, "Move to Maybe", "Hide it from everyone for now")}
+    </div>
+    <div class="wm-list">${row("remove", TRASH_I, "Remove", "", " danger")}</div>`, (el) => {
+    const go = {
+      edit: () => editItem(item),
+      publish: () => confirmPublish(item),
+      top: () => {
+        const btn = document.querySelector(`#view [data-star="${CSS.escape(item.id)}"]`);
+        if (btn) return toggleTopPick(item, btn);
+        state.stale = true;
+        api("item/save", { id: item.id, title: item.title, url: item.url, price: priceIn(item.price_cents), priceAuto: item.price_auto && item.price_guess ? "guess" : item.price_auto, notes: item.notes, priority: top ? null : "must" })
+          .then(render, (e) => oops(e.message));
+      },
+      first: async () => {
+        const ids = [item.id, ...[...live].sort(ownOrder).map((i) => i.id).filter((id) => id !== item.id)];
+        ids.forEach((id, k) => { const i = all.find((x) => x.id === id); if (i) i.pos = k; });
+        try { await api("item/order", { ids }); } catch (e) { return oops(e.message); }
+        const f = mineFilter();
+        toast(f.sort === "mine" ? "Moved to the top" : "Moved to the top of My order");
+        state.flash = item.id;
+        render();
+      },
+      maybe: async () => {
+        try { await api("item/unpublish", { id: item.id }); } catch (e) { return oops(e.message); }
+        await poofOut(item.id);
+        toast("Moved to Maybe. Only you can see it.", () => api("item/publish", { id: item.id }).then(() => { state.stale = true; render(); }, (e) => oops(e.message)), "Undo");
+        state.stale = true;
+        state.bumpCount = "maybe";
+        render();
+      },
+      remove: async () => {
+        if (!(await confirmRemove())) return;
+        try { await api("item/remove", { id: item.id }); } catch (e) { return oops(e.message); }
+        await poofOut(item.id);
+        toast("Removed");
+        state.stale = true;
+        render();
+      },
+    };
+    el.querySelectorAll("[data-wm]").forEach((b) => (b.onclick = () => { closeSheet(); setTimeout(go[b.dataset.wm], 200); }));
+  });
+}
 // Gallery and shelf card: the photo leads, like a storefront.
 function galleryCard(i, n = 0) {
   const top = i.priority === "must";
@@ -6058,6 +6183,7 @@ function galleryCard(i, n = 0) {
       ${linkBadge(i)}
     </div>
     <div class="gbody">
+      ${moreBtn(i)}
       <span class="gtitle">${brand ? `<b>${esc(brand)}</b> ` : ""}${esc(title)}</span>
       ${sub ? `<span class="gsub">${sub}</span>` : ""}
       ${i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : ""}
@@ -6549,6 +6675,8 @@ function editItem(item, opts = {}) {
   // card). The form shows only what that kind needs (CSS on #itemForm[data-pick] and data-kind).
   // Editing your own wish uses the same layout, with the kind worked out from what the wish has.
   const pick = !fix;
+  // quick: a new wish of your own starts with one box (paste a link or type what it is) instead of the four kinds.
+  const quick = isNew && pick && !asId && !!opts.chooser;
   const kind = !pick ? "" : !isNew ? wishKind(item) : opts.kind || c?.kind || (c?.url || opts.fill ? "thing" : c?.title || opts.title || opts.placeholder ? "idea" : "");
   // Maybe from Who sees this: a Maybe wish starts with it on. Held and received wishes can't go back to Maybe.
   const maybeOk = isNew || draft || (!item.held && !item.received_at);
@@ -6598,8 +6726,17 @@ function editItem(item, opts = {}) {
     <h3>${asId ? (isNew ? `Add a wish for ${esc(asName)}` : `Edit ${esc(asName)}'s wish`) : isNew ? "What would you like?" : "Edit wish"}</h3>
     ${isNew && opts.chooser && !asId ? whoChips(state.me.id) : ""}
     ${draft && !isNew ? MAYBE_NOTE : ""}
-    <form id="itemForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${isNew ? "" : ' data-editing="1"'}${item.own_photo ? ' data-had-photo="1"' : ""}${item.price_auto ? ` data-price-auto="${esc(priceIn(item.price_cents))}"` : ""}${item.price_auto && item.price_guess ? ' data-price-guess="1"' : ""}>
+    <form id="itemForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${quick ? " data-quick" : ""}${isNew ? "" : ' data-editing="1"'}${item.own_photo ? ' data-had-photo="1"' : ""}${item.price_auto ? ` data-price-auto="${esc(priceIn(item.price_cents))}"` : ""}${item.price_auto && item.price_guess ? ' data-price-guess="1"' : ""}>
       <div class="err" hidden></div>
+      ${quick ? `<div class="quick">
+        <div class="linkrow"><div class="inwrap"><input class="input" data-quick-in type="text" enterkeyhint="next" placeholder="Paste a link or type what it is" aria-label="Paste a link or type what it is" autocomplete="off"></div>
+          <button class="btn small primary" type="button" data-quick-paste>${PASTE_I} Paste</button>
+          <button class="btn small primary" type="button" data-quick-go hidden>Next</button></div>
+        <div class="quick-more" role="group" aria-label="Or add another way">
+          <button type="button" data-quick-photo="cam">${CAMERA} Camera</button><button type="button" data-quick-photo="lib">${GALLERY_I} Library</button>
+          ${WISH_KINDS.filter(([k]) => k === "experience" || k === "giftcard").map(([k, icon, label]) =>
+            `<button type="button" data-kind-pick="${k}">${DI(icon, "1.1em")} ${k === "giftcard" ? "Gift card" : "Experience"}</button>`).join("")}</div>
+      </div>` : ""}
       ${pick ? `<div class="kinds${isNew && !asId ? "" : " three"}" role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => (isNew && !asId) || k !== "giftcard").map(([k, icon, label, sub]) =>
         `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${DI(icon, "1.2em")}</i><b>${label}</b><small>${sub}</small></button>`).join("")}</div>` : ""}
       ${isNew ? `<div class="k-thing">${linkField(item.url, true)}</div>` : ""}
@@ -6627,7 +6764,8 @@ function editItem(item, opts = {}) {
       ${fix ? `<p class="hint">${esc(asName)} can change it back anytime.</p>` : ""}
       ${draft || asId || pick || !multi() ? "" : `<section class="fsec"><h4 class="fsec-h">On your list</h4>${familySwitches(item.hiddenFrom)}</section>`}
       ${isNew || pick ? "" : goesSection}
-      ${pick && !asId && maybeOk ? `<div class="field k-any goes-to"><span>Where should it go?</span>
+      ${quick || (isNew && pick && !asId) ? `<input type="checkbox" name="keepPrivate" hidden${startMaybe ? " checked" : ""}>` : ""}
+      ${pick && !asId && maybeOk && !isNew ? `<div class="field k-any goes-to"><span>Where should it go?</span>
         <input type="checkbox" name="keepPrivate" hidden${startMaybe ? " checked" : ""}>
         <div class="goto" role="radiogroup" aria-label="Where should it go?">
           <button type="button" role="radio" data-goto="list" aria-checked="${!startMaybe}">${PUBLISH_ICON}<b>Wish list</b><small>${multi() || state.groups.length ? "Your people can see it" : "Ready to share"}</small></button>
@@ -6646,7 +6784,8 @@ function editItem(item, opts = {}) {
         ${isNew || fix || pick ? "" : `<button class="btn danger" type="button" id="removeItem">Remove</button>`}
         ${isNew && asId ? `<button class="btn primary wide k-any" type="submit" value="list">Add to ${esc(asName)}'s list</button>`
           : isNew
-          ? `<button class="btn primary wide${pick ? " k-any" : ""}" type="submit" id="addBtn">Add to my list</button>`
+          ? `<button class="btn${startMaybe ? " primary" : ""} wide${pick ? " k-any" : ""}" type="submit" data-save="maybe">${LOCK} Save to Maybe</button>
+             <button class="btn${startMaybe ? "" : " primary"} wide${pick ? " k-any" : ""}" type="submit" id="addBtn" data-save="list">${PUBLISH_ICON} Add to wish list</button>`
           : `<button class="btn primary${pick ? " wide" : ""}" type="submit" id="itemSave">Save</button>`}
       </div>
     </form>`, (el) => {
@@ -6741,8 +6880,6 @@ function editItem(item, opts = {}) {
         seeBtn?.addEventListener("click", () => { seePick.hidden = !seePick.hidden; seeBtn.setAttribute("aria-expanded", String(!seePick.hidden)); });
         const syncPrivate = () => {
           const on = !!form.elements.keepPrivate?.checked;
-          const addBtn = $("#addBtn", form);
-          if (addBtn) addBtn.innerHTML = on ? `${LOCK} Add to Maybe` : "Add to my list";
           form.querySelectorAll("[data-fam]").forEach((x) => (x.disabled = on));
           form.toggleAttribute("data-maybe", on);
         };
@@ -6770,6 +6907,44 @@ function editItem(item, opts = {}) {
         };
         form.querySelectorAll("[data-kind-pick]").forEach((b) => b.addEventListener("click", () => { buzz(); pickKind(b.dataset.kindPick); }));
         if (kind) pickKind(kind, false, true);
+        // Two save buttons on a new wish: the one you tap says where it goes.
+        form.querySelectorAll("[data-save]").forEach((b) => b.addEventListener("click", () => {
+          const box = form.elements.keepPrivate;
+          if (box) { box.checked = b.dataset.save === "maybe"; syncPrivate(); }
+        }));
+        // The one box: a link (typed, pasted or from the clipboard) makes it a specific thing and fills in the rest;
+        // a name makes it an idea; a photo makes it a specific thing and opens the camera or library.
+        const qIn = $("[data-quick-in]", form);
+        if (qIn) {
+          const qGo = $("[data-quick-go]", form), qPaste = $("[data-quick-paste]", form);
+          const asLink = (raw) => { pickKind("thing", false); form.elements.url.value = raw.trim(); form.elements.url.dispatchEvent(new Event("change")); };
+          const go = () => {
+            const v = qIn.value.trim();
+            if (!v) return qIn.focus();
+            if (/https?:\/\/\S+/i.test(v) || looksLikeLink(v)) return asLink(v);
+            form.elements.title.value = v;
+            form.elements.title.dispatchEvent(new Event("input", { bubbles: true }));
+            pickKind("idea", false);
+          };
+          qIn.addEventListener("input", () => {
+            const v = qIn.value.trim();
+            qGo.hidden = !v; qPaste.hidden = !!v;
+            if (/^https?:\/\/\S+$/i.test(v)) setTimeout(() => qIn.value.trim() === v && asLink(v), 400);
+          });
+          qIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+          qGo.onclick = go;
+          qPaste.onclick = async () => {
+            let raw = "";
+            try { raw = await navigator.clipboard.readText(); } catch {}
+            if (!raw.trim()) { qIn.focus(); return; }
+            if (/https?:\/\/\S+/i.test(raw)) return asLink(raw);
+            qIn.value = raw.trim(); qIn.dispatchEvent(new Event("input"));
+          };
+          form.querySelectorAll("[data-quick-photo]").forEach((b) => (b.onclick = () => {
+            pickKind("thing", false);
+            form.querySelector(b.dataset.quickPhoto === "cam" ? "[data-photo-btn]" : "[data-photo-lib]")?.click();
+          }));
+        }
         paintSums();
         $("#toPurchase", el)?.addEventListener("click", () => editIdea(null, lastWho && others().some((p) => p.id === lastWho) ? lastWho : null, { purchase: true }));
       }
