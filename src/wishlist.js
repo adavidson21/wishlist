@@ -7204,7 +7204,7 @@ const handlers = {
     const { me, until } = await dashboardAuth(req, env);
     const t = today();
     const { results: people } = await env.DB.prepare(
-      `SELECT m.id, m.name, m.last_name, m.created_at, m.managed_by, m.is_kid, m.household_id, m.pin_hash IS NOT NULL AS has_pin,
+      `SELECT m.id, m.name, m.last_name, m.created_at, m.managed_by, m.is_kid, m.household_id, m.ai_trusted, m.pin_hash IS NOT NULL AS has_pin,
          (SELECT MAX(d.last_seen) FROM devices d WHERE d.member_id = m.id) AS last_seen,
          (SELECT GROUP_CONCAT(g.name, ', ') FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id = m.id) AS circles,
          (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND ${DASH_LISTED}) AS wishes,
@@ -7236,6 +7236,7 @@ const handlers = {
         lookedAfterBy: p.managed_by ? managers.get(p.managed_by) || "someone" : null,
         kid: !!p.is_kid,
         hasPin: !!p.has_pin,
+        trusted: !!p.ai_trusted,
         lastSeen: p.last_seen || null,
         circles: p.circles || "",
         wishes: p.wishes,
@@ -7288,6 +7289,154 @@ const handlers = {
       oldestMaybe: drafts?.oldest || null,
       maybes: member.id === me.id ? results.filter((r) => r.draft).map((r) => { const o = out(r); delete o.taken; return o; }) : null,
     };
+  },
+  // App-wide numbers for the Metrics tab: who's active, wishes added, gifts bought, what's popular. Same rules as
+  // the rest of the dashboard: gifts for the owner (and for anyone they can't see marks for) are left out of every
+  // number, so nothing here can hint at the owner's own surprises. Never who bought what, no ideas (they're private
+  // to whoever wrote them), no budget amounts (only how many people use budgets), and Maybe wishes only as counts.
+  async "GET owner/metrics"(req, env) {
+    const { me } = await dashboardAuth(req, env);
+    const seen = await dashSeen(env, me.id);
+    const t = today();
+    const DAY = 86_400_000, WEEKS = 12;
+    const ago = (d) => new Date(Date.now() - d * DAY).toISOString();
+    const since = ago(WEEKS * 7);
+    const q = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results);
+    const one = (sql, ...args) => env.DB.prepare(sql).bind(...args).first();
+    const [people, wishRows, claimRows, cardRows, pastRows, circles, members, counts] = await Promise.all([
+      q("SELECT id, name, last_name, created_at, managed_by, (SELECT MAX(d.last_seen) FROM devices d WHERE d.member_id = members.id) AS last_seen FROM members"),
+      // Removed, received and held wishes are left out: a removed wish someone marked is kept (and an unmarked one
+      // deleted), so counting them could hint at the owner's surprises.
+      q("SELECT owner_id, created_at, draft, COALESCE(category, category_auto) AS category FROM items WHERE created_at >= ? AND removed_at IS NULL AND received_at IS NULL AND held_season IS NULL", since),
+      // Gifts for occasions still ahead (older ones are in gift_history, read below).
+      q(`SELECT 'item' AS kind, i.id AS ref, i.owner_id AS subject_id, i.title, i.url, c.created_at, c.chip_in, COALESCE(c.qty, 1) AS qty,
+           COALESCE(i.category, i.category_auto) AS category,
+           COALESCE(c.price_cents, CASE WHEN c.chip_in = 1 THEN ${GROUP_SHARE_SQL} ELSE COALESCE(i.price_cents, 0) * COALESCE(c.qty, 1) END) AS spent
+           FROM claims c JOIN items i ON i.id = c.item_id WHERE c.season >= ?`, t),
+      q("SELECT 'card' AS kind, brand AS ref, member_id AS subject_id, brand AS title, created_at, COALESCE(amount_cents, 0) AS spent FROM gift_card_gifts WHERE season >= ?", t),
+      q("SELECT subject_id, season, kind, ref_id AS ref, spent_cents AS spent FROM gift_history WHERE kind <> 'idea'"),
+      q("SELECT g.id, g.name FROM groups g ORDER BY g.name COLLATE NOCASE"),
+      q("SELECT group_id, member_id FROM group_members"),
+      one(`SELECT
+          (SELECT COUNT(*) FROM items i WHERE ${DASH_LISTED}) AS listed,
+          (SELECT COUNT(*) FROM items WHERE draft = 1 AND removed_at IS NULL) AS maybes,
+          (SELECT COUNT(DISTINCT member_id) FROM passkeys) AS passkeys,
+          (SELECT COUNT(DISTINCT member_id) FROM push_subs) AS push,
+          (SELECT COUNT(*) FROM item_photos) AS photos,
+          (SELECT COUNT(DISTINCT author_id) FROM budgets WHERE season >= ?1 AND subject_id <> ?3) AS budget_people,
+          (SELECT COUNT(DISTINCT household_id) FROM household_budgets WHERE season >= ?1 AND target <> 'm:' || ?3
+             AND target <> 'h:' || COALESCE((SELECT household_id FROM members WHERE id = ?3), '')) AS budget_households,
+          (SELECT COUNT(*) FROM feed WHERE deleted_at IS NULL AND created_at >= ?2) AS posts,
+          (SELECT COUNT(*) FROM shopping_done WHERE season >= ?1 AND subject_id <> ?3) AS done_shopping`, t, ago(30), me.id),
+    ]);
+    const shown = (id) => dashMarks(id, me.id, seen);
+    const nameOf = new Map(people.map((p) => [p.id, p.name]));
+    // Week buckets, oldest first, each starting on a Monday.
+    const monday = new Date(); monday.setUTCHours(0, 0, 0, 0); monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    const weekStarts = Array.from({ length: WEEKS }, (_, k) => new Date(monday.getTime() - (WEEKS - 1 - k) * 7 * DAY));
+    const weekOf = (iso) => { const ms = Date.parse(iso); for (let k = WEEKS - 1; k >= 0; k--) if (ms >= weekStarts[k].getTime()) return k; return -1; };
+    const weekly = () => weekStarts.map((d) => ({ week: d.toISOString().slice(0, 10), n: 0 }));
+
+    // Active people (managed people without their own sign-in are left out of these).
+    const signedIn = people.filter((p) => !p.managed_by || p.last_seen);
+    const activeIn = (d) => signedIn.filter((p) => p.last_seen && p.last_seen >= ago(d)).length;
+    const joins = weekly();
+    for (const p of people) { const k = weekOf(p.created_at); if (k >= 0) joins[k].n++; }
+    const wishes = weekly();
+    const wishCats = new Map();
+    for (const w of wishRows) {
+      const k = weekOf(w.created_at); if (k >= 0) wishes[k].n++;
+      if (!w.draft && w.category) wishCats.set(w.category, (wishCats.get(w.category) || 0) + 1);
+    }
+
+    // Gifts bought, only for people the owner can see marks for. A group gift is one gift, however many chip in.
+    const current = [...claimRows, ...cardRows].filter((r) => shown(r.subject_id));
+    const gifts = new Map();
+    for (const r of current) {
+      const key = `${r.kind}:${r.ref}:${r.subject_id}`;
+      const g = gifts.get(key) || { ...r, spent: 0, first: r.created_at };
+      g.spent += r.spent || 0;
+      if (r.created_at < g.first) g.first = r.created_at;
+      gifts.set(key, g);
+    }
+    const bought = weekly();
+    const cats = new Map(), stores = new Map(), forWhom = new Map();
+    let spent = 0, groupGifts = 0;
+    for (const g of gifts.values()) {
+      spent += g.spent;
+      if (g.chip_in) groupGifts++;
+      const k = weekOf(g.first); if (k >= 0) bought[k].n++;
+      if (g.category) cats.set(g.category, (cats.get(g.category) || 0) + 1);
+      const host = (() => { try { return new URL(g.url).hostname.replace(/^www\./, ""); } catch { return null; } })();
+      if (host) stores.set(host, (stores.get(host) || 0) + 1);
+      const f = forWhom.get(g.subject_id) || { name: nameOf.get(g.subject_id) || "Someone", gifts: 0, spent: 0 };
+      f.gifts++; f.spent += g.spent; forWhom.set(g.subject_id, f);
+    }
+    const top = (m, n = 8) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, count]) => ({ name, count }));
+    // Recent gifts: what and for whom, never who bought it. Ideas show only as "A gift idea" (ideas stay private).
+    const recent = [...gifts.values()].sort((a, b) => (a.first < b.first ? 1 : -1)).slice(0, 25).map((g) => ({
+      kind: g.kind, title: g.kind === "idea" ? null : g.title, url: g.kind === "item" ? g.url || null : null,
+      for: nameOf.get(g.subject_id) || "Someone", spent: g.spent, at: g.first, groupGift: !!g.chip_in,
+    }));
+    // Past occasions by year (gift history), same rule.
+    const years = new Map();
+    const pastSeen = new Set();
+    for (const r of pastRows) {
+      if (!shown(r.subject_id)) continue;
+      const y = String(r.season).slice(0, 4);
+      const e = years.get(y) || { year: y, gifts: 0, spent: 0 };
+      const key = `${r.season}:${r.kind}:${r.ref}:${r.subject_id}`;
+      if (!pastSeen.has(key)) { pastSeen.add(key); e.gifts++; }
+      e.spent += r.spent || 0;
+      years.set(y, e);
+    }
+    // Per circle: people, wishes added lately, and gifts bought this season for people you can see.
+    const circleOf = new Map(circles.map((c) => [c.id, new Set()]));
+    for (const m of members) circleOf.get(m.group_id)?.add(m.member_id);
+    const circleRows = circles.map((c) => {
+      const ids = circleOf.get(c.id);
+      const mine = ids.has(me.id);
+      return {
+        name: c.name, people: ids.size,
+        active30: signedIn.filter((p) => ids.has(p.id) && p.last_seen && p.last_seen >= ago(30)).length,
+        wishes30: wishRows.filter((w) => ids.has(w.owner_id) && w.created_at >= ago(30)).length,
+        gifts: mine ? [...gifts.values()].filter((g) => ids.has(g.subject_id)).length : null,
+      };
+    });
+    return {
+      season: t,
+      people: { total: people.length, lookedAfter: people.filter((p) => p.managed_by).length, active1: activeIn(1), active7: activeIn(7), active30: activeIn(30), joins },
+      wishes: { listed: counts.listed, maybes: counts.maybes, weekly: wishes, categories: top(wishCats) },
+      gifts: {
+        count: gifts.size, spent, groupGifts, weekly: bought, categories: top(cats), stores: top(stores),
+        forWhom: [...forWhom.values()].sort((a, b) => b.gifts - a.gifts).slice(0, 12), recent,
+        years: [...years.values()].sort((a, b) => (a.year < b.year ? 1 : -1)),
+      },
+      features: {
+        passkeys: counts.passkeys, push: counts.push, photos: counts.photos, posts30: counts.posts,
+        budgetPeople: counts.budget_people, budgetHouseholds: counts.budget_households, doneShopping: counts.done_shopping,
+      },
+      circles: circleRows,
+    };
+  },
+  // Fix a missing or wrong price or category on someone's wish (dashboard, owner only, after the PIN). Only wishes on a
+  // list right now, never Maybe. { itemId, price?, category? }: a field left out stays as is; price "" clears it.
+  async "POST owner/wish"(req, env) {
+    await dashboardAuth(req, env);
+    const b = await body(req);
+    const item = await env.DB.prepare(`SELECT i.id FROM items i WHERE i.id = ? AND ${DASH_LISTED}`).bind(String(b.itemId || "")).first();
+    if (!item) fail(404, "That wish isn't on a list anymore.");
+    const rows = [];
+    if (b.price !== undefined) rows.push(env.DB.prepare("UPDATE items SET price_cents = ?, price_auto = 0 WHERE id = ?").bind(cents(b.price), item.id));
+    if (b.category !== undefined) {
+      if (b.category !== null && b.category !== "" && !category(b.category)) fail(400, "Pick a category from the list.");
+      rows.push(env.DB.prepare("UPDATE items SET category = ?, details_v = ? WHERE id = ?").bind(category(b.category), DETAILS_V, item.id));
+    }
+    if (!rows.length) fail(400, "Nothing to change.");
+    rows.push(env.DB.prepare("UPDATE items SET updated_at = ? WHERE id = ?").bind(now(), item.id));
+    await env.DB.batch(rows);
+    const r = await env.DB.prepare("SELECT price_cents, category, category_auto FROM items WHERE id = ?").bind(item.id).first();
+    return { ok: true, price_cents: r.price_cents, category: r.category || r.category_auto || null };
   },
   async "POST owner/delete"(req, env) {
     const me = await auth(req, env);
