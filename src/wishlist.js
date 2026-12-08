@@ -7175,7 +7175,7 @@ const handlers = {
     const { me, until } = await dashboardAuth(req, env);
     const t = today();
     const { results: people } = await env.DB.prepare(
-      `SELECT m.id, m.name, m.last_name, m.created_at, m.managed_by, m.is_kid, m.household_id, m.pin_hash IS NOT NULL AS has_pin,
+      `SELECT m.id, m.name, m.last_name, m.created_at, m.managed_by, m.is_kid, m.household_id, m.ai_trusted, m.pin_hash IS NOT NULL AS has_pin,
          (SELECT MAX(d.last_seen) FROM devices d WHERE d.member_id = m.id) AS last_seen,
          (SELECT GROUP_CONCAT(g.name, ', ') FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id = m.id) AS circles,
          (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND ${DASH_LISTED}) AS wishes,
@@ -7207,6 +7207,7 @@ const handlers = {
         lookedAfterBy: p.managed_by ? managers.get(p.managed_by) || "someone" : null,
         kid: !!p.is_kid,
         hasPin: !!p.has_pin,
+        trusted: !!p.ai_trusted,
         lastSeen: p.last_seen || null,
         circles: p.circles || "",
         wishes: p.wishes,

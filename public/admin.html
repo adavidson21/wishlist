@@ -79,6 +79,21 @@
   .hbar .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hbar .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
   .card h2 .muted { font: 400 13px var(--sans); }
+  .tabs .count { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: 11px; line-height: 18px; }
+  button.danger { color: var(--danger); border-color: var(--danger); }
+  button.danger.solid { background: var(--danger); color: var(--on-danger); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.small { padding: 4px 10px; font-size: 13px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0 4px; }
+  .confirm { border: 1px solid var(--danger); background: var(--danger-soft); border-radius: 10px; padding: 12px; margin: 10px 0; font-size: 14px; }
+  .confirm input { width: 100%; margin: 8px 0; }
+  .report { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .report:last-child { border-bottom: 0; }
+  .report .body { white-space: pre-wrap; word-break: break-word; }
+  .report pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--panel); padding: 8px 10px; border-radius: 8px; margin: 6px 0 0; }
+  .report.done { opacity: .6; }
+  .report .btns { display: flex; gap: 6px; align-items: start; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 10px; font-size: 14px; z-index: 9; }
 </style>
 </head>
 <body>
@@ -87,6 +102,7 @@
   <div class="tabs" id="tabs" role="tablist" hidden>
     <button role="tab" data-view="people" aria-selected="true">People</button>
     <button role="tab" data-view="metrics" aria-selected="false">Metrics</button>
+    <button role="tab" data-view="inbox" aria-selected="false">Inbox<span class="count" id="inboxCount" hidden></span></button>
   </div>
   <span class="sub" id="until"></span>
   <span class="grow"></span>
@@ -173,7 +189,11 @@ async function load() {
 
 function show() {
   document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === state.view)));
+  const n = state.data?.openReports || 0;
+  $("#inboxCount").textContent = n;
+  $("#inboxCount").hidden = !n;
   if (state.view === "metrics") return metrics();
+  if (state.view === "inbox") return inbox();
   render();
   if (state.selected) openPerson(state.selected);
 }
@@ -271,7 +291,7 @@ function render() {
       ${tile(sum("wishes"), "Wishes on lists")}
       ${tile(sum("maybes"), "In Maybe", staleMaybes ? `${staleMaybes} ${staleMaybes === 1 ? "person has" : "people have"} one over ${STALE_MAYBE} days old` : "")}
       ${tile(sum("noPrice") + sum("noCategory"), "Wishes to tidy", `${sum("noPrice")} no price, ${sum("noCategory")} no category`)}
-      ${tile(d.openReports, "Open in Inbox", d.openReports ? `<a href="/#settings/inbox">Open Inbox</a>` : "", d.openReports > 0)}
+      ${tile(d.openReports, "Open in Inbox", d.openReports ? `<a href="#" data-go="inbox">Open Inbox</a>` : "", d.openReports > 0)}
       ${tile(noPin, "No PIN", noPin ? "Anyone with the link could sign in as them" : "", noPin > 0)}
     </div>
     <div class="layout">
@@ -375,11 +395,118 @@ async function openPerson(id) {
     : `<p class="muted">${d.maybeCount ? `${d.maybeCount} in Maybe. Oldest added ${day(d.oldestMaybe)}.` : "Nothing in Maybe."} What's in someone's Maybe stays private to them.</p>`;
   panel.innerHTML = `
     <h2>${esc(d.member.name)}${d.member.you ? `<span class="chip you">You</span>` : ""}</h2>
+    ${personActions(d.member)}
     ${d.marksShown ? "" : `<div class="note">${d.member.you ? "Taken marks are hidden on your own list." : "Taken marks are hidden: you don't share a circle with them."}</div>`}
     <h2 class="section">On their list <span class="muted">(${d.wishes.length})</span></h2>
     ${d.wishes.length ? d.wishes.map((i) => itemHtml(i, d.marksShown)).join("") : `<p class="muted">Nothing on their list yet.</p>`}
     <h2 class="section">Maybe</h2>
     ${maybe}`;
+}
+
+// ---------- cleanup actions on one person (owner/trust, owner/delete) ----------
+function personActions(member) {
+  if (member.you) return "";
+  const p = state.data.people.find((x) => x.id === member.id);
+  if (!p) return "";
+  return `<div class="actions" id="actions">
+      <button class="small" id="trustBtn" title="Raised: only the app's daily AI cap applies to them, no per-person limits">${p.trusted ? "AI limits: raised. Set back to normal" : "Raise AI limits"}</button>
+      <button class="small danger" id="delBtn">Delete account</button>
+    </div><div id="confirmBox"></div>`;
+}
+document.addEventListener("click", async (e) => {
+  const go = e.target.closest("[data-go]");
+  if (go) { e.preventDefault(); state.view = go.dataset.go; return show(); }
+  const id = state.selected;
+  const p = id && state.data?.people.find((x) => x.id === id);
+  if (!p) return;
+  if (e.target.id === "trustBtn") {
+    e.target.disabled = true;
+    try {
+      await api("owner/trust", { memberId: id, on: !p.trusted });
+      p.trusted = !p.trusted;
+      toast(p.trusted ? `Raised AI limits for ${p.name}` : `${p.name} is back to normal AI limits`);
+      openPerson(id);
+    } catch (x) { toast(x.message); e.target.disabled = false; }
+  }
+  if (e.target.id === "delBtn") {
+    $("#confirmBox").innerHTML = `<div class="confirm">
+      <strong>Delete ${esc(p.name)}'s account?</strong> Their list, Maybe, ideas, chats and place in every circle go away for good, along with gifts they marked for others and gifts marked for them. A circle only they used goes too. This can't be undone.
+      ${p.lookedAfterBy ? `<br>${esc(p.lookedAfterBy)} looks after this list.` : ""}
+      <input id="delName" placeholder="Type ${esc(p.name)} to confirm" autocomplete="off">
+      <div class="actions"><button class="small danger solid" id="delYes" disabled>Delete for good</button><button class="small" id="delNo">Cancel</button></div></div>`;
+    $("#delName").focus();
+    $("#delName").addEventListener("input", (ev) => { $("#delYes").disabled = ev.target.value.trim().toLowerCase() !== p.name.toLowerCase(); });
+  }
+  if (e.target.id === "delNo") $("#confirmBox").innerHTML = "";
+  if (e.target.id === "delYes") {
+    e.target.disabled = true;
+    try {
+      await api("owner/delete", { memberId: id });
+      toast(`Deleted ${p.name}`);
+      state.selected = null;
+      await load();
+    } catch (x) { toast(x.message); e.target.disabled = false; }
+  }
+});
+
+// ---------- Inbox tab (reports, reports/done, reports/delete) ----------
+async function inbox() {
+  main.innerHTML = `<p class="muted">Loading...</p>`;
+  let reports;
+  try { ({ reports } = await api("reports")); }
+  catch (x) { return (main.innerHTML = `<div class="gate card"><p class="err">${esc(x.message)}</p></div>`); }
+  if (state.view !== "inbox") return;
+  const open = reports.filter((r) => !r.done), done = reports.filter((r) => r.done);
+  state.data.openReports = open.length;
+  $("#inboxCount").textContent = open.length;
+  $("#inboxCount").hidden = !open.length;
+  const when = (iso) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const row = (r) => `<div class="report${r.done ? " done" : ""}">
+      <div>
+        <div><strong>${r.kind === "note" ? `Note from ${esc(r.from?.name || "someone")}` : `Problem${r.count > 1 ? `, ${r.count} times` : ""}`}</strong>
+          <span class="muted" style="font-size:13px"> ${esc(when(r.lastAt))}${r.kind !== "note" && r.from ? `, ${esc(r.from.name)}` : ""}</span></div>
+        <div class="body">${esc(r.body)}</div>
+        ${r.detail ? `<details><summary class="muted" style="font-size:13px;cursor:pointer">Details</summary><pre>${esc(r.detail)}</pre></details>` : ""}
+      </div>
+      <div class="btns">
+        <button class="small${r.done ? "" : " primary"}" data-rdone="${esc(r.id)}" data-on="${r.done ? "" : "1"}">${r.done ? "Reopen" : "Done"}</button>
+        <button class="small danger" data-rdel="${esc(r.id)}">Delete</button>
+      </div></div>`;
+  main.innerHTML = `
+    <div class="card"><div class="toolbar"><h2 style="margin:0">Open <span class="muted">(${open.length})</span></h2><span style="flex:1"></span>
+      ${open.length > 1 ? `<button class="small" id="allDone">Mark all done</button>` : ""}</div>
+      ${open.length ? open.map(row).join("") : `<p class="muted">All clear. Nothing new.</p>`}</div>
+    ${done.length ? `<div class="card section"><h2>Done <span class="muted">(${done.length})</span></h2>${done.map(row).join("")}
+      <p class="muted" style="font-size:13px">Done cards, and problems that stop happening, clear themselves after 90 days.</p></div>` : ""}`;
+  const act = async (b, path, data, msg) => {
+    b.disabled = true;
+    try { await api(path, data); toast(msg); inbox(); }
+    catch (x) { toast(x.message); b.disabled = false; }
+  };
+  main.querySelectorAll("[data-rdone]").forEach((b) => (b.onclick = () => act(b, "reports/done", { id: b.dataset.rdone, done: !!b.dataset.on }, b.dataset.on ? "Marked done" : "Reopened")));
+  main.querySelectorAll("[data-rdel]").forEach((b) => (b.onclick = () => {
+    if (b.dataset.sure) return act(b, "reports/delete", { id: b.dataset.rdel }, "Deleted");
+    b.dataset.sure = "1";
+    b.textContent = "Delete for good?";
+    b.classList.add("solid");
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = "Delete"; b.classList.remove("solid"); } }, 4000);
+  }));
+  const all = $("#allDone");
+  if (all) all.onclick = async () => {
+    all.disabled = true;
+    try { for (const r of open) await api("reports/done", { id: r.id, done: true }); toast(`Marked ${open.length} done`); }
+    catch (x) { toast(x.message); }
+    inbox();
+  };
+}
+
+let toastTimer;
+function toast(msg) {
+  document.querySelector(".toast")?.remove();
+  const t = Object.assign(document.createElement("div"), { className: "toast", textContent: msg, role: "status" });
+  document.body.append(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 3000);
 }
 
 function itemHtml(i, marks) {

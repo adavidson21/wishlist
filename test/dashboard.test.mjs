@@ -112,3 +112,14 @@ test("metrics leave out the owner's own gifts, buyers, idea titles and Maybe tit
   assert.ok(!raw.includes("Hidden maybe thing"), "Maybe titles stay private");
   assert.ok(!raw.includes("Sam"), "never who bought it");
 });
+
+test("cleanup from the dashboard: raise AI limits and delete someone", async () => {
+  const { A, M } = await setup();
+  await A.api("owner/unlock", { pin: "1111" });
+  assert.equal((await A.api("owner/dashboard")).people.find((p) => p.name === "Mike").trusted, false);
+  await A.api("owner/trust", { memberId: M.id, on: true });
+  assert.equal((await A.api("owner/dashboard")).people.find((p) => p.name === "Mike").trusted, true);
+  assert.equal((await M.raw("owner/delete", { memberId: A.id })).status, 404, "owner only");
+  await A.api("owner/delete", { memberId: M.id });
+  assert.ok(!(await A.api("owner/dashboard")).people.some((p) => p.name === "Mike"));
+});
