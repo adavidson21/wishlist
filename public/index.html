@@ -2942,21 +2942,10 @@
   :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after, :root[data-motion="off"] ::backdrop { animation: none !important; transition: none !important; }
   /* Gold accents: the hero's squiggle, carried into headings across the app. */
   :root { --squig: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10'%3E%3Cpath d='M2 6c6-5 11 3 17 0s11-5 17 0 11 3 17 0 5-2 5-2' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
-  :root { --squigline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 10'%3E%3Cpath d='M0 5c4-4.5 11-4.5 15 0s11 4.5 15 0' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3C/svg%3E"); }
-  /* The squiggle runs about three quarters of the title's length (the heading shrinks to its text so the % follows it),
-     repeating its wave rather than stretching. */
-  .sheet h3, .pf-name, .hero-in h1 { width: fit-content; max-width: 100%; }
-  .empty strong, .slide-card h2 { width: fit-content; margin-left: auto; margin-right: auto; }
-  .sheet h3::after, .empty strong::after, .pf-name::after, .slide-card h2::after, .hero-in h1::after {
-    content: ""; display: block; width: 75%; min-width: 52px; height: 9px; margin-top: 6px; background: var(--gold);
-    -webkit-mask: var(--squigline) left center / 26px 9px repeat-x; mask: var(--squigline) left center / 26px 9px repeat-x; }
+  .sheet h3::after, .empty strong::after, .pf-name::after, .slide-card h2::after {
+    content: ""; display: block; width: 52px; height: 9px; margin-top: 6px; background: var(--gold);
+    -webkit-mask: var(--squig) center / 100% 100% no-repeat; mask: var(--squig) center / 100% 100% no-repeat; }
   .empty strong::after, .pf-name::after, .slide-card h2::after { margin-left: auto; margin-right: auto; }
-  .hero-in h1::after { height: 11px; margin-top: 8px; -webkit-mask-size: 30px 11px; mask-size: 30px 11px; }
-  .hero.tall .hero-in h1 { margin-left: auto; margin-right: auto; }
-  .hero.tall .hero-in h1::after { margin-left: auto; margin-right: auto; }
-  .hero-in h1 + .squiggle { display: none; }
-  .hero.enter .hero-in h1::after { animation: squigIn .9s ease .25s both; }
-  @keyframes squigIn { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
   .label::before { content: ""; flex: none; width: 4px; height: 18px; border-radius: 2px; background: var(--gold); }
   @media (max-width: 1023px) {
     .tab[data-tab] { position: relative; }
