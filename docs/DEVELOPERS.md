@@ -54,7 +54,7 @@ Before a risky budget change, `npm run compare-budgets -- backups/<file>.sql` lo
 Everything goes through `.github/workflows/deploy.yml`:
 
 - **Staging:** every push to `main` runs the checks, then uploads to the preview Worker as `staging`, no approval: `https://staging-wishlist-preview.<subdomain>.workers.dev`. It always shows `main` on the preview database.
-- **Production:** never starts on a push. To release, go to Actions > deploy > **Run workflow** (on `main`), then tap **Review deployments > Approve and deploy** on that run. On approval it runs `npm run migrate` then `npm run deploy`, so migrations land before the code. Until then the live app and database are untouched. `main` is everything merged; live is whatever was last released.
+- **Production:** never starts on a push. To release, go to Actions > deploy > **Run workflow** (on `main`). That one click is the approval: it runs the checks, then `npm run migrate` then `npm run deploy`, so migrations land before the code. If the checks fail, the live app and database are untouched. `main` is everything merged; live is whatever was last released.
 - **By hand:** `npm run migrate && npm run deploy`.
 - **PR previews** (`.github/workflows/preview.yml`): each same-repo PR gets `https://pr-<N>-wishlist-preview.<subdomain>.workers.dev`, posted as a PR comment and updated on each push. If a push came from a token that can't start workflows, use Actions > preview > Run workflow.
 
@@ -63,8 +63,7 @@ Previews and staging run on a separate Worker, `wishlist-preview` (`env.preview`
 **One-time setup** (already done for the live app):
 1. `npx wrangler login`, then `npx wrangler secret put GEMINI_API_KEY` (and `--env preview` for previews).
 2. Repository secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts Edit, D1 Edit, and Workers Routes Edit on the zone) and `CLOUDFLARE_ACCOUNT_ID`. The backup workflow uses the same two.
-3. Settings > Environments > `production`: a required reviewer ("Prevent self-review" off), deployment branches `main` only. The workflow refuses to deploy if the environment is missing or has no reviewer.
-4. Keep Cloudflare Workers Builds disconnected (Workers > wishlist > Settings > Build), or it deploys `main` without asking.
+3. Keep Cloudflare Workers Builds disconnected (Workers > wishlist > Settings > Build), or it deploys `main` without asking.
 
 **Optional secrets** (each turns a protection on, see Abuse limits):
 - `PIN_PEPPER`: a long random string (`openssl rand -hex 32`), kept in a password manager. Never change or remove it once set.
