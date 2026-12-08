@@ -1,10 +1,9 @@
 # Staging on every push to main; production only when started by hand (docs/DEVELOPERS.md, "Deploying").
 # A push to main runs the checks and updates staging, nothing else, so there's no waiting production run to cancel.
-# To release: Actions > deploy > Run workflow (on main). That run waits on the "production" environment, and nothing
-# goes live (no migration, no new code) until a required reviewer taps Approve and deploy.
-# Then it applies new migrations to the live wishlist database and deploys, same as `npm run migrate && npm run deploy`.
-# Needs: the "production" environment (Settings > Environments) with a required reviewer and main as its only branch,
-# and Cloudflare Workers Builds disconnected so it doesn't also deploy main on its own. Uses the same
+# To release: Actions > deploy > Run workflow (on main). Starting the run is the approval: there's no second
+# Approve step. It runs the checks, then applies new migrations to the live wishlist database and deploys,
+# same as `npm run migrate && npm run deploy`. If the checks fail, nothing goes live.
+# Needs: Cloudflare Workers Builds disconnected so it doesn't also deploy main on its own. Uses the same
 # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets as the preview and backup workflows.
 # Every push to main goes to staging (preview Worker, preview database) right away, with no approval.
 name: deploy
@@ -64,40 +63,14 @@ jobs:
           url=$(grep -o 'Version Preview Alias URL: https://[^ ]*' staging.log | sed 's/.*: //')
           echo "Staging: $url" >> "$GITHUB_STEP_SUMMARY"
   # Production only runs when someone starts it (Run workflow), never on a push.
-  gate:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      # If the environment is missing or has no reviewer, GitHub would run the deploy job straight away (it creates a
-      # missing environment with no protection). Refuse instead, so nothing ever goes live unapproved.
-      - name: Make sure production needs approval
-        uses: actions/github-script@v7
-        with:
-          script: |
-            let env;
-            try {
-              ({ data: env } = await github.rest.repos.getEnvironment({ ...context.repo, environment_name: "production" }));
-            } catch (e) {
-              core.setFailed(`No "production" environment yet (${e.status}). Add it in Settings > Environments with a required reviewer, then re-run this.`);
-              return;
-            }
-            const reviewers = (env.protection_rules || []).find((r) => r.type === "required_reviewers");
-            if (!reviewers || !reviewers.reviewers?.length) {
-              core.setFailed('The "production" environment has no required reviewer. Add one in Settings > Environments, then re-run this.');
-              return;
-            }
-            core.info(`Approval needed from: ${reviewers.reviewers.map((r) => r.reviewer?.login || r.reviewer?.name).join(", ")}`);
   deploy:
-    needs: [checks, gate]
+    needs: checks
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # One production deploy at a time; a newer one waits (it never cancels one in progress).
     concurrency:
       group: production
       cancel-in-progress: false
-    environment:
-      name: production
-      url: https://hints.alexisdavidson.org
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -112,3 +85,6 @@ jobs:
         run: npm run migrate
       - name: Deploy
         run: npm run deploy
+      - name: Summary
+        run: |
+          echo "Live: https://hints.alexisdavidson.org now runs main at ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
