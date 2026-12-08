@@ -175,6 +175,7 @@ async function aliceView(x) {
   await post("open the dashboard (she runs Hints)", "POST owner/unlock", "owner/unlock", { pin: "1111" });
   await get("dashboard", "GET owner/dashboard", "owner/dashboard");
   for (const p of [A, M, S, P]) await get(`dashboard: ${p.name}'s list`, "GET owner/person", `owner/person?member=${p.id}`);
+  await get("dashboard metrics", "GET owner/metrics", "owner/metrics");
   await post("lock the dashboard", "POST owner/lock", "owner/lock", {});
   await get("chat about me", "GET chat", `chat?group=${group}&member=${A.id}`);
   await get("chat about me, polling", "GET chat", `chat?group=${group}&member=${A.id}&after=2000-01-01T00:00:00.000Z`);
@@ -268,7 +269,7 @@ test("Alexis's view is identical whether or not anyone did anything secret", () 
 
 test("the dashboard probes really opened it (not just two identical errors)", () => {
   const dash = spoiledView.filter(([what]) => what.startsWith("dashboard"));
-  assert.equal(dash.length, 5);
+  assert.equal(dash.length, 6);
   for (const [what, , status] of dash) assert.equal(status, 200, what);
 });
 
@@ -421,6 +422,7 @@ const ROUTES = {
   "POST owner/lock": "probe",
   "GET owner/dashboard": "probe",
   "GET owner/person": "probe",
+  "GET owner/metrics": "probe",
   "POST signout": "Answers ok.",
 };
 
