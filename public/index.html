@@ -1348,6 +1348,32 @@
   select.input { appearance: none; -webkit-appearance: none; padding-right: 34px;
     background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23887' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; }
   .bday { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; margin-bottom: 16px; }
+  /* Month and day picker (bdayPick): a pill like the Add sheet's "Who's it for?", opening chips and a day grid. */
+  .bd { margin-bottom: 16px; min-width: 0; }
+  .field .bd, .bd.tight { margin-bottom: 0; }
+  .bd-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--faint); font: inherit; font-size: 17px; text-align: left; cursor: pointer; transition: border-color .2s, background .2s; }
+  .bd-btn > .bd-v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bd-btn .di { flex: none; opacity: .55; }
+  .bd-btn.set { border-color: var(--brand); background: var(--soft); color: var(--soft-ink); font-weight: 700; }
+  .bd-btn.set .di { opacity: 1; }
+  .bd-btn .chev-d { flex: none; color: var(--muted); transition: transform .3s var(--spring); }
+  .bd-btn[aria-expanded="true"] { border-color: var(--brand); }
+  .bd-btn[aria-expanded="true"] .chev-d { transform: rotate(180deg); }
+  .bd-btn:active { transform: scale(.98); }
+  .bd-pick { margin-top: 8px; border: 1.5px solid var(--line); background: var(--card); border-radius: 18px; padding: 10px; animation: bdIn .22s var(--spring); }
+  .bd-pick[hidden] { display: none; }
+  @keyframes bdIn { from { opacity: 0; transform: translateY(-6px); } }
+  .bd-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1.5px solid var(--line); }
+  .bd-m, .bd-d { border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
+  .bd-m { min-height: 40px; border-radius: 999px; font-size: 15px; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .bd-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .bd-d { aspect-ratio: 1; max-height: 42px; border-radius: 50%; font-size: 15px; font-variant-numeric: tabular-nums; justify-self: center; width: 100%; max-width: 42px; }
+  .bd-m[aria-pressed="true"], .bd-d[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); box-shadow: none; }
+  .bd-d:disabled { opacity: .25; cursor: default; }
+  @media (hover: hover) { .bd-m:not([aria-pressed="true"]):hover, .bd-d:not([aria-pressed="true"]):not(:disabled):hover { background: var(--soft); } }
+  .bd-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
+  .bd-foot .linkbtn[hidden] { display: none; }
   .flabel { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
   .flabel em { font-style: normal; font-weight: 500; color: var(--faint); }
   /* "Good to know" card on a list: birthday, sizes, please no */
@@ -1368,6 +1394,10 @@
   /* Just for fun: gift style chips, favorite color swatches, little loves */
   .fun-h { display: flex; align-items: center; gap: 8px; margin: 22px 0 4px; font-family: var(--display); font-size: 19px; font-weight: 600; }
   .pick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .brand-sug { margin: -6px 0 16px; gap: 6px; }
+  .brand-sug[hidden] { display: none; }
+  .brand-sug .chip { min-height: 38px; padding: 0 13px; font-size: 14px; gap: 5px; }
+  .brand-sug .chip svg { width: 14px; height: 14px; }
   .pick-chips .chip { min-height: 40px; font-size: 14px; padding: 0 13px; }
   .swatches { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
   .swatch { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); background: var(--c); padding: 0; position: relative; cursor: pointer;
@@ -5194,10 +5224,7 @@ function quickBirthday() {
     <p class="subtle">No year needed.</p>
     <form id="bdayForm" autocomplete="off">
       <div class="err" hidden></div>
-      <div class="bday" style="grid-template-columns:1.6fr 1fr">
-        <select class="input" name="bmonth" aria-label="Birthday month" required><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}">${m}</option>`).join("")}</select>
-        <select class="input" name="bday" aria-label="Birthday day" required><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}">${k + 1}</option>`).join("")}</select>
-      </div>
+      ${bdayPick("bmonth", "bday", 0, 0, { clear: false })}
       <button class="btn primary wide" type="submit">Save birthday</button>
     </form>`, (el) => {
     wireForm($("#bdayForm", el), async ({ bmonth, bday }) => {
@@ -9319,9 +9346,7 @@ function editPet(pet, owner) {
       <label class="field"><span>Name</span><input class="input" name="name" maxlength="40" required value="${esc(pet?.name || "")}" placeholder="Biscuit"></label>
       <div class="kind-field"><span>What kind?</span><div class="kind-pick" role="group" aria-label="What kind of pet">
         ${PET_KINDS.map(([k, label, icon]) => `<button class="chip" type="button" data-kind="${k}" aria-pressed="${k === kind}">${DI(icon, 18)} ${label}</button>`).join("")}</div></div>
-      <div class="field pet-bday-field"><span>Birthday <em>(optional)</em></span><div class="bday" style="margin:0">
-        <select class="input" name="bm" aria-label="Birthday month"><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${pbm === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select>
-        <select class="input" name="bd" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}"${pbd === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></div></div>
+      <div class="field pet-bday-field"><span>Birthday <em>(optional)</em></span>${bdayPick("bm", "bd", pbm, pbd)}</div>
       <label class="field"><span>Favorite things <em>(optional)</em></span><input class="input" name="favorites" maxlength="120" value="${esc(pet?.favorites || "")}" placeholder="Squeaky ducks, peanut butter, belly rubs"></label>
       <label class="field"><span>Good to know <em>(optional)</em></span><input class="input" name="notes" maxlength="200" value="${esc(pet?.notes || "")}" placeholder="Size L harness, destroys plush toys"></label>
       <button class="btn primary wide" type="submit">${pet ? "Save" : "Add pet"}</button>
@@ -9487,12 +9512,10 @@ async function renderHousehold(id) {
       <hr class="set-div">
       <form id="hhRename2" autocomplete="off"><div class="err" hidden></div>
         <label class="field"><span>Household name</span><input class="input" name="name" maxlength="40" value="${esc(h.name || "")}" placeholder="${esc(auto)}"></label>
-        <div class="field"><span>Anniversary <em>(optional)</em></span><div class="bday" style="margin:0">
-          <select class="input" name="am" aria-label="Anniversary month"><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${am === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select>
-          <select class="input" name="ad" aria-label="Anniversary day"><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}"${ad === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></div></div>
+        <div class="field"><span>Anniversary <em>(optional)</em></span>${bdayPick("am", "ad", am, ad, { label: "Anniversary", icon: "heart" })}</div>
         <button class="btn primary wide" type="submit">Save</button></form>`, (el) => {
       wirePhotoRow(el, async (photo) => { await api("household/photo", { householdId: id, photo }); back(photo ? "Photo saved" : "Photo removed"); });
-      if (focusDate) setTimeout(() => $("#hhRename2", el)?.elements.am.focus(), 300);
+      if (focusDate) setTimeout(() => openBdPick($("#hhRename2", el)), 300);
       wireForm($("#hhRename2", el), async ({ name, am: m, ad: d }) => {
         if (!!m !== !!d) throw new Error("Pick a month and a day, or leave both empty.");
         const anniversary = m ? `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "";
@@ -9950,8 +9973,7 @@ function editManagedProfile(member, name) {
     <form id="mgProfileForm" autocomplete="off">
       <div class="err" hidden></div>
       ${nameFields("", real, member.lastName || "")}
-      <div class="two"><label class="field"><span>Birthday month</span><select class="input" name="bm"><option value="">None</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${bm === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select></label>
-        <label class="field"><span>Day</span><select class="input" name="bd"><option value=""></option>${Array.from({ length: 31 }, (_, k) => `<option${bd === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></label></div>
+      <div class="field"><span>Birthday</span>${bdayPick("bm", "bd", bm, bd)}</div>
       <label class="check"><span>${esc(name)} is a kid<small>Shows a Kid tag and reminds you to keep their sizes up to date</small></span><input type="checkbox" name="kid"${p.kid ? " checked" : ""}></label>
       ${sizeFieldsHtml(p.sizes || {})}
       <label class="field"><span>Loves <em style="font-weight:600;color:var(--muted)">(commas between)</em></span><input class="input" name="likes" value="${esc((p.likes || []).join(", "))}" placeholder="Things they're into"></label>
@@ -12435,6 +12457,60 @@ async function exportExcel(t, view) {
 
 // ---------- profile (birthday, sizes, please no) ----------
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// A month and day picker in the app's own look (in place of two native dropdowns). One pill shows the date; tapping it
+// opens month chips and a grid of days right below. The picks go in hidden inputs named mName and dName, so forms
+// read them like before. Wired once for the whole app by the click handler below. clear: show a Clear link.
+const MON3 = MONTHS.map((m) => m.slice(0, 3));
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const bdLabel = (m, d) => (m && d ? `${MONTHS[m - 1]} ${d}` : m ? `${MONTHS[m - 1]}, pick a day` : d ? `Day ${d}, pick a month` : "");
+function bdayPick(mName, dName, m = 0, d = 0, { label = "Birthday", placeholder = "Pick a date", clear = true, icon = "cake" } = {}) {
+  m = +m || 0; d = +d || 0;
+  const max = m ? MONTH_DAYS[m - 1] : 31;
+  return `<div class="bd" data-bd>
+    <input type="hidden" name="${mName}" value="${m || ""}"><input type="hidden" name="${dName}" value="${d || ""}">
+    <button class="bd-btn${m && d ? " set" : ""}" type="button" aria-expanded="false"><span class="vh">${esc(label)}: </span>${DI(icon, 18)}<span class="bd-v" data-ph="${esc(placeholder)}">${esc(bdLabel(m, d) || placeholder)}</span>${CHEV_D}</button>
+    <div class="bd-pick" hidden>
+      <div class="bd-months" role="group" aria-label="Month">${MON3.map((t, k) => `<button class="bd-m" type="button" data-m="${k + 1}" aria-label="${MONTHS[k]}" aria-pressed="${m === k + 1}">${t}</button>`).join("")}</div>
+      <div class="bd-days" role="group" aria-label="Day">${Array.from({ length: 31 }, (_, k) => `<button class="bd-d" type="button" data-d="${k + 1}" aria-pressed="${d === k + 1}"${k + 1 > max ? " disabled" : ""}>${k + 1}</button>`).join("")}</div>
+      ${clear ? `<div class="bd-foot"><button class="linkbtn" type="button" data-bd-clear${m || d ? "" : " hidden"}>Clear</button></div>` : ""}
+    </div>
+  </div>`;
+}
+// Opens a picker (for a "Set your birthday" shortcut).
+const openBdPick = (root) => { const b = root?.querySelector(".bd-btn"); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); };
+document.addEventListener("click", (e) => {
+  const box = e.target.closest?.("[data-bd]");
+  if (!box) return;
+  const [mIn, dIn] = box.querySelectorAll('input[type="hidden"]');
+  const btn = box.querySelector(".bd-btn"), pick = box.querySelector(".bd-pick");
+  const show = (open) => { pick.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
+  const paint = () => {
+    const m = +mIn.value || 0, d = +dIn.value || 0;
+    const txt = btn.querySelector(".bd-v");
+    txt.textContent = bdLabel(m, d) || txt.dataset.ph;
+    btn.classList.toggle("set", !!(m && d));
+    box.querySelectorAll("[data-m]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.m === m)));
+    box.querySelectorAll("[data-d]").forEach((b) => { b.setAttribute("aria-pressed", String(+b.dataset.d === d)); b.disabled = !!m && +b.dataset.d > MONTH_DAYS[m - 1]; });
+    const c = box.querySelector("[data-bd-clear]"); if (c) c.hidden = !(m || d);
+  };
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t === btn) { show(pick.hidden); if (!pick.hidden) (pick.querySelector('[aria-pressed="true"]') || pick.querySelector("[data-m]"))?.focus({ preventScroll: true }); return; }
+  if (t.dataset.m) {
+    mIn.value = t.dataset.m;
+    // A day the month doesn't have (April 31) is dropped.
+    if (+dIn.value > MONTH_DAYS[+mIn.value - 1]) dIn.value = "";
+    paint(); buzz();
+    if (dIn.value) show(false);
+  } else if (t.dataset.d) {
+    dIn.value = t.dataset.d;
+    paint(); buzz();
+    if (mIn.value) show(false);
+  } else if (t.hasAttribute("data-bd-clear")) {
+    mIn.value = ""; dIn.value = "";
+    paint();
+  }
+});
 const SIZE_LABELS = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"]];
 // Optional extra sizes, tucked under "More sizes" in the editors. Keys must match SIZE_KEYS in src/wishlist.js.
 const SIZE_MORE = [["tshirt", "T-shirt"], ["sweater", "Sweater"], ["jacket", "Jacket / coat"], ["dress", "Dress"], ["bra", "Bra"], ["hat", "Hat"], ["gloves", "Gloves"], ["socks", "Socks"]];
@@ -13018,10 +13094,7 @@ function openProfileSection(focus) {
       <label class="field"><span>A line about you <span class="counter" id="bioCount"></span></span>
         <input class="input" name="bio" id="bioIn" maxlength="100" value="${esc(prof.bio || "")}" placeholder="A few words about you"></label>
       <span class="flabel">Birthday</span>
-      <div class="bday">
-        <select class="input" name="bmonth" aria-label="Birthday month"><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${bm === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select>
-        <select class="input" name="bday" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}"${bd === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select>
-      </div>
+      ${bdayPick("bmonth", "bday", bm, bd)}
     </div>
 
     <div class="set-card" id="ed-tags"${sec === "tags" ? "" : " hidden"}>
@@ -13053,10 +13126,10 @@ function openProfileSection(focus) {
       <span class="flabel" style="margin-top:8px">Favorite brands</span>
       <div id="brandChips">${brandChips(prof.brands || [], true)}</div>
       <div class="brand-add">
-        <input class="input" id="brandIn" maxlength="40" list="brandList" placeholder="Add a store or brand" autocomplete="off" enterkeyhint="done" aria-label="Add a favorite brand">
+        <input class="input" id="brandIn" maxlength="40" placeholder="Add a store or brand" autocomplete="off" enterkeyhint="done" aria-label="Add a favorite brand">
         <button class="btn small" type="button" id="brandAdd">${PLUS} Add</button>
       </div>
-      <datalist id="brandList">${GIFT_LIST.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist>
+      <div class="pick-chips brand-sug" id="brandSug" aria-label="Suggestions" hidden></div>
       <span class="flabel">Gift style${tip(`How you like to get gifts. Pick up to ${GIFT_STYLE_MAX}.`)}</span>
       <div class="pick-chips" id="styleChips">${GIFT_STYLES.map(([k, l]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${(prof.giftStyle || []).includes(k)}">${DI(STYLE_ICON[k], 16)}${esc(styleName(k))}</button>`).join("")}</div>
       <span class="flabel">Favorite colors <em>(pick any)</em></span>
@@ -13077,7 +13150,7 @@ function openProfileSection(focus) {
     <div class="err" hidden></div>
     <button class="btn primary wide" type="submit">Save</button>
   </form>`, (v) => {
-  if (focus === "birthday") setTimeout(() => v.querySelector('[name="bmonth"]')?.focus(), 300);
+  if (focus === "birthday") setTimeout(() => openBdPick(v), 300);
 
   // Photo saves right away, like before.
   const file = $("#photoFile", v);
@@ -13205,6 +13278,7 @@ function openProfileSection(focus) {
   const addBrand = () => {
     const name = brandIn.value.replace(/\s+/g, " ").trim();
     brandIn.value = "";
+    paintSug();
     if (!name) return;
     if (brands.some((b) => b.toLowerCase() === name.toLowerCase())) return toast(`${name} is already on there`);
     if (brands.length >= 20) return toast("That's a lot of brands. Keep it to 20.");
@@ -13214,7 +13288,18 @@ function openProfileSection(focus) {
   paintBrands();
   $("#brandAdd", v).onclick = () => { addBrand(); brandIn.focus(); };
   brandIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addBrand(); } });
-  brandIn.addEventListener("input", (e) => { if (e.inputType === "insertReplacementText" || (!e.inputType && GIFT_LIST.some((g) => g.name === brandIn.value))) addBrand(); });
+  // Stores that match what's typed show as chips to tap (names starting with it first), like the gift card picker.
+  const sug = $("#brandSug", v);
+  const paintSug = () => {
+    const q = brandIn.value.trim().toLowerCase();
+    const have = new Set(brands.map((b) => b.toLowerCase()));
+    const names = !q ? [] : [...GIFT_LIST.filter((g) => g.name.toLowerCase().startsWith(q)), ...GIFT_LIST.filter((g) => !g.name.toLowerCase().startsWith(q) && g.name.toLowerCase().includes(q))]
+      .map((g) => g.name).filter((n) => !have.has(n.toLowerCase())).slice(0, 6);
+    sug.innerHTML = names.map((n) => `<button class="chip" type="button" data-v="${esc(n)}">${PLUS}${esc(n)}</button>`).join("");
+    sug.hidden = !names.length;
+    sug.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { brandIn.value = b.dataset.v; addBrand(); paintSug(); buzz(); }));
+  };
+  brandIn.addEventListener("input", paintSug);
   // Gift style: tap on and off, up to GIFT_STYLE_MAX. Surprise me and Stick to my list swap with each other.
   const picked = (attr) => [...v.querySelectorAll(`[${attr}][aria-pressed="true"]`)].map((b) => b.getAttribute(attr));
   v.querySelectorAll("[data-style]").forEach((b) => (b.onclick = () => {
