@@ -1866,6 +1866,26 @@
   .namefix.busy svg { animation: spin 1s linear infinite; }
   .clearx[hidden], .namefix[hidden] { display: none; }
   @keyframes spin { to { rotate: 360deg; } }
+  /* Waiting on the server: a small ring (inline, in buttons, in "Loading..." lines) and a thin bar along the top.
+     Loading indicators keep moving even with motion turned off, so a wait never looks like a freeze. */
+  .spin { display: inline-block; width: 1em; height: 1em; flex: none; margin-right: .45em; vertical-align: -.15em; border-radius: 50%;
+    border: 2px solid currentColor; border-right-color: transparent; opacity: .75; }
+  .loading::before { content: ""; display: block; width: 22px; height: 22px; margin: 0 auto 12px; border-radius: 50%;
+    border: 2.5px solid currentColor; border-right-color: transparent; }
+  :is(.btn, .add).is-waiting::before { content: ""; width: 1em; height: 1em; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+  .spin, :root[data-motion] .spin, .loading::before, :root[data-motion] .loading::before,
+  :is(.btn, .add).is-waiting::before, :root[data-motion] :is(.btn, .add).is-waiting::before { animation: spin .8s linear infinite !important; }
+  /* The spinner takes the place of the button's own icon, so it never shows both. */
+  :is(.btn, .add).is-waiting > :is(svg, img, .di):first-child { display: none; }
+  .is-waiting { cursor: progress; }
+  .btn[disabled].is-waiting { opacity: .75; }
+  .is-waiting:not(.btn, .add) { opacity: .6; transition: opacity .2s; }
+  #loadbar { position: fixed; inset: env(safe-area-inset-top, 0px) 0 auto 0; width: auto; height: 3px; margin: 0; padding: 0; border: 0;
+    background: none; overflow: hidden; pointer-events: none; z-index: 1000; }
+  #loadbar:not(.on) { display: none; }
+  #loadbar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: 3px; background: var(--gold); }
+  #loadbar::after, :root[data-motion] #loadbar::after { animation: loadslide 1.1s cubic-bezier(.45, 0, .4, 1) infinite !important; }
+  @keyframes loadslide { from { translate: -100% 0; } to { translate: 300% 0; } }
   .gc-hint { text-align: center; margin: 4px 0 8px; }
   .photo-box { margin-bottom: 16px; }
   /* A wish's own photo (Add a photo): thumbnail, Change, Remove. */
@@ -3027,6 +3047,7 @@
 </style>
 </head>
 <body>
+<div id="loadbar" popover="manual" aria-hidden="true"></div>
 <header class="hero" id="hero"></header>
 <main>
   <div id="offline" class="offline" hidden>You're offline. Showing what was last loaded; changes need a connection.</div>
@@ -3578,7 +3599,78 @@ function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStora
 function readCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { return {}; } }
 function writeCache(key, value) { try { const c = readCache(); c[key] = value; localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch {} }
 
+// Anything you tap that has to wait on the server shows it. The tapped button gets a small spinner and ignores more
+// taps until it's done (no double saves), and a thin bar slides along the top of the screen. Both wait a beat first,
+// so quick saves never flicker. Background work (photos, prices, chat checks, the refresh after coming back) stays quiet.
+const SPIN = '<span class="spin" aria-hidden="true"></span>';
+const QUIET_API = /^(prices|image|estimate|refresh)$|[?&]after=/;
+const waitFor = { el: null, at: -1e9, n: 0, endAt: -1e9, bar: 0 };
+const busyOn = (el) => {
+  if (!el) return;
+  el._waits = (el._waits || 0) + 1;
+  clearTimeout(el._waitOff);
+  el._waitOn ||= setTimeout(() => { if (el._waits) { el.classList.add("is-waiting"); el.setAttribute("aria-busy", "true"); } }, 200);
+};
+const busyOff = (el) => {
+  if (!el || !el._waits) return;
+  if (--el._waits) return;
+  // A beat before letting go, so a save that runs two calls back to back stays one wait.
+  el._waitOff = setTimeout(() => {
+    if (el._waits) return;
+    clearTimeout(el._waitOn); el._waitOn = 0;
+    el.classList.remove("is-waiting"); el.removeAttribute("aria-busy");
+  }, 120);
+};
+const loadbar = $("#loadbar");
+function waitStart(path) {
+  if (QUIET_API.test(path)) return null;
+  const now = performance.now();
+  // Only waits someone caused: right after a tap, or a call that follows straight on from one.
+  if (now - waitFor.at > 1500 && !waitFor.n && now - waitFor.endAt > 150) return null;
+  const el = waitFor.el?.isConnected && now - waitFor.at <= 1500 ? waitFor.el : null;
+  busyOn(el);
+  if (!waitFor.n++) {
+    clearTimeout(waitFor.bar);
+    waitFor.bar = setTimeout(() => {
+      loadbar.classList.add("on");
+      // In the top layer, so it shows above an open sheet too (where the browser can).
+      try { if (loadbar.matches(":popover-open")) loadbar.hidePopover(); loadbar.showPopover(); } catch {}
+    }, 300);
+  }
+  return { el };
+}
+function waitEnd(w) {
+  if (!w) return;
+  busyOff(w.el);
+  waitFor.endAt = performance.now();
+  if (--waitFor.n) return;
+  setTimeout(() => {
+    if (waitFor.n) return;
+    clearTimeout(waitFor.bar);
+    loadbar.classList.remove("on");
+    try { loadbar.hidePopover(); } catch {}
+  }, 150);
+}
+// Remember what was just tapped, and swallow taps on something that's still waiting.
+const TAPPABLE = "button, a, [role=button], label, summary";
+window.addEventListener("click", (e) => {
+  const el = e.target.closest?.(TAPPABLE);
+  if (el?._waits) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  waitFor.el = el && !el.closest(".tab") ? el : null;
+  waitFor.at = performance.now();
+}, true);
+window.addEventListener("submit", (e) => {
+  const by = e.submitter || e.target.querySelector('[type="submit"]');
+  if (by?._waits) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  waitFor.el = by; waitFor.at = performance.now();
+}, true);
+window.addEventListener("change", () => { waitFor.at = performance.now(); }, true);
+
 async function api(path, data) {
+  const w = waitStart(path);
+  try { return await apiCall(path, data); } finally { waitEnd(w); }
+}
+async function apiCall(path, data) {
   const opts = { headers: { "content-type": "application/json" } };
   const t = getToken();
   if (t) opts.headers["x-wishlist-token"] = t;
@@ -3592,7 +3684,7 @@ async function api(path, data) {
   // A PIN sign-in that needs a quick Turnstile check first (only when Hints has it set up): pass it, then try again.
   if (!res.ok && out.turnstile && data && typeof data === "object" && !data.turnstile) {
     const token = await turnstileToken(out.turnstile);
-    if (token) return api(path, { ...data, turnstile: token });
+    if (token) return apiCall(path, { ...data, turnstile: token });
   }
   if (!res.ok) { const e = new Error(out.error || "Something went wrong."); e.status = res.status; e.detail = out.detail; throw e; }
   return out;
@@ -3908,6 +4000,8 @@ function wireForm(form, submit) {
     const errEl = form.querySelector(".err");
     errEl.hidden = true;
     btns.forEach((b) => (b.disabled = true));
+    const by = e.submitter || btns[0];
+    busyOn(by);
     try { await form.beforeSubmit?.(); } catch {}
     // Forms with more than one submit button can read which one in data.submitter.
     const data = { submitter: e.submitter?.value || "" };
@@ -3917,7 +4011,7 @@ function wireForm(form, submit) {
     }
     try { await submit(data); }
     catch (err) { errEl.textContent = err.message; errEl.hidden = false; }
-    finally { btns.forEach((b) => (b.disabled = false)); }
+    finally { btns.forEach((b) => (b.disabled = false)); busyOff(by); }
   });
 }
 
@@ -7280,7 +7374,7 @@ function wirePhoto(form) {
       } else photo = await shrinkPhoto(file);
       // The wish's own thumbnail is already showing, so the messages don't repeat it.
       const img = own ? "" : `<img src="${photo.preview}" alt="">`;
-      status.innerHTML = `${img}<span>Looking at your photo and checking stores...</span>`;
+      status.innerHTML = `${img}<span>${SPIN}Looking at your photo and checking stores...</span>`;
       status.hidden = false;
       const { suggestions } = await api("identify", { image: photo.data });
       if (!suggestions.length) {
@@ -7485,10 +7579,10 @@ function wireAutofill(form) {
     delete form.dataset.unfilled;
     last = v;
     sync();
-    say("Looking it up...");
+    say("Looking it up..."); msg.insertAdjacentHTML("afterbegin", SPIN);
     clearTimeout(slow);
     // Blocked stores get looked up through Google Search, which takes a few seconds. Say so instead of looking stuck.
-    slow = setTimeout(() => { if (mine === seq) say("Still looking. Some stores take a few seconds..."); }, 3500);
+    slow = setTimeout(() => { if (mine === seq) { say("Still looking. Some stores take a few seconds..."); msg.insertAdjacentHTML("afterbegin", SPIN); } }, 3500);
     try {
       // A failed lookup (slow store, offline, too many links) still gives a name: the shared words or the link's own.
       // The wish is marked so the photo and price are fetched again later in the background.
@@ -7806,7 +7900,7 @@ async function renderFeed(box) {
     const f = state.feed;
     const me = state.me;
     box.innerHTML = `<button class="fc-compose" type="button" data-compose>${avatar(me.name, me.id)}<span class="fc-ph">Share something with your circle...</span></button>
-      ${!f ? `<p class="footnote" style="text-align:center">Loading...</p>`
+      ${!f ? `<p class="footnote" style="text-align:center">${SPIN}Loading...</p>`
         : f.cards.length ? `<div class="fc-list">${f.cards.map(feedCardHtml).join("")}</div>${f.next ? `<button class="btn wide quiet" type="button" data-feed-more>Show more</button>` : ""}`
         : `<div class="empty">${giftBox("Nothing yet")}<strong>Nothing here yet</strong><p>When your people add wishes or update their profiles, it shows up here. Or share something first!</p></div>`}`;
     wireFeed(box);
@@ -7936,7 +8030,7 @@ function openFeedComments(box, c) {
   openSheet(`<div class="chat-sheet">
     <h3>Comments</h3>
     <p class="chat-lock">Everyone who can see this post sees comments, including ${esc(c.actor.id === state.me.id ? "you" : c.actor.name)}.</p>
-    <div class="chat-list fc-clist" id="fcList"><p class="chat-empty">Loading...</p></div>
+    <div class="chat-list fc-clist" id="fcList"><p class="chat-empty">${SPIN}Loading...</p></div>
     <div class="chat-compose"><form class="chat-form" id="fcCForm">
       <textarea id="fcCText" rows="1" maxlength="500" placeholder="Add a comment" aria-label="Comment"></textarea>
       <button class="btn primary" type="submit">Send</button></form><p class="err" id="fcCErr" hidden></p></div>
@@ -7981,7 +8075,7 @@ function openFeedComments(box, c) {
 }
 
 async function openFeedReactions(c) {
-  openSheet(`<h3>Reactions</h3><div id="fcRx"><p class="subtle">Loading...</p></div>`, async (el) => {
+  openSheet(`<h3>Reactions</h3><div id="fcRx"><p class="subtle">${SPIN}Loading...</p></div>`, async (el) => {
     try {
       const { people } = await api(`feed/reactions?id=${encodeURIComponent(c.id)}`);
       $("#fcRx", el).innerHTML = people.length ? `<div class="stack">${people.map((p) => `<div class="fc-rxrow">${feedAv(p)}<strong>${esc(p.name)}</strong><span class="fc-emo">${rxIcon(p.emoji, 22)}</span></div>`).join("")}</div>`
@@ -9585,7 +9679,7 @@ function openChat(personId, opts = {}) {
     <h3>Chat about ${esc(name)}</h3>
     <p class="chat-lock">${LOCK} ${esc(name)} can't see this</p>
     ${circles.length > 1 ? `<div class="chat-circles" role="group" aria-label="Which circle">${circles.map((g) => `<button class="chip" type="button" data-circle="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div>` : ""}
-    <div class="chat-list" id="chatList" aria-live="polite"><p class="chat-empty">Loading...</p></div>
+    <div class="chat-list" id="chatList" aria-live="polite"><p class="chat-empty">${SPIN}Loading...</p></div>
     <div class="chat-compose">
       <div id="chatPending"></div>
       <div class="chat-starters" id="chatStarters"></div>
@@ -9677,7 +9771,7 @@ function openChat(personId, opts = {}) {
       showErr("");
       msgs = []; after = null; open = null; editing = null;
       paintCircles();
-      list.innerHTML = `<p class="chat-empty">Loading...</p>`;
+      list.innerHTML = `<p class="chat-empty">${SPIN}Loading...</p>`;
       try {
         const r = await api(`chat?member=${encodeURIComponent(personId)}&group=${encodeURIComponent(gid)}`);
         msgs = r.messages; admin = r.admin; after = r.now;
@@ -11374,7 +11468,7 @@ function openHistorySheet(r) {
 }
 async function renderHistoryTab(v) {
   setHero(budgetTitle());
-  v.innerHTML = `<p class="subtle" style="margin:0 0 10px">Loading…</p>`;
+  v.innerHTML = `<p class="subtle" style="margin:0 0 10px">${SPIN}Loading...</p>`;
   let gifts, totals;
   try { ({ gifts, totals } = await api("history")); } catch (e) { v.innerHTML = `<p class="subtle">${esc(e.message)}</p>`; return; }
   if (budgetTab() !== "history" || !v.isConnected) return;
@@ -13644,7 +13738,7 @@ async function renderSettings() {
 `,
     notify: `
     <p class="subtle set-intro">Turned on separately on each phone or computer.</p>
-    <div class="set-card" id="pushCard"><p class="sub">Checking this device...</p></div>
+    <div class="set-card" id="pushCard"><p class="sub">${SPIN}Checking this device...</p></div>
 
 `,
     signin: `
@@ -13747,7 +13841,7 @@ async function renderSettings() {
     </div>
 
 `,
-    inbox: `<div id="inbox"><p class="sub">Loading...</p></div>`,
+    inbox: `<div id="inbox"><p class="sub">${SPIN}Loading...</p></div>`,
     household: `
     <div class="label">Your household${tip("People you live or gift with. Add them to a circle together in one tap.")}</div>
     <div class="set-card">${householdCard()}</div>
