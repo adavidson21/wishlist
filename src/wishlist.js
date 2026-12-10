@@ -7292,8 +7292,10 @@ const handlers = {
   },
   // App-wide numbers for the Metrics tab: who's active, wishes added, gifts bought, what's popular. Same rules as
   // the rest of the dashboard: gifts for the owner (and for anyone they can't see marks for) are left out of every
-  // number, so nothing here can hint at the owner's own surprises. Never who bought what, no ideas (they're private
-  // to whoever wrote them), no budget amounts (only how many people use budgets), and Maybe wishes only as counts.
+  // number, so nothing here can hint at the owner's own surprises. Never who bought what: shoppers show only their
+  // own totals (how many gifts, how much, for how many people), never which gift or for whom. No ideas (they're
+  // private to whoever wrote them), budgets set for the owner or the owner's household are left out, and Maybe
+  // wishes only as counts.
   async "GET owner/metrics"(req, env) {
     const { me } = await dashboardAuth(req, env);
     const seen = await dashSeen(env, me.id);
@@ -7303,18 +7305,19 @@ const handlers = {
     const since = ago(WEEKS * 7);
     const q = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results);
     const one = (sql, ...args) => env.DB.prepare(sql).bind(...args).first();
-    const [people, wishRows, claimRows, cardRows, pastRows, circles, members, counts] = await Promise.all([
-      q("SELECT id, name, last_name, created_at, managed_by, (SELECT MAX(d.last_seen) FROM devices d WHERE d.member_id = members.id) AS last_seen FROM members"),
+    const myHh = (await one("SELECT household_id FROM members WHERE id = ?", me.id))?.household_id || "";
+    const [people, wishRows, claimRows, cardRows, pastRows, circles, members, counts, soloBudgets, hhBudgets] = await Promise.all([
+      q("SELECT id, name, last_name, created_at, managed_by, household_id, is_kid, (SELECT MAX(d.last_seen) FROM devices d WHERE d.member_id = members.id) AS last_seen FROM members"),
       // Removed, received and held wishes are left out: a removed wish someone marked is kept (and an unmarked one
       // deleted), so counting them could hint at the owner's surprises.
       q("SELECT owner_id, created_at, draft, COALESCE(category, category_auto) AS category FROM items WHERE created_at >= ? AND removed_at IS NULL AND received_at IS NULL AND held_season IS NULL", since),
       // Gifts for occasions still ahead (older ones are in gift_history, read below).
-      q(`SELECT 'item' AS kind, i.id AS ref, i.owner_id AS subject_id, i.title, i.url, c.created_at, c.chip_in, COALESCE(c.qty, 1) AS qty,
+      q(`SELECT 'item' AS kind, i.id AS ref, i.owner_id AS subject_id, c.buyer_id AS buyer, i.title, i.url, c.created_at, c.chip_in, COALESCE(c.qty, 1) AS qty,
            COALESCE(i.category, i.category_auto) AS category,
            COALESCE(c.price_cents, CASE WHEN c.chip_in = 1 THEN ${GROUP_SHARE_SQL} ELSE COALESCE(i.price_cents, 0) * COALESCE(c.qty, 1) END) AS spent
            FROM claims c JOIN items i ON i.id = c.item_id WHERE c.season >= ?`, t),
-      q("SELECT 'card' AS kind, brand AS ref, member_id AS subject_id, brand AS title, created_at, COALESCE(amount_cents, 0) AS spent FROM gift_card_gifts WHERE season >= ?", t),
-      q("SELECT subject_id, season, kind, ref_id AS ref, spent_cents AS spent FROM gift_history WHERE kind <> 'idea'"),
+      q("SELECT 'card' AS kind, brand AS ref, member_id AS subject_id, buyer_id AS buyer, brand AS title, created_at, COALESCE(amount_cents, 0) AS spent FROM gift_card_gifts WHERE season >= ?", t),
+      q("SELECT subject_id, buyer_id AS buyer, season, kind, ref_id AS ref, spent_cents AS spent FROM gift_history WHERE kind <> 'idea'"),
       q("SELECT g.id, g.name FROM groups g ORDER BY g.name COLLATE NOCASE"),
       q("SELECT group_id, member_id FROM group_members"),
       one(`SELECT
@@ -7328,6 +7331,11 @@ const handlers = {
              AND target <> 'h:' || COALESCE((SELECT household_id FROM members WHERE id = ?3), '')) AS budget_households,
           (SELECT COUNT(*) FROM feed WHERE deleted_at IS NULL AND created_at >= ?2) AS posts,
           (SELECT COUNT(*) FROM shopping_done WHERE season >= ?1 AND subject_id <> ?3) AS done_shopping`, t, ago(30), me.id),
+      // Budgets for occasions ahead. Never ones set for the owner or the owner's household (they'd hint at plans).
+      q(`SELECT b.author_id, b.subject_id, b.amount_cents FROM budgets b JOIN members s ON s.id = b.subject_id
+           WHERE b.season >= ?1 AND b.subject_id <> ?2 AND (?3 = '' OR s.household_id IS NULL OR s.household_id <> ?3)`, t, me.id, myHh),
+      q(`SELECT household_id, target, amount_cents FROM household_budgets WHERE season >= ?1 AND target <> 'm:' || ?2 AND target <> 'h:' || ?3
+           AND (?3 = '' OR target NOT IN (SELECT 'm:' || id FROM members WHERE household_id = ?3))`, t, me.id, myHh),
     ]);
     const shown = (id) => dashMarks(id, me.id, seen);
     const nameOf = new Map(people.map((p) => [p.id, p.name]));
@@ -7403,8 +7411,65 @@ const handlers = {
         gifts: mine ? [...gifts.values()].filter((g) => ids.has(g.subject_id)).length : null,
       };
     });
+    // Shoppers: each signed-in person's own totals, for gifts for people the owner can see. Never which gift or for
+    // whom, so a total can't point to a surprise. Group gift shares count as a gift for each person chipping in.
+    const hhSize = new Map();
+    for (const p of people) if (p.household_id) hhSize.set(p.household_id, (hhSize.get(p.household_id) || 0) + 1);
+    const inHousehold = (p) => !!p.household_id && hhSize.get(p.household_id) > 1;
+    const shop = new Map(signedIn.map((p) => [p.id, { gifts: new Set(), forIds: new Set(), spent: 0, chipIns: 0, last: null, past: new Set(), pastSpent: 0, budgetFor: new Set(), budget: 0 }]));
+    for (const r of current) {
+      const s = shop.get(r.buyer); if (!s) continue;
+      s.gifts.add(`${r.kind}:${r.ref}:${r.subject_id}`); s.forIds.add(r.subject_id); s.spent += r.spent || 0;
+      if (r.chip_in) s.chipIns++;
+      if (!s.last || r.created_at > s.last) s.last = r.created_at;
+    }
+    for (const r of pastRows) {
+      const s = shop.get(r.buyer); if (!s || !shown(r.subject_id)) continue;
+      s.past.add(`${r.season}:${r.kind}:${r.ref}:${r.subject_id}`); s.pastSpent += r.spent || 0;
+    }
+    for (const b of soloBudgets) { const s = shop.get(b.author_id); if (s) { s.budgetFor.add(`m:${b.subject_id}`); s.budget += b.amount_cents || 0; } }
+    // A household's budgets are shared, so they show on everyone in it.
+    for (const p of signedIn) {
+      if (!p.household_id) continue;
+      const s = shop.get(p.id);
+      for (const b of hhBudgets) if (b.household_id === p.household_id) { s.budgetFor.add(b.target); s.budget += b.amount_cents || 0; }
+    }
+    const circlesOf = new Map();
+    for (const m of members) { const n = circles.find((c) => c.id === m.group_id)?.name; if (n) circlesOf.set(m.member_id, [...(circlesOf.get(m.member_id) || []), n]); }
+    const shoppers = signedIn.map((p) => {
+      const s = shop.get(p.id);
+      return {
+        id: p.id, name: p.last_name ? `${p.name} ${p.last_name}` : p.name, you: p.id === me.id, kid: !!p.is_kid,
+        household: inHousehold(p), circles: (circlesOf.get(p.id) || []).sort().join(", "), since: p.created_at, lastSeen: p.last_seen || null,
+        gifts: s.gifts.size, forPeople: s.forIds.size, spent: s.spent, groupGifts: s.chipIns, lastBought: s.last,
+        pastGifts: s.past.size, pastSpent: s.pastSpent, budgets: s.budgetFor.size, budgetTotal: s.budget,
+      };
+    }).sort((a, b) => b.spent - a.spent || b.gifts - a.gifts || b.budgets - a.budgets || a.name.localeCompare(b.name));
+    // Groups: who it appeals to. Each row is a set of signed-in people and how many of them shop and use budgets.
+    const group = (label, ids) => {
+      const rows = shoppers.filter((s) => ids.has(s.id));
+      const buying = rows.filter((s) => s.gifts);
+      const spentAll = buying.reduce((n, s) => n + s.spent, 0);
+      return {
+        label, people: rows.length, active30: rows.filter((s) => s.lastSeen && s.lastSeen >= ago(30)).length,
+        shopping: buying.length, budgets: rows.filter((s) => s.budgets).length, pastShoppers: rows.filter((s) => s.pastGifts).length,
+        gifts: rows.reduce((n, s) => n + s.gifts, 0), spent: spentAll, perShopper: buying.length ? Math.round(spentAll / buying.length) : null,
+      };
+    };
+    const idsWhere = (f) => new Set(signedIn.filter(f).map((p) => p.id));
+    const segments = [
+      group("Everyone", idsWhere(() => true)),
+      group("In a household", idsWhere(inHousehold)),
+      group("On their own", idsWhere((p) => !inHousehold(p))),
+      group("Kids", idsWhere((p) => p.is_kid)),
+      group("Joined in the last 30 days", idsWhere((p) => p.created_at >= ago(30))),
+      group("Joined before that", idsWhere((p) => p.created_at < ago(30))),
+      group("In 2+ circles", idsWhere((p) => (circlesOf.get(p.id) || []).length > 1)),
+    ].filter((g) => g.people);
+    const circleSegments = circles.map((c) => group(c.name, new Set([...circleOf.get(c.id)].filter((id) => shop.has(id))))).filter((g) => g.people);
     return {
       season: t,
+      shoppers, segments, circleSegments,
       people: { total: people.length, lookedAfter: people.filter((p) => p.managed_by).length, active1: activeIn(1), active7: activeIn(7), active30: activeIn(30), joins },
       wishes: { listed: counts.listed, maybes: counts.maybes, weekly: wishes, categories: top(wishCats) },
       gifts: {
