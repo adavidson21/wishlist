@@ -12,7 +12,8 @@
 <!--
   The owner's dashboard: a read-only look across everyone's lists for upkeep. Desktop first.
   Uses the sign-in Hints already saved in this browser (open Hints here first), then the owner's PIN.
-  API: owner/unlock, owner/lock, owner/dashboard, owner/person (src/wishlist.js, "Dashboard").
+  API: owner/unlock, owner/lock, owner/dashboard, owner/person, owner/metrics (src/wishlist.js, "Dashboard").
+  Tabs: Overview (quick look, each card opens its detail), People, Shopping (who shops, budgets, groups), Activity, Inbox.
 -->
 <style>
   * { box-sizing: border-box; }
@@ -93,6 +94,60 @@
   .report pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--panel); padding: 8px 10px; border-radius: 8px; margin: 6px 0 0; }
   .report.done { opacity: .6; }
   .report .btns { display: flex; gap: 6px; align-items: start; }
+  .hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; background: var(--hero); color: var(--hero-ink); border-radius: 18px; padding: 26px 28px; margin-bottom: 20px; }
+  .hero .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+  .hero-big { font: 700 30px/1.15 var(--display); margin: 6px 0; }
+  .hero-sub { color: var(--hero-muted); }
+  .hero-stats { display: flex; gap: 28px; }
+  .hero-stats div { display: flex; flex-direction: column; align-items: flex-end; }
+  .hero-stats b { font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .hero-stats span { color: var(--hero-muted); font-size: 13px; margin-top: 4px; }
+  .ov { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .ov .wide { grid-column: span 2; }
+  @media (max-width: 1100px) { .ov { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .ov { grid-template-columns: 1fr; } .ov .wide { grid-column: auto; } }
+  .ov-card { display: flex; flex-direction: column; gap: 6px; }
+  .ov-card .link { margin-top: auto; }
+  .ov-row { display: flex; gap: 14px; align-items: center; }
+  .big { font: 700 22px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+  .small { font-size: 13px; }
+  .up { color: var(--ok); font-weight: 600; } .down { color: var(--warn); font-weight: 600; }
+  button.link { border: 0; background: none; padding: 8px 0 0; color: var(--accent); text-align: left; font-size: 14px; align-self: flex-start; }
+  button.link:hover { text-decoration: underline; }
+  .ring { position: relative; width: 72px; height: 72px; flex: none; }
+  .ring svg { width: 72px; height: 72px; transform: rotate(-90deg); }
+  .ring-track { fill: none; stroke: var(--panel); stroke-width: 9; }
+  .ring-fill { fill: none; stroke: var(--accent); stroke-width: 9; stroke-linecap: round; }
+  .ring-n { position: absolute; inset: 0; display: grid; place-items: center; font: 700 16px var(--display); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .spark { width: 100%; height: 44px; margin-top: 6px; }
+  .spark-line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .spark-area { fill: var(--accent-soft); stroke: none; }
+  .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pod { display: flex; flex-direction: column; gap: 2px; background: var(--panel); border-radius: 12px; padding: 12px 14px; font-size: 13px; }
+  .pod b { font: 700 16px var(--display); }
+  .medal { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--line); color: var(--ink); margin-bottom: 4px; }
+  .p1 .medal { background: var(--gold); color: #2b1d00; }
+  .p1 { background: var(--gold-soft); }
+  .cmp { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .cmp:last-of-type { border-bottom: 0; }
+  .cmp-l { font-weight: 600; font-size: 14px; }
+  .cmp-row { display: grid; grid-template-columns: 100px 1fr 64px; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+  .cmp-row b { text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cmp-track { height: 8px; background: var(--panel); border-radius: 4px; overflow: hidden; }
+  .cmp-fill { height: 100%; background: var(--accent); border-radius: 4px; }
+  .cmp-fill.alt { background: var(--gold); }
+  @media (max-width: 640px) {
+    header { flex-wrap: wrap; padding: 14px 16px; padding-right: 64px; gap: 10px; }
+    .tabs { order: 9; width: 100%; overflow-x: auto; }
+    main { padding: 16px 14px 40px; }
+    .hero { padding: 20px; } .hero-big { font-size: 24px; }
+    .cmp { grid-template-columns: 1fr; gap: 4px; }
+    .cmp-row { grid-template-columns: 90px 1fr 56px; }
+  }
+  .facts { display: flex; flex-direction: column; gap: 8px; }
+  .facts div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .facts div:last-child { border-bottom: 0; }
   .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 10px; font-size: 14px; z-index: 9; }
 </style>
 </head>
@@ -100,8 +155,10 @@
 <header>
   <h1>Hints dashboard</h1>
   <div class="tabs" id="tabs" role="tablist" hidden>
-    <button role="tab" data-view="people" aria-selected="true">People</button>
-    <button role="tab" data-view="metrics" aria-selected="false">Metrics</button>
+    <button role="tab" data-view="overview" aria-selected="true">Overview</button>
+    <button role="tab" data-view="people" aria-selected="false">People</button>
+    <button role="tab" data-view="shopping" aria-selected="false">Shopping</button>
+    <button role="tab" data-view="activity" aria-selected="false">Activity</button>
     <button role="tab" data-view="inbox" aria-selected="false">Inbox<span class="count" id="inboxCount" hidden></span></button>
   </div>
   <span class="sub" id="until"></span>
@@ -118,7 +175,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const token = (() => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } })();
 const main = $("#main");
-const state = { view: "people", metrics: null, data: null, sort: "name", dir: 1, filter: "", selected: null, lockTimer: null };
+const state = { view: "overview", metrics: null, data: null, sort: "name", dir: 1, filter: "", selected: null, lockTimer: null };
 
 async function api(path, body) {
   const res = await fetch(`/api/${path}`, {
@@ -193,74 +250,228 @@ function show() {
   const n = state.data?.openReports || 0;
   $("#inboxCount").textContent = n;
   $("#inboxCount").hidden = !n;
-  if (state.view === "metrics") return metrics();
+  if (state.view === "overview") return overview();
+  if (state.view === "shopping") return shopping();
+  if (state.view === "activity") return activity();
   if (state.view === "inbox") return inbox();
   render();
   if (state.selected) openPerson(state.selected);
 }
 
-// ---------- Metrics tab (owner/metrics) ----------
-async function metrics() {
+// ---------- Overview, Shopping and Activity tabs (owner/metrics) ----------
+// Overview is the quick, friendly look; each card opens the tab with the detail behind it.
+async function withMetrics(paint) {
   if (!state.metrics) {
     main.innerHTML = `<p class="muted">Loading...</p>`;
+    const view = state.view;
     try {
       state.metrics = await api("owner/metrics");
     } catch (x) {
       if (x.status === 403 && x.out?.locked) return gate("Locked again after 30 minutes.");
       return (main.innerHTML = `<div class="gate card"><p class="err">${esc(x.message)}</p></div>`);
     }
-    if (state.view !== "metrics") return;
+    if (state.view !== view) return;
   }
-  const m = state.metrics, g = m.gifts;
-  const last = (arr) => arr[arr.length - 1]?.n || 0;
-  const total = (arr) => arr.reduce((n, w) => n + w.n, 0);
-  const avg = g.count ? Math.round(g.spent / g.count) : null;
-  main.innerHTML = `
-    <div class="tiles">
-      ${tile(m.people.active7, "Active this week", `${m.people.active1} today, ${m.people.active30} in 30 days`)}
-      ${tile(m.people.total, "People", `${total(m.people.joins)} joined in 12 weeks`)}
-      ${tile(m.wishes.listed, "Wishes on lists", `${last(m.wishes.weekly)} added this week, ${m.wishes.maybes} in Maybe`)}
-      ${tile(g.count, "Gifts bought", "For occasions coming up")}
-      ${tile(money(g.spent) || "$0", "Spent on them", avg != null ? `About ${money(avg)} a gift` : "")}
-      ${tile(g.groupGifts, "Group gifts")}
-    </div>
-    <div class="grid2">
-      <div class="card"><h2>Gifts bought <span class="muted">per week, last 12 weeks</span></h2>${weekChart(g.weekly, "gift")}</div>
-      <div class="card"><h2>Wishes added <span class="muted">per week, last 12 weeks</span></h2>${weekChart(m.wishes.weekly, "wish", "wishes")}</div>
-      <div class="card"><h2>People active <span class="muted">last time they opened Hints</span></h2>
-        ${hbars([["Today", m.people.active1], ["Last 7 days", m.people.active7], ["Last 30 days", m.people.active30], ["Everyone", m.people.total]])}
-        <h2 class="section">New people <span class="muted">per week</span></h2>${weekChart(m.people.joins, "person", "people", 80)}</div>
-      <div class="card"><h2>Gifts by person <span class="muted">this season</span></h2>
-        ${g.forWhom.length ? hbars(g.forWhom.map((f) => [f.name, f.gifts, money(f.spent)])) : `<p class="muted">No gifts marked yet.</p>`}</div>
-      <div class="card"><h2>What gets bought <span class="muted">by category</span></h2>
-        ${g.categories.length ? hbars(g.categories.map((c) => [cap(c.name), c.count])) : `<p class="muted">Nothing with a category yet.</p>`}
-        <h2 class="section">Where it's bought <span class="muted">by store link</span></h2>
-        ${g.stores.length ? hbars(g.stores.map((c) => [c.name, c.count])) : `<p class="muted">No store links yet.</p>`}</div>
-      <div class="card"><h2>What people wish for <span class="muted">by category, last 12 weeks</span></h2>
-        ${m.wishes.categories.length ? hbars(m.wishes.categories.map((c) => [cap(c.name), c.count])) : `<p class="muted">Nothing with a category yet.</p>`}</div>
-    </div>
-    <div class="layout">
-      <div class="card"><h2>Recent gifts <span class="muted">what and for whom, never who bought it</span></h2>
-        <div class="scroll"><table>
-          <thead><tr><th>Gift</th><th>For</th><th class="num">Spent</th><th>Marked</th></tr></thead>
-          <tbody>${g.recent.map((r) => `<tr>
-            <td>${r.kind === "idea" ? `<span class="muted">A gift idea</span>` : r.kind === "card" ? `Gift card: ${esc(cap(r.title))}` : safeUrl(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)}</a>` : esc(r.title)}${r.groupGift ? `<span class="chip">Group gift</span>` : ""}</td>
-            <td>${esc(r.for)}</td><td class="num">${money(r.spent)}</td><td class="muted">${ago(r.at)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No gifts marked yet.</td></tr>`}</tbody>
-        </table></div></div>
-      <div>
+  paint(state.metrics);
+}
+const PRIVACY_NOTE = `<div class="note">Gifts for you, and for anyone whose marks you can't see in the app, are left out of every number here, so nothing can hint at your surprises. Shoppers show only their own totals, never which gift or for whom. No gift ideas, no budgets set for you or your household, and Maybe wishes only as counts.</div>`;
+const sum = (arr) => arr.reduce((n, w) => n + w.n, 0);
+const lastN = (arr, k = 1) => arr[arr.length - k]?.n || 0;
+
+function daysToChristmas() {
+  const now = new Date(), y = now.getMonth() === 11 && now.getDate() > 25 ? now.getFullYear() + 1 : now.getFullYear();
+  return Math.ceil((new Date(y, 11, 25) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+}
+function ring(n, of, label) {
+  const p = of ? Math.min(1, n / of) : 0, r = 30, c = 2 * Math.PI * r;
+  return `<div class="ring"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="${r}" class="ring-track"/><circle cx="36" cy="36" r="${r}" class="ring-fill" stroke-dasharray="${c * p} ${c}"/></svg>
+    <span class="ring-n">${of ? Math.round(p * 100) : 0}%</span><span class="sr">${esc(label)}</span></div>`;
+}
+function spark(weeks) {
+  const max = Math.max(1, ...weeks.map((w) => w.n)), W = 200, H = 44;
+  const pts = weeks.map((w, k) => `${(k / (weeks.length - 1)) * W},${H - 3 - (w.n / max) * (H - 6)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,${H} ${pts} ${W},${H}" class="spark-area"/><polyline points="${pts}" class="spark-line"/></svg>`;
+}
+const trend = (now, before) => {
+  if (!now && !before) return "";
+  if (!before) return `<span class="up">New this week</span>`;
+  const d = Math.round(((now - before) / before) * 100);
+  return d === 0 ? `<span class="muted">Same as last week</span>` : d > 0 ? `<span class="up">Up ${d}% on last week</span>` : `<span class="down">Down ${-d}% on last week</span>`;
+};
+const go = (view, label) => `<button class="link" data-go="${view}">${esc(label)} &rarr;</button>`;
+
+function overview() {
+  withMetrics((m) => {
+    const g = m.gifts, d = state.data, all = m.segments.find((s) => s.label === "Everyone") || { people: 0, shopping: 0, budgets: 0 };
+    const hh = m.segments.find((s) => s.label === "In a household"), solo = m.segments.find((s) => s.label === "On their own");
+    const top = m.shoppers.filter((s) => s.gifts).slice(0, 3);
+    const xmas = daysToChristmas();
+    const needs = d.people.filter((p) => p.noPrice || p.noCategory).length;
+    const busiest = [...m.circles].sort((a, b) => b.active30 - a.active30)[0];
+    const compare = (label, a, b, fmt = (v) => v) => {
+      const max = Math.max(1, a ?? 0, b ?? 0);
+      return `<div class="cmp"><span class="cmp-l">${label}</span>
+        <div class="cmp-bars"><div class="cmp-row"><span>Household</span><div class="cmp-track"><div class="cmp-fill" style="width:${((a ?? 0) / max) * 100}%"></div></div><b>${a == null ? "-" : fmt(a)}</b></div>
+        <div class="cmp-row"><span>On their own</span><div class="cmp-track"><div class="cmp-fill alt" style="width:${((b ?? 0) / max) * 100}%"></div></div><b>${b == null ? "-" : fmt(b)}</b></div></div></div>`;
+    };
+    const share = (s, k) => (s?.people ? Math.round((s[k] / s.people) * 100) : null);
+    main.innerHTML = `
+      <section class="hero">
+        <div>
+          <div class="eyebrow">${xmas === 0 ? "It's Christmas" : `${xmas} ${xmas === 1 ? "day" : "days"} to Christmas`}</div>
+          <div class="hero-big">${m.people.active7} ${m.people.active7 === 1 ? "person" : "people"} opened Hints this week</div>
+          <div class="hero-sub">${m.people.active1} today. ${g.count} ${g.count === 1 ? "gift" : "gifts"} bought so far, ${money(g.spent) || "$0"} spent.</div>
+        </div>
+        <div class="hero-stats">
+          <div><b>${m.people.total}</b><span>People</span></div>
+          <div><b>${m.wishes.listed}</b><span>Wishes listed</span></div>
+          <div><b>${m.circles.length}</b><span>Circles</span></div>
+        </div>
+      </section>
+      <div class="ov">
+        <div class="card ov-card"><h2>Shopping now</h2>
+          <div class="ov-row">${ring(all.shopping, all.people, "of people have bought a gift")}<div><div class="big">${all.shopping} of ${all.people}</div><div class="muted">people have bought a gift for an occasion ahead</div></div></div>
+          ${go("shopping", "Who's shopping")}</div>
+        <div class="card ov-card"><h2>Using budgets</h2>
+          <div class="ov-row">${ring(all.budgets, all.people, "of people use budgets")}<div><div class="big">${all.budgets} of ${all.people}</div><div class="muted">people have set a budget</div></div></div>
+          ${go("shopping", "Budget users")}</div>
+        <div class="card ov-card"><h2>Gifts bought <span class="muted">per week</span></h2>
+          <div class="big">${lastN(g.weekly)} this week</div><div class="small">${trend(lastN(g.weekly), lastN(g.weekly, 2))}</div>
+          ${spark(g.weekly)}${go("activity", "Activity")}</div>
+        <div class="card ov-card"><h2>Wishes added <span class="muted">per week</span></h2>
+          <div class="big">${lastN(m.wishes.weekly)} this week</div><div class="small">${trend(lastN(m.wishes.weekly), lastN(m.wishes.weekly, 2))}</div>
+          ${spark(m.wishes.weekly)}${go("activity", "Activity")}</div>
+        <div class="card ov-card wide"><h2>Top shoppers <span class="muted">this season</span></h2>
+          ${top.length ? `<div class="podium">${top.map((s, k) => `<div class="pod p${k + 1}"><span class="medal">${k + 1}</span><b>${esc(s.name)}</b><span class="muted">${s.gifts} ${s.gifts === 1 ? "gift" : "gifts"}, ${money(s.spent) || "$0"}</span><span class="muted">for ${s.forPeople} ${s.forPeople === 1 ? "person" : "people"}</span></div>`).join("")}</div>` : `<p class="muted">Nobody has marked a gift yet.</p>`}
+          ${go("shopping", "Every shopper")}</div>
+        <div class="card ov-card wide"><h2>Households vs on their own</h2>
+          ${hh?.people && solo?.people ? compare("Shopping now", share(hh, "shopping"), share(solo, "shopping"), (v) => `${v}%`)
+            + compare("Use budgets", share(hh, "budgets"), share(solo, "budgets"), (v) => `${v}%`)
+            + compare("Spent per shopper", hh.perShopper, solo.perShopper, money)
+            : `<p class="muted">Once there are people both in households and on their own, they'll compare here.</p>`}
+          ${go("shopping", "All groups")}</div>
+        <div class="card ov-card wide"><h2>Trending</h2>
+          <div class="facts">
+            ${m.wishes.categories[0] ? `<div><span class="muted">Most wished for</span><b>${esc(cap(m.wishes.categories[0].name))}</b></div>` : ""}
+            ${g.categories[0] ? `<div><span class="muted">Most bought</span><b>${esc(cap(g.categories[0].name))}</b></div>` : ""}
+            ${g.stores[0] ? `<div><span class="muted">Top store</span><b>${esc(g.stores[0].name)}</b></div>` : ""}
+            ${busiest?.active30 ? `<div><span class="muted">Busiest circle</span><b>${esc(busiest.name)}</b></div>` : ""}
+            ${g.groupGifts ? `<div><span class="muted">Group gifts</span><b>${g.groupGifts}</b></div>` : ""}
+          </div>${go("activity", "More")}</div>
+        <div class="card ov-card wide"><h2>Needs a look</h2>
+          <div class="facts">
+            <div><span class="muted">New people, last 12 weeks</span><b>${sum(m.people.joins)}</b></div>
+            <div><span class="muted">Lists missing a price or category</span><b>${needs}</b></div>
+            <div><span class="muted">Open in Inbox</span><b>${d.openReports || 0}</b></div>
+          </div>${go(d.openReports ? "inbox" : "people", d.openReports ? "Inbox" : "People")}</div>
+      </div>
+      ${PRIVACY_NOTE}`;
+  });
+}
+
+function shopping() {
+  withMetrics((m) => {
+    const g = m.gifts;
+    main.innerHTML = `
+      <div class="card"><h2>Who it appeals to <span class="muted">people who sign in, by group</span></h2>
+        <div class="scroll"><table id="segments">${segmentTable(m.segments)}</table></div>
+        ${m.circleSegments.length ? `<h2 class="section">By circle</h2><div class="scroll"><table>${segmentTable(m.circleSegments)}</table></div>` : ""}</div>
+      <div class="card section"><h2>Shoppers <span class="muted">their own totals, never which gift or for whom</span></h2>
+        <div class="scroll"><table id="shoppers"></table></div></div>
+      <div class="grid2 section">
+        <div class="card"><h2>Gifts by person <span class="muted">this season</span></h2>
+          ${g.forWhom.length ? hbars(g.forWhom.map((f) => [f.name, f.gifts, money(f.spent)])) : `<p class="muted">No gifts marked yet.</p>`}</div>
+        <div class="card"><h2>What gets bought <span class="muted">by category</span></h2>
+          ${g.categories.length ? hbars(g.categories.map((c) => [cap(c.name), c.count])) : `<p class="muted">Nothing with a category yet.</p>`}
+          <h2 class="section">Where it's bought <span class="muted">by store link</span></h2>
+          ${g.stores.length ? hbars(g.stores.map((c) => [c.name, c.count])) : `<p class="muted">No store links yet.</p>`}</div>
+      </div>
+      <div class="layout">
+        <div class="card"><h2>Recent gifts <span class="muted">what and for whom, never who bought it</span></h2>
+          <div class="scroll"><table>
+            <thead><tr><th>Gift</th><th>For</th><th class="num">Spent</th><th>Marked</th></tr></thead>
+            <tbody>${g.recent.map((r) => `<tr>
+              <td>${r.kind === "idea" ? `<span class="muted">A gift idea</span>` : r.kind === "card" ? `Gift card: ${esc(cap(r.title))}` : safeUrl(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)}</a>` : esc(r.title)}${r.groupGift ? `<span class="chip">Group gift</span>` : ""}</td>
+              <td>${esc(r.for)}</td><td class="num">${money(r.spent)}</td><td class="muted">${ago(r.at)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No gifts marked yet.</td></tr>`}</tbody>
+          </table></div></div>
         <div class="card"><h2>Past years</h2>
           <table><thead><tr><th>Year</th><th class="num">Gifts</th><th class="num">Spent</th></tr></thead>
           <tbody>${g.years.map((y) => `<tr><td>${esc(y.year)}</td><td class="num">${y.gifts}</td><td class="num">${money(y.spent)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">No gift history yet.</td></tr>`}</tbody></table></div>
-        <div class="card section"><h2>Features in use</h2>
+      </div>
+      ${PRIVACY_NOTE}`;
+    paintShoppers();
+  });
+}
+
+function activity() {
+  withMetrics((m) => {
+    const g = m.gifts;
+    const avg = g.count ? Math.round(g.spent / g.count) : null;
+    main.innerHTML = `
+      <div class="tiles">
+        ${tile(m.people.active7, "Active this week", `${m.people.active1} today, ${m.people.active30} in 30 days`)}
+        ${tile(m.people.total, "People", `${sum(m.people.joins)} joined in 12 weeks`)}
+        ${tile(m.wishes.listed, "Wishes on lists", `${lastN(m.wishes.weekly)} added this week, ${m.wishes.maybes} in Maybe`)}
+        ${tile(g.count, "Gifts bought", "For occasions coming up")}
+        ${tile(money(g.spent) || "$0", "Spent on them", avg != null ? `About ${money(avg)} a gift` : "")}
+        ${tile(g.groupGifts, "Group gifts")}
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>Gifts bought <span class="muted">per week, last 12 weeks</span></h2>${weekChart(g.weekly, "gift")}</div>
+        <div class="card"><h2>Wishes added <span class="muted">per week, last 12 weeks</span></h2>${weekChart(m.wishes.weekly, "wish", "wishes")}</div>
+        <div class="card"><h2>People active <span class="muted">last time they opened Hints</span></h2>
+          ${hbars([["Today", m.people.active1], ["Last 7 days", m.people.active7], ["Last 30 days", m.people.active30], ["Everyone", m.people.total]])}
+          <h2 class="section">New people <span class="muted">per week</span></h2>${weekChart(m.people.joins, "person", "people", 80)}</div>
+        <div class="card"><h2>What people wish for <span class="muted">by category, last 12 weeks</span></h2>
+          ${m.wishes.categories.length ? hbars(m.wishes.categories.map((c) => [cap(c.name), c.count])) : `<p class="muted">Nothing with a category yet.</p>`}</div>
+        <div class="card"><h2>Features in use</h2>
           ${hbars([["Use budgets", m.features.budgetPeople], ["Households with budgets", m.features.budgetHouseholds], ["Notifications on", m.features.push], ["Passkeys", m.features.passkeys], ["Done shopping checks", m.features.doneShopping], ["Posts, last 30 days", m.features.posts30], ["Wish photos", m.features.photos]])}</div>
       </div>
-    </div>
-    <div class="card section"><h2>Circles</h2>
-      <div class="scroll"><table>
-        <thead><tr><th>Name</th><th class="num">People</th><th class="num">Active, 30 days</th><th class="num">Wishes added, 30 days</th><th class="num">Gifts this season</th></tr></thead>
-        <tbody>${m.circles.map((c) => `<tr><td>${esc(c.name)}</td><td class="num">${c.people}</td><td class="num">${c.active30}</td><td class="num">${c.wishes30}</td><td class="num">${c.gifts ?? `<span class="muted">Hidden</span>`}</td></tr>`).join("")}</tbody>
-      </table></div></div>
-    <div class="note">Gifts for you, and for anyone whose marks you can't see in the app, are left out of every number here, so nothing can hint at your surprises. Never who bought what, no gift ideas, no budget amounts, and Maybe wishes only as counts.</div>`;
+      <div class="card"><h2>Circles</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Name</th><th class="num">People</th><th class="num">Active, 30 days</th><th class="num">Wishes added, 30 days</th><th class="num">Gifts this season</th></tr></thead>
+          <tbody>${m.circles.map((c) => `<tr><td>${esc(c.name)}</td><td class="num">${c.people}</td><td class="num">${c.active30}</td><td class="num">${c.wishes30}</td><td class="num">${c.gifts ?? `<span class="muted">Hidden</span>`}</td></tr>`).join("")}</tbody>
+        </table></div></div>
+      ${PRIVACY_NOTE}`;
+  });
+}
+const pct = (n, of) => (of ? `${Math.round((n / of) * 100)}%` : "");
+function segmentTable(rows) {
+  const cell = (n, of) => `<td class="num">${n ? `${n} <span class="muted">${pct(n, of)}</span>` : `<span class="muted">0</span>`}</td>`;
+  return `<thead><tr><th>Group</th><th class="num">People</th><th class="num">Active, 30 days</th><th class="num">Shopping now</th><th class="num">Use budgets</th><th class="num">Shopped before</th><th class="num">Gifts</th><th class="num">Spent</th><th class="num">Per shopper</th></tr></thead>
+    <tbody>${rows.map((g) => `<tr><td>${esc(g.label)}</td><td class="num">${g.people}</td>${cell(g.active30, g.people)}${cell(g.shopping, g.people)}${cell(g.budgets, g.people)}${cell(g.pastShoppers, g.people)}
+      <td class="num">${g.gifts}</td><td class="num">${money(g.spent) || "$0"}</td><td class="num">${g.perShopper != null ? money(g.perShopper) : `<span class="muted">-</span>`}</td></tr>`).join("")}</tbody>`;
+}
+const SHOP_COLS = [
+  ["name", "Name"], ["circles", "Circles"], ["gifts", "Gifts now", true], ["forPeople", "For how many", true], ["spent", "Spent", true],
+  ["budgets", "Budgets", true], ["budgetTotal", "Budget total", true], ["pastGifts", "Past gifts", true], ["lastBought", "Last bought"], ["lastSeen", "Last seen"],
+];
+state.shopSort = "spent"; state.shopDir = -1;
+function paintShoppers() {
+  const el = $("#shoppers"); if (!el) return;
+  const k = state.shopSort;
+  const rows = [...state.metrics.shoppers].sort((a, b) => {
+    const x = a[k], y = b[k];
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * state.shopDir;
+  });
+  el.innerHTML = `<thead><tr>${SHOP_COLS.map(([c, l, num]) => `<th data-k="${c}" class="${num ? "num" : ""}" aria-sort="${k === c ? (state.shopDir > 0 ? "ascending" : "descending") : "none"}">${l}${k === c ? (state.shopDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((s) => `<tr>
+      <td>${esc(s.name)}${s.you ? `<span class="chip you">You</span>` : ""}${s.household ? `<span class="chip">Household</span>` : ""}${s.kid ? `<span class="chip">Kid</span>` : ""}</td>
+      <td class="muted">${esc(s.circles)}</td>
+      <td class="num">${s.gifts || `<span class="muted">0</span>`}${s.groupGifts ? ` <span class="muted" title="Group gift shares">(${s.groupGifts} group)</span>` : ""}</td>
+      <td class="num">${s.forPeople || ""}</td><td class="num">${s.spent ? money(s.spent) : ""}</td>
+      <td class="num">${s.budgets || ""}${s.budgets && s.household ? ` <span class="muted" title="Set as a household">shared</span>` : ""}</td><td class="num">${s.budgetTotal ? money(s.budgetTotal) : ""}</td>
+      <td class="num">${s.pastGifts || ""}</td><td class="muted">${s.lastBought ? ago(s.lastBought) : ""}</td><td class="muted">${s.lastSeen ? ago(s.lastSeen) : "Never"}</td></tr>`).join("") || `<tr><td colspan="${SHOP_COLS.length}" class="muted">Nobody yet.</td></tr>`}</tbody>`;
+  el.querySelector("thead").addEventListener("click", (e) => {
+    const c = e.target.closest("th")?.dataset.k;
+    if (!c) return;
+    state.shopDir = state.shopSort === c ? -state.shopDir : (c === "name" || c === "circles" ? 1 : -1);
+    state.shopSort = c;
+    paintShoppers();
+  });
 }
 
 const cap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
@@ -599,6 +810,10 @@ function itemHtml(i, marks, editable = false) {
 }
 
 $("#refresh").addEventListener("click", load);
+main.addEventListener("click", (e) => {
+  const v = e.target.closest("[data-go]")?.dataset.go;
+  if (v) { state.view = v; show(); scrollTo(0, 0); }
+});
 $("#tabs").addEventListener("click", (e) => {
   const v = e.target.closest("button")?.dataset.view;
   if (v && v !== state.view) { state.view = v; show(); }
