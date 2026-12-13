@@ -173,10 +173,12 @@
   .hero-help:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .hero-help:active { transform: scale(.96); }
   .hero-in:has(.hero-q.hero-gear) :is(h1, .kicker) { padding-right: 46px; }
-  .hero-q.hero-gear.hero-circ { right: 42px; }
-  .hero-in:has(.hero-circ) :is(h1, .kicker) { padding-right: 88px; }
-  .hero-circ svg { color: var(--hero-ink); fill: currentColor; width: 18px; height: 18px; }
-  .c-menu-sub { margin-bottom: 16px; }
+  /* Circles: a labeled Invite pill just left of the ?, so inviting is always one obvious tap. */
+  .hero-gear.hero-circ { right: 42px; top: -7px; height: 34px; padding: 0 13px 0 10px; }
+  .hero-in:has(.hero-circ) :is(h1, .kicker) { padding-right: 140px; }
+  .hero-circ svg { width: 16px; height: 16px; }
+  .c-menu-sub { margin: -4px 0 14px; }
+  .c-inv-foot { display: flex; justify-content: center; margin-top: 14px; }
   .hero-gear:active { transform: scale(.96); }
   .hero-gear:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .hero-btn { margin-top: 16px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--hero-muted) 55%, transparent);
@@ -8272,9 +8274,10 @@ async function renderFamily() {
   const kicker = hasPicker()
     ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>${esc(kickerTxt)}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
     : `<p class="kicker">${esc(kickerTxt)}</p>`;
-  // The circle on screen (picked, or your only one): Invite and Manage live behind a quiet ••• in the header.
+  // Invite is a labeled pill in the header on every Circles view. With a circle on screen (picked, or your only
+  // one) it opens that circle's invite; on All circles it asks which circle first.
   const menuFam = cg || (!multi() ? g : null);
-  const menuBtn = menuFam ? `<button class="hero-gear hero-q hero-circ" type="button" data-circle-menu aria-label="Invite or manage ${esc(menuFam.name)}" title="Invite or manage">${DOTS}</button>` : "";
+  const menuBtn = state.groups.length ? `<button class="hero-gear hero-circ" type="button" data-circle-menu aria-label="${menuFam ? `Invite people to ${esc(menuFam.name)}` : "Invite people to a circle"}">${PLUS}<span>Invite</span></button>` : "";
   setHero(`${menuBtn}${helpQ("circlesHelp")}${kicker}<h1>${esc(cg ? cg.name : "Circles")}</h1>${SQUIGGLE}`, "", cg ? circleColor(cg.id) : "");
   $("#circlesHelp").onclick = openCirclesIntro;
   const mineHh = myHouseholdId();
@@ -8372,15 +8375,23 @@ async function renderFamily() {
       <div class="stack">${skipped.map((m) => personBtn(m)).join("")}</div></div>`);
     return out.join("");
   };
-  // The header's •••: who runs the circle and how big it is, then Invite, and Manage for its admins.
+  // The header's Invite: the circle's invite ticket straight away, with who runs it and Manage for its admins
+  // underneath. On All circles (more than one), pick the circle first.
   const openCircleMenu = (fam) => {
+    if (!fam) {
+      openSheet(`<h3>Invite to which circle?</h3>
+        <div class="cp-list">${state.groups.map((x) => `<button class="cp-row" type="button" data-ci="${esc(x.id)}">${tileAvatar(x.name, `g:${x.id}`)}<span class="cp-txt"><strong>${esc(x.name)}</strong><small>${plural(x.members.length, "person", "people")}${isAdmin(x) ? " · You're an admin" : ""}</small></span>${CHEV_R}</button>`).join("")}</div>`, (el) => {
+        el.querySelectorAll("[data-ci]").forEach((b) => (b.onclick = () => { closeSheet(); setTimeout(() => openCircleMenu(state.groups.find((x) => x.id === b.dataset.ci)), 200); }));
+      });
+      return;
+    }
     const ad = adminsOf(fam).map((id) => (id === state.me.id ? "you" : personName(id)));
     const hh = hhIn(fam.members.filter((m) => m.id !== state.me.id)).size;
-    openSheet(`<h3>${esc(fam.name)}</h3>
+    openSheet(`<h3>Invite to ${esc(fam.name)}</h3>
       <p class="subtle c-menu-sub">Run by ${esc(andList(ad)) || "nobody yet"} · ${plural(fam.members.length, "person", "people")}${hh ? ` · ${plural(hh, "household", "households")}` : ""}</p>
-      <button class="btn primary wide" type="button" data-cm-invite>${PLUS} Invite people</button>
-      ${isAdmin(fam) ? `<button class="btn wide" type="button" data-cm-manage style="margin-top:10px">Manage circle</button>` : ""}`, (el) => {
-      $("[data-cm-invite]", el).onclick = () => { closeSheet(); setTimeout(() => openInvite(fam), 200); };
+      ${inviteCard(fam)}
+      ${isAdmin(fam) ? `<div class="c-inv-foot"><button class="btn quiet small" type="button" data-cm-manage>Manage circle</button></div>` : ""}`, (el) => {
+      wireInviteCard(el, fam);
       $("[data-cm-manage]", el)?.addEventListener("click", () => { closeSheet(); setTimeout(() => openCircleManage(fam.id), 200); });
     });
   };
