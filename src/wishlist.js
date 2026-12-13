@@ -30,6 +30,7 @@
 import { json, callGemini } from "./gemini.js";
 import { LIMITS as ABUSE, hit, peek, ipOf, scope } from "./limits.js";
 import { sendPush, vapidKeys, pushEndpointOk } from "./push.js";
+import { accountsOn, call as accounts, readCookie, syncAround, syncAll } from "./accounts.js";
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server";
 import { STORES, STORE_KEYS, PROMPT_STORE_LIST, isBlocked, storeFor, isBrandHost, cleanBrandDomain } from "./stores.js";
 // Sets globalThis.GIFT_CARDS. Shared with the app, so both sides use the same brand list.
@@ -569,7 +570,10 @@ async function body(request, max = ABUSE.maxBody) {
 
 // A new device token. Each person keeps at most ABUSE.devicesPerMember; past that the least recently used is
 // signed out, so signing in over and over can't pile up rows.
-async function signIn(env, memberId) {
+// With Accounts on (src/accounts.js), it also opens a shared session and sets the ad_session cookie, so the person
+// is signed in on Kitch and the other apps too. adoptSession: a session the browser already has (session/adopt),
+// so none is opened. If Accounts can't be reached, sign-in works exactly as before.
+async function signIn(env, memberId, { adoptSession } = {}) {
   const token = newToken();
   const t = now();
   await env.DB.batch([
@@ -578,7 +582,25 @@ async function signIn(env, memberId) {
       "DELETE FROM devices WHERE member_id = ?1 AND token NOT IN (SELECT token FROM devices WHERE member_id = ?1 ORDER BY last_seen DESC, created_at DESC LIMIT ?2)",
     ).bind(memberId, ABUSE.devicesPerMember),
   ]);
+  if (accountsOn(env)) {
+    if (adoptSession) await env.DB.prepare("UPDATE devices SET account_session = ? WHERE token = ?").bind(adoptSession, token).run();
+    else await openShared(env, memberId, token);
+  }
   return token;
+}
+// Opens a shared Accounts session for this device and queues its cookie on the response (handle()).
+async function openShared(env, memberId, token) {
+  await syncAround(env, memberId);
+  const req = scope.getStore()?.request;
+  const s = await accounts(env, "open", memberId, "hints", req ? passkeyLabel(req) : null);
+  if (!s?.ok) return false;
+  await env.DB.prepare("UPDATE devices SET account_session = ? WHERE token = ?").bind(s.sessionId, token).run();
+  setCookie(s.cookie);
+  return true;
+}
+function setCookie(cookie) {
+  const st = scope.getStore();
+  if (st && cookie) (st.cookies ||= []).push(cookie);
 }
 
 // Returns the signed-in member or throws 401.
@@ -3628,6 +3650,8 @@ export async function runSchedule(env) {
   await settleReceived(env).catch((err) => console.error("settle", err));
   await snapshotGifts(env).catch((err) => console.error("history", err));
   await pepperPins(env).catch((err) => console.error("pepper", err));
+  // Copy everyone to the shared Accounts service (src/accounts.js), which also catches anything a change missed.
+  await syncAll(env).catch((err) => console.error("accounts sync", err));
   const sorted = await guessCategories(env).catch((err) => (console.error("categories", err), 0));
   const later = isQuiet(hour) ? 0 : await flushLater(env, budget).catch((err) => (console.error("later", err), 0));
   const wishes = await wishDigest(env, budget, hour).catch((err) => (console.error("digest", err), 0));
@@ -7569,10 +7593,13 @@ const handlers = {
   async "POST signout/others"(req, env) {
     const me = await auth(req, env);
     const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE member_id = ? AND token != ?").bind(me.id, me.token).first();
+    const dev = await env.DB.prepare("SELECT account_session FROM devices WHERE token = ?").bind(me.token).first();
     await env.DB.batch([
       env.DB.prepare("DELETE FROM push_subs WHERE member_id = ? AND (device_token IS NULL OR device_token != ?)").bind(me.id, me.token),
       env.DB.prepare("DELETE FROM devices WHERE member_id = ? AND token != ?").bind(me.id, me.token),
     ]);
+    // Every other browser and app too (Kitch included). Keeps this device's shared session.
+    await accounts(env, "closeOthers", me.id, dev?.account_session || "");
     return { ok: true, signedOut: n };
   },
 
@@ -7585,17 +7612,55 @@ const handlers = {
     const row = await env.DB.prepare("SELECT id, name, pin_hash FROM members WHERE id = ?").bind(me.id).first();
     if (row.pin_hash) await checkPin(env, req, row, b.pin, b.turnstile);
     await deleteMember(env, me.id);
+    // Gone from every app right away, signed out everywhere.
+    await accounts(env, "removePerson", me.id);
+    const closed = await accounts(env, "close", { cookieHeader: req.headers.get("cookie") });
+    if (closed?.ok) setCookie(closed.cookie);
     return { ok: true };
   },
 
   async "POST signout"(req, env) {
     const me = await auth(req, env);
+    const dev = await env.DB.prepare("SELECT account_session FROM devices WHERE token = ?").bind(me.token).first();
     // This device's notifications end with its sign-in, so the next person on it never gets yours.
     await env.DB.batch([
       env.DB.prepare("DELETE FROM push_subs WHERE device_token = ?").bind(me.token),
       env.DB.prepare("DELETE FROM devices WHERE token = ?").bind(me.token),
     ]);
+    // Signing out here signs this browser out of the other apps too.
+    const closed = await accounts(env, "close", { sessionId: dev?.account_session || null, cookieHeader: req.headers.get("cookie") });
+    if (closed?.ok) setCookie(closed.cookie);
     return { ok: true };
+  },
+
+  // ---------- one sign-in for every app (src/accounts.js) ----------
+  // A device signed in before Accounts (or whose shared session ended) gets one, so Kitch knows who it is.
+  // The app calls this on start. { linked: true } when it opened one.
+  async "POST session/link"(req, env) {
+    const me = await auth(req, env);
+    if (!accountsOn(env)) return { linked: false };
+    const dev = await env.DB.prepare("SELECT account_session FROM devices WHERE token = ?").bind(me.token).first();
+    const cur = readCookie(req) ? await accounts(env, "session", req.headers.get("cookie"), "hints") : null;
+    if (cur?.session?.person?.id === me.id) {
+      if (cur.session.refresh) setCookie(cur.session.refresh);
+      if (dev?.account_session !== cur.session.sessionId) {
+        await env.DB.prepare("UPDATE devices SET account_session = ? WHERE token = ?").bind(cur.session.sessionId, me.token).run();
+      }
+      return { linked: false };
+    }
+    return { linked: await openShared(env, me.id, me.token) };
+  },
+  // A browser signed in on another app (it has the shared cookie) but not on Hints: a device token for that
+  // person, no PIN, since Accounts already knows who they are. { token, name } or 401.
+  async "POST session/adopt"(req, env) {
+    if (!accountsOn(env) || !readCookie(req)) fail(401, "Not signed in.");
+    await rateLimit(env, `adopt:ip:${ipOf(req)}`, ABUSE.joinPerIp, "Too many tries. Wait a while and try again.");
+    const cur = await accounts(env, "session", req.headers.get("cookie"), "hints");
+    const pid = cur?.session?.person?.id;
+    const m = pid ? await env.DB.prepare("SELECT id, name, managed_by FROM members WHERE id = ?").bind(pid).first() : null;
+    if (!m || m.managed_by) fail(401, "Not signed in.");
+    if (cur.session.refresh) setCookie(cur.session.refresh);
+    return { token: await signIn(env, m.id, { adoptSession: cur.session.sessionId }), name: m.name };
   },
 };
 
@@ -7603,8 +7668,17 @@ async function handle(request, env, key, ctx) {
   if (!env.DB) return json({ error: "Hints database isn't set up yet (missing DB binding)." }, 500);
   try {
     // A scope per request: auth() records who it's for, so Gemini calls count against that person (src/limits.js).
-    const out = await scope.run({ route: key }, () => handlers[key](request, env, new URL(request.url), ctx));
-    return out instanceof Response ? out : json(out);
+    const st = { route: key, request, cookies: [] };
+    const out = await scope.run(st, () => handlers[key](request, env, new URL(request.url), ctx));
+    const res = out instanceof Response ? out : json(out);
+    // Shared sign-in cookies (src/accounts.js) queued by signIn(), signout and session/*.
+    for (const c of st.cookies) res.headers.append("set-cookie", c);
+    // Copy what changed to Accounts in the background: whoever made the change, their household and circles.
+    if (request.method !== "GET" && st.member?.id && accountsOn(env) && !key.startsWith("POST session/")) {
+      const job = syncAround(env, st.member.id);
+      if (ctx?.waitUntil) ctx.waitUntil(job); else await job;
+    }
+    return res;
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message, ...(err.extra || {}) }, err.status);
     console.error("wishlist", key, err);

@@ -425,6 +425,8 @@ const ROUTES = {
   "GET owner/metrics": "probe",
   "POST owner/wish": "Owner only, after the PIN. Changes a listed wish's price or category and answers just those.",
   "POST signout": "Answers ok.",
+  "POST session/link": "Answers whether it opened a shared sign-in for you. Nothing about anyone else.",
+  "POST session/adopt": "Signs a browser in as whoever its shared cookie already belongs to. Returns your own name and token.",
 };
 
 test("every API route is covered by a probe or has a reason it can't spoil anything", () => {

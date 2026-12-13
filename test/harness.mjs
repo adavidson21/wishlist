@@ -4,6 +4,11 @@
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { routes } from "../src/wishlist.js";
+import { FakeAccounts } from "./fake-accounts.js";
+
+// Every test runs with the shared Accounts service on (a stand-in, test/fake-accounts.js), like production.
+// HINTS_ACCOUNTS=off runs them the old way, without it (npm run test:no-accounts).
+export const ACCOUNTS_OFF = process.env.HINTS_ACCOUNTS === "off";
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
 
@@ -75,13 +80,15 @@ export function freshDb() {
 //   await w.api(alexis, "POST budget", { ... })
 export function world() {
   const db = freshDb();
-  const env = { DB: d1(db), GEMINI_DAILY_CAP: "0" };
+  const accounts = new FakeAccounts();
+  const env = { DB: d1(db), GEMINI_DAILY_CAP: "0", ...(ACCOUNTS_OFF ? {} : { ACCOUNTS: accounts, ACCOUNTS_MODE: "on" }) };
   let n = 0;
   const id = (p) => `${p}${++n}`.padEnd(8, "x");
   const t = "2026-01-01T00:00:00.000Z";
   const w = {
     db,
     env,
+    accounts,
     sql: (q, ...a) => db.prepare(q).all(...a.map(norm)).map((r) => ({ ...r })),
     run: (q, ...a) => db.prepare(q).run(...a.map(norm)),
     circle(name = "Family") {
@@ -126,16 +133,20 @@ export function world() {
       w.run("INSERT INTO claims (item_id, season, buyer_id, created_at, price_cents) VALUES (?, ?, ?, ?, ?)", item, occasion, buyer.id, new Date().toISOString(), paid);
     },
     // Calls the API as `who` (a person from person(), or null). Returns { status, body }.
-    async call(who, key, body) {
+    // opts.cookie: a Cookie header to send (the shared ad_session cookie). setCookie: what came back.
+    async call(who, key, body, opts = {}) {
       const [method, action] = key.split(" ");
       const qs = method === "GET" && body ? `?${new URLSearchParams(body)}` : "";
       const headers = { "content-type": "application/json", "cf-connecting-ip": "203.0.113.9" };
       if (who?.token) headers["x-wishlist-token"] = who.token;
+      if (opts.cookie) headers.cookie = opts.cookie;
       const req = new Request(`https://hints.test/api/${action}${qs}`, { method, headers, body: method === "POST" ? JSON.stringify(body || {}) : undefined });
       const handler = routes[`/api/${action}`];
       if (!handler) throw new Error(`No route ${key}`);
-      const res = await handler(req, env, { waitUntil() {} });
-      return { status: res.status, body: await res.json().catch(() => null) };
+      const jobs = [];
+      const res = await handler(req, env, { waitUntil(p) { jobs.push(p); } });
+      await Promise.all(jobs);
+      return { status: res.status, body: await res.json().catch(() => null), setCookie: res.headers.getSetCookie() };
     },
     // Like call(), but throws unless it's a 2xx. Returns the body.
     async api(who, key, body) {
