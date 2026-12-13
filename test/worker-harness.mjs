@@ -56,6 +56,21 @@ buildSync({
 });
 process.on("exit", () => rmSync(BUNDLE_DIR, { recursive: true, force: true }));
 const MODULES = [{ type: "ESModule", path: join(BUNDLE_DIR, "worker.js") }];
+
+// The shared Accounts service, on by default like production (src/accounts.js). HINTS_ACCOUNTS=off runs without it.
+// ACCOUNTS_REAL=<path to an accounts checkout> runs the real Accounts Worker and database instead of the stand-in.
+export const ACCOUNTS_OFF = process.env.HINTS_ACCOUNTS === "off";
+const REAL = !ACCOUNTS_OFF && process.env.ACCOUNTS_REAL ? await import(join(process.env.ACCOUNTS_REAL, "test/harness.mjs")) : null;
+const FAKE_DIR = mkdtempSync(join(tmpdir(), "hints-accounts-"));
+buildSync({
+  entryPoints: [join(ROOT, "test/fake-accounts-worker.js")], outfile: join(FAKE_DIR, "worker.js"),
+  bundle: true, format: "esm", platform: "browser", external: ["cloudflare:*"], logLevel: "error",
+});
+process.on("exit", () => rmSync(FAKE_DIR, { recursive: true, force: true }));
+function accountsWorkerOptions() {
+  if (REAL) return REAL.accountsWorker({ PIN_PEPPER: "" });
+  return { name: "accounts", modules: [{ type: "ESModule", path: join(FAKE_DIR, "worker.js") }], modulesRoot: FAKE_DIR, compatibilityDate: "2025-09-01" };
+}
 // Same compatibility flags as wrangler.jsonc (nodejs_als: the per-request scope in src/limits.js).
 const FLAGS = JSON.parse(readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").match(/"compatibility_flags":\s*(\[[^\]]*\])/)?.[1] || "[]");
 
@@ -119,14 +134,15 @@ export async function world(vars = {}) {
   let inflight = 0;
   let current = { PUSH_DEV_ENDPOINT: PUSH, PUSH_DEV_HOUR: "12", ...vars };
   // Miniflare 5 takes a new options shape; it still converts the classic one, which is what's written here.
-  const options = () => convertV4MiniflareOptions({
-    resourcePersistencePath: join(dir, "data"),
+  const hints = () => ({
+    name: "hints",
     modules: MODULES,
     modulesRoot: BUNDLE_DIR,
     compatibilityDate: "2025-09-01",
     compatibilityFlags: FLAGS,
     d1Databases: { DB: "wishlist" },
-    bindings: current,
+    bindings: ACCOUNTS_OFF ? current : { ACCOUNTS_MODE: "on", ...current },
+    ...(ACCOUNTS_OFF ? {} : { serviceBindings: { ACCOUNTS: "accounts" } }),
     outboundService: async (req) => {
       if (req.url.startsWith(SHOP)) return shopPage(req.url);
       if (!req.url.startsWith(PUSH)) return new Response("", { status: 404 });
@@ -141,21 +157,28 @@ export async function world(vars = {}) {
       }
     },
   });
+  const options = () => convertV4MiniflareOptions({
+    resourcePersistencePath: join(dir, "data"),
+    workers: ACCOUNTS_OFF ? [hints()] : [hints(), accountsWorkerOptions()],
+  });
   const mf = new Miniflare(options());
   await mf.ready;
   const db = await mf.getD1Database("DB");
   for (const stmts of MIGRATIONS) if (stmts.length) await db.batch(stmts.map((s) => db.prepare(s)));
+  if (REAL) await REAL.applyMigrations(mf);
 
   let ip = 1;
-  async function request(path, { token, body, method } = {}) {
+  // cookie: a Cookie header (the shared ad_session cookie). setCookie: the Set-Cookie headers that came back.
+  async function request(path, { token, body, method, cookie } = {}) {
     const headers = { "cf-connecting-ip": `10.0.0.${ip}` };
     if (token) headers["x-wishlist-token"] = token;
+    if (cookie) headers.cookie = cookie;
     if (body !== undefined) headers["content-type"] = "application/json";
     const res = await mf.dispatchFetch(`https://hints.test${path}`, { method: method || (body === undefined ? "GET" : "POST"), headers, body: body === undefined ? undefined : JSON.stringify(body) });
     const text = await res.text();
     let data = text;
     try { data = JSON.parse(text); } catch {}
-    return { status: res.status, data };
+    return { status: res.status, data, setCookie: res.headers.getSetCookie() };
   }
   // Background work (ctx.waitUntil: chat and group gift notifications) finishes after the response.
   async function settle() {

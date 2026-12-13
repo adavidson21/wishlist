@@ -14370,10 +14370,26 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden && getToken() && !sheet.open) { state.stale = true; render(); } });
 
 readHash();
+// One sign-in for every app (src/accounts.js). Signed in on Kitch in this browser but not here: come straight in,
+// no PIN. Signed in here from before: pick up the shared sign-in once a day, so Kitch knows who you are.
+// Either one failing changes nothing: this device's own sign-in works as always.
+async function sharedSignIn() {
+  if (!getToken()) {
+    if (invite?.hi) return; // a personal link is opening: let it hand over or sign in as usual
+    try { const r = await api("session/adopt", {}); if (r.token) setToken(r.token); } catch {}
+    return;
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  try { if (localStorage.getItem("hints-shared") === day) return; localStorage.setItem("hints-shared", day); } catch {}
+  api("session/link", {}).catch(() => {});
+}
 // An invite link opened while signed in: offer to join that family once you're loaded.
-const signedInInvite = getToken() ? invite : null;
-if (signedInInvite) { invite = null; history.replaceState(null, "", "/" + location.hash); }
-render().then(() => { if (signedInInvite && state.me) offerJoin(signedInInvite); });
+let signedInInvite = null;
+sharedSignIn().finally(() => {
+  signedInInvite = getToken() ? invite : null;
+  if (signedInInvite) { invite = null; history.replaceState(null, "", "/" + location.hash); }
+  render().then(() => { if (signedInInvite && state.me) offerJoin(signedInInvite); });
+});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 $("#update button").onclick = hardRefresh;
 </script>

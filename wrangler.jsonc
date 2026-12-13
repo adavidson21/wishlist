@@ -21,7 +21,11 @@
   "preview_urls": false,
   // GEMINI_DAILY_CAP: most Gemini requests the whole app makes per day (UTC), so abuse can't run up the bill.
   // GEMINI_GROUNDED_CAP: of those, how many may use Google Search (billed per search after 5,000 free a month).
-  "vars": { "GEMINI_MODEL": "gemini-3.5-flash-lite", "GEMINI_DAILY_CAP": "1500", "GEMINI_GROUNDED_CAP": "150" },
+  // ACCOUNTS_MODE: "on" = also sign people in to the shared Accounts service (src/accounts.js), so one sign-in works on
+  // Kitch and the other apps. Anything else = Hints never calls Accounts. Device tokens keep working either way.
+  "vars": { "GEMINI_MODEL": "gemini-3.5-flash-lite", "GEMINI_DAILY_CAP": "1500", "GEMINI_GROUNDED_CAP": "150", "ACCOUNTS_MODE": "on" },
+  // The shared Accounts service (the accounts repo). Deploy it before this binding goes live.
+  "services": [{ "binding": "ACCOUNTS", "service": "accounts" }],
   // Per-IP burst cap on every API call and invite page (src/limits.js). Approximate, per Cloudflare location.
   // namespace_id just has to be unique in the Cloudflare account.
   "ratelimits": [
@@ -36,7 +40,8 @@
   // this block and it must never point at live resources: it uses the wishlist-preview database, the preview Worker's
   // rate-limit namespace and its lower Gemini caps, same as env.preview below.
   "previews": {
-    "vars": { "GEMINI_MODEL": "gemini-3.5-flash-lite", "GEMINI_DAILY_CAP": "100", "GEMINI_GROUNDED_CAP": "10" },
+    "vars": { "GEMINI_MODEL": "gemini-3.5-flash-lite", "GEMINI_DAILY_CAP": "100", "GEMINI_GROUNDED_CAP": "10", "ACCOUNTS_MODE": "on" },
+    "services": [{ "binding": "ACCOUNTS", "service": "accounts-preview" }],
     "d1_databases": [
       { "binding": "DB", "database_name": "wishlist-preview", "database_id": "a182c19f-74f7-4b89-be3a-8733bab1e750" }
     ],
@@ -58,7 +63,9 @@
       "triggers": { "crons": [] },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
       // Lower Gemini caps: previews share the account's Gemini key only if one is added to this Worker.
-      "vars": { "GEMINI_MODEL": "gemini-3.5-flash-lite", "GEMINI_DAILY_CAP": "100", "GEMINI_GROUNDED_CAP": "10" },
+      "vars": { "GEMINI_MODEL": "gemini-3.5-flash-lite", "GEMINI_DAILY_CAP": "100", "GEMINI_GROUNDED_CAP": "10", "ACCOUNTS_MODE": "on" },
+      // The preview Accounts service, with its own database (accounts repo, env.preview).
+      "services": [{ "binding": "ACCOUNTS", "service": "accounts-preview" }],
       "ratelimits": [
         { "name": "BURST", "namespace_id": "4822", "simple": { "limit": 240, "period": 60 } }
       ],

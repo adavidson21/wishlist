@@ -15,6 +15,7 @@ src/wishlist.js       API and privacy rules (D1), plus the hourly schedule
 src/gemini.js         Gemini calls (link lookups, photo search, names, price guesses)
 src/limits.js         Abuse limits: rate limits, quotas and caps
 src/push.js           Web Push: VAPID signing and payload encryption
+src/accounts.js       The shared Accounts service: one sign-in for every app (see accounts-move.md)
 src/stores.js         Stores photo search may link to, plus blocked marketplaces
 migrations/           D1 schema (wrangler d1 migrations)
 public/index.html     The app (single page)
@@ -40,6 +41,8 @@ To try passkeys locally, run `npx wrangler dev --local-upstream localhost:8787` 
 ## Tests and checks
 
 `npm run check` runs on every push and PR (`.github/workflows/checks.yml`): the route check, Delete my Hints coverage, `npm test`, and a `wrangler deploy --dry-run` of production and the preview.
+
+**Accounts:** `npm test` runs everything with the shared Accounts service on (a stand-in, `test/fake-accounts.js`), `npm run test:no-accounts` without it, and `ACCOUNTS_REAL=../accounts npm test` against the real Accounts Worker. The before-and-after checklist for the switch is [accounts-move.md](accounts-move.md).
 
 **Surprise tests (part of `npm test`)** guard Hints' trust promise: nothing marked, chatted about, suggested, budgeted or given ever reaches the person it's about. They run the real Worker in Miniflare (`test/worker-harness.mjs`) with a fresh local D1 built from `migrations/`, and no network (a pretend store answers product links, and a pretend push service decrypts every notification). About 40 seconds.
 - `test/surprise.test.mjs` builds two identical worlds. In the second, everyone else does every secret thing about Alexis (marks, group gifts, gift cards, suggestions, ideas, chats, budgets, nicknames, past gifts). Then it collects everything Alexis can reach: every screen's API, the feed, her share page, the circle link, her notifications after the hourly runs, and probes that try to learn something from error messages. The two must match exactly, and nothing she can reach may contain the secret word.
