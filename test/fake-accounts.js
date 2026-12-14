@@ -3,11 +3,15 @@
 // real Accounts Worker instead, set ACCOUNTS_REAL to a checkout of the accounts repo (test/worker-harness.mjs).
 //
 // Wave 3 (accounts repo docs/circles-contract.md): circles, households (homes), joining apps, the change log and
-// adopt(), kept simply. Rows copied by sync are owner 'hints' (read only through the new methods until adopt()).
+// adopt(), kept simply. Wave 3c (section 8): adopt's pending and photos, unadopt, homeBuild, homeAdd, homeUninvite,
+// circleRequestCancel, people (personEdit, personPin, personPinClear, personLink, managed*), photoSet and photo,
+// lookupCode, and world circles' homeIds and photo versions. Rows copied by sync are owner 'hints' (read only through the new methods until adopt()).
 // refuse.<method> = { status, error }: that method answers that once, so tests can check Hints changes nothing.
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const randomCode = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join("");
 const no = (status, error) => ({ ok: false, status, error });
+// Like Accounts' photoUrl (src/util.js): the version rides on the URL.
+const photoUrl = (kind, id, v) => (v ? `https://hints.test/api/photo?${kind}=${encodeURIComponent(id)}&v=${encodeURIComponent(v)}` : null);
 
 export class FakeAccounts {
   constructor() {
@@ -22,6 +26,9 @@ export class FakeAccounts {
     this.homeAsks = []; // [{ from, to, homeId }]
     this.changes = []; // [{ seq, at, kind, circle_id, home_id, person_id, actor }]
     this.adopted = false;
+    this.adoptedIds = null; // { circles, homes } that were 'hints' before adopt (unadopt puts them back)
+    this.imported = { joinRequests: [], circleInvites: [], homeAsks: [] };
+    this.photos = new Map(); // "kind:id" -> { data, v }
     this.refuse = {};
     this.n = 0;
   }
@@ -82,8 +89,9 @@ export class FakeAccounts {
     }
     for (const c of snapshot.circles || []) {
       if (this.circles.get(c.id)?.owner === "accounts") continue;
+      if (Array.isArray(c.homeIds)) for (const hid of c.homeIds) this.homes.get(hid)?.circles.add(c.id);
       this.circles.set(c.id, {
-        id: c.id, name: c.name, code: null, codeHash: c.codeHash, askToJoin: !!c.askToJoin, owner: "hints",
+        id: c.id, name: c.name, code: null, codeHash: c.codeHash, askToJoin: !!c.askToJoin, owner: "hints", photoV: c.photoV || null,
         members: new Map((c.members || []).map((m) => [m.personId, { direct: !!m.direct, joinedAt: m.joinedAt }])),
         admins: [...new Set([c.createdBy, ...(c.admins || [])].filter(Boolean))],
       });
@@ -165,12 +173,51 @@ export class FakeAccounts {
     this.#change("person.app", { person: personId, actor: personId });
     return { ok: true, joined: true };
   }
-  async adopt(opts) {
-    this.#log("adopt", [opts]);
-    for (const c of this.circles.values()) c.owner = "accounts";
-    for (const h of this.homes.values()) h.owner = "accounts";
+  // One call (contract 8.6): a second answers { already: true } and imports nothing.
+  async adopt(opts = {}) {
+    const refused = this.#write("adopt", [opts]);
+    if (refused) return refused;
+    if (this.adopted) return { ok: true, already: true };
+    const photos = Array.isArray(opts.photos) ? opts.photos : [];
+    for (const c of opts.circles || []) {
+      const row = this.circles.get(c.id);
+      if (!row || row.owner === "accounts") continue;
+      if (Array.isArray(c.homeIds)) {
+        for (const h of this.homes.values()) h.circles.delete(c.id);
+        for (const hid of c.homeIds) this.homes.get(hid)?.circles.add(c.id);
+      }
+      if (c.code) row.code = String(c.code).toUpperCase();
+    }
+    for (const ph of photos) {
+      const row = this.#photoRow(ph.kind, ph.id);
+      const v = row?.photoV || this.#id("v");
+      this.photos.set(`${ph.kind}:${ph.id}`, { data: ph.data, v });
+      if (row) row.photoV = v;
+    }
+    this.adoptedIds = { circles: [], homes: [] };
+    for (const c of this.circles.values()) if (c.owner !== "accounts") { c.owner = "accounts"; this.adoptedIds.circles.push(c.id); }
+    for (const h of this.homes.values()) if (h.owner !== "accounts") { h.owner = "accounts"; this.adoptedIds.homes.push(h.id); }
+    const p = opts.pending || {};
+    for (const r of p.joinRequests || []) (this.requests.get(r.circleId) || this.requests.set(r.circleId, new Set()).get(r.circleId)).add(r.personId);
+    for (const r of p.circleInvites || []) (this.invites.get(r.circleId) || this.invites.set(r.circleId, new Map()).get(r.circleId)).set(r.personId, r.from);
+    // Asks with no household don't carry over.
+    for (const r of p.homeAsks || []) if (r.homeId) this.homeAsks.push({ from: r.from, to: r.personId, homeId: r.homeId });
+    this.imported = { joinRequests: [...(p.joinRequests || [])], circleInvites: [...(p.circleInvites || [])], homeAsks: [...(p.homeAsks || [])] };
     this.adopted = true;
-    return { ok: true, circles: this.circles.size, homes: this.homes.size };
+    return {
+      ok: true, adopted: { circles: this.adoptedIds.circles.length, homes: this.adoptedIds.homes.length, people: this.people.size },
+      imported: { joinRequests: this.imported.joinRequests.length, circleInvites: this.imported.circleInvites.length, homeAsks: this.imported.homeAsks.length, photos: photos.length },
+    };
+  }
+  async unadopt(opts = {}) {
+    const refused = this.#write("unadopt", [opts]);
+    if (refused) return refused;
+    if (!this.adopted) return { ok: true, restored: 0 };
+    const ids = this.adoptedIds || { circles: [], homes: [] };
+    for (const id of ids.circles) { const c = this.circles.get(id); if (c) c.owner = "hints"; }
+    for (const id of ids.homes) { const h = this.homes.get(id); if (h) h.owner = "hints"; }
+    this.adopted = false;
+    return { ok: true, restored: ids.circles.length + ids.homes.length };
   }
   async circleStart(actor, { name }) {
     const refused = this.#write("circleStart", [actor, { name }]);
@@ -412,8 +459,200 @@ export class FakeAccounts {
     return { ok: true };
   }
 
+  // ---------- wave 3c (contract section 8) ----------
+  #person(id) {
+    const p = this.people.get(String(id || ""));
+    return p ? [p, null] : [null, no(404, "Person not found.")];
+  }
+  // Yourself, someone you look after, or someone looked after in your household.
+  #mayEdit(actor, p) {
+    if (p.id === actor) return true;
+    if (!p.managedBy) return false;
+    return p.managedBy === actor || (!!p.homeId && this.people.get(actor)?.homeId === p.homeId);
+  }
+  #usesApp(p) {
+    return !p.managedBy && this.#apps(p).size > 0;
+  }
+  async homeBuild(actor, { circleId, personIds, name } = {}) {
+    const refused = this.#write("homeBuild", [actor, { circleId, personIds, name }]);
+    if (refused) return refused;
+    const [c, err] = this.#circle(circleId, actor, { admin: true });
+    if (err) return err;
+    for (const id of personIds || []) {
+      if (!c.members.has(id)) return no(404, "Someone you picked isn't in this circle.");
+      if (this.people.get(id)?.homeId) return no(409, "They're already in a household.");
+    }
+    const hid = this.#id("h");
+    const h = { id: hid, name: name || null, photoV: null, owner: "accounts", circles: new Set([c.id]) };
+    this.homes.set(hid, h);
+    const asked = [], added = [];
+    for (const id of personIds || []) {
+      const p = this.people.get(id);
+      if (p && this.#usesApp(p)) { this.homeAsks.push({ from: actor, to: id, homeId: hid }); asked.push(id); }
+      else if (p) { p.homeId = hid; added.push(id); }
+    }
+    this.#change("home.start", { home: hid, circle: c.id, actor });
+    return { ok: true, home: { id: hid, name: h.name, owner: "accounts" }, asked, added };
+  }
+  async homeAdd(actor, { homeId, personId } = {}) {
+    const refused = this.#write("homeAdd", [actor, { homeId, personId }]);
+    if (refused) return refused;
+    const [h, err] = this.#home(homeId);
+    if (err) return err;
+    const [p, perr] = this.#person(personId);
+    if (perr) return perr;
+    if (p.homeId) return no(409, "They're already in a household.");
+    // Someone looked after: only whoever looks after them (keeper, keeper's or their household) or an admin over them.
+    if (p.managedBy && !this.#mayEdit(actor, p) && !(this.people.get(p.managedBy)?.homeId && this.people.get(p.managedBy).homeId === this.people.get(actor)?.homeId)
+      && ![...this.circles.values()].some((c) => c.members.has(p.id) && c.admins.includes(actor))) {
+      return no(403, `Only ${this.people.get(p.managedBy)?.name || "whoever looks after them"} can add ${p.name} to a household.`);
+    }
+    if (this.#usesApp(p)) {
+      this.homeAsks.push({ from: actor, to: p.id, homeId: h.id });
+      this.#change("home.ask", { home: h.id, person: p.id, actor });
+      return { ok: true, asked: true };
+    }
+    p.homeId = h.id;
+    for (const cid of h.circles) { const c = this.circles.get(cid); if (c) this.#addMember(c, p.id, false); }
+    this.#change("home.join", { home: h.id, person: p.id, actor });
+    return { ok: true, added: true };
+  }
+  async homeUninvite(actor, { homeId, personId } = {}) {
+    const refused = this.#write("homeUninvite", [actor, { homeId, personId }]);
+    if (refused) return refused;
+    const i = this.homeAsks.findIndex((a) => a.to === personId && (a.homeId || null) === (homeId || null));
+    if (i < 0) return no(404, "That request is gone.");
+    this.homeAsks.splice(i, 1);
+    this.#change("home.askNo", { home: homeId || null, person: personId, actor });
+    return { ok: true };
+  }
+  async circleRequestCancel(actor, { circleId } = {}) {
+    const refused = this.#write("circleRequestCancel", [actor, { circleId }]);
+    if (refused) return refused;
+    const had = this.requests.get(circleId)?.delete(actor);
+    if (had) this.#change("circle.answer", { circle: circleId, person: actor, actor });
+    return { ok: true, cancelled: !!had };
+  }
+  async personEdit(actor, { personId, name, lastName, isKid } = {}) {
+    const refused = this.#write("personEdit", [actor, { personId, name, lastName, isKid }]);
+    if (refused) return refused;
+    const [p, err] = this.#person(personId);
+    if (err) return err;
+    if (!this.#mayEdit(actor, p)) return no(403, "You can't change that.");
+    if (name !== undefined) p.name = name;
+    if (lastName !== undefined) p.lastName = lastName || null;
+    if (isKid !== undefined) p.isKid = !!isKid;
+    this.#change("person.edit", { person: p.id, actor });
+    return { ok: true };
+  }
+  async personPin(actor, { personId, pin } = {}) {
+    const refused = this.#write("personPin", [actor, { personId, pin: pin ? "****" : null }]);
+    if (refused) return refused;
+    const [p, err] = this.#person(personId);
+    if (err) return err;
+    if (p.id !== actor) return no(403, "Only they can set their own PIN.");
+    if (!/^\d{4}$/.test(String(pin || ""))) return no(400, "Pick a 4-digit PIN.");
+    p.pinSet = true;
+    p.pinClearedBy = null;
+    return { ok: true };
+  }
+  async personPinClear(actor, { personId } = {}) {
+    const refused = this.#write("personPinClear", [actor, { personId }]);
+    if (refused) return refused;
+    const [p, err] = this.#person(personId);
+    if (err) return err;
+    p.pinSet = false;
+    p.pinClearedBy = actor;
+    return { ok: true };
+  }
+  async personLink(actor, { personId, linkHash } = {}) {
+    const refused = this.#write("personLink", [actor, { personId, linkHash }]);
+    if (refused) return refused;
+    const [p, err] = this.#person(personId);
+    if (err) return err;
+    if (p.id !== actor && !p.managedBy) return no(403, "You can't change that.");
+    p.linkHash = linkHash || null;
+    return { ok: true };
+  }
+  async managedAdd(actor, { name, lastName = null, isKid = false, circleIds = [], homeId = null } = {}) {
+    const refused = this.#write("managedAdd", [actor, { name, lastName, isKid, circleIds, homeId }]);
+    if (refused) return refused;
+    for (const cid of circleIds) { const [, err] = this.#circle(cid, actor); if (err) return err; }
+    if (homeId) { const [, err] = this.#home(homeId); if (err) return err; }
+    const id = this.#id("p");
+    this.people.set(id, { id, name, lastName, isKid: !!isKid, managedBy: actor, homeId: homeId || null, owner: "accounts", apps: new Set() });
+    for (const cid of circleIds) this.#addMember(this.circles.get(cid), id);
+    if (homeId) for (const cid of this.homes.get(homeId).circles) { const c = this.circles.get(cid); if (c) this.#addMember(c, id, false); }
+    this.#change("person.add", { person: id, home: homeId, actor });
+    return { ok: true, person: { id, name } };
+  }
+  async managedHandoff(actor, { personId, to } = {}) {
+    const refused = this.#write("managedHandoff", [actor, { personId, to }]);
+    if (refused) return refused;
+    const [p, err] = this.#person(personId);
+    if (err) return err;
+    if (!p.managedBy) return no(409, "They look after their own list.");
+    p.managedBy = to;
+    const hid = this.people.get(to)?.homeId;
+    if (hid && p.homeId !== hid) { this.#leaveHome(p.id); p.homeId = hid; }
+    this.#change("person.handoff", { person: p.id, actor });
+    return { ok: true };
+  }
+  async managedRelease(actor, { personId } = {}) {
+    const refused = this.#write("managedRelease", [actor, { personId }]);
+    if (refused) return refused;
+    const [p, err] = this.#person(personId);
+    if (err) return err;
+    if (!p.managedBy) return no(409, "They look after their own list already.");
+    p.managedBy = null;
+    p.linkHash = null;
+    this.#change("person.release", { person: p.id, actor });
+    return { ok: true };
+  }
+  async managedRemove(actor, { personId } = {}) {
+    const refused = this.#write("managedRemove", [actor, { personId }]);
+    if (refused) return refused;
+    const [p, err] = this.#person(personId);
+    if (err) return err;
+    if (!p.managedBy) return no(403, "Only people someone looks after can be taken out this way.");
+    for (const c of this.circles.values()) c.members.delete(p.id);
+    this.people.delete(p.id);
+    this.#change("person.remove", { person: p.id, actor });
+    return { ok: true };
+  }
+  #photoRow(kind, id) {
+    return kind === "circle" ? this.circles.get(id) : kind === "home" ? this.homes.get(id) : kind === "person" ? this.people.get(id) : null;
+  }
+  async photoSet(actor, { kind, id, data } = {}) {
+    const refused = this.#write("photoSet", [actor, { kind, id, data: data ? `${String(data).slice(0, 22)}...` : null }]);
+    if (refused) return refused;
+    const row = this.#photoRow(kind, id);
+    if (!row) return no(404, "Not found.");
+    if ((kind === "circle" || kind === "home") && row.owner !== "accounts") return no(409, "This is managed in Hints for now.");
+    if (data && String(data).length > 120000) return no(400, "That photo is too big.");
+    const v = data ? this.#id("v") : null;
+    if (data) this.photos.set(`${kind}:${id}`, { data, v }); else this.photos.delete(`${kind}:${id}`);
+    row.photoV = v;
+    this.#change(kind === "home" ? "home.photo" : kind === "circle" ? "circle.edit" : "person.edit",
+      { circle: kind === "circle" ? id : null, home: kind === "home" ? id : null, person: kind === "person" ? id : null, actor });
+    return { ok: true, v };
+  }
+  async photo(kind, id) {
+    this.#log("photo", [kind, id]);
+    const ph = this.photos.get(`${kind}:${id}`);
+    return ph ? { ok: true, data: ph.data, v: ph.v } : no(404, "No photo.");
+  }
+  async lookupCode({ code, ip } = {}) {
+    this.#log("lookupCode", [{ code, ip }]);
+    const c = await this.#byCode(code);
+    if (!c) return no(404, "No circle found with that code. Check it and try again.");
+    const people = [...c.members.keys()].map((id) => this.people.get(id)).filter((p) => p && !p.managedBy)
+      .map((p) => ({ id: p.id, name: p.name, hasPin: true, tag: null }));
+    return { ok: true, circle: { id: c.id, name: c.name }, people };
+  }
+
   // Same shape as Accounts' world(): { me, circles, people, homes }, plus owner, code (admins of 'accounts'
-  // circles), askToJoin and apps (contract section 4).
+  // circles), askToJoin and apps (contract section 4), homeIds on circles (8.4) and photo URLs carrying the version.
   async world(personId) {
     this.#log("world", [personId]);
     const me = this.people.get(personId);
@@ -424,15 +663,16 @@ export class FakeAccounts {
     const people = {};
     for (const id of ids) {
       const p = this.people.get(id);
-      if (p) people[id] = { id, name: p.name, lastName: p.lastName || null, homeId: p.homeId || null, isKid: !!p.isKid, managed: !!p.managedBy, apps: [...this.#apps(p)] };
+      if (p) people[id] = { id, name: p.name, lastName: p.lastName || null, homeId: p.homeId || null, isKid: !!p.isKid, managed: !!p.managedBy, apps: [...this.#apps(p)], photo: photoUrl("m", id, p.photoV) };
     }
     const homes = {};
     for (const p of Object.values(people)) {
       const h = p.homeId && this.homes.get(p.homeId);
-      if (h && !homes[h.id]) homes[h.id] = { id: h.id, name: h.name || null, owner: h.owner, memberIds: Object.values(people).filter((x) => x.homeId === h.id).map((x) => x.id) };
+      if (h && !homes[h.id]) homes[h.id] = { id: h.id, name: h.name || null, owner: h.owner, photo: photoUrl("h", h.id, h.photoV), memberIds: Object.values(people).filter((x) => x.homeId === h.id).map((x) => x.id) };
     }
     const circles = mine.map((c) => ({
-      id: c.id, name: c.name, owner: c.owner, askToJoin: !!c.askToJoin, adminIds: [...c.admins],
+      id: c.id, name: c.name, owner: c.owner, askToJoin: !!c.askToJoin, adminIds: [...c.admins], photo: photoUrl("g", c.id, c.photoV),
+      homeIds: [...this.homes.values()].filter((h) => h.circles.has(c.id)).map((h) => h.id),
       ...(c.owner === "accounts" && c.admins.includes(personId) ? { code: c.code } : {}),
       members: [...c.members].map(([id, m]) => ({ id, direct: !!m.direct })),
     }));
@@ -454,6 +694,9 @@ export class FakeAccounts {
 // The contract's write methods (wave 3). Hints must never call one of these with ACCOUNTS_OWNER off.
 export const WRITES = ["signUp", "joinApp", "adopt", "circleStart", "circleEdit", "circleCodeReset", "circleJoin", "circleAskToJoin",
   "circleAnswer", "circleAdd", "circleInviteAnswer", "circleRemove", "circleLeave", "circleAdmin", "homeStart", "homeAsk", "homeAnswer",
-  "homeRename", "homePhoto", "homeLeave", "homeRemove", "homeCircle"];
+  "homeRename", "homePhoto", "homeLeave", "homeRemove", "homeCircle",
+  // wave 3c (section 8)
+  "unadopt", "homeBuild", "homeAdd", "homeUninvite", "circleRequestCancel", "personEdit", "personPin", "personPinClear", "personLink",
+  "managedAdd", "managedHandoff", "managedRelease", "managedRemove", "photoSet"];
 // Every method a test harness binds as ACCOUNTS (test/fake-accounts-worker.js).
-export const METHODS = ["open", "session", "close", "closeOthers", "sync", "removePerson", "circleCode", "world", "changesSince", ...WRITES];
+export const METHODS = ["open", "session", "close", "closeOthers", "sync", "removePerson", "circleCode", "world", "changesSince", "photo", "lookupCode", ...WRITES];

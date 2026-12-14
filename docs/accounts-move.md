@@ -58,29 +58,43 @@ Staging is `https://staging-wishlist-preview.<subdomain>.workers.dev` (bound to 
 3. Actions > deploy > Run workflow. Hints' hourly run copies everyone to Accounts within the hour (or run it once: see the accounts README).
 4. Tick the list again on the live app. Until every box is ticked, leave the fallback as it is (it costs nothing).
 
-## Wave 3c: Accounts owns circles and households
+## Wave 3c: Accounts owns circles, households and people
 
-Wave 3b (this branch) built it behind a switch that is **off**: `ACCOUNTS_OWNER` in `wrangler.jsonc` is `"off"` in all three places. Off, Hints behaves exactly as above (every existing test passes unchanged, and `test/accounts-owner.test.mjs` checks it makes no Accounts write calls). How it works with the switch on is at the top of `src/owner.js`. It is on only when `ACCOUNTS_OWNER` is `"on"` AND `ACCOUNTS_MODE` is `"on"` with the binding.
+Built behind a switch that is **off**: `ACCOUNTS_OWNER` in `wrangler.jsonc` is `"off"` in all three places. Off, Hints behaves exactly as above (every existing test passes unchanged with `npm test` and `npm run test:no-accounts`, and `test/accounts-owner.test.mjs` checks that no route makes an Accounts write call, or a `world`, `changesSince`, `photo` or `lookupCode` read). How it works with the switch on is at the top of `src/owner.js`. It is on only when `ACCOUNTS_OWNER` is `"on"` AND `ACCOUNTS_MODE` is `"on"` with the binding, and owner/adopt has run (owner/unadopt turns it back off without a release).
 
-**The switch helper:** `POST /api/owner/adopt` with `{ "confirm": "adopt" }`, signed in as whoever runs Hints. It refuses unless the switch is on. It sends one last full copy (with each circle's Ask to join), calls Accounts `adopt()` (every Hints circle and household becomes Accounts' own, and `sync` stops), then pulls once. Run it once, right after the release that turns the switch on. Between that release and this call, circle and household changes answer "This circle is managed in Hints for now." (Accounts refusing), so keep the gap to a minute.
+**What goes through Accounts with the switch on** (Accounts first; Hints changes its own tables only on a yes, and shows Accounts' words when it says no):
+- Circles: start, join (code, Ask to join, Let in), rename, Ask to join, reset link, admins, take out, leave, Add from your other circles (people someone looks after too), Join / No thanks, cancelling your own join request (`circleRequestCancel`).
+- Households: make one for others as a circle's admin (`homeBuild`: people who use an app are asked, others go straight in), add someone (`homeAdd`: Accounts says asked or added; an admin over someone looked after puts them straight in, people who use an app are always asked), answer, take an ask back (`homeUninvite`), rename, photo, whole household in a circle, leave, take out.
+- People: name, last name and kid (`personEdit`), picking or changing a PIN (`personPin`, also the first PIN on the circle link or a personal link), Clear PIN (`personPinClear`), personal and solo sign-in links (`personLink`, the hash only), people someone looks after (`managedAdd`, `household/new`, `managedHandoff`, `managedRelease`, `managedRemove`; taking a list over with a personal link or "Ready for you" releases it as whoever looked after them, then sets their PIN).
+- Photos: profile, circle and household photos (`photoSet`). Hints keeps its own copy under Accounts' version, so GET photo keeps working. Covers stay Hints only. `GET /api/accounts/photo` serves the photo URLs Accounts' `world()` gives.
+- Stays Hints only: people only you shop for (just_me), pets, nicknames, wish hiding, covers, budgets and everything else on lists.
 
-**Not written through yet** (the contract has no method; with the switch on these answer "That can't be changed in Hints right now."). Decide each before flipping:
-- An admin making a household out of other people who use the app (`household/create`). Households of only people someone looks after still work, Hints only.
-- Adding yourself to someone else's household, or an admin adding someone to a household that isn't theirs (`household/add`). An admin adding someone to their own household now asks them (Accounts never puts someone in without a yes).
-- Taking back a household request (`household/uninvite`) and cancelling your own join request (`join/cancel`).
-- Household requests and circle invites waiting in Hints at the switch don't exist in Accounts: answering one fails. Clear or re-send them first.
-- After the switch Accounts never hears about new people someone looks after, their circles, or a looked-after person taking their list over (personal link, "Ready for you"). Names, last names, PINs, photos and personal links changed in Hints also stay in Hints (nothing sends them).
+**The pull** (at most once a minute, and hourly) copies changes made elsewhere: circles, who's in them, admins, households, whole households in circles (`homeIds`), photos that changed (`photo(kind, id)`, at most 20 a pull), and new people who joined Hints. Someone moved out of a household elsewhere gets the same budget clean-up as leaving it in Hints; someone moved into one, the budget and pet moves of joining. A join request or invite for a circle they're now in goes away. A circle made in Kitch that Hints hasn't copied yet is looked up in Accounts (`lookupCode`) when someone types its code, so joining and "Almost in" work.
 
-**Before flipping, on staging** (`wishlist-preview`, bound to `accounts-preview`):
-- [ ] Accounts wave 3a is deployed to `accounts-preview` with `adopt()` (not built yet in the accounts repo).
-- [ ] Set `ACCOUNTS_OWNER` to `"on"` in the `previews` and `env.preview` vars only. Release staging. Call `owner/adopt` once.
-- [ ] Start a circle, start a solo list, join by code (new person and signed-in person), Ask to join and Let in: each shows up in Kitch (staging) with the same name and code.
-- [ ] Rename a circle, change its photo, reset its link, add and remove an admin, take someone out, leave a circle, Add from your other circles (they get asked, then Join).
-- [ ] Household: add someone (they're asked), they join, rename it, photo, whole household in a circle on and off, leave it.
-- [ ] Make the same kinds of change in Kitch: within a minute they show in Hints.
+**The switch helper:** `POST /api/owner/adopt`, signed in as whoever runs Hints.
+- `{ "confirm": "preview" }`: no Accounts call at all (switch on or off). Shows how many people, households and circles, what is waiting (join requests, circle invites, household requests), how many photos and whether they fit in one call (`fits`), and `homeAsksNoHousehold`.
+- `{ "confirm": "adopt" }`: refuses unless the switch is on. Sends one last full copy (with each circle's Ask to join and its whole households), then ONE `adopt()` call with what is waiting, every circle, household and person photo, and per circle its whole households and readable code (admins keep their code). Accounts lands it whole or not at all. Until it says yes Hints stays on its old copies, so a failed switch changes nothing; run it again.
+- Between the release that turns the switch on and this call, Hints keeps copying the old way (nothing is refused), so the gap doesn't matter, but keep it short.
+
+**Roll back:** `POST /api/owner/unadopt` with `{ "confirm": "unadopt" }` (switch still on). Accounts `unadopt()` takes copies from Hints again, Hints goes back to changing its own circles and copying them (one full copy right away) and stops pulling. No release needed; run owner/adopt to switch again. To go back for good, also set `ACCOUNTS_OWNER` to `"off"` and release. Limits: circles and households made in Accounts after the switch (in Kitch, or in Hints, which used Accounts' ids) stay Accounts' own, so Hints' copies of changes to those are ignored there until the next adopt; photos and requests made after the switch stay in Accounts too (harmless).
+
+**Before flipping, on staging** (`wishlist-preview`, bound to `accounts-preview`). Preview first:
+- [ ] Accounts wave 3c is deployed to `accounts-preview` (migration `0005_wave3c.sql`, `adopt`, `unadopt`).
+- [ ] Clear household requests that have no household yet ("start a household with me"): `homeAsksNoHousehold` in the preview must be 0 (Accounts can't carry them over). Ask the person to answer them, or take them back.
+- [ ] Set `ACCOUNTS_OWNER` to `"on"` in the `previews` and `env.preview` vars only. Release staging. Call owner/adopt with `preview`; check the counts look right and `fits` is true. Then call it with `adopt` once.
+- [ ] Hints: every circle, household, photo and invite code looks the same as before. Waiting join requests, circle invites and household requests are still there and can be answered.
+- [ ] Kitch (staging): the same circles, households, codes (admins see the code), photos and people, with the same names.
+- [ ] In Hints: start a circle, start a solo list (its sign-in link works), join by code (new person and signed-in person), Ask to join and Let in, cancel a join request: each shows up in Kitch.
+- [ ] Rename a circle, change its photo, reset its link, add and remove an admin, take someone out, leave a circle, Add from your other circles (people who use the app get asked; someone you look after goes straight in).
+- [ ] Household: make one for others as admin (Household > New), add someone you look after (straight in) and someone who uses the app (asked), take an ask back, they join, rename it, photo, whole household in a circle on and off, leave it.
+- [ ] People: change your name, last name and PIN, clear someone's PIN, make a sign-in link, set up someone you look after, send them their personal link and open it on another phone (they take the list over and pick a PIN), hand someone you look after to someone else, let them run their own list, take someone out. Each change shows in Kitch.
+- [ ] People only you shop for: add, rename, remove. Nothing about them shows in Kitch.
+- [ ] Make the same kinds of change in Kitch: within a minute they show in Hints (photos too; someone taken out of a household there keeps their budgets right in Hints).
+- [ ] A circle made in Kitch with nobody from Hints in it: type its code in Hints (signed out and signed in). You see "Almost in"; once let in from Kitch, the circle shows within a minute.
 - [ ] Someone who signed up on Kitch and opens Hints sees Join Hints with their name, taps Join, lands on the welcome tour.
-- [ ] People you look after, pets, nicknames, hiding a wish from a circle: unchanged.
-- [ ] Accounts unreachable: circle changes say "Circles and households can't be changed right now." and change nothing; lists, wishes and purchases work as usual.
+- [ ] Pets, nicknames, hiding a wish from a circle, covers: unchanged.
+- [ ] Accounts unreachable: circle, household and people changes say "Circles and households can't be changed right now." and change nothing; lists, wishes and purchases work as usual.
+- [ ] Roll back on staging: owner/unadopt, make a change in Hints, it shows in Kitch within the hour (sync). Then owner/adopt again, and tick the list once more.
 - [ ] Everything in "By hand" above still works.
 
-**Flip live:** set `ACCOUNTS_OWNER` to `"on"` in the top-level `vars`, release, call `owner/adopt` once. **Undo:** set it back to `"off"` and release; Hints keeps its own copy, but once `adopt()` has run Accounts no longer takes copies, so going back also needs an Accounts change (an "un-adopt"). Treat the flip as one way.
+**Flip live:** preview, clear `homeAsksNoHousehold`, set `ACCOUNTS_OWNER` to `"on"` in the top-level `vars`, release, call owner/adopt with `adopt` once. **Undo:** owner/unadopt (above).
