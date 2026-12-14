@@ -3573,6 +3573,8 @@ const CONFETTI = [["#7A1B36", -40, -46, -140], ["#D9A94A", -8, -62, 200], ["#2F6
   .map(([c, x, y, r]) => `<i class="bit" style="background:${c};--dx:${x}px;--dy:${y}px;--r:${r}deg"></i>`).join("");
 const SPARKS = '<i class="spark" style="left:16px;top:10px;--dx:-10px;--dy:-14px"></i><i class="spark" style="left:20px;top:12px;--dx:12px;--dy:-12px;background:#E8A5B5"></i><i class="spark" style="left:18px;top:26px;--dx:-12px;--dy:10px;width:4px;height:4px"></i>';
 
+// Set when a shared sign-in belongs to someone who hasn't joined Hints yet (renderJoinHints).
+let joinOffer = null;
 function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
 function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} }
 function readCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { return {}; } }
@@ -4142,6 +4144,7 @@ async function render() {
   const seq = ++renderSeq;
   const signedIn = !!getToken();
   $("#tabs").hidden = !signedIn;
+  if (!signedIn && joinOffer) return renderJoinHints();
   if (!signedIn) return renderWelcome(invite?.hi ? "claim" : invite ? "invite" : "code");
   $("#hero").classList.remove("tall");
 
@@ -14376,12 +14379,29 @@ readHash();
 async function sharedSignIn() {
   if (!getToken()) {
     if (invite?.hi) return; // a personal link is opening: let it hand over or sign in as usual
-    try { const r = await api("session/adopt", {}); if (r.token) setToken(r.token); } catch {}
+    try { const r = await api("session/adopt", {}); if (r.token) setToken(r.token); }
+    // Signed in with an account that hasn't joined Hints yet (only once Accounts runs circles): offer to join.
+    catch (e) { if (e.status === 403 && e.detail?.joinHints) joinOffer = { name: e.detail.name || "" }; }
     return;
   }
   const day = new Date().toISOString().slice(0, 10);
   try { if (localStorage.getItem("hints-shared") === day) return; localStorage.setItem("hints-shared", day); } catch {}
   api("session/link", {}).catch(() => {});
+}
+// Signed in elsewhere with an account that hasn't joined Hints: just the Join Hints screen until they do.
+function renderJoinHints() {
+  $("#tabs").hidden = true;
+  $("#navMe") && ($("#navMe").hidden = true);
+  setHero(envelope() + heroTitle(joinOffer.name ? `Hi, ${joinOffer.name}` : "Hi there", "Join Hints"));
+  $("#view").innerHTML = `<div class="card slide" style="text-align:center">
+      <p class="lead" style="margin-top:0">You're signed in${joinOffer.name ? ` as <strong>${esc(joinOffer.name)}</strong>` : ""}. Join Hints with the same account to share wish lists with your people and keep gifts a surprise.</p>
+      <button class="btn primary wide" type="button" id="joinHints">Join Hints</button>
+    </div>`;
+  $("#joinHints").onclick = async (e) => {
+    e.currentTarget.disabled = true;
+    try { const r = await api("session/join", {}); joinOffer = null; finishJoin({ token: r.token }); }
+    catch (err) { oops(err.message); e.currentTarget.disabled = false; }
+  };
 }
 // An invite link opened while signed in: offer to join that family once you're loaded.
 let signedInInvite = null;
