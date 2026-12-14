@@ -427,6 +427,8 @@ const ROUTES = {
   "POST signout": "Answers ok.",
   "POST session/link": "Answers whether it opened a shared sign-in for you. Nothing about anyone else.",
   "POST session/adopt": "Signs a browser in as whoever its shared cookie already belongs to. Returns your own name and token.",
+  "POST session/join": "Only with ACCOUNTS_OWNER on. Joins Hints as whoever the shared cookie belongs to. Returns your own name and token.",
+  "POST owner/adopt": "Owner only, only with ACCOUNTS_OWNER on. Answers ok and Accounts' counts.",
 };
 
 test("every API route is covered by a probe or has a reason it can't spoil anything", () => {

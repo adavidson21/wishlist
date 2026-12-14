@@ -10,12 +10,17 @@
 //     again (POST session/adopt). A device signed in before this gets the cookie on its next visit (POST session/link).
 //   - Hints is still where people, households and circles are changed. After every change it copies them to Accounts
 //     (syncAround, in the background), and the whole lot once an hour (syncAll), which also catches anything missed.
+//     Wave 3 (src/owner.js): with ACCOUNTS_OWNER on, that flips. Accounts owns them, Hints asks it first and reads
+//     changes back, and these copies stop (ownerOn below).
 //
 // Switch: ACCOUNTS_MODE = "on" (wrangler.jsonc var) plus the ACCOUNTS service binding. Anything else = off, and Hints
 // never calls Accounts. Turning it off again needs no data change: device tokens never stopped working.
 const SYNC_CHUNK = 400;
 
 export const accountsOn = (env) => !!env.ACCOUNTS && env.ACCOUNTS_MODE === "on";
+// Wave 3 (src/owner.js): Accounts owns circles and households. Only with ACCOUNTS_OWNER "on" AND Accounts on.
+// Then Hints stops sending sync snapshots: it asks Accounts first (write-through) and reads changes back (pull).
+export const ownerOn = (env) => accountsOn(env) && env.ACCOUNTS_OWNER === "on";
 
 export function readCookie(request, name = "ad_session") {
   for (const part of String(request.headers.get("cookie") || "").split(";")) {
@@ -79,17 +84,18 @@ async function homeRows(env, ids) {
   return results.map((h) => ({ id: h.id, name: h.name || null, photoV: h.photo_at || null, createdAt: h.created_at }));
 }
 
-async function circleRows(env, ids) {
+// askToJoin: only for the one-time switch (POST owner/adopt), so Accounts keeps each circle's Ask to join.
+async function circleRows(env, ids, { askToJoin = false } = {}) {
   if (!ids.length) return [];
   const [groups, members, admins] = await env.DB.batch([
-    env.DB.prepare(`SELECT id, name, join_code, photo_at, created_by, created_at FROM groups WHERE id IN (${inList(ids)})`).bind(...ids),
+    env.DB.prepare(`SELECT id, name, join_code, photo_at, created_by, created_at, ask_to_join FROM groups WHERE id IN (${inList(ids)})`).bind(...ids),
     env.DB.prepare(`SELECT gm.group_id, gm.member_id, gm.direct, gm.joined_at FROM group_members gm JOIN members m ON m.id = gm.member_id
                      WHERE ${SHARED} AND gm.group_id IN (${inList(ids)})`).bind(...ids),
     env.DB.prepare(`SELECT group_id, member_id FROM group_admins WHERE group_id IN (${inList(ids)})`).bind(...ids),
   ]);
   return Promise.all(groups.results.map(async (g) => ({
     id: g.id, name: g.name, codeHash: await sha256(String(g.join_code).toUpperCase()), photoV: g.photo_at || null,
-    createdBy: g.created_by || null, createdAt: g.created_at,
+    createdBy: g.created_by || null, createdAt: g.created_at, ...(askToJoin ? { askToJoin: !!g.ask_to_join } : {}),
     members: members.results.filter((r) => r.group_id === g.id).map((r) => ({ personId: r.member_id, direct: r.direct ? 1 : 0, joinedAt: r.joined_at })),
     admins: admins.results.filter((r) => r.group_id === g.id).map((r) => r.member_id),
   })));
@@ -97,7 +103,7 @@ async function circleRows(env, ids) {
 
 // After a change by (or for) someone: them, their household, every circle they're in and everyone in those circles.
 export async function syncAround(env, memberId) {
-  if (!accountsOn(env) || !memberId) return null;
+  if (!accountsOn(env) || ownerOn(env) || !memberId) return null;
   try {
     const [circles, home] = await env.DB.batch([
       env.DB.prepare("SELECT group_id FROM group_members WHERE member_id = ?").bind(memberId),
@@ -124,8 +130,9 @@ export async function syncAround(env, memberId) {
 }
 
 // Everything, once an hour. Also removes from Accounts anyone or anything Hints no longer has.
-export async function syncAll(env) {
-  if (!accountsOn(env)) return null;
+// force: the one-time switch (POST owner/adopt) sends a last full copy even with ACCOUNTS_OWNER on.
+export async function syncAll(env, { force = false } = {}) {
+  if (!accountsOn(env) || (ownerOn(env) && !force)) return null;
   const { results: ids } = await env.DB.prepare(`SELECT m.id FROM members m WHERE ${SHARED}`).all();
   const people = await personRows(env, ids.map((r) => r.id));
   const { results: hh } = await env.DB.prepare("SELECT id FROM households").all();
@@ -133,7 +140,7 @@ export async function syncAll(env) {
   const homes = [];
   for (let i = 0; i < hh.length; i += SYNC_CHUNK) homes.push(...(await homeRows(env, hh.slice(i, i + SYNC_CHUNK).map((r) => r.id))));
   const circles = [];
-  for (let i = 0; i < gs.length; i += 50) circles.push(...(await circleRows(env, gs.slice(i, i + 50).map((r) => r.id))));
+  for (let i = 0; i < gs.length; i += 50) circles.push(...(await circleRows(env, gs.slice(i, i + 50).map((r) => r.id), { askToJoin: force })));
   const r = await call(env, "sync", { people, homes, circles }, { full: true });
   if (r?.ok) console.log(`accounts sync people=${people.length} homes=${homes.length} circles=${circles.length}`);
   return r;
