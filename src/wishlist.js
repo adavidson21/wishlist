@@ -30,8 +30,8 @@
 import { json, callGemini } from "./gemini.js";
 import { LIMITS as ABUSE, hit, peek, ipOf, scope } from "./limits.js";
 import { sendPush, vapidKeys, pushEndpointOk } from "./push.js";
-import { accountsOn, call as accounts, readCookie, syncAround, syncAll } from "./accounts.js";
-import { ownerOn, pull as pullOwned, pullIfDue, refresh as refreshOwned } from "./owner.js";
+import { accountsOn, call as accounts, readCookie, syncAround, syncAll, ownerSwitch, loadOwner, markOwner } from "./accounts.js";
+import { ownerOn, pull as pullOwned, pullIfDue, refresh as refreshOwned, hooks as ownerHooks, adoptPayload, ADOPT_MAX_CHARS } from "./owner.js";
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server";
 import { STORES, STORE_KEYS, PROMPT_STORE_LIST, isBlocked, storeFor, isBrandHost, cleanBrandDomain } from "./stores.js";
 // Sets globalThis.GIFT_CARDS. Shared with the app, so both sides use the same brand list.
@@ -361,6 +361,8 @@ async function setFirstPin(env, request, member, pinIn) {
   const pin = pinValue(pinIn);
   if (!pin) fail(428, "Pick a 4-digit PIN so only you can sign in as you.");
   await rateLimit(env, `pin:m:${member.id}`, ABUSE.pinTriesPerMember, "Too many PIN tries. Wait a while and try again.");
+  // Switch on: Accounts first (they're proving who they are by picking it, so they set it themselves).
+  await owned(env, "personPin", member.id, { personId: member.id, pin });
   await env.DB.prepare("UPDATE members SET pin_hash = ?, pin_cleared_by = NULL, pin_cleared_at = NULL WHERE id = ? AND pin_hash IS NULL")
     .bind(await hashPin(env, member.id, pin), member.id).run();
 }
@@ -1264,14 +1266,107 @@ async function owned(env, method, ...args) {
   if (r.ok === false) fail(r.status >= 400 && r.status < 600 ? r.status : 502, r.error || "That didn't work. Try again.");
   return r;
 }
-// A change the contract has no Accounts method for yet (docs/accounts-move.md, wave 3c). Switch off: nothing.
-function notOwnedYet(env) {
-  if (ownerOn(env)) fail(409, "That can't be changed in Hints right now.");
+// People Accounts has: everyone but people only you shop for (just_me), who stay Hints only.
+async function sharedPerson(env, id) {
+  const r = await env.DB.prepare("SELECT just_me FROM members WHERE id = ?").bind(String(id || "")).first();
+  return !!r && !r.just_me;
 }
-// Someone who uses the app (not looked after, not only-you): the people Accounts has after the switch.
-async function appPerson(env, id) {
-  const r = await env.DB.prepare("SELECT managed_by, just_me FROM members WHERE id = ?").bind(String(id || "")).first();
-  return !!r && !r.managed_by && !r.just_me;
+// Like owned(), for a step after Accounts already said yes to the main change (a PIN picked while taking a list over):
+// a problem is logged, never shown, so Hints doesn't end up half done.
+async function ownedSoft(env, method, ...args) {
+  if (!ownerOn(env)) return null;
+  const r = await accounts(env, method, ...args);
+  if (!r?.ok) console.error("accounts", method, r?.error || "unreachable");
+  return r;
+}
+// Switch on: taking over a list someone set up (a personal link, or "Ready for you" on the circle link). Accounts
+// first: whoever looked after them releases it (they can't act for themselves yet), then the PIN they picked.
+async function ownedTakeOver(env, member, pin) {
+  if (!ownerOn(env) || !member.managed_by) return;
+  await owned(env, "managedRelease", member.managed_by, { personId: member.id });
+  await ownedSoft(env, "personPin", member.id, { personId: member.id, pin });
+}
+// A circle by its code. Switch on: one made outside Hints that Hints hasn't copied yet is looked up in Accounts and
+// copied in (through someone in it who uses Hints, else just the circle's row), so joining and "Almost in" work.
+async function groupByCodeOwned(env, req, code) {
+  try {
+    return await groupByCode(env, code);
+  } catch (err) {
+    if (!(ownerOn(env) && err.status === 404)) throw err;
+    const c = String(code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const r = await accounts(env, "lookupCode", { code: c, ip: ipOf(req) });
+    const id = r?.ok && r.circle?.id ? String(r.circle.id) : null;
+    if (!id) throw err;
+    const ids = (Array.isArray(r.people) ? r.people : []).map((p) => String(p.id));
+    if (ids.length) {
+      const known = await env.DB.prepare("SELECT id FROM members WHERE id IN (SELECT value FROM json_each(?)) AND managed_by IS NULL AND just_me = 0 LIMIT 1")
+        .bind(JSON.stringify(ids)).first();
+      if (known) await refreshOwned(env, [known.id]);
+    }
+    await env.DB.prepare(
+      "INSERT INTO groups (id, name, join_code, created_at, link_claims, ask_to_join) VALUES (?, ?, ?, ?, 0, ?) ON CONFLICT (id) DO NOTHING",
+    ).bind(id, String(r.circle.name || "Circle"), c, now(), r.circle.askToJoin === false ? 0 : 1).run();
+    // A code another Hints circle uses can't be copied (join_code is unique): that one stays unreachable from Hints.
+    const group = await env.DB.prepare("SELECT id, name, join_code, ask_to_join, link_claims FROM groups WHERE id = ? AND join_code = ?").bind(id, c).first();
+    if (!group) throw err;
+    return group;
+  }
+}
+// A photo through Accounts (photoSet, contract 8.5): Hints keeps its own copy too, under Accounts' version, so
+// the next pull sees nothing new. -> the version to store, or `fallback` with the switch off.
+async function ownedPhoto(env, actor, kind, id, photo, fallback) {
+  const r = await owned(env, "photoSet", actor, { kind, id, data: photo || null });
+  if (!r) return fallback;
+  return photo ? String(r.v || fallback) : null;
+}
+// household/new with the switch on: each person through managedAdd, then their household through homeBuild. If a step
+// fails, the people Accounts already made are taken out again (managedRemove), so Hints and Accounts stay the same.
+async function ownedNewHousehold(env, me, groupId, ppl, hhName) {
+  const ids = [];
+  try {
+    for (const p of ppl) ids.push(madeId(await owned(env, "managedAdd", me.id, { name: p.name, lastName: p.lastName || null, isKid: false, circleIds: [groupId] })));
+    const built = await owned(env, "homeBuild", me.id, { circleId: groupId, personIds: ids, ...(hhName ? { name: hhName } : {}) });
+    return { ids, hh: await ownedHome(env, built, null) };
+  } catch (err) {
+    for (const id of ids) await accounts(env, "managedRemove", me.id, { personId: id });
+    throw err;
+  }
+}
+// The person id in a managedAdd answer.
+const madeId = (r) => String(r?.person?.id ?? r?.personId ?? r?.id);
+// POST profile's name and last name, checked: nobody in their circles and their household slot may end up with the same name.
+async function profileName(env, who, b) {
+  const row = await env.DB.prepare("SELECT name, last_name, household_id FROM members WHERE id = ?").bind(who).first();
+  const first = b.name !== undefined ? text(b.name, LIMITS.name, "Name", true) : row.name;
+  const last = b.lastName !== undefined ? lastNameOf(b.lastName) : row.last_name;
+  const clash = await env.DB.prepare(
+    `SELECT g.name FROM group_members gm JOIN members m ON m.id = gm.member_id JOIN groups g ON g.id = gm.group_id
+      WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?) AND m.id != ? AND ${SAME_SLOT} LIMIT 1`,
+  ).bind(who, who, first, last, row.household_id).first();
+  if (clash) fail(409, clashMsg(first, last, clash.name));
+  return { first, last };
+}
+// Switch on, POST profile: what Accounts keeps (personEdit, personPin, photoSet), checked and sent before Hints
+// changes anything. -> { photoAt } when a photo went (Accounts' version).
+async function profileThrough(env, me, who, b) {
+  const edit = {};
+  if (b.name !== undefined || b.lastName !== undefined) {
+    const { first, last } = await profileName(env, who, b);
+    edit.name = first;
+    edit.lastName = last || null;
+  }
+  if (b.kid !== undefined) edit.isKid = !!b.kid;
+  let pin;
+  if (b.pin !== undefined) {
+    pin = pinValue(b.pin);
+    if (!pin) fail(400, "Your PIN can be changed, but not turned off.");
+  }
+  const photo = b.photo !== undefined ? photoValue(b.photo) : undefined;
+  if (Object.keys(edit).length) await owned(env, "personEdit", me.id, { personId: who, ...edit });
+  if (pin) await owned(env, "personPin", me.id, { personId: who, pin });
+  const out = {};
+  if (photo !== undefined) out.photoAt = await ownedPhoto(env, me.id, "person", who, photo, photo ? now() : null);
+  return out;
 }
 // A household with someone in it who uses the app. One made only of people someone looks after stays Hints only.
 async function sharedHousehold(env, hh) {
@@ -1302,7 +1397,7 @@ async function ownedCode(env, actor, made) {
 async function ownedHome(env, res, personId) {
   const id = res?.home?.id || res?.homeId;
   if (id) return String(id);
-  const w = await accounts(env, "world", personId);
+  const w = personId ? await accounts(env, "world", personId) : null;
   if (w?.ok && w.me?.homeId) return String(w.me.homeId);
   fail(503, "Circles and households can't be changed right now. Try again in a minute.");
 }
@@ -1583,6 +1678,13 @@ async function budgetsOnJoin(env, memberId, hh) {
   return kept;
 }
 
+// The pull (src/owner.js) moving someone out of or into a household does what leaving or joining one in Hints does.
+ownerHooks.left = (env, id) => leaveHousehold(env, id);
+ownerHooks.joined = async (env, id, hh) => {
+  await petsInto(env, id, hh).run();
+  await budgetsOnJoin(env, id, hh);
+};
+
 // ---------- household requests (migration 0044) ----------
 // Joining a household shares its budgets and purchases both ways, so someone who uses Hints is asked first.
 // People who don't use the app (managed) are added directly, and so is anyone a circle admin of theirs adds
@@ -1808,6 +1910,8 @@ async function startSolo(req, env, b) {
   const link = newLinkToken();
   await env.DB.prepare("INSERT INTO members (id, name, last_name, pin_hash, claim_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(id, name, lastName, await hashPin(env, id, pin), await sha256(link), now()).run();
+  // Switch on: Accounts already made them (signUp); their sign-in link goes too, as a hash.
+  await ownedSoft(env, "personLink", id, { personId: id, linkHash: await sha256(link) });
   return { token: await signInNew(env, made), link };
 }
 
@@ -3706,6 +3810,8 @@ export async function runSchedule(env) {
   await settleReceived(env).catch((err) => console.error("settle", err));
   await snapshotGifts(env).catch((err) => console.error("history", err));
   await pepperPins(env).catch((err) => console.error("pepper", err));
+  // Switch on: has owner/adopt run (and no owner/unadopt since)? Off: no read.
+  await loadOwner(env).catch((err) => console.error("accounts owner", err));
   // Copy everyone to the shared Accounts service (src/accounts.js), which also catches anything a change missed.
   await syncAll(env).catch((err) => console.error("accounts sync", err));
   // Switch on (src/owner.js): instead, read what changed in Accounts. Off: does nothing.
@@ -3772,7 +3878,7 @@ const handlers = {
     const b = await body(req);
     // Shared with /join/CODE previews (src/worker.js), so invite codes can't be guessed in bulk.
     await rateLimit(env, `lookup:ip:${ipOf(req)}`, ABUSE.lookupPerIp, "Too many tries. Wait a bit, then check the code and try again.");
-    const group = await groupByCode(env, b.code);
+    const group = await groupByCodeOwned(env, req, b.code);
     const info = b.from ? await inviteInfo(env, b.code, b.from) : null;
     const { results } = await env.DB.prepare(
       // People set up by someone else (managed) show as waiting: tapping their name takes the list over. Kids
@@ -3816,7 +3922,7 @@ const handlers = {
   async "POST join"(req, env) {
     const b = await body(req);
     await rateLimit(env, `join:ip:${ipOf(req)}`, ABUSE.joinPerIp, "Too many sign-in tries. Wait a bit and try again.");
-    const group = await groupByCode(env, b.code);
+    const group = await groupByCodeOwned(env, req, b.code);
     if (b.memberId) {
       const member = await env.DB.prepare(
         "SELECT m.id, m.name, m.pin_hash, m.pin_cleared_at, m.managed_by, m.is_kid FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND m.id = ?",
@@ -3837,6 +3943,7 @@ const handlers = {
       if (member.managed_by && !member.is_kid) {
         const pin = pinValue(b.pin);
         if (!pin) fail(428, "Pick a 4-digit PIN so only you can sign in as you.");
+        await ownedTakeOver(env, member, pin);
         const done = await env.DB.prepare("UPDATE members SET managed_by = NULL, claim_expires = NULL, onboarded_at = NULL, pin_hash = ? WHERE id = ? AND managed_by IS NOT NULL")
           .bind(await hashPin(env, member.id, pin), member.id).run();
         if (!done.meta?.changes) fail(409, `${member.name} just joined. Go back and tap your name again.`);
@@ -5938,17 +6045,8 @@ const handlers = {
     const me = await auth(req, env);
     await rateLimit(env, `lookup:ip:${ipOf(req)}`, ABUSE.lookupPerIp, "Too many tries. Wait a bit, then check the code and try again.");
     const b = await body(req);
-    let group;
-    try {
-      group = await groupByCode(env, b.code);
-    } catch (err) {
-      if (!(ownerOn(env) && err.status === 404)) throw err;
-      // Switch on: a circle made outside Hints that Hints hasn't copied yet. Accounts knows its code.
-      const r = await owned(env, "circleJoin", me.id, { code: String(b.code || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "") });
-      await refreshOwned(env, [me.id]);
-      const g = r.circleId ? await env.DB.prepare("SELECT id, name FROM groups WHERE id = ?").bind(String(r.circleId)).first() : null;
-      return { group: g ? { id: g.id, name: g.name } : { id: r.circleId || null, name: r.name || "the circle" }, ...(r.pending ? { pending: true } : {}) };
-    }
+    // Switch on: a circle made outside Hints that Hints hasn't copied yet is copied in first (groupByCodeOwned).
+    const group = await groupByCodeOwned(env, req, b.code);
     const already = await env.DB.prepare("SELECT direct FROM group_members WHERE group_id = ? AND member_id = ?").bind(group.id, me.id).first();
     if (already?.direct) fail(409, `You're already in ${group.name}.`);
     if (already) {
@@ -5977,6 +6075,8 @@ const handlers = {
       return { group: { id: group.id, name: group.name }, pending: true };
     }
     await env.DB.prepare(JOIN_DIRECT).bind(group.id, me.id, now()).run();
+    // Switch on: everyone else in it (a circle made outside Hints has nobody in Hints yet).
+    if (joined) await refreshOwned(env, [me.id]);
     return { group: { id: group.id, name: group.name } };
   },
 
@@ -6015,15 +6115,15 @@ const handlers = {
       edit.name = text(b.name, LIMITS.group, "Circle name", true);
       rows.push(env.DB.prepare("UPDATE groups SET name = ? WHERE id = ?").bind(edit.name, g.id));
     }
-    if (b.photo !== undefined) {
-      const photo = photoValue(b.photo);
-      edit.photoV = photo ? now() : null;
-      rows.push(env.DB.prepare("UPDATE groups SET photo = ?, photo_at = ? WHERE id = ?").bind(photo, edit.photoV, g.id));
-    }
+    const photo = b.photo !== undefined ? photoValue(b.photo) : undefined;
     if (b.askToJoin !== undefined) rows.push(env.DB.prepare("UPDATE groups SET ask_to_join = ? WHERE id = ?").bind(b.askToJoin ? 1 : 0, g.id));
-    // Switch on: Accounts first. The photo itself stays in Hints; Accounts keeps its version.
+    // Switch on: Accounts first. The photo goes with photoSet (Hints keeps its own copy, under Accounts' version).
     if (Object.keys(edit).length) await owned(env, "circleEdit", me.id, { circleId: g.id, ...edit });
     if (b.askToJoin !== undefined) await owned(env, "circleAskToJoin", me.id, { circleId: g.id, on: !!b.askToJoin });
+    if (photo !== undefined) {
+      const photoAt = await ownedPhoto(env, me.id, "circle", g.id, photo, photo ? now() : null);
+      rows.push(env.DB.prepare("UPDATE groups SET photo = ?, photo_at = ? WHERE id = ?").bind(photo, photoAt, g.id));
+    }
     if (rows.length) await env.DB.batch(rows);
     return { ok: true };
   },
@@ -6097,8 +6197,8 @@ const handlers = {
       const viaHousehold = await env.DB.prepare("SELECT 1 FROM group_households WHERE group_id = ? AND household_id = ?").bind(groupId, them.household_id).first();
       if (viaHousehold) fail(409, `${them.name}'s household is in this circle. Take them out of the household first, or take the whole household out.`);
     }
-    // Switch on: Accounts first. People someone looks after stay Hints only.
-    if (ownerOn(env) && (await appPerson(env, memberId))) await owned(env, "circleRemove", me.id, { circleId: groupId, personId: String(memberId) });
+    // Switch on: Accounts first (people someone looks after too: Accounts has them since wave 3c).
+    if (ownerOn(env) && (await sharedPerson(env, memberId))) await owned(env, "circleRemove", me.id, { circleId: groupId, personId: String(memberId) });
     await env.DB.batch([
       env.DB.prepare("DELETE FROM group_members WHERE group_id = ? AND member_id = ?").bind(groupId, memberId),
       env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(groupId, memberId),
@@ -6148,9 +6248,9 @@ const handlers = {
       }
       people.push(row);
     }
-    // Switch on: Accounts decides who is asked and who goes straight in. People someone looks after stay Hints only
-    // and go straight in, as always.
-    const sent = ownerOn(env) ? people.filter((p) => !p.managed_by) : [];
+    // Switch on: Accounts decides who is asked and who goes straight in (people someone looks after go straight in;
+    // since wave 3c Accounts has them too, so they go through it as well).
+    const sent = ownerOn(env) ? people : [];
     if (sent.length) await circleRoom(env, groupId, people.length);
     const res = sent.length ? await owned(env, "circleAdd", me.id, { circleId: groupId, personIds: sent.map((p) => p.id) }) : null;
     // People who use Hints are asked first (Join / No thanks), unless you run Hints. People who don't go straight in.
@@ -6335,7 +6435,9 @@ const handlers = {
     if (managedCount >= ABUSE.managedPerMember) fail(409, `You look after ${managedCount} people, the most allowed.`);
     await rateLimit(env, `managed:${me.id}`, ABUSE.managedAddsPerMemberDay, "That's a lot of new people today. Try again tomorrow.");
     if ((await hit(env, "newmember:all", 86400)) > ABUSE.newMembersPerDay) fail(429, "Hints isn't taking new people right now. Try again tomorrow.");
-    const id = newId();
+    // Switch on: Accounts makes them first (looked after by you, in those circles and that household) and Hints uses its id.
+    const made = await owned(env, "managedAdd", me.id, { name, lastName: lastName || null, isKid: !!b.kid, circleIds: picked, homeId: hh || null });
+    const id = made ? madeId(made) : newId();
     const t = now();
     await env.DB.batch([
       // onboarded_at: there's no welcome tour for someone who never opens the app.
@@ -6416,6 +6518,9 @@ const handlers = {
     const { memberId } = await body(req);
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
     if (await justMe(env, memberId)) fail(400, "This is someone only you shop for. They can't sign in to Hints.");
+    // Hints turns their personal link off here; Accounts keeps it on release, so it's turned off there first.
+    await owned(env, "personLink", me.id, { personId: String(memberId), linkHash: null });
+    await owned(env, "managedRelease", me.id, { personId: String(memberId) });
     await env.DB.prepare("UPDATE members SET managed_by = NULL, claim_hash = NULL, claim_expires = NULL WHERE id = ?").bind(String(memberId)).run();
     return { ok: true };
   },
@@ -6436,6 +6541,9 @@ const handlers = {
     ]);
     if (!to || to.id === id || to.managed_by) fail(400, "Pick someone who uses the app.");
     if (!(await sharesGroup(env, to.id, id))) fail(400, `${to.name} isn't in a circle with ${them.name}.`);
+    // Switch on: Accounts first (it moves them into the new keeper's household too), once Hints' own checks below pass.
+    const handOff = () => owned(env, "managedHandoff", me.id, { personId: id, to: to.id });
+    if (them.household_id === to.household_id) await handOff();
     if (them.household_id !== to.household_id) {
       if (to.household_id) {
         const { results } = await env.DB.prepare("SELECT group_id FROM group_households WHERE household_id = ?").bind(to.household_id).all();
@@ -6448,6 +6556,7 @@ const handlers = {
         if (clash) fail(409, `Someone named ${them.name} is already in ${clash}. Add their last name first.`);
         for (const g of fresh) await circleRoom(env, g);
       }
+      await handOff();
       // Keep them in every circle they share with the new manager, even ones they were only in through the old household.
       await env.DB.prepare(
         "UPDATE group_members SET direct = 1 WHERE member_id = ? AND group_id IN (SELECT group_id FROM group_members WHERE member_id = ?)",
@@ -6485,7 +6594,9 @@ const handlers = {
     if (await justMe(env, memberId)) fail(400, "This is someone only you shop for. They can't sign in to Hints.");
     await rateLimit(env, `invite:m:${me.id}`, ABUSE.invitesPerMemberDay, "That's a lot of invites today. Try again tomorrow.");
     const token = newLinkToken();
-    await env.DB.prepare("UPDATE members SET claim_hash = ?, claim_expires = NULL WHERE id = ?").bind(await sha256(token), String(memberId)).run();
+    const hash = await sha256(token);
+    await owned(env, "personLink", me.id, { personId: String(memberId), linkHash: hash });
+    await env.DB.prepare("UPDATE members SET claim_hash = ?, claim_expires = NULL WHERE id = ?").bind(hash, String(memberId)).run();
     return { token, expires: null };
   },
 
@@ -6494,6 +6605,7 @@ const handlers = {
     const me = await auth(req, env);
     const { memberId } = await body(req);
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
+    if (await sharedPerson(env, memberId)) await owned(env, "personLink", me.id, { personId: String(memberId), linkHash: null });
     await env.DB.prepare("UPDATE members SET claim_hash = NULL, claim_expires = NULL WHERE id = ?").bind(String(memberId)).run();
     return { ok: true };
   },
@@ -6541,6 +6653,7 @@ const handlers = {
       // Handing the list over: they pick their PIN here.
       const pin = pinValue(b.pin);
       if (!pin) fail(428, "Pick a 4-digit PIN so only you can sign in as you.");
+      await ownedTakeOver(env, them, pin);
       const done = await env.DB.prepare("UPDATE members SET managed_by = NULL, claim_expires = NULL, onboarded_at = NULL, pin_hash = ? WHERE id = ? AND managed_by IS NOT NULL")
         .bind(await hashPin(env, them.id, pin), them.id).run();
       if (!done.meta?.changes) fail(409, `${them.name} just signed in. Open the link again.`);
@@ -6629,7 +6742,9 @@ const handlers = {
     const { on } = await body(req);
     await rateLimit(env, `invite:m:${me.id}`, ABUSE.invitesPerMemberDay, "That's a lot of new links today. Try again tomorrow.");
     const token = on ? newLinkToken() : null;
-    await env.DB.prepare("UPDATE members SET claim_hash = ?, claim_expires = NULL WHERE id = ?").bind(token ? await sha256(token) : null, me.id).run();
+    const hash = token ? await sha256(token) : null;
+    await owned(env, "personLink", me.id, { personId: me.id, linkHash: hash });
+    await env.DB.prepare("UPDATE members SET claim_hash = ?, claim_expires = NULL WHERE id = ?").bind(hash, me.id).run();
     return { token };
   },
 
@@ -6639,6 +6754,7 @@ const handlers = {
     const { memberId } = await body(req);
     if (!(await canManage(env, me.id, memberId))) fail(404, "Person not found.");
     const id = String(memberId);
+    if (await sharedPerson(env, id)) await owned(env, "managedRemove", me.id, { personId: id });
     await leaveHousehold(env, id);
     await env.DB.batch([
       env.DB.prepare("DELETE FROM item_hidden WHERE item_id IN (SELECT id FROM items WHERE owner_id = ?)").bind(id),
@@ -6669,13 +6785,15 @@ const handlers = {
       ).bind(groupId, id).first();
       if (!row) fail(404, "Someone you picked isn't in this circle.");
       if (row.household_id) fail(409, `${row.name} is already in a household. Take them out of it first.`);
-      // Switch on: Accounts can't make a household for other people yet. One of only people someone looks after stays Hints only.
-      if (ownerOn(env) && (await appPerson(env, id))) notOwnedYet(env);
     }
-    const hh = newId();
+    // Switch on: Accounts makes it first (homeBuild) and says who goes straight in (people someone looks after,
+    // people who use no app) and who is asked (people who use an app say yes first there).
+    const built = await owned(env, "homeBuild", me.id, { circleId: groupId, personIds: ids, ...(name ? { name } : {}) });
+    const hh = built ? await ownedHome(env, built, null) : newId();
     const t = now();
     // You're this circle's admin, so everyone goes straight in. People who use Hints are told, and can leave anytime.
-    const ask = [], direct = ids;
+    const askedIds = built && Array.isArray(built.asked) ? idsOf(built.asked) : [];
+    const ask = ids.filter((id) => askedIds.includes(id)), direct = ids.filter((id) => !askedIds.includes(id));
     await env.DB.batch([
       env.DB.prepare("INSERT INTO households (id, name, created_at) VALUES (?, ?, ?)").bind(hh, name, t),
       env.DB.prepare("INSERT INTO group_households (group_id, household_id, added_at) VALUES (?, ?, ?)").bind(groupId, hh, t),
@@ -6712,9 +6830,9 @@ const handlers = {
     if (managedCount + names.length > ABUSE.managedPerMember) fail(409, `You can set up ${ABUSE.managedPerMember} people at a time. Send some invites first.`);
     for (let i = 0; i < names.length; i++) await rateLimit(env, `managed:${me.id}`, ABUSE.managedAddsPerMemberDay, "That's a lot of new people today. Try again tomorrow.");
     if ((await hit(env, "newmember:all", 86400)) > ABUSE.newMembersPerDay) fail(429, "Hints isn't taking new people right now. Try again tomorrow.");
-    const hh = newId();
     const t = now();
-    const ids = names.map(() => newId());
+    // Switch on: Accounts makes each of them (looked after by you, in this circle), then their household (homeBuild).
+    const { ids, hh } = ownerOn(env) ? await ownedNewHousehold(env, me, groupId, ppl, hhName) : { ids: names.map(() => newId()), hh: newId() };
     await env.DB.batch([
       env.DB.prepare("INSERT INTO households (id, name, created_at) VALUES (?, ?, ?)").bind(hh, hhName, t),
       env.DB.prepare("INSERT INTO group_households (group_id, household_id, added_at) VALUES (?, ?, ?)").bind(groupId, hh, t),
@@ -6751,23 +6869,25 @@ const handlers = {
     // the admin of a circle they're in: then they go straight in, are told, and can leave in Settings > Household.
     // Switch on: nobody who uses the app is put in a household without saying yes (Accounts homeAsk), and only your own
     // household asks. People someone looks after stay Hints only.
+    // Switch on: Accounts decides (homeAdd): people someone looks after (and people who use no app) go straight in,
+    // people who use an app are asked. With no household yet, yours starts now (just you) and they join that.
     if (ownerOn(env)) {
-      if (memberId === me.id) notOwnedYet(env);
-      if (!them.managed_by) {
-        if (hh && hh !== myHh) notOwnedYet(env);
-        // Accounts only asks from a household: with none yet, yours starts now (just you) and they're asked into it.
-        if (!hh) {
-          hh = await ownedHome(env, await owned(env, "homeStart", me.id, {}), me.id);
-          await env.DB.batch([
-            env.DB.prepare("INSERT INTO households (id, name, created_at) VALUES (?, NULL, ?)").bind(hh, now()),
-            env.DB.prepare("UPDATE members SET household_id = ? WHERE id = ?").bind(hh, me.id),
-            petsInto(env, me.id, hh),
-          ]);
-        }
-        await owned(env, "homeAsk", me.id, { personId: String(memberId) });
-        const asked = await askToJoinHousehold(env, me, memberId, hh || null);
+      if (!hh) {
+        hh = await ownedHome(env, await owned(env, "homeStart", me.id, {}), me.id);
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO households (id, name, created_at) VALUES (?, NULL, ?)").bind(hh, now()),
+          env.DB.prepare("UPDATE members SET household_id = ? WHERE id = ?").bind(hh, me.id),
+          petsInto(env, me.id, hh),
+        ]);
+      }
+      const r = await owned(env, "homeAdd", me.id, { homeId: hh, personId: String(memberId) });
+      if (!r.added) {
+        const asked = await askToJoinHousehold(env, me, memberId, hh);
         return { ok: true, asked: true, again: !asked };
       }
+      await joinHousehold(env, memberId, hh);
+      if (memberId !== me.id && !them.managed_by) await toldAddedToHousehold(env, me, memberId, hh);
+      return { ok: true };
     }
     const told = memberId !== me.id && !them.managed_by && (await adminOver(env, me.id, memberId));
     if (memberId !== me.id && !them.managed_by && !told) {
@@ -6852,11 +6972,12 @@ const handlers = {
     const { id } = await body(req);
     const r = await env.DB.prepare("SELECT * FROM household_requests WHERE id = ?").bind(String(id || "")).first();
     if (!r) return { ok: true };
-    notOwnedYet(env);
     if (r.invited_by !== me.id) {
       if (!r.household_id) fail(404, "Request not found.");
       await manageableHousehold(env, me.id, r.household_id);
     }
+    // Switch on: Accounts first.
+    await owned(env, "homeUninvite", me.id, { homeId: r.household_id || null, personId: r.member_id });
     await env.DB.prepare("DELETE FROM household_requests WHERE id = ?").bind(r.id).run();
     await dropIfEmpty(env, r.household_id);
     return { ok: true };
@@ -6870,9 +6991,9 @@ const handlers = {
     const memberId = b.memberId || me.id;
     const hh = b.householdId ? await manageableHousehold(env, me.id, b.householdId) : await householdOf(env, me.id);
     if (!hh || (await householdOf(env, memberId)) !== hh) fail(404, "They aren't in that household.");
-    // Switch on: Accounts first. People someone looks after stay Hints only.
+    // Switch on: Accounts first (people someone looks after too: Accounts has them since wave 3c).
     if (memberId === me.id) await owned(env, "homeLeave", me.id);
-    else if (ownerOn(env) && (await appPerson(env, memberId))) await owned(env, "homeRemove", me.id, { personId: String(memberId) });
+    else if (ownerOn(env) && (await sharedPerson(env, memberId))) await owned(env, "homeRemove", me.id, { personId: String(memberId) });
     // Someone who doesn't use the app can't rejoin a circle themselves, so they keep the ones they're in.
     if (memberId !== me.id && (await canManage(env, me.id, memberId))) {
       await env.DB.prepare("UPDATE group_members SET direct = 1 WHERE member_id = ?").bind(String(memberId)).run();
@@ -6908,8 +7029,9 @@ const handlers = {
     const hh = b.householdId ? await manageableHousehold(env, me.id, b.householdId) : await householdOf(env, me.id);
     if (!hh) fail(404, "You're not in a household.");
     const photo = photoValue(b.photo);
-    const photoV = photo ? now() : null;
-    if (ownerOn(env) && (await sharedHousehold(env, hh))) await owned(env, "homePhoto", me.id, { homeId: hh, photoV });
+    let photoV = photo ? now() : null;
+    // Switch on: Accounts first (photoSet); Hints keeps its own copy under Accounts' version.
+    if (ownerOn(env) && (await sharedHousehold(env, hh))) photoV = await ownedPhoto(env, me.id, "home", hh, photo, photoV);
     await env.DB.prepare("UPDATE households SET photo = ?, photo_at = ? WHERE id = ?").bind(photo, photoV, hh).run();
     return { ok: true };
   },
@@ -7033,16 +7155,11 @@ const handlers = {
     const who = await ownerFor(env, me, b.as);
     if (who !== me.id && b.pin !== undefined) fail(400, "Only they can set their own PIN.");
     const feedBefore = await feedProfileSnap(env, who);
+    // Switch on: name, last name, kid, PIN and photo go to Accounts first (people only you shop for stay in Hints).
+    const through = ownerOn(env) && (await sharedPerson(env, who)) ? await profileThrough(env, me, who, b) : {};
     // Name and optional last name. Nobody in their circles and their household slot may end up with the same name.
     if (b.name !== undefined || b.lastName !== undefined) {
-      const row = await env.DB.prepare("SELECT name, last_name, household_id FROM members WHERE id = ?").bind(who).first();
-      const first = b.name !== undefined ? text(b.name, LIMITS.name, "Name", true) : row.name;
-      const last = b.lastName !== undefined ? lastNameOf(b.lastName) : row.last_name;
-      const clash = await env.DB.prepare(
-        `SELECT g.name FROM group_members gm JOIN members m ON m.id = gm.member_id JOIN groups g ON g.id = gm.group_id
-          WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?) AND m.id != ? AND ${SAME_SLOT} LIMIT 1`,
-      ).bind(who, who, first, last, row.household_id).first();
-      if (clash) fail(409, clashMsg(first, last, clash.name));
+      const { first, last } = await profileName(env, who, b);
       await env.DB.prepare("UPDATE members SET name = ?, last_name = ? WHERE id = ?").bind(first, last, who).run();
     }
     if (b.birthday !== undefined) {
@@ -7141,7 +7258,7 @@ const handlers = {
     }
     if (b.photo !== undefined) {
       const photo = photoValue(b.photo);
-      await env.DB.prepare("UPDATE members SET photo = ?, photo_at = ? WHERE id = ?").bind(photo, photo ? now() : null, who).run();
+      await env.DB.prepare("UPDATE members SET photo = ?, photo_at = ? WHERE id = ?").bind(photo, through.photoAt !== undefined ? through.photoAt : photo ? now() : null, who).run();
     }
     if (b.cover !== undefined) {
       const cover = coverValue(b.cover);
@@ -7172,6 +7289,7 @@ const handlers = {
     }
     if (!ok) fail(403, "Only someone in their household or their circle's admin can clear their PIN.");
     if (!them.pin_hash) return { ok: true };
+    if (await sharedPerson(env, id)) await owned(env, "personPinClear", me.id, { personId: id });
     await env.DB.prepare("UPDATE members SET pin_hash = NULL, pin_cleared_by = ?, pin_cleared_at = ? WHERE id = ?")
       .bind(me.id, now(), id)
       .run();
@@ -7213,6 +7331,19 @@ const handlers = {
     if (!m) return new Response("Not found", { status: 404 });
     const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
     return new Response(bytes, { headers: { "content-type": `image/${m[1]}`, "cache-control": "public, max-age=31536000, immutable" } });
+  },
+
+  // Switch on: a photo Accounts keeps, at the relative URL its world() gives (/api/accounts/photo?kind=&id=&v=,
+  // contract 8.6). Hints' own screens use GET photo (the pull copies Accounts' photos into Hints' columns); this is
+  // for anything that shows world() URLs as they are. Cached for good: a new photo has a new v. Switch off: 404, no call.
+  async "GET accounts/photo"(req, env, url) {
+    const kind = url.searchParams.get("kind");
+    if (!ownerOn(env) || !["person", "home", "circle"].includes(kind)) return new Response("Not found", { status: 404 });
+    const r = await accounts(env, "photo", kind, String(url.searchParams.get("id") || ""));
+    const m = r?.ok && typeof r.data === "string" && PHOTO_RE.exec(r.data);
+    if (!m) return new Response("Not found", { status: 404 });
+    return new Response(Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0)),
+      { headers: { "content-type": `image/${m[1]}`, "cache-control": "public, max-age=31536000, immutable" } });
   },
 
   // Make a new share link (on: true; the old one stops working) or turn it off. as: someone you look after.
@@ -7729,8 +7860,19 @@ const handlers = {
   // Take back your own request to join (all of them without groupId). Your list stays, circle or not.
   async "POST join/cancel"(req, env) {
     const me = await auth(req, env);
-    notOwnedYet(env);
     const { groupId } = await body(req);
+    // Switch on: Accounts first, one request at a time.
+    if (ownerOn(env)) {
+      const { results } = await env.DB.prepare(groupId ? "SELECT group_id FROM join_requests WHERE member_id = ? AND group_id = ?" : "SELECT group_id FROM join_requests WHERE member_id = ?")
+        .bind(...(groupId ? [me.id, groupId] : [me.id])).all();
+      for (const r of results) {
+        // Accounts has no such request (it went there already): nothing to take back.
+        const c = await accounts(env, "circleRequestCancel", me.id, { circleId: r.group_id });
+        if (!c) fail(503, "Circles and households can't be changed right now. Try again in a minute.");
+        if (c.ok === false && c.status !== 404) fail(c.status >= 400 && c.status < 600 ? c.status : 502, c.error || "That didn't work. Try again.");
+        await env.DB.prepare("DELETE FROM join_requests WHERE member_id = ? AND group_id = ?").bind(me.id, r.group_id).run();
+      }
+    }
     await env.DB.prepare(groupId ? "DELETE FROM join_requests WHERE member_id = ? AND group_id = ?" : "DELETE FROM join_requests WHERE member_id = ?")
       .bind(...(groupId ? [me.id, groupId] : [me.id])).run();
     return { ok: true };
@@ -7834,16 +7976,53 @@ const handlers = {
   // ---------- the one-time switch (wave 3c, docs/accounts-move.md) ----------
   // Whoever runs Hints only, and only once ACCOUNTS_OWNER is on: one last full copy to Accounts, then Accounts
   // adopt() makes every circle and household its own and stops taking copies. Run once. { confirm: "adopt" }
+  // { confirm: "preview" } first: what would go (counts), with no Accounts call at all, switch on or off.
+  // The switch: one last full copy (with each circle's Ask to join and whole households), then ONE adopt() call
+  // carrying what is waiting in Hints (join requests, circle invites, household requests), every circle, household
+  // and person photo, and per circle its whole households (homeIds) and readable code. Accounts lands it whole or not
+  // at all. Running it again after owner/unadopt switches back.
   async "POST owner/adopt"(req, env) {
     const me = await auth(req, env);
     await ownerOnly(env, me);
-    if (!ownerOn(env)) fail(409, "Turn ACCOUNTS_OWNER on first.");
-    if ((await body(req)).confirm !== "adopt") fail(400, 'Send { "confirm": "adopt" } to switch.');
+    const confirm = (await body(req)).confirm;
+    if (confirm === "preview") {
+      const { count, size } = await adoptPayload(env);
+      const [people, homes, circles] = await env.DB.batch([
+        env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE just_me = 0"),
+        env.DB.prepare("SELECT COUNT(*) AS n FROM households"),
+        env.DB.prepare("SELECT COUNT(*) AS n FROM groups"),
+      ]);
+      return { preview: true, switchOn: ownerSwitch(env), people: people.results[0].n, homes: homes.results[0].n, circles: circles.results[0].n,
+        pending: { joinRequests: count.joinRequests, circleInvites: count.circleInvites, homeAsks: count.homeAsks },
+        // These won't carry over (Accounts skips them): clear them (household/uninvite) or let them be answered first.
+        homeAsksNoHousehold: count.homeAsksNoHousehold, photos: count.photos, photoChars: size, fits: size <= ADOPT_MAX_CHARS };
+    }
+    if (!ownerSwitch(env)) fail(409, "Turn ACCOUNTS_OWNER on first.");
+    if (confirm !== "adopt") fail(400, 'Send { "confirm": "adopt" } to switch, or { "confirm": "preview" } to see what would go.');
+    const { pending, photos, circles, size } = await adoptPayload(env);
+    if (size > ADOPT_MAX_CHARS) fail(413, "Too many photos to send in one go. Nothing changed.");
+    // Until adopt() says yes, Hints stays on the old copies (ownerOn needs the mark set below), so a failed switch changes nothing.
     const copied = await syncAll(env, { force: true });
     if (!copied?.ok) fail(502, "The last copy to Accounts didn't go through. Nothing changed. Try again.");
-    const r = await owned(env, "adopt", { by: me.id });
+    const r = await accounts(env, "adopt", { by: me.id, pending, photos, circles });
+    if (!r?.ok) fail(r?.status || 503, r?.error || "Accounts didn't answer. Nothing changed. Try again.");
+    await markOwner(env, true);
     await pullOwned(env);
     return { ok: true, adopted: r };
+  },
+  // Roll back (contract 8.1, the first weeks only): Accounts unadopt() takes copies from Hints again, Hints goes
+  // back to changing its own circles and copying them (one full copy now), and stops pulling. ACCOUNTS_OWNER can
+  // stay on; run owner/adopt again to switch back. { confirm: "unadopt" }
+  async "POST owner/unadopt"(req, env) {
+    const me = await auth(req, env);
+    await ownerOnly(env, me);
+    if (!ownerSwitch(env)) fail(409, "ACCOUNTS_OWNER is off: Hints already copies to Accounts. Accounts may still need unadopt.");
+    if ((await body(req)).confirm !== "unadopt") fail(400, 'Send { "confirm": "unadopt" } to roll back.');
+    const r = await accounts(env, "unadopt", { by: me.id });
+    if (!r?.ok) fail(r?.status || 503, r?.error || "Accounts didn't answer. Nothing changed. Try again.");
+    await markOwner(env, false);
+    const copied = await syncAll(env);
+    return { ok: true, restored: r.restored ?? null, copied: !!copied?.ok };
   },
 };
 
@@ -7852,6 +8031,8 @@ async function handle(request, env, key, ctx) {
   try {
     // A scope per request: auth() records who it's for, so Gemini calls count against that person (src/limits.js).
     const st = { route: key, request, cookies: [] };
+    // Switch on: has owner/adopt run (and no owner/unadopt since)? Off: no read.
+    await loadOwner(env);
     const out = await scope.run(st, () => handlers[key](request, env, new URL(request.url), ctx));
     const res = out instanceof Response ? out : json(out);
     // Shared sign-in cookies (src/accounts.js) queued by signIn(), signout and session/*.
