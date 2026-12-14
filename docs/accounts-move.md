@@ -57,3 +57,30 @@ Staging is `https://staging-wishlist-preview.<subdomain>.workers.dev` (bound to 
 2. Merge this PR. Staging updates by itself; tick the list above on staging.
 3. Actions > deploy > Run workflow. Hints' hourly run copies everyone to Accounts within the hour (or run it once: see the accounts README).
 4. Tick the list again on the live app. Until every box is ticked, leave the fallback as it is (it costs nothing).
+
+## Wave 3c: Accounts owns circles and households
+
+Wave 3b (this branch) built it behind a switch that is **off**: `ACCOUNTS_OWNER` in `wrangler.jsonc` is `"off"` in all three places. Off, Hints behaves exactly as above (every existing test passes unchanged, and `test/accounts-owner.test.mjs` checks it makes no Accounts write calls). How it works with the switch on is at the top of `src/owner.js`. It is on only when `ACCOUNTS_OWNER` is `"on"` AND `ACCOUNTS_MODE` is `"on"` with the binding.
+
+**The switch helper:** `POST /api/owner/adopt` with `{ "confirm": "adopt" }`, signed in as whoever runs Hints. It refuses unless the switch is on. It sends one last full copy (with each circle's Ask to join), calls Accounts `adopt()` (every Hints circle and household becomes Accounts' own, and `sync` stops), then pulls once. Run it once, right after the release that turns the switch on. Between that release and this call, circle and household changes answer "This circle is managed in Hints for now." (Accounts refusing), so keep the gap to a minute.
+
+**Not written through yet** (the contract has no method; with the switch on these answer "That can't be changed in Hints right now."). Decide each before flipping:
+- An admin making a household out of other people who use the app (`household/create`). Households of only people someone looks after still work, Hints only.
+- Adding yourself to someone else's household, or an admin adding someone to a household that isn't theirs (`household/add`). An admin adding someone to their own household now asks them (Accounts never puts someone in without a yes).
+- Taking back a household request (`household/uninvite`) and cancelling your own join request (`join/cancel`).
+- Household requests and circle invites waiting in Hints at the switch don't exist in Accounts: answering one fails. Clear or re-send them first.
+- After the switch Accounts never hears about new people someone looks after, their circles, or a looked-after person taking their list over (personal link, "Ready for you"). Names, last names, PINs, photos and personal links changed in Hints also stay in Hints (nothing sends them).
+
+**Before flipping, on staging** (`wishlist-preview`, bound to `accounts-preview`):
+- [ ] Accounts wave 3a is deployed to `accounts-preview` with `adopt()` (not built yet in the accounts repo).
+- [ ] Set `ACCOUNTS_OWNER` to `"on"` in the `previews` and `env.preview` vars only. Release staging. Call `owner/adopt` once.
+- [ ] Start a circle, start a solo list, join by code (new person and signed-in person), Ask to join and Let in: each shows up in Kitch (staging) with the same name and code.
+- [ ] Rename a circle, change its photo, reset its link, add and remove an admin, take someone out, leave a circle, Add from your other circles (they get asked, then Join).
+- [ ] Household: add someone (they're asked), they join, rename it, photo, whole household in a circle on and off, leave it.
+- [ ] Make the same kinds of change in Kitch: within a minute they show in Hints.
+- [ ] Someone who signed up on Kitch and opens Hints sees Join Hints with their name, taps Join, lands on the welcome tour.
+- [ ] People you look after, pets, nicknames, hiding a wish from a circle: unchanged.
+- [ ] Accounts unreachable: circle changes say "Circles and households can't be changed right now." and change nothing; lists, wishes and purchases work as usual.
+- [ ] Everything in "By hand" above still works.
+
+**Flip live:** set `ACCOUNTS_OWNER` to `"on"` in the top-level `vars`, release, call `owner/adopt` once. **Undo:** set it back to `"off"` and release; Hints keeps its own copy, but once `adopt()` has run Accounts no longer takes copies, so going back also needs an Accounts change (an "un-adopt"). Treat the flip as one way.
