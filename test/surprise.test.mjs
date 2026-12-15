@@ -374,6 +374,8 @@ const ROUTES = {
   "POST justme/remove": "Deletes someone only you shop for. Answers ok.",
   "POST justme/share": "Answers ok and whether they are shared.",
   "POST managed/handoff": "Answers with a name.",
+  "POST managed/ask": "Answers with the keeper's name.",
+  "GET looked": "Only people you look after: names, wish counts and dates, never marks or purchases.",
   "POST managed/invite": "Answers with a link token.",
   "POST managed/uninvite": "Answers ok.",
   "POST claim/ask": "Signed out \"That's me\": nudges whoever set up a waiting list to send its link. Returns only their name. Covered in lookalike.test.mjs.",
