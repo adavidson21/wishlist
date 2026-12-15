@@ -2965,22 +2965,19 @@
   :root[data-theme="dark"] { --ship: #8FA3D6; --ship-soft: #262F45; --ship-ink: #B7C5EE; }
   .td-count { background: var(--card); border-radius: 18px; padding: 14px 16px 12px; box-shadow: inset 0 0 0 1px var(--line); margin: 12px 0 12px; }
   .td-count-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .td-count-top b { font-family: var(--display); font-size: 24px; line-height: 1.1; }
+  .td-count-top b { font-family: var(--display); font-size: 26px; line-height: 1.1; }
   .td-count-top span { font-size: 14px; color: var(--muted); font-weight: 600; }
-  .td-bar { display: flex; gap: 3px; height: 12px; margin: 10px 0 8px; }
-  .td-bar i { flex: 1; min-width: 2px; border-radius: 4px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-  .td-bar i.s1 { background: var(--ship); box-shadow: none; } .td-bar i.s2 { background: var(--gold); box-shadow: none; } .td-bar i.s3 { background: var(--brand); box-shadow: none; } .td-bar i.s4 { background: var(--ok); box-shadow: none; } .td-bar i.late { background: repeating-linear-gradient(135deg, var(--warn) 0 4px, transparent 4px 7px); box-shadow: inset 0 0 0 1.5px var(--warn); }
-  .td-key { display: flex; gap: 4px 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); font-weight: 600; }
-  .td-key span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 5px; background: var(--c); }
-  .seg.td-seg { grid-template-columns: 1fr 1fr; margin: 0 0 4px; }
+  .td-meter { display: block; height: 10px; border-radius: 5px; margin: 10px 0 8px; }
+  .td-count.all .td-meter i { background: var(--ok); }
+  .td-rest { display: block; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+  .td-card.is-wrapped .td-t { color: var(--muted); }
   .td-sec { margin: 22px 0 10px; justify-content: flex-start; align-items: center; }
   .td-sec > span { display: inline-flex; align-items: center; gap: 8px; }
   .td-sec small { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 600; }
-  .td-sec.warn > span { color: var(--warn); }
   .td-card { display: flex; gap: 12px; align-items: center; background: var(--card); border-radius: var(--r); padding: 12px; box-shadow: var(--shadow); margin-bottom: 10px; cursor: pointer; }
   .td-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-  .td-card .tile, .td-li .tile { width: 48px; height: 48px; border-radius: 12px; font-size: 20px; }
-  .td-card .tile svg, .td-li .tile svg { width: 26px; height: 26px; }
+  .td-card .tile { width: 48px; height: 48px; border-radius: 12px; font-size: 20px; }
+  .td-card .tile svg { width: 26px; height: 26px; }
   .td-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; }
   .td-t { font-weight: 700; font-size: 16px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .td-s { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; color: var(--muted); }
@@ -2994,18 +2991,9 @@
   .td-go { flex: none; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); color: var(--brand); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; cursor: pointer; }
   .td-go.solid { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
   .td-go:disabled { opacity: .55; }
-  .td-hint { margin: 10px 2px 12px; font-size: 14px; }
-  .td-spot-card { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 4px 14px 6px; margin-bottom: 12px; }
-  .td-spot-h { display: flex; align-items: center; gap: 8px; padding: 10px 0 6px; font-size: 16px; }
-  .td-spot-h > svg { color: var(--brand); width: 18px; height: 18px; flex: none; }
-  .td-spot-h small { margin-left: auto; font-weight: 600; color: var(--muted); font-size: 13px; }
-  .td-li { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
-  .td-li-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
-  .td-li .td-t { font-size: 15px; }
   .td-tick { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none; padding: 0; cursor: pointer; color: transparent; }
-  .td-tick svg { width: 30px; height: 30px; padding: 7px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); box-sizing: border-box; }
+  .td-tick svg { width: 34px; height: 34px; padding: 8px; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--brand) 45%, var(--line)); box-sizing: border-box; }
   .td-tick.on { color: #fff; } .td-tick.on svg { background: var(--brand); box-shadow: none; }
-  .td-away-list { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
   .tl { margin: 2px 0 16px; }
   .tl-r { display: flex; gap: 12px; align-items: flex-start; position: relative; padding-bottom: 14px; }
   .tl-r::before { content: ""; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: var(--line); }
@@ -11033,10 +11021,11 @@ function openBudgetWho(t, after = () => { state.lastLeft = null; renderTracker()
   });
 }
 
-// To do: everything you (and your household, for a shared budget) bought for upcoming occasions, sorted by what
-// it needs next. A countdown card with one block per gift, then Check on this (late), Coming soon, To wrap, and
-// folded Ready to give / Given. Every gift is one tap from its next step (with Undo); tapping the card opens it.
-// "Where it's hidden" groups what's at home by hiding spot, as a checklist for wrapping night.
+// To do: everything you (and your household, for a shared budget) bought for upcoming occasions, built around
+// wrapping. The card up top is how many are wrapped. Then a wrapping checklist: To wrap (it's here, tick it when
+// it's wrapped) and Wrapped (ticked). Below that, Not here yet (late first, tap Here when it shows up), and Given
+// folded. Every gift is one tap from its next step (with Undo); tapping a card opens it. Hiding spots show on the
+// cards but aren't a view of their own (Alexis: wrapping comes first).
 const isLate = (x) => stageAt(x.status) < 2 && !!x.arrivesOn && x.arrivesOn < localDay();
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 // "2026-12-10" -> "Thu, Dec 10" (date-only strings read as local days, not UTC).
@@ -11089,7 +11078,9 @@ function renderBoughtTab(t, v, buys, still = false) {
   const open = buys.filter((b) => at(b) < 4);
   const next = (open.length ? open : buys).slice().sort((a, b) => a.o.code - b.o.code)[0];
   const cards = [];
-  const card = (b, btn = true, solid = false) => {
+  // A gift card. tick: the wrapping checklist's round check on the right (To wrap and Wrapped); otherwise the
+  // button for its next step (Here, or Track when it's late and has a link).
+  const card = (b, { tick = false } = {}) => {
     const k = cards.push(b) - 1;
     const x = b.x, n = at(b), lateX = isLate(x);
     const arr = arriveLine(x);
@@ -11102,56 +11093,43 @@ function renderBoughtTab(t, v, buys, still = false) {
       n >= 2 && x.stash ? `<span class="td-spot">${PIN} ${esc(x.stash)}</span>` : "",
       x.mine === false ? `${esc(x.buyerName)} got it` : "",
     ].filter(Boolean).join("");
-    const nb = lateX && x.trackUrl ? `<a class="td-go" href="${esc(x.trackUrl)}" target="_blank" rel="noopener" data-stop>Track</a>`
-      : btn && NEXT_BTN[n] ? `<button class="td-go${solid ? " solid" : ""}" type="button" data-next="${k}" aria-label="${esc(x.title)}: mark ${STAGES[Math.max(n + 1, 2)][1].toLowerCase()}">${CHECK} ${NEXT_BTN[n]}</button>` : "";
-    return `<div class="td-card${still ? "" : " slide"}" role="button" tabindex="0" data-tcard="${k}" aria-label="${esc(x.title)} for ${esc(b.p.name)}, ${lateX ? "late" : STAGES[n][1]}. Open">
+    const done = n >= 3;
+    const nb = tick ? `<button class="td-tick${done ? " on" : ""}" type="button" data-wrap="${k}" aria-pressed="${done}" aria-label="${esc(x.title)} wrapped">${CHECK}</button>`
+      : lateX && x.trackUrl ? `<a class="td-go" href="${esc(x.trackUrl)}" target="_blank" rel="noopener" data-stop>Track</a>`
+      : NEXT_BTN[n] ? `<button class="td-go" type="button" data-next="${k}" aria-label="${esc(x.title)}: mark ${STAGES[Math.max(n + 1, 2)][1].toLowerCase()}">${CHECK} ${NEXT_BTN[n]}</button>` : "";
+    return `<div class="td-card${still ? "" : " slide"}${tick && done ? " is-wrapped" : ""}" role="button" tabindex="0" data-tcard="${k}" aria-label="${esc(x.title)} for ${esc(b.p.name)}, ${lateX ? "late" : STAGES[n][1]}. Open">
       ${dateBadge}<span class="td-main"><span class="td-t">${esc(x.title)}</span><span class="td-s">${sub}</span></span>${nb}</div>`;
   };
-  const sec = (title, list, opts = {}) => list.length ? `<div class="label occ-label td-sec${opts.warn ? " warn" : ""}"><span>${title}<span class="chip-n">${list.length}</span></span>${opts.small ? `<small>${opts.small}</small>` : ""}</div>
-    ${list.map((b) => card(b, opts.btn !== false, opts.solid)).join("")}` : "";
-  const fold = (key, title, list, solid) => list.length ? `${foldHead(`td:${key}`, title, { n: list.length, def: true })}${foldBody(`td:${key}`, list.map((b) => card(b, true, solid)).join(""), true)}` : "";
-  const view = state.todoView === "hidden" ? "hidden" : "todo";
-  const countdown = buys.length ? (() => {
+  const sec = (title, list, opts = {}) => list.length ? `<div class="label occ-label td-sec${opts.cls ? ` ${opts.cls}` : ""}"><span>${title}<span class="chip-n">${list.length}</span></span>${opts.small ? `<small>${opts.small}</small>` : ""}</div>
+    ${list.map((b) => card(b, opts)).join("")}` : "";
+  const fold = (key, title, list) => list.length ? `${foldHead(`td:${key}`, title, { n: list.length, def: true })}${foldBody(`td:${key}`, list.map((b) => card(b)).join(""), true)}` : "";
+  // Wrapped counts given too (a given gift was wrapped). Of everything you bought for what's coming up.
+  const wrappedN = ready.length + given.length;
+  const top = buys.length ? (() => {
     const d = daysUntil(next.o);
     const to = next.o.christmas && !next.o.birthday ? "Christmas" : `${next.p.name}'s birthday`;
-    const big = d <= 0 ? `${to} is today` : d === 1 ? `1 day to ${to}` : `${d} days to ${to}`;
-    const key = [[late.length, "late", "repeating-linear-gradient(135deg, var(--warn) 0 2px, transparent 2px 4px)"], [coming.length, "on the way", "var(--ship)"], [wrap.length, "to wrap", "var(--gold)"], [ready.length, "wrapped", "var(--brand)"], [given.length, "given", "var(--ok)"]].filter(([c]) => c);
-    const blocks = [...late, ...coming, ...wrap, ...ready, ...given].map((b) => `<i class="${isLate(b.x) ? "late" : `s${at(b)}`}"></i>`).join("");
-    return `<div class="td-count"><div class="td-count-top"><b>${esc(big)}</b><span>${ready.length + given.length} of ${buys.length} ready to give</span></div>
-      <div class="td-bar" aria-hidden="true">${blocks}</div>
-      <div class="td-key">${key.map(([c, l, col]) => `<span style="--c:${col}">${c} ${l}</span>`).join("")}</div></div>`;
+    const when = d <= 0 ? `${to} is today` : d === 1 ? `1 day to ${to}` : `${d} days to ${to}`;
+    const pct = Math.round((wrappedN / buys.length) * 100);
+    const all = wrappedN === buys.length;
+    const rest = [wrap.length ? `${wrap.length} to wrap` : "", late.length + coming.length ? `${late.length + coming.length} not here yet` : "", late.length ? `${late.length} late` : ""].filter(Boolean);
+    return `<div class="td-count${all ? " all" : ""}"><div class="td-count-top"><b>${all ? "All wrapped" : `${wrappedN} of ${buys.length} wrapped`}</b><span>${esc(when)}</span></div>
+      <span class="meter td-meter"><i style="width:${pct}%"></i></span>
+      ${rest.length ? `<small class="td-rest">${esc(rest.join(" · "))}</small>` : ""}</div>`;
   })() : "";
-  let body;
-  if (!buys.length) body = `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`;
-  else if (view === "todo") {
-    body = [
-      sec("Check on this", late, { warn: true }),
-      sec("Coming soon", coming, { small: "Tap Here when it shows up" }),
-      sec("To wrap", wrap, { solid: true }),
-      fold("ready", "Ready to give", ready),
+  const body = !buys.length
+    ? `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to wrapped.</p>`
+    : [
+      sec("To wrap", wrap, { tick: true, small: wrap.length ? "Tick it when it's wrapped" : "" }),
+      sec("Wrapped", ready, { tick: true }),
+      sec("Not here yet", [...late, ...coming], { small: "Tap Here when it shows up" }),
       fold("given", "Given", given),
-    ].join("") || "";
-  } else {
-    // Hiding spots: what's at home (arrived or wrapped), by where it is. Tick to mark it wrapped.
-    const home = buys.filter((b) => at(b) === 2 || at(b) === 3);
-    const spots = new Map();
-    for (const b of home) { const s = (b.x.stash || "").trim(); const k = s.toLowerCase() || "\u0000"; if (!spots.has(k)) spots.set(k, { name: s, list: [] }); spots.get(k).list.push(b); }
-    const order = [...spots.values()].sort((a, b) => (!a.name) - (!b.name) || b.list.length - a.list.length || a.name.localeCompare(b.name));
-    const away = buys.filter((b) => at(b) < 2);
-    body = `<p class="subtle td-hint">${home.length ? "Wrapping night: tick each one off as you wrap it." : "Nothing at home yet. Gifts show up here once they arrive."}</p>
-      ${order.map((s) => `<div class="td-spot-card"><div class="td-spot-h">${PIN}<b>${s.name ? esc(s.name) : "No spot yet"}</b><small>${s.list.filter((b) => at(b) === 3).length} of ${s.list.length} wrapped</small></div>
-        ${s.list.map((b) => { const k = cards.push(b) - 1; const done = at(b) === 3; return `<div class="td-li"><button class="td-li-main" type="button" data-tcard="${k}">${tile(b.x)}<span class="td-main"><span class="td-t">${esc(b.x.title)}</span><span class="td-s"><span class="td-for">${avatar(b.p.name, b.p.id, "xs")}${esc(b.p.name)}</span>${b.x.mine === false ? `${esc(b.x.buyerName)} got it` : ""}</span></span></button>
-          <button class="td-tick${done ? " on" : ""}" type="button" data-wrap="${k}" aria-pressed="${done}" aria-label="${esc(b.x.title)} wrapped">${CHECK}</button></div>`; }).join("")}</div>`).join("")}
-      ${away.length ? `<div class="td-spot-card td-away"><div class="td-spot-h">${DI("box", 18)}<b>Not here yet</b><small>${away.length}</small></div><p class="td-away-list">${esc(away.map((b) => b.x.title).join(", "))}</p></div>` : ""}`;
-  }
+    ].join("");
   v.innerHTML = `
     <button class="add bought-top" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>
-    ${countdown}
-    ${buys.length ? `<div class="seg td-seg" role="radiogroup" aria-label="Show"><button type="button" role="radio" data-tv="todo" aria-checked="${view === "todo"}">What's next</button><button type="button" role="radio" data-tv="hidden" aria-checked="${view === "hidden"}">Where it's hidden</button></div>` : ""}
+    ${top}
     ${body}`;
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
   wireFolds(v);
-  v.querySelectorAll("[data-tv]").forEach((b) => (b.onclick = () => { if (state.todoView === b.dataset.tv) return; state.todoView = b.dataset.tv; buzz(); redraw(); }));
   v.querySelectorAll("[data-tcard]").forEach((el) => {
     const b = cards[+el.dataset.tcard];
     const go = (e) => { if (e.target.closest("[data-next], [data-stop], [data-wrap]")) return; editPurchase(b.x, b.p, b.o); };
@@ -11552,7 +11530,7 @@ function budgetGuide() {
     { scene: budgetScenes.done(), title: "Done shopping for someone?",
       text: `Tap the circle next to their name. They move down to Done and off your gift reminders, and it starts fresh next time. They never see it.` },
     { scene: budgetScenes.tabs(), title: "Three tabs",
-      text: `To do is everything you bought, sorted by what it needs next: check on late orders, tap Here when a package shows up, then Wrapped. Tap a gift to add its tracking link and when it should arrive. Where it's hidden lists what's at home by hiding spot, for wrapping night. History is what you gave in past years, by person or by year. Your gift ideas show as little photos on each person's row${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}, and on their list's Ideas tab.`,
+      text: `To do is your wrapping checklist: how many gifts are wrapped, what's here and still to wrap (tick it when it's wrapped), and what hasn't arrived yet. Tap Here when a package shows up, or tap a gift to add its tracking link, when it should arrive and where it's hidden. History is what you gave in past years, by person or by year. Your gift ideas show as little photos on each person's row${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}, and on their list's Ideas tab.`,
       extra: spots ? '<button class="linkbtn" type="button" id="bgSpots" style="margin-top:18px">Show me on the page</button>' : "" },
   ];
   tourEl.dataset.kind = "budget";
