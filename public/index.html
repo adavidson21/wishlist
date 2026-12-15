@@ -1738,7 +1738,7 @@
   .gc-hero .gc-logo { --s: min(48px, 22cqi); }
   .about { text-align: center; color: var(--faint); font-size: 13px; margin-top: 22px; }
 
-  /* Bottom tabs: My list, Circles, [Add], Budget, Profile (Settings opens from the gear on Profile) */
+  /* Bottom tabs: My list, Circles, [Add], Gifts (code: budget/notes), Profile (Settings opens from the gear on Profile) */
   /* Android paints the system navigation strip under the app with the manifest's theme_color (#241D20, the
      dark card color) in light and dark mode alike, so the bar is solid here to sit flush with it in dark mode.
      Bottom padding tucks the labels 8px into the phone's safe area (the swipe line / home indicator only needs the
@@ -3116,8 +3116,8 @@
       <span><span class="add-short">Add</span><span class="add-long">Drop a hint</span></span><kbd class="kbd" aria-hidden="true">N</kbd>
     </button>
     <button class="tab" type="button" data-tab="notes">
-      <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/></svg></span>
-      Budget
+      <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
+      Gifts
     </button>
     <button class="tab" type="button" data-tab="profile">
       <span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></span>
@@ -5179,7 +5179,7 @@ function openTour() {
     { id: "add", scene: addScene(), title: "Drop a hint", text: "Paste a link from any store or app (TikTok Shop, Amazon, anywhere), or just type a name. Put it on your wish list, or tuck it in Maybe (only you see it) until you're sure." },
     { id: "link", scene: linkScene(), title: "Some things go together", text: "Only want the pencils if you get the coloring book? Press and hold a wish on My list and drop it on the one it goes with (or use Goes with when you edit it)." },
     { id: "surprise", scene: surpriseScene(), title: "Gifts stay a surprise", text: "When someone marks a gift on your list, you never see it. No spoilers, ever." },
-    { id: "private", scene: privateScene(), title: "Plan in secret", text: "Jot down gift ideas and set a budget for each person in Budget. The people you're shopping for never see any of it." },
+    { id: "private", scene: privateScene(), title: "Plan in secret", text: "Jot down gift ideas and set a budget for each person in Gifts. The people you're shopping for never see any of it." },
     !state.me.hasPin && { id: "pin", scene: pinScene(), title: "Add a PIN?",
       text: "Your ideas and budgets are already hidden from the people you shop for. A 4-digit PIN just stops someone else from signing in as you on another phone.",
       extra: '<div class="tour-pin"><input class="input pin-in" id="tourPin" inputmode="numeric" pattern="\\d{4}" maxlength="4" autocomplete="off" aria-label="4-digit PIN" placeholder="····"></div>' },
@@ -9640,7 +9640,7 @@ async function renderHousehold(id) {
       budgetHtml = `<button class="b-sum hh-budget" type="button" id="hhBudget" aria-label="${esc(`Budget for ${label}: ${big}`)}">
         <span class="b-sum-top"><span><b class="${over ? "over" : ""}">${big}</b> <small>${esc(small)}</small></span>${CHEV}</span>
         ${budget != null ? `<span class="meter b-sum-meter${over ? " over" : ""}"><i style="width:${over ? 100 : pct}%"></i></span>` : ""}</button>`;
-    } else if (allOff) budgetHtml = `<p class="subtle hh-off">You're not shopping for ${esc(label)} this year. Add them back in Budget.</p>`;
+    } else if (allOff) budgetHtml = `<p class="subtle hh-off">You're not shopping for ${esc(label)} this year. Add them back in Gifts.</p>`;
     // Gift ideas for anyone here (one for several of them shows once, "For everyone"). Not on your own household's page.
     const ids = others.map((m) => m.id);
     const ideas = mine || !t ? [] : [...new Map(others.flatMap((m) => plan.get(m.id)?.ideas || []).map((i) => [i.id, i])).values()];
@@ -9727,7 +9727,7 @@ function personTour(name, force = false) {
   coachTour([
     { sel: OPEN, title: `${n}'s wishes`, text: `Tap any wish to see the details and where to buy it. ${n} never sees who's getting what.` },
     { sel: `${OPEN} [data-mark]`, title: "Getting it? Tap here",
-      text: "It's marked for everyone else so nobody doubles up, and it goes in your Budget. Changed your mind? Tap Edit to take it back." },
+      text: "It's marked for everyone else so nobody doubles up, and it shows up in Gifts. Changed your mind? Tap Edit to take it back." },
     split,
     { sel: ".wish.taken", title: "Already covered", text: "Someone else is getting this one, so pick something else." },
     { sel: `${OPEN} [data-ask]`, title: "Not sure about something?", text: `Ask the circle, like what size. ${n} can't see the chat.` },
@@ -10669,7 +10669,7 @@ const budgetTitle = () => {
   // The kicker says who else sees it. The lock explains who sees what.
   const kicker = names.length ? `Shared with ${esc(peopleNames(names))}` : "Just for you";
   return `${helpQ("budgetHelp")}
-    <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>Budget</h1>${SQUIGGLE}`;
+    <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>Gifts</h1>${SQUIGGLE}`;
 };
 
 // Draws the tab strip and the chosen tab, from the tracker already loaded (switching tabs doesn't refetch).
@@ -10681,7 +10681,7 @@ function renderBudgetTab(t) {
   // To do counts what still needs something from you (not wrapped or given yet).
   const tabs = [["people", "People", ""], ["bought", "To do", buys.filter((b) => stageAt(b.x.status) < 3).length], ["history", "History", ""]];
   const v = $("#view");
-  v.innerHTML = `<div class="btabs" role="tablist" aria-label="Budget sections">${tabs.map(([k, l, n]) =>
+  v.innerHTML = `<div class="btabs" role="tablist" aria-label="Gifts sections">${tabs.map(([k, l, n]) =>
     `<button type="button" role="tab" data-btab="${k}" aria-selected="${k === tab}">${l}${n ? `<span class="chip-n">${n}</span>` : ""}</button>`).join("")}</div>
     <div id="btabBody" role="tabpanel"></div>`;
   v.querySelectorAll("[data-btab]").forEach((b) => (b.onclick = () => {
@@ -11676,7 +11676,7 @@ function budgetTour(force = false) {
     { sel: "#whoIn", title: "Not doing gifts with someone?", text: "Tap here to turn people off. They come off your budget and gift reminders. Only you see this." },
     { sel: "#addPurchase", title: "Bought something?", text: "Add it here. It comes out of their budget, and you can follow it in To do from ordered to given." },
   ];
-  coachTour(steps, "How Budget works", !force);
+  coachTour(steps, "How Gifts works", !force);
 }
 
 // ---------- budget guide ----------
