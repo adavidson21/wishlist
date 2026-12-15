@@ -472,6 +472,17 @@ async function askForLink(env, group, member) {
     }).catch((err) => console.error("claim ask push", err));
   }
 }
+// Someone whose list was set up for them just took it over (their invite link, or their name on an older circle's
+// link): whoever looked after it hears so, since the list isn't theirs to edit anymore.
+async function tellKeeperJoined(env, keeperId, member) {
+  if (!keeperId) return;
+  const name = (await nicknamesFor(env, keeperId)).get(member.id) || member.name;
+  await pushTo(env, keeperId, {
+    title: `${name} is on Hints now`,
+    body: `${name} signed in, so the list you set up is theirs now, wishes and all.`,
+    url: `/#person/${member.id}`, tag: `joined:${member.id}`,
+  }).catch((err) => console.error("keeper joined push", err));
+}
 // Who to tell a waiting person to expect their link from: whoever looks after them, or the circle's admin.
 async function linkSender(env, group, member) {
   const id = member.managed_by || (await adminOf(env, group.id));
@@ -3505,6 +3516,33 @@ async function reminders(env, budget) {
       }, budget);
     }
   }
+  // Lists you keep for someone who isn't on Hints (you added them; helpers aren't nagged too): from Nov 15 when the
+  // list is empty or hasn't changed this year, and three weeks before their birthday when it's empty.
+  for (const r of await pushRecipients(env, "reminders")) {
+    const { results: kept } = await env.DB.prepare(
+      `SELECT m.id, m.name, m.birthday,
+              (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.draft = 0 AND i.removed_at IS NULL AND i.received_at IS NULL AND i.held_season IS NULL) AS n,
+              (SELECT MAX(MAX(i.created_at, i.updated_at)) FROM items i WHERE i.owner_id = m.id AND i.draft = 0 AND i.removed_at IS NULL AND i.received_at IS NULL) AS latest
+         FROM members m WHERE m.managed_by = ? AND m.just_me = 0 AND EXISTS (SELECT 1 FROM group_members gm WHERE gm.member_id = m.id)`,
+    ).bind(r.id).all();
+    if (!kept.length) continue;
+    const nicks = await nicknamesFor(env, r.id);
+    for (const p of kept) {
+      const nm = nicks.get(p.id) || p.name;
+      let note = null;
+      const bday = occasionsFor(p, d).find((o) => o.birthday);
+      if (!p.n && bday && daysBetween(d, bday.code) === 21) {
+        note = { key: `keptbday:${r.id}:${p.id}:${bday.code}`, title: `${nm}'s birthday is in 3 weeks`, body: `${nm}'s list is empty. Add a few wishes so everyone knows what to get.` };
+      } else if (month === 11 && d % 100 >= 15 && (!p.n || String(p.latest || "") < `${year}-01-01`)) {
+        note = { key: `keptstale:${r.id}:${p.id}:${year}`, title: p.n ? `${nm}'s list hasn't changed since last year` : `${nm}'s list is empty`,
+          body: p.n ? `Everyone's starting to shop. Update a few of ${nm}'s wishes?` : `Everyone's starting to shop. Add a few wishes for ${nm}?` };
+      }
+      if (!note) continue;
+      if (budget.left <= 0) return sent;
+      if (!(await onceOnly(env, note.key))) continue;
+      sent += await deliver(env, r.id, { title: note.title, body: note.body, url: `/#person/${p.id}`, tag: `kept:${p.id}` }, budget);
+    }
+  }
   await env.DB.prepare("INSERT INTO app_keys (name, value) VALUES ('reminders_done', ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value").bind(String(d)).run();
   return sent;
 }
@@ -3794,6 +3832,7 @@ const handlers = {
         const done = await env.DB.prepare("UPDATE members SET managed_by = NULL, claim_expires = NULL, onboarded_at = NULL, pin_hash = ? WHERE id = ? AND managed_by IS NOT NULL")
           .bind(await hashPin(env, member.id, pin), member.id).run();
         if (!done.meta?.changes) fail(409, `${member.name} just joined. Go back and tap your name again.`);
+        await tellKeeperJoined(env, member.managed_by, member);
         return { token: await signIn(env, member.id), claimed: true };
       }
       await notManaged(env, member);
@@ -6258,6 +6297,82 @@ const handlers = {
     return { id };
   },
 
+  // People you look after, for Settings > People you look after: everyone not on Hints whose list you can run
+  // (canManage: you added them, you share their household, or you run one of their circles) and the people only
+  // you or your household shop for (just_me). Per person: how many wishes are up, when the list last changed,
+  // whether an invite is out, and why you can edit it. Nothing here that their page doesn't already show you.
+  async "GET looked"(req, env) {
+    const me = await auth(req, env);
+    const myHh = await householdOf(env, me.id);
+    const nicks = await nicknamesFor(env, me.id);
+    const adminOfIds = [];
+    for (const g of await myGroupIds(env, me.id)) if (await isAdmin(env, g, me.id)) adminOfIds.push(g);
+    const marks = adminOfIds.map(() => "?").join(",");
+    const { results } = await env.DB.prepare(
+      `SELECT m.id, m.name, m.photo_at, m.is_kid, m.just_me, m.just_me_hh, m.managed_by, m.household_id, m.claim_hash IS NOT NULL AS has_link,
+              (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.removed_at IS NULL AND i.draft = 0 AND i.received_at IS NULL AND i.held_season IS NULL) AS wishes,
+              (SELECT MAX(MAX(i.created_at, COALESCE(i.updated_at, i.created_at))) FROM items i WHERE i.owner_id = m.id AND i.draft = 0) AS updated
+         FROM members m
+        WHERE m.managed_by IS NOT NULL AND m.id != ?1 AND (
+              m.managed_by = ?1
+           OR (m.just_me = 1 AND m.just_me_hh IS NOT NULL AND m.just_me_hh = ?2)
+           OR (m.just_me = 0 AND m.household_id IS NOT NULL AND m.household_id = ?2)
+           ${adminOfIds.length ? `OR (m.just_me = 0 AND m.id IN (SELECT member_id FROM group_members WHERE group_id IN (${marks})))` : ""})
+        ORDER BY m.name COLLATE NOCASE`,
+    ).bind(me.id, myHh || "", ...adminOfIds).all();
+    // Removed people (in no circle and not just_me) have nothing left to look after.
+    const ids = results.map((r) => r.id);
+    const circles = new Map();
+    if (ids.length) {
+      const { results: gm } = await env.DB.prepare(
+        `SELECT gm.member_id, g.name FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id IN (${ids.map(() => "?").join(",")}) ORDER BY gm.joined_at`,
+      ).bind(...ids).all();
+      for (const r of gm) circles.set(r.member_id, [...(circles.get(r.member_id) || []), r.name]);
+    }
+    const keepers = new Map();
+    for (const r of results) {
+      if (r.managed_by === me.id || keepers.has(r.managed_by)) continue;
+      const k = await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(r.managed_by).first();
+      keepers.set(r.managed_by, k ? nicks.get(r.managed_by) || k.name : null);
+    }
+    const people = results.filter((r) => r.just_me || circles.has(r.id)).map((r) => ({
+      id: r.id, name: nicks.get(r.id) || r.name, photo: r.photo_at || null, kid: !!r.is_kid,
+      justMe: !!r.just_me, shared: !!r.just_me_hh,
+      mine: r.managed_by === me.id, keeper: r.managed_by === me.id ? null : keepers.get(r.managed_by) || null,
+      why: r.managed_by === me.id ? "added" : myHh && (r.just_me ? r.just_me_hh : r.household_id) === myHh ? "household" : "circle",
+      wishes: r.wishes || 0, updated: r.updated || null, inviteSent: !r.just_me && !!r.has_link,
+      circles: circles.get(r.id) || [],
+    }));
+    return { people };
+  },
+
+  // "Ask Kendall for wishes" on the list of someone who isn't on Hints: tells whoever looks after them that people
+  // are shopping and the list could use more. Once a week per shopper per person. { memberId } -> { keeper }
+  async "POST managed/ask"(req, env) {
+    const me = await auth(req, env);
+    const { memberId } = await body(req);
+    const id = String(memberId || "");
+    const them = await env.DB.prepare("SELECT id, name, managed_by, just_me FROM members WHERE id = ?").bind(id).first();
+    if (!them?.managed_by || them.just_me || id === me.id || !(await sharesGroup(env, me.id, id))) fail(404, "Person not found.");
+    if (await canManage(env, me.id, id)) fail(400, `You can add wishes for ${them.name} yourself.`);
+    const keeper = await env.DB.prepare("SELECT id, name FROM members WHERE id = ?").bind(them.managed_by).first();
+    if (!keeper) fail(404, "Nobody looks after this list right now.");
+    // Their name as the keeper knows them (a nickname the keeper gave them, if any).
+    const asKeeper = async (mid, fallback) => (await nicknamesFor(env, keeper.id)).get(mid) || fallback;
+    if (await onceOnly(env, `keeperask:${me.id}:${id}:${Math.floor(Date.now() / (7 * 86_400_000))}`)) {
+      const name = await asKeeper(id, them.name);
+      const { n } = await env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM items WHERE owner_id = ? AND removed_at IS NULL AND draft = 0 AND received_at IS NULL AND held_season IS NULL",
+      ).bind(id).first();
+      await pushTo(env, keeper.id, {
+        title: `${await asKeeper(me.id, me.name)} is shopping for ${name}`,
+        body: n ? `${name}'s list could use a few more wishes. Add some?` : `${name}'s list is empty. Add a few wishes so everyone knows what to get?`,
+        url: `/#person/${id}`, tag: `keeperask:${id}`,
+      }).catch((err) => console.error("keeper ask push", err));
+    }
+    return { keeper: (await nicknamesFor(env, me.id)).get(keeper.id) || keeper.name };
+  },
+
   // Take someone out who only you shop for: they're gone, with their budgets, ideas and purchases.
   // Only whoever added them can take them out or change who sees them.
   async "POST justme/remove"(req, env) {
@@ -6454,6 +6569,7 @@ const handlers = {
       const done = await env.DB.prepare("UPDATE members SET managed_by = NULL, claim_expires = NULL, onboarded_at = NULL, pin_hash = ? WHERE id = ? AND managed_by IS NOT NULL")
         .bind(await hashPin(env, them.id, pin), them.id).run();
       if (!done.meta?.changes) fail(409, `${them.name} just signed in. Open the link again.`);
+      await tellKeeperJoined(env, them.managed_by, them);
       return { token: await signIn(env, them.id), name: them.name, returning: false };
     }
     if (them.pin_hash) await checkPin(env, req, them, b.pin, b.turnstile);
@@ -6604,9 +6720,9 @@ const handlers = {
     if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
     if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can set up households here.");
     const hhName = text(b.name, LIMITS.household, "Household name");
-    // people: [{ name, lastName? }]. It's a new household, so only two of the same name in this list clash.
+    // people: [{ name, lastName?, kid? }]. It's a new household, so only two of the same name in this list clash.
     const ppl = (Array.isArray(b.people) ? b.people : [])
-      .map((p) => ({ name: text(p?.name, LIMITS.name, "First name"), lastName: text(p?.lastName, LIMITS.lastName, "Last name") }))
+      .map((p) => ({ name: text(p?.name, LIMITS.name, "First name"), lastName: text(p?.lastName, LIMITS.lastName, "Last name"), kid: p?.kid ? 1 : 0 }))
       .filter((p) => p.name || p.lastName);
     if (!ppl.length) fail(400, "Add at least one person.");
     if (ppl.length > 12) fail(400, "That's a lot of people for one household.");
@@ -6627,7 +6743,7 @@ const handlers = {
       env.DB.prepare("INSERT INTO households (id, name, created_at) VALUES (?, ?, ?)").bind(hh, hhName, t),
       env.DB.prepare("INSERT INTO group_households (group_id, household_id, added_at) VALUES (?, ?, ?)").bind(groupId, hh, t),
       ...ppl.flatMap((p, i) => [
-        env.DB.prepare("INSERT INTO members (id, name, last_name, created_at, managed_by, household_id, onboarded_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(ids[i], p.name, p.lastName, t, me.id, hh, t),
+        env.DB.prepare("INSERT INTO members (id, name, last_name, created_at, managed_by, household_id, onboarded_at, is_kid) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").bind(ids[i], p.name, p.lastName, t, me.id, hh, t, p.kid),
         env.DB.prepare("INSERT INTO group_members (group_id, member_id, joined_at, direct) VALUES (?, ?, ?, 0)").bind(groupId, ids[i], t),
       ]),
     ]);
