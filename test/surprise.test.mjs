@@ -424,6 +424,8 @@ const ROUTES = {
   "GET owner/person": "probe",
   "GET owner/metrics": "probe",
   "POST owner/wish": "Owner only, after the PIN. Changes a listed wish's price or category and answers just those.",
+  "GET owner/profile": "Owner only, after the PIN. Who someone is: ID number, name, birthday, keeper, household, circles, sign-in counts and their public profile. Nothing marked, bought, budgeted, suggested or chatted.",
+  "POST owner/manage": "Owner only, after the PIN. Moves people between circles and households, renames, picks admins and keepers. Answers ok (and a new household's id).",
   "POST signout": "Answers ok.",
   "POST session/link": "Answers whether it opened a shared sign-in for you. Nothing about anyone else.",
   "POST session/adopt": "Signs a browser in as whoever its shared cookie already belongs to. Returns your own name and token.",

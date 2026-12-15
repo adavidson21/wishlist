@@ -58,7 +58,7 @@ w.run("UPDATE claims SET status = 'wrapped', stash = 'Hall closet' WHERE item_id
 const scarf = w.item(grandma, "Wool scarf", null);
 w.run("UPDATE items SET price_range = '25-50' WHERE id = ?", scarf);
 w.buy(mike, scarf);
-w.run("UPDATE claims SET status = 'home' WHERE item_id = ?", scarf);
+w.run("UPDATE claims SET status = 'home', stash = 'Trunk of the car' WHERE item_id = ?", scarf);
 await w.api(alexis, "POST idea/save", { subjectId: lee.id, title: "Candle", price: "15", bought: true, occasion: X });
 await w.api(alexis, "POST idea/save", { subjectId: richie.id, title: "Smoker wood chips", price: "25" });
 await w.api(alexis, "POST idea/save", { subjectId: emily.id, title: "Pottery class", price: "65" });

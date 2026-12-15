@@ -173,10 +173,12 @@
   .hero-help:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .hero-help:active { transform: scale(.96); }
   .hero-in:has(.hero-q.hero-gear) :is(h1, .kicker) { padding-right: 46px; }
-  .hero-q.hero-gear.hero-circ { right: 42px; }
-  .hero-in:has(.hero-circ) :is(h1, .kicker) { padding-right: 88px; }
-  .hero-circ svg { color: var(--hero-ink); fill: currentColor; width: 18px; height: 18px; }
-  .c-menu-sub { margin-bottom: 16px; }
+  /* Circles: a labeled Invite pill just left of the ?, so inviting is always one obvious tap. */
+  .hero-gear.hero-circ { right: 42px; top: -7px; height: 34px; padding: 0 13px 0 10px; }
+  .hero-in:has(.hero-circ) :is(h1, .kicker) { padding-right: 140px; }
+  .hero-circ svg { width: 16px; height: 16px; }
+  .c-menu-sub { margin: -4px 0 14px; }
+  .c-inv-foot { display: flex; justify-content: center; margin-top: 14px; }
   .hero-gear:active { transform: scale(.96); }
   .hero-gear:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
   .hero-btn { margin-top: 16px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--hero-muted) 55%, transparent);
@@ -1348,6 +1350,32 @@
   select.input { appearance: none; -webkit-appearance: none; padding-right: 34px;
     background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23887' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center; }
   .bday { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; margin-bottom: 16px; }
+  /* Month and day picker (bdayPick): a pill like the Add sheet's "Who's it for?", opening chips and a day grid. */
+  .bd { margin-bottom: 16px; min-width: 0; }
+  .field .bd, .bd.tight { margin-bottom: 0; }
+  .bd-btn { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--faint); font: inherit; font-size: 17px; text-align: left; cursor: pointer; transition: border-color .2s, background .2s; }
+  .bd-btn > .bd-v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bd-btn .di { flex: none; opacity: .55; }
+  .bd-btn.set { border-color: var(--brand); background: var(--soft); color: var(--soft-ink); font-weight: 700; }
+  .bd-btn.set .di { opacity: 1; }
+  .bd-btn .chev-d { flex: none; color: var(--muted); transition: transform .3s var(--spring); }
+  .bd-btn[aria-expanded="true"] { border-color: var(--brand); }
+  .bd-btn[aria-expanded="true"] .chev-d { transform: rotate(180deg); }
+  .bd-btn:active { transform: scale(.98); }
+  .bd-pick { margin-top: 8px; border: 1.5px solid var(--line); background: var(--card); border-radius: 18px; padding: 10px; animation: bdIn .22s var(--spring); }
+  .bd-pick[hidden] { display: none; }
+  @keyframes bdIn { from { opacity: 0; transform: translateY(-6px); } }
+  .bd-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1.5px solid var(--line); }
+  .bd-m, .bd-d { border: 0; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
+  .bd-m { min-height: 40px; border-radius: 999px; font-size: 15px; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .bd-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .bd-d { aspect-ratio: 1; max-height: 42px; border-radius: 50%; font-size: 15px; font-variant-numeric: tabular-nums; justify-self: center; width: 100%; max-width: 42px; }
+  .bd-m[aria-pressed="true"], .bd-d[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); box-shadow: none; }
+  .bd-d:disabled { opacity: .25; cursor: default; }
+  @media (hover: hover) { .bd-m:not([aria-pressed="true"]):hover, .bd-d:not([aria-pressed="true"]):not(:disabled):hover { background: var(--soft); } }
+  .bd-foot { display: flex; justify-content: flex-end; margin-top: 4px; }
+  .bd-foot .linkbtn[hidden] { display: none; }
   .flabel { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
   .flabel em { font-style: normal; font-weight: 500; color: var(--faint); }
   /* "Good to know" card on a list: birthday, sizes, please no */
@@ -1368,6 +1396,10 @@
   /* Just for fun: gift style chips, favorite color swatches, little loves */
   .fun-h { display: flex; align-items: center; gap: 8px; margin: 22px 0 4px; font-family: var(--display); font-size: 19px; font-weight: 600; }
   .pick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .brand-sug { margin: -6px 0 16px; gap: 6px; }
+  .brand-sug[hidden] { display: none; }
+  .brand-sug .chip { min-height: 38px; padding: 0 13px; font-size: 14px; gap: 5px; }
+  .brand-sug .chip svg { width: 14px; height: 14px; }
   .pick-chips .chip { min-height: 40px; font-size: 14px; padding: 0 13px; }
   .swatches { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
   .swatch { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--line); background: var(--c); padding: 0; position: relative; cursor: pointer;
@@ -1866,6 +1898,26 @@
   .namefix.busy svg { animation: spin 1s linear infinite; }
   .clearx[hidden], .namefix[hidden] { display: none; }
   @keyframes spin { to { rotate: 360deg; } }
+  /* Waiting on the server: a small ring (inline, in buttons, in "Loading..." lines) and a thin bar along the top.
+     Loading indicators keep moving even with motion turned off, so a wait never looks like a freeze. */
+  .spin { display: inline-block; width: 1em; height: 1em; flex: none; margin-right: .45em; vertical-align: -.15em; border-radius: 50%;
+    border: 2px solid currentColor; border-right-color: transparent; opacity: .75; }
+  .loading::before { content: ""; display: block; width: 22px; height: 22px; margin: 0 auto 12px; border-radius: 50%;
+    border: 2.5px solid currentColor; border-right-color: transparent; }
+  :is(.btn, .add).is-waiting::before { content: ""; width: 1em; height: 1em; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+  .spin, :root[data-motion] .spin, .loading::before, :root[data-motion] .loading::before,
+  :is(.btn, .add).is-waiting::before, :root[data-motion] :is(.btn, .add).is-waiting::before { animation: spin .8s linear infinite !important; }
+  /* The spinner takes the place of the button's own icon, so it never shows both. */
+  :is(.btn, .add).is-waiting > :is(svg, img, .di):first-child { display: none; }
+  .is-waiting { cursor: progress; }
+  .btn[disabled].is-waiting { opacity: .75; }
+  .is-waiting:not(.btn, .add) { opacity: .6; transition: opacity .2s; }
+  #loadbar { position: fixed; inset: env(safe-area-inset-top, 0px) 0 auto 0; width: auto; height: 3px; margin: 0; padding: 0; border: 0;
+    background: none; overflow: hidden; pointer-events: none; z-index: 1000; }
+  #loadbar:not(.on) { display: none; }
+  #loadbar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: 3px; background: var(--gold); }
+  #loadbar::after, :root[data-motion] #loadbar::after { animation: loadslide 1.1s cubic-bezier(.45, 0, .4, 1) infinite !important; }
+  @keyframes loadslide { from { translate: -100% 0; } to { translate: 300% 0; } }
   .gc-hint { text-align: center; margin: 4px 0 8px; }
   .photo-box { margin-bottom: 16px; }
   /* A wish's own photo (Add a photo): thumbnail, Change, Remove. */
@@ -2990,22 +3042,19 @@
   :root[data-theme="dark"] { --ship: #8FA3D6; --ship-soft: #262F45; --ship-ink: #B7C5EE; }
   .td-count { background: var(--card); border-radius: 18px; padding: 14px 16px 12px; box-shadow: inset 0 0 0 1px var(--line); margin: 12px 0 12px; }
   .td-count-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .td-count-top b { font-family: var(--display); font-size: 24px; line-height: 1.1; }
+  .td-count-top b { font-family: var(--display); font-size: 26px; line-height: 1.1; }
   .td-count-top span { font-size: 14px; color: var(--muted); font-weight: 600; }
-  .td-bar { display: flex; gap: 3px; height: 12px; margin: 10px 0 8px; }
-  .td-bar i { flex: 1; min-width: 2px; border-radius: 4px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
-  .td-bar i.s1 { background: var(--ship); box-shadow: none; } .td-bar i.s2 { background: var(--gold); box-shadow: none; } .td-bar i.s3 { background: var(--brand); box-shadow: none; } .td-bar i.s4 { background: var(--ok); box-shadow: none; } .td-bar i.late { background: repeating-linear-gradient(135deg, var(--warn) 0 4px, transparent 4px 7px); box-shadow: inset 0 0 0 1.5px var(--warn); }
-  .td-key { display: flex; gap: 4px 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); font-weight: 600; }
-  .td-key span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 5px; background: var(--c); }
-  .seg.td-seg { grid-template-columns: 1fr 1fr; margin: 0 0 4px; }
+  .td-meter { display: block; height: 10px; border-radius: 5px; margin: 10px 0 8px; }
+  .td-count.all .td-meter i { background: var(--ok); }
+  .td-rest { display: block; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+  .td-card.is-wrapped .td-t { color: var(--muted); }
   .td-sec { margin: 22px 0 10px; justify-content: flex-start; align-items: center; }
   .td-sec > span { display: inline-flex; align-items: center; gap: 8px; }
   .td-sec small { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 600; }
-  .td-sec.warn > span { color: var(--warn); }
   .td-card { display: flex; gap: 12px; align-items: center; background: var(--card); border-radius: var(--r); padding: 12px; box-shadow: var(--shadow); margin-bottom: 10px; cursor: pointer; }
   .td-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-  .td-card .tile, .td-li .tile { width: 48px; height: 48px; border-radius: 12px; font-size: 20px; }
-  .td-card .tile svg, .td-li .tile svg { width: 26px; height: 26px; }
+  .td-card .tile { width: 48px; height: 48px; border-radius: 12px; font-size: 20px; }
+  .td-card .tile svg { width: 26px; height: 26px; }
   .td-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; }
   .td-t { font-weight: 700; font-size: 16px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .td-s { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; color: var(--muted); }
@@ -3019,18 +3068,9 @@
   .td-go { flex: none; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); color: var(--brand); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; cursor: pointer; }
   .td-go.solid { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
   .td-go:disabled { opacity: .55; }
-  .td-hint { margin: 10px 2px 12px; font-size: 14px; }
-  .td-spot-card { background: var(--card); border-radius: 18px; box-shadow: var(--shadow); padding: 4px 14px 6px; margin-bottom: 12px; }
-  .td-spot-h { display: flex; align-items: center; gap: 8px; padding: 10px 0 6px; font-size: 16px; }
-  .td-spot-h > svg { color: var(--brand); width: 18px; height: 18px; flex: none; }
-  .td-spot-h small { margin-left: auto; font-weight: 600; color: var(--muted); font-size: 13px; }
-  .td-li { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
-  .td-li-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
-  .td-li .td-t { font-size: 15px; }
   .td-tick { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none; padding: 0; cursor: pointer; color: transparent; }
-  .td-tick svg { width: 30px; height: 30px; padding: 7px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--line); box-sizing: border-box; }
+  .td-tick svg { width: 34px; height: 34px; padding: 8px; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--brand) 45%, var(--line)); box-sizing: border-box; }
   .td-tick.on { color: #fff; } .td-tick.on svg { background: var(--brand); box-shadow: none; }
-  .td-away-list { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
   .tl { margin: 2px 0 16px; }
   .tl-r { display: flex; gap: 12px; align-items: flex-start; position: relative; padding-bottom: 14px; }
   .tl-r::before { content: ""; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: var(--line); }
@@ -3052,6 +3092,7 @@
 </style>
 </head>
 <body>
+<div id="loadbar" popover="manual" aria-hidden="true"></div>
 <header class="hero" id="hero"></header>
 <main>
   <div id="offline" class="offline" hidden>You're offline. Showing what was last loaded; changes need a connection.</div>
@@ -3603,7 +3644,78 @@ function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStora
 function readCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { return {}; } }
 function writeCache(key, value) { try { const c = readCache(); c[key] = value; localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch {} }
 
+// Anything you tap that has to wait on the server shows it. The tapped button gets a small spinner and ignores more
+// taps until it's done (no double saves), and a thin bar slides along the top of the screen. Both wait a beat first,
+// so quick saves never flicker. Background work (photos, prices, chat checks, the refresh after coming back) stays quiet.
+const SPIN = '<span class="spin" aria-hidden="true"></span>';
+const QUIET_API = /^(prices|image|estimate|refresh)$|[?&]after=/;
+const waitFor = { el: null, at: -1e9, n: 0, endAt: -1e9, bar: 0 };
+const busyOn = (el) => {
+  if (!el) return;
+  el._waits = (el._waits || 0) + 1;
+  clearTimeout(el._waitOff);
+  el._waitOn ||= setTimeout(() => { if (el._waits) { el.classList.add("is-waiting"); el.setAttribute("aria-busy", "true"); } }, 200);
+};
+const busyOff = (el) => {
+  if (!el || !el._waits) return;
+  if (--el._waits) return;
+  // A beat before letting go, so a save that runs two calls back to back stays one wait.
+  el._waitOff = setTimeout(() => {
+    if (el._waits) return;
+    clearTimeout(el._waitOn); el._waitOn = 0;
+    el.classList.remove("is-waiting"); el.removeAttribute("aria-busy");
+  }, 120);
+};
+const loadbar = $("#loadbar");
+function waitStart(path) {
+  if (QUIET_API.test(path)) return null;
+  const now = performance.now();
+  // Only waits someone caused: right after a tap, or a call that follows straight on from one.
+  if (now - waitFor.at > 1500 && !waitFor.n && now - waitFor.endAt > 150) return null;
+  const el = waitFor.el?.isConnected && now - waitFor.at <= 1500 ? waitFor.el : null;
+  busyOn(el);
+  if (!waitFor.n++) {
+    clearTimeout(waitFor.bar);
+    waitFor.bar = setTimeout(() => {
+      loadbar.classList.add("on");
+      // In the top layer, so it shows above an open sheet too (where the browser can).
+      try { if (loadbar.matches(":popover-open")) loadbar.hidePopover(); loadbar.showPopover(); } catch {}
+    }, 300);
+  }
+  return { el };
+}
+function waitEnd(w) {
+  if (!w) return;
+  busyOff(w.el);
+  waitFor.endAt = performance.now();
+  if (--waitFor.n) return;
+  setTimeout(() => {
+    if (waitFor.n) return;
+    clearTimeout(waitFor.bar);
+    loadbar.classList.remove("on");
+    try { loadbar.hidePopover(); } catch {}
+  }, 150);
+}
+// Remember what was just tapped, and swallow taps on something that's still waiting.
+const TAPPABLE = "button, a, [role=button], label, summary";
+window.addEventListener("click", (e) => {
+  const el = e.target.closest?.(TAPPABLE);
+  if (el?._waits) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  waitFor.el = el && !el.closest(".tab") ? el : null;
+  waitFor.at = performance.now();
+}, true);
+window.addEventListener("submit", (e) => {
+  const by = e.submitter || e.target.querySelector('[type="submit"]');
+  if (by?._waits) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+  waitFor.el = by; waitFor.at = performance.now();
+}, true);
+window.addEventListener("change", () => { waitFor.at = performance.now(); }, true);
+
 async function api(path, data) {
+  const w = waitStart(path);
+  try { return await apiCall(path, data); } finally { waitEnd(w); }
+}
+async function apiCall(path, data) {
   const opts = { headers: { "content-type": "application/json" } };
   const t = getToken();
   if (t) opts.headers["x-wishlist-token"] = t;
@@ -3617,7 +3729,7 @@ async function api(path, data) {
   // A PIN sign-in that needs a quick Turnstile check first (only when Hints has it set up): pass it, then try again.
   if (!res.ok && out.turnstile && data && typeof data === "object" && !data.turnstile) {
     const token = await turnstileToken(out.turnstile);
-    if (token) return api(path, { ...data, turnstile: token });
+    if (token) return apiCall(path, { ...data, turnstile: token });
   }
   if (!res.ok) { const e = new Error(out.error || "Something went wrong."); e.status = res.status; e.detail = out.detail; throw e; }
   return out;
@@ -3933,6 +4045,8 @@ function wireForm(form, submit) {
     const errEl = form.querySelector(".err");
     errEl.hidden = true;
     btns.forEach((b) => (b.disabled = true));
+    const by = e.submitter || btns[0];
+    busyOn(by);
     try { await form.beforeSubmit?.(); } catch {}
     // Forms with more than one submit button can read which one in data.submitter.
     const data = { submitter: e.submitter?.value || "" };
@@ -3942,7 +4056,7 @@ function wireForm(form, submit) {
     }
     try { await submit(data); }
     catch (err) { errEl.textContent = err.message; errEl.hidden = false; }
-    finally { btns.forEach((b) => (b.disabled = false)); }
+    finally { btns.forEach((b) => (b.disabled = false)); busyOff(by); }
   });
 }
 
@@ -5219,10 +5333,7 @@ function quickBirthday() {
     <p class="subtle">No year needed.</p>
     <form id="bdayForm" autocomplete="off">
       <div class="err" hidden></div>
-      <div class="bday" style="grid-template-columns:1.6fr 1fr">
-        <select class="input" name="bmonth" aria-label="Birthday month" required><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}">${m}</option>`).join("")}</select>
-        <select class="input" name="bday" aria-label="Birthday day" required><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}">${k + 1}</option>`).join("")}</select>
-      </div>
+      ${bdayPick("bmonth", "bday", 0, 0, { clear: false })}
       <button class="btn primary wide" type="submit">Save birthday</button>
     </form>`, (el) => {
     wireForm($("#bdayForm", el), async ({ bmonth, bday }) => {
@@ -7305,7 +7416,7 @@ function wirePhoto(form) {
       } else photo = await shrinkPhoto(file);
       // The wish's own thumbnail is already showing, so the messages don't repeat it.
       const img = own ? "" : `<img src="${photo.preview}" alt="">`;
-      status.innerHTML = `${img}<span>Looking at your photo and checking stores...</span>`;
+      status.innerHTML = `${img}<span>${SPIN}Looking at your photo and checking stores...</span>`;
       status.hidden = false;
       const { suggestions } = await api("identify", { image: photo.data });
       if (!suggestions.length) {
@@ -7884,7 +7995,7 @@ async function renderFeed(box) {
     const f = state.feed;
     const me = state.me;
     box.innerHTML = `<button class="fc-compose" type="button" data-compose>${avatar(me.name, me.id)}<span class="fc-ph">Share something with your circle...</span></button>
-      ${!f ? `<p class="footnote" style="text-align:center">Loading...</p>`
+      ${!f ? `<p class="footnote" style="text-align:center">${SPIN}Loading...</p>`
         : f.cards.length ? `<div class="fc-list">${f.cards.map(feedCardHtml).join("")}</div>${f.next ? `<button class="btn wide quiet" type="button" data-feed-more>Show more</button>` : ""}`
         : `<div class="empty">${giftBox("Nothing yet")}<strong>Nothing here yet</strong><p>When your people add wishes or update their profiles, it shows up here. Or share something first!</p></div>`}`;
     wireFeed(box);
@@ -8014,7 +8125,7 @@ function openFeedComments(box, c) {
   openSheet(`<div class="chat-sheet">
     <h3>Comments</h3>
     <p class="chat-lock">Everyone who can see this post sees comments, including ${esc(c.actor.id === state.me.id ? "you" : c.actor.name)}.</p>
-    <div class="chat-list fc-clist" id="fcList"><p class="chat-empty">Loading...</p></div>
+    <div class="chat-list fc-clist" id="fcList"><p class="chat-empty">${SPIN}Loading...</p></div>
     <div class="chat-compose"><form class="chat-form" id="fcCForm">
       <textarea id="fcCText" rows="1" maxlength="500" placeholder="Add a comment" aria-label="Comment"></textarea>
       <button class="btn primary" type="submit">Send</button></form><p class="err" id="fcCErr" hidden></p></div>
@@ -8059,7 +8170,7 @@ function openFeedComments(box, c) {
 }
 
 async function openFeedReactions(c) {
-  openSheet(`<h3>Reactions</h3><div id="fcRx"><p class="subtle">Loading...</p></div>`, async (el) => {
+  openSheet(`<h3>Reactions</h3><div id="fcRx"><p class="subtle">${SPIN}Loading...</p></div>`, async (el) => {
     try {
       const { people } = await api(`feed/reactions?id=${encodeURIComponent(c.id)}`);
       $("#fcRx", el).innerHTML = people.length ? `<div class="stack">${people.map((p) => `<div class="fc-rxrow">${feedAv(p)}<strong>${esc(p.name)}</strong><span class="fc-emo">${rxIcon(p.emoji, 22)}</span></div>`).join("")}</div>`
@@ -8350,9 +8461,10 @@ async function renderFamily() {
   const kicker = hasPicker()
     ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>${esc(kickerTxt)}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
     : `<p class="kicker">${esc(kickerTxt)}</p>`;
-  // The circle on screen (picked, or your only one): Invite and Manage live behind a quiet ••• in the header.
+  // Invite is a labeled pill in the header on every Circles view. With a circle on screen (picked, or your only
+  // one) it opens that circle's invite; on All circles it asks which circle first.
   const menuFam = cg || (!multi() ? g : null);
-  const menuBtn = menuFam ? `<button class="hero-gear hero-q hero-circ" type="button" data-circle-menu aria-label="Invite or manage ${esc(menuFam.name)}" title="Invite or manage">${DOTS}</button>` : "";
+  const menuBtn = state.groups.length ? `<button class="hero-gear hero-circ" type="button" data-circle-menu aria-label="${menuFam ? `Invite people to ${esc(menuFam.name)}` : "Invite people to a circle"}">${PLUS}<span>Invite</span></button>` : "";
   setHero(`${menuBtn}${helpQ("circlesHelp")}${kicker}<h1>${esc(cg ? cg.name : "Circles")}</h1>${SQUIGGLE}`, "", cg ? circleColor(cg.id) : "");
   $("#circlesHelp").onclick = openCirclesIntro;
   const mineHh = myHouseholdId();
@@ -8450,15 +8562,23 @@ async function renderFamily() {
       <div class="stack">${skipped.map((m) => personBtn(m)).join("")}</div></div>`);
     return out.join("");
   };
-  // The header's •••: who runs the circle and how big it is, then Invite, and Manage for its admins.
+  // The header's Invite: the circle's invite ticket straight away, with who runs it and Manage for its admins
+  // underneath. On All circles (more than one), pick the circle first.
   const openCircleMenu = (fam) => {
+    if (!fam) {
+      openSheet(`<h3>Invite to which circle?</h3>
+        <div class="cp-list">${state.groups.map((x) => `<button class="cp-row" type="button" data-ci="${esc(x.id)}">${tileAvatar(x.name, `g:${x.id}`)}<span class="cp-txt"><strong>${esc(x.name)}</strong><small>${plural(x.members.length, "person", "people")}${isAdmin(x) ? " · You're an admin" : ""}</small></span>${CHEV_R}</button>`).join("")}</div>`, (el) => {
+        el.querySelectorAll("[data-ci]").forEach((b) => (b.onclick = () => { closeSheet(); setTimeout(() => openCircleMenu(state.groups.find((x) => x.id === b.dataset.ci)), 200); }));
+      });
+      return;
+    }
     const ad = adminsOf(fam).map((id) => (id === state.me.id ? "you" : personName(id)));
     const hh = hhIn(fam.members.filter((m) => m.id !== state.me.id)).size;
-    openSheet(`<h3>${esc(fam.name)}</h3>
+    openSheet(`<h3>Invite to ${esc(fam.name)}</h3>
       <p class="subtle c-menu-sub">Run by ${esc(andList(ad)) || "nobody yet"} · ${plural(fam.members.length, "person", "people")}${hh ? ` · ${plural(hh, "household", "households")}` : ""}</p>
-      <button class="btn primary wide" type="button" data-cm-invite>${PLUS} Invite people</button>
-      ${isAdmin(fam) ? `<button class="btn wide" type="button" data-cm-manage style="margin-top:10px">Manage circle</button>` : ""}`, (el) => {
-      $("[data-cm-invite]", el).onclick = () => { closeSheet(); setTimeout(() => openInvite(fam), 200); };
+      ${inviteCard(fam)}
+      ${isAdmin(fam) ? `<div class="c-inv-foot"><button class="btn quiet small" type="button" data-cm-manage>Manage circle</button></div>` : ""}`, (el) => {
+      wireInviteCard(el, fam);
       $("[data-cm-manage]", el)?.addEventListener("click", () => { closeSheet(); setTimeout(() => openCircleManage(fam.id), 200); });
     });
   };
@@ -9397,9 +9517,7 @@ function editPet(pet, owner) {
       <label class="field"><span>Name</span><input class="input" name="name" maxlength="40" required value="${esc(pet?.name || "")}" placeholder="Biscuit"></label>
       <div class="kind-field"><span>What kind?</span><div class="kind-pick" role="group" aria-label="What kind of pet">
         ${PET_KINDS.map(([k, label, icon]) => `<button class="chip" type="button" data-kind="${k}" aria-pressed="${k === kind}">${DI(icon, 18)} ${label}</button>`).join("")}</div></div>
-      <div class="field pet-bday-field"><span>Birthday <em>(optional)</em></span><div class="bday" style="margin:0">
-        <select class="input" name="bm" aria-label="Birthday month"><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${pbm === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select>
-        <select class="input" name="bd" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}"${pbd === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></div></div>
+      <div class="field pet-bday-field"><span>Birthday <em>(optional)</em></span>${bdayPick("bm", "bd", pbm, pbd)}</div>
       <label class="field"><span>Favorite things <em>(optional)</em></span><input class="input" name="favorites" maxlength="120" value="${esc(pet?.favorites || "")}" placeholder="Squeaky ducks, peanut butter, belly rubs"></label>
       <label class="field"><span>Good to know <em>(optional)</em></span><input class="input" name="notes" maxlength="200" value="${esc(pet?.notes || "")}" placeholder="Size L harness, destroys plush toys"></label>
       <button class="btn primary wide" type="submit">${pet ? "Save" : "Add pet"}</button>
@@ -9565,12 +9683,10 @@ async function renderHousehold(id) {
       <hr class="set-div">
       <form id="hhRename2" autocomplete="off"><div class="err" hidden></div>
         <label class="field"><span>Household name</span><input class="input" name="name" maxlength="40" value="${esc(h.name || "")}" placeholder="${esc(auto)}"></label>
-        <div class="field"><span>Anniversary <em>(optional)</em></span><div class="bday" style="margin:0">
-          <select class="input" name="am" aria-label="Anniversary month"><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${am === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select>
-          <select class="input" name="ad" aria-label="Anniversary day"><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}"${ad === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></div></div>
+        <div class="field"><span>Anniversary <em>(optional)</em></span>${bdayPick("am", "ad", am, ad, { label: "Anniversary", icon: "heart" })}</div>
         <button class="btn primary wide" type="submit">Save</button></form>`, (el) => {
       wirePhotoRow(el, async (photo) => { await api("household/photo", { householdId: id, photo }); back(photo ? "Photo saved" : "Photo removed"); });
-      if (focusDate) setTimeout(() => $("#hhRename2", el)?.elements.am.focus(), 300);
+      if (focusDate) setTimeout(() => openBdPick($("#hhRename2", el)), 300);
       wireForm($("#hhRename2", el), async ({ name, am: m, ad: d }) => {
         if (!!m !== !!d) throw new Error("Pick a month and a day, or leave both empty.");
         const anniversary = m ? `${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "";
@@ -9663,7 +9779,7 @@ function openChat(personId, opts = {}) {
     <h3>Chat about ${esc(name)}</h3>
     <p class="chat-lock">${LOCK} ${esc(name)} can't see this</p>
     ${circles.length > 1 ? `<div class="chat-circles" role="group" aria-label="Which circle">${circles.map((g) => `<button class="chip" type="button" data-circle="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div>` : ""}
-    <div class="chat-list" id="chatList" aria-live="polite"><p class="chat-empty">Loading...</p></div>
+    <div class="chat-list" id="chatList" aria-live="polite"><p class="chat-empty">${SPIN}Loading...</p></div>
     <div class="chat-compose">
       <div id="chatPending"></div>
       <div class="chat-starters" id="chatStarters"></div>
@@ -9755,7 +9871,7 @@ function openChat(personId, opts = {}) {
       showErr("");
       msgs = []; after = null; open = null; editing = null;
       paintCircles();
-      list.innerHTML = `<p class="chat-empty">Loading...</p>`;
+      list.innerHTML = `<p class="chat-empty">${SPIN}Loading...</p>`;
       try {
         const r = await api(`chat?member=${encodeURIComponent(personId)}&group=${encodeURIComponent(gid)}`);
         msgs = r.messages; admin = r.admin; after = r.now;
@@ -10028,8 +10144,7 @@ function editManagedProfile(member, name) {
     <form id="mgProfileForm" autocomplete="off">
       <div class="err" hidden></div>
       ${nameFields("", real, member.lastName || "")}
-      <div class="two"><label class="field"><span>Birthday month</span><select class="input" name="bm"><option value="">None</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${bm === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select></label>
-        <label class="field"><span>Day</span><select class="input" name="bd"><option value=""></option>${Array.from({ length: 31 }, (_, k) => `<option${bd === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></label></div>
+      <div class="field"><span>Birthday</span>${bdayPick("bm", "bd", bm, bd)}</div>
       <label class="check"><span>${esc(name)} is a kid<small>Shows a Kid tag and reminds you to keep their sizes up to date</small></span><input type="checkbox" name="kid"${p.kid ? " checked" : ""}></label>
       ${sizeFieldsHtml(p.sizes || {})}
       <label class="field"><span>Loves <em style="font-weight:600;color:var(--muted)">(commas between)</em></span><input class="input" name="likes" value="${esc((p.likes || []).join(", "))}" placeholder="Things they're into"></label>
@@ -11111,10 +11226,11 @@ function openBudgetWho(t, after = () => { state.lastLeft = null; renderTracker()
   });
 }
 
-// To do: everything you (and your household, for a shared budget) bought for upcoming occasions, sorted by what
-// it needs next. A countdown card with one block per gift, then Check on this (late), Coming soon, To wrap, and
-// folded Ready to give / Given. Every gift is one tap from its next step (with Undo); tapping the card opens it.
-// "Where it's hidden" groups what's at home by hiding spot, as a checklist for wrapping night.
+// To do: everything you (and your household, for a shared budget) bought for upcoming occasions, built around
+// wrapping. The card up top is how many are wrapped. Then a wrapping checklist: To wrap (it's here, tick it when
+// it's wrapped) and Wrapped (ticked). Below that, Not here yet (late first, tap Here when it shows up), and Given
+// folded. Every gift is one tap from its next step (with Undo); tapping a card opens it. Hiding spots show on the
+// cards but aren't a view of their own (Alexis: wrapping comes first).
 const isLate = (x) => stageAt(x.status) < 2 && !!x.arrivesOn && x.arrivesOn < localDay();
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 // "2026-12-10" -> "Thu, Dec 10" (date-only strings read as local days, not UTC).
@@ -11167,7 +11283,9 @@ function renderBoughtTab(t, v, buys, still = false) {
   const open = buys.filter((b) => at(b) < 4);
   const next = (open.length ? open : buys).slice().sort((a, b) => a.o.code - b.o.code)[0];
   const cards = [];
-  const card = (b, btn = true, solid = false) => {
+  // A gift card. tick: the wrapping checklist's round check on the right (To wrap and Wrapped); otherwise the
+  // button for its next step (Here, or Track when it's late and has a link).
+  const card = (b, { tick = false } = {}) => {
     const k = cards.push(b) - 1;
     const x = b.x, n = at(b), lateX = isLate(x);
     const arr = arriveLine(x);
@@ -11180,56 +11298,43 @@ function renderBoughtTab(t, v, buys, still = false) {
       n >= 2 && x.stash ? `<span class="td-spot">${PIN} ${esc(x.stash)}</span>` : "",
       x.mine === false ? `${esc(x.buyerName)} got it` : "",
     ].filter(Boolean).join("");
-    const nb = lateX && x.trackUrl ? `<a class="td-go" href="${esc(x.trackUrl)}" target="_blank" rel="noopener" data-stop>Track</a>`
-      : btn && NEXT_BTN[n] ? `<button class="td-go${solid ? " solid" : ""}" type="button" data-next="${k}" aria-label="${esc(x.title)}: mark ${STAGES[Math.max(n + 1, 2)][1].toLowerCase()}">${CHECK} ${NEXT_BTN[n]}</button>` : "";
-    return `<div class="td-card${still ? "" : " slide"}" role="button" tabindex="0" data-tcard="${k}" aria-label="${esc(x.title)} for ${esc(b.p.name)}, ${lateX ? "late" : STAGES[n][1]}. Open">
+    const done = n >= 3;
+    const nb = tick ? `<button class="td-tick${done ? " on" : ""}" type="button" data-wrap="${k}" aria-pressed="${done}" aria-label="${esc(x.title)} wrapped">${CHECK}</button>`
+      : lateX && x.trackUrl ? `<a class="td-go" href="${esc(x.trackUrl)}" target="_blank" rel="noopener" data-stop>Track</a>`
+      : NEXT_BTN[n] ? `<button class="td-go" type="button" data-next="${k}" aria-label="${esc(x.title)}: mark ${STAGES[Math.max(n + 1, 2)][1].toLowerCase()}">${CHECK} ${NEXT_BTN[n]}</button>` : "";
+    return `<div class="td-card${still ? "" : " slide"}${tick && done ? " is-wrapped" : ""}" role="button" tabindex="0" data-tcard="${k}" aria-label="${esc(x.title)} for ${esc(b.p.name)}, ${lateX ? "late" : STAGES[n][1]}. Open">
       ${dateBadge}<span class="td-main"><span class="td-t">${esc(x.title)}</span><span class="td-s">${sub}</span></span>${nb}</div>`;
   };
-  const sec = (title, list, opts = {}) => list.length ? `<div class="label occ-label td-sec${opts.warn ? " warn" : ""}"><span>${title}<span class="chip-n">${list.length}</span></span>${opts.small ? `<small>${opts.small}</small>` : ""}</div>
-    ${list.map((b) => card(b, opts.btn !== false, opts.solid)).join("")}` : "";
-  const fold = (key, title, list, solid) => list.length ? `${foldHead(`td:${key}`, title, { n: list.length, def: true })}${foldBody(`td:${key}`, list.map((b) => card(b, true, solid)).join(""), true)}` : "";
-  const view = state.todoView === "hidden" ? "hidden" : "todo";
-  const countdown = buys.length ? (() => {
+  const sec = (title, list, opts = {}) => list.length ? `<div class="label occ-label td-sec${opts.cls ? ` ${opts.cls}` : ""}"><span>${title}<span class="chip-n">${list.length}</span></span>${opts.small ? `<small>${opts.small}</small>` : ""}</div>
+    ${list.map((b) => card(b, opts)).join("")}` : "";
+  const fold = (key, title, list) => list.length ? `${foldHead(`td:${key}`, title, { n: list.length, def: true })}${foldBody(`td:${key}`, list.map((b) => card(b)).join(""), true)}` : "";
+  // Wrapped counts given too (a given gift was wrapped). Of everything you bought for what's coming up.
+  const wrappedN = ready.length + given.length;
+  const top = buys.length ? (() => {
     const d = daysUntil(next.o);
     const to = next.o.christmas && !next.o.birthday ? "Christmas" : `${next.p.name}'s birthday`;
-    const big = d <= 0 ? `${to} is today` : d === 1 ? `1 day to ${to}` : `${d} days to ${to}`;
-    const key = [[late.length, "late", "repeating-linear-gradient(135deg, var(--warn) 0 2px, transparent 2px 4px)"], [coming.length, "on the way", "var(--ship)"], [wrap.length, "to wrap", "var(--gold)"], [ready.length, "wrapped", "var(--brand)"], [given.length, "given", "var(--ok)"]].filter(([c]) => c);
-    const blocks = [...late, ...coming, ...wrap, ...ready, ...given].map((b) => `<i class="${isLate(b.x) ? "late" : `s${at(b)}`}"></i>`).join("");
-    return `<div class="td-count"><div class="td-count-top"><b>${esc(big)}</b><span>${ready.length + given.length} of ${buys.length} ready to give</span></div>
-      <div class="td-bar" aria-hidden="true">${blocks}</div>
-      <div class="td-key">${key.map(([c, l, col]) => `<span style="--c:${col}">${c} ${l}</span>`).join("")}</div></div>`;
+    const when = d <= 0 ? `${to} is today` : d === 1 ? `1 day to ${to}` : `${d} days to ${to}`;
+    const pct = Math.round((wrappedN / buys.length) * 100);
+    const all = wrappedN === buys.length;
+    const rest = [wrap.length ? `${wrap.length} to wrap` : "", late.length + coming.length ? `${late.length + coming.length} not here yet` : "", late.length ? `${late.length} late` : ""].filter(Boolean);
+    return `<div class="td-count${all ? " all" : ""}"><div class="td-count-top"><b>${all ? "All wrapped" : `${wrappedN} of ${buys.length} wrapped`}</b><span>${esc(when)}</span></div>
+      <span class="meter td-meter"><i style="width:${pct}%"></i></span>
+      ${rest.length ? `<small class="td-rest">${esc(rest.join(" · "))}</small>` : ""}</div>`;
   })() : "";
-  let body;
-  if (!buys.length) body = `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to given.</p>`;
-  else if (view === "todo") {
-    body = [
-      sec("Check on this", late, { warn: true }),
-      sec("Coming soon", coming, { small: "Tap Here when it shows up" }),
-      sec("To wrap", wrap, { solid: true }),
-      fold("ready", "Ready to give", ready),
+  const body = !buys.length
+    ? `<p class="subtle g-empty">Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to wrapped.</p>`
+    : [
+      sec("To wrap", wrap, { tick: true, small: wrap.length ? "Tick it when it's wrapped" : "" }),
+      sec("Wrapped", ready, { tick: true }),
+      sec("Not here yet", [...late, ...coming], { small: "Tap Here when it shows up" }),
       fold("given", "Given", given),
-    ].join("") || "";
-  } else {
-    // Hiding spots: what's at home (arrived or wrapped), by where it is. Tick to mark it wrapped.
-    const home = buys.filter((b) => at(b) === 2 || at(b) === 3);
-    const spots = new Map();
-    for (const b of home) { const s = (b.x.stash || "").trim(); const k = s.toLowerCase() || "\u0000"; if (!spots.has(k)) spots.set(k, { name: s, list: [] }); spots.get(k).list.push(b); }
-    const order = [...spots.values()].sort((a, b) => (!a.name) - (!b.name) || b.list.length - a.list.length || a.name.localeCompare(b.name));
-    const away = buys.filter((b) => at(b) < 2);
-    body = `<p class="subtle td-hint">${home.length ? "Wrapping night: tick each one off as you wrap it." : "Nothing at home yet. Gifts show up here once they arrive."}</p>
-      ${order.map((s) => `<div class="td-spot-card"><div class="td-spot-h">${PIN}<b>${s.name ? esc(s.name) : "No spot yet"}</b><small>${s.list.filter((b) => at(b) === 3).length} of ${s.list.length} wrapped</small></div>
-        ${s.list.map((b) => { const k = cards.push(b) - 1; const done = at(b) === 3; return `<div class="td-li"><button class="td-li-main" type="button" data-tcard="${k}">${tile(b.x)}<span class="td-main"><span class="td-t">${esc(b.x.title)}</span><span class="td-s"><span class="td-for">${avatar(b.p.name, b.p.id, "xs")}${esc(b.p.name)}</span>${b.x.mine === false ? `${esc(b.x.buyerName)} got it` : ""}</span></span></button>
-          <button class="td-tick${done ? " on" : ""}" type="button" data-wrap="${k}" aria-pressed="${done}" aria-label="${esc(b.x.title)} wrapped">${CHECK}</button></div>`; }).join("")}</div>`).join("")}
-      ${away.length ? `<div class="td-spot-card td-away"><div class="td-spot-h">${DI("box", 18)}<b>Not here yet</b><small>${away.length}</small></div><p class="td-away-list">${esc(away.map((b) => b.x.title).join(", "))}</p></div>` : ""}`;
-  }
+    ].join("");
   v.innerHTML = `
     <button class="add bought-top" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>
-    ${countdown}
-    ${buys.length ? `<div class="seg td-seg" role="radiogroup" aria-label="Show"><button type="button" role="radio" data-tv="todo" aria-checked="${view === "todo"}">What's next</button><button type="button" role="radio" data-tv="hidden" aria-checked="${view === "hidden"}">Where it's hidden</button></div>` : ""}
+    ${top}
     ${body}`;
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
   wireFolds(v);
-  v.querySelectorAll("[data-tv]").forEach((b) => (b.onclick = () => { if (state.todoView === b.dataset.tv) return; state.todoView = b.dataset.tv; buzz(); redraw(); }));
   v.querySelectorAll("[data-tcard]").forEach((el) => {
     const b = cards[+el.dataset.tcard];
     const go = (e) => { if (e.target.closest("[data-next], [data-stop], [data-wrap]")) return; editPurchase(b.x, b.p, b.o); };
@@ -11452,7 +11557,7 @@ function openHistorySheet(r) {
 }
 async function renderHistoryTab(v) {
   setHero(budgetTitle());
-  v.innerHTML = `<p class="subtle" style="margin:0 0 10px">Loading…</p>`;
+  v.innerHTML = `<p class="subtle" style="margin:0 0 10px">${SPIN}Loading...</p>`;
   let gifts, totals;
   try { ({ gifts, totals } = await api("history")); } catch (e) { v.innerHTML = `<p class="subtle">${esc(e.message)}</p>`; return; }
   if (budgetTab() !== "history" || !v.isConnected) return;
@@ -11630,7 +11735,7 @@ function budgetGuide() {
     { scene: budgetScenes.done(), title: "Done shopping for someone?",
       text: `Tap the circle next to their name. They move down to Done and off your gift reminders, and it starts fresh next time. They never see it.` },
     { scene: budgetScenes.tabs(), title: "Three tabs",
-      text: `To do is everything you bought, sorted by what it needs next: check on late orders, tap Here when a package shows up, then Wrapped. Tap a gift to add its tracking link and when it should arrive. Where it's hidden lists what's at home by hiding spot, for wrapping night. History is what you gave in past years, by person or by year. Your gift ideas show as little photos on each person's row${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}, and on their list's Ideas tab.`,
+      text: `To do is your wrapping checklist: how many gifts are wrapped, what's here and still to wrap (tick it when it's wrapped), and what hasn't arrived yet. Tap Here when a package shows up, or tap a gift to add its tracking link, when it should arrive and where it's hidden. History is what you gave in past years, by person or by year. Your gift ideas show as little photos on each person's row${ideaMates().length ? " (your household sees them unless you pick Just me)" : ""}, and on their list's Ideas tab.`,
       extra: spots ? '<button class="linkbtn" type="button" id="bgSpots" style="margin-top:18px">Show me on the page</button>' : "" },
   ];
   tourEl.dataset.kind = "budget";
@@ -12513,6 +12618,60 @@ async function exportExcel(t, view) {
 
 // ---------- profile (birthday, sizes, please no) ----------
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// A month and day picker in the app's own look (in place of two native dropdowns). One pill shows the date; tapping it
+// opens month chips and a grid of days right below. The picks go in hidden inputs named mName and dName, so forms
+// read them like before. Wired once for the whole app by the click handler below. clear: show a Clear link.
+const MON3 = MONTHS.map((m) => m.slice(0, 3));
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const bdLabel = (m, d) => (m && d ? `${MONTHS[m - 1]} ${d}` : m ? `${MONTHS[m - 1]}, pick a day` : d ? `Day ${d}, pick a month` : "");
+function bdayPick(mName, dName, m = 0, d = 0, { label = "Birthday", placeholder = "Pick a date", clear = true, icon = "cake" } = {}) {
+  m = +m || 0; d = +d || 0;
+  const max = m ? MONTH_DAYS[m - 1] : 31;
+  return `<div class="bd" data-bd>
+    <input type="hidden" name="${mName}" value="${m || ""}"><input type="hidden" name="${dName}" value="${d || ""}">
+    <button class="bd-btn${m && d ? " set" : ""}" type="button" aria-expanded="false"><span class="vh">${esc(label)}: </span>${DI(icon, 18)}<span class="bd-v" data-ph="${esc(placeholder)}">${esc(bdLabel(m, d) || placeholder)}</span>${CHEV_D}</button>
+    <div class="bd-pick" hidden>
+      <div class="bd-months" role="group" aria-label="Month">${MON3.map((t, k) => `<button class="bd-m" type="button" data-m="${k + 1}" aria-label="${MONTHS[k]}" aria-pressed="${m === k + 1}">${t}</button>`).join("")}</div>
+      <div class="bd-days" role="group" aria-label="Day">${Array.from({ length: 31 }, (_, k) => `<button class="bd-d" type="button" data-d="${k + 1}" aria-pressed="${d === k + 1}"${k + 1 > max ? " disabled" : ""}>${k + 1}</button>`).join("")}</div>
+      ${clear ? `<div class="bd-foot"><button class="linkbtn" type="button" data-bd-clear${m || d ? "" : " hidden"}>Clear</button></div>` : ""}
+    </div>
+  </div>`;
+}
+// Opens a picker (for a "Set your birthday" shortcut).
+const openBdPick = (root) => { const b = root?.querySelector(".bd-btn"); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); };
+document.addEventListener("click", (e) => {
+  const box = e.target.closest?.("[data-bd]");
+  if (!box) return;
+  const [mIn, dIn] = box.querySelectorAll('input[type="hidden"]');
+  const btn = box.querySelector(".bd-btn"), pick = box.querySelector(".bd-pick");
+  const show = (open) => { pick.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
+  const paint = () => {
+    const m = +mIn.value || 0, d = +dIn.value || 0;
+    const txt = btn.querySelector(".bd-v");
+    txt.textContent = bdLabel(m, d) || txt.dataset.ph;
+    btn.classList.toggle("set", !!(m && d));
+    box.querySelectorAll("[data-m]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.m === m)));
+    box.querySelectorAll("[data-d]").forEach((b) => { b.setAttribute("aria-pressed", String(+b.dataset.d === d)); b.disabled = !!m && +b.dataset.d > MONTH_DAYS[m - 1]; });
+    const c = box.querySelector("[data-bd-clear]"); if (c) c.hidden = !(m || d);
+  };
+  const t = e.target.closest("button");
+  if (!t) return;
+  if (t === btn) { show(pick.hidden); if (!pick.hidden) (pick.querySelector('[aria-pressed="true"]') || pick.querySelector("[data-m]"))?.focus({ preventScroll: true }); return; }
+  if (t.dataset.m) {
+    mIn.value = t.dataset.m;
+    // A day the month doesn't have (April 31) is dropped.
+    if (+dIn.value > MONTH_DAYS[+mIn.value - 1]) dIn.value = "";
+    paint(); buzz();
+    if (dIn.value) show(false);
+  } else if (t.dataset.d) {
+    dIn.value = t.dataset.d;
+    paint(); buzz();
+    if (mIn.value) show(false);
+  } else if (t.hasAttribute("data-bd-clear")) {
+    mIn.value = ""; dIn.value = "";
+    paint();
+  }
+});
 const SIZE_LABELS = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"]];
 // Optional extra sizes, tucked under "More sizes" in the editors. Keys must match SIZE_KEYS in src/wishlist.js.
 const SIZE_MORE = [["tshirt", "T-shirt"], ["sweater", "Sweater"], ["jacket", "Jacket / coat"], ["dress", "Dress"], ["bra", "Bra"], ["hat", "Hat"], ["gloves", "Gloves"], ["socks", "Socks"]];
@@ -13096,10 +13255,7 @@ function openProfileSection(focus) {
       <label class="field"><span>A line about you <span class="counter" id="bioCount"></span></span>
         <input class="input" name="bio" id="bioIn" maxlength="100" value="${esc(prof.bio || "")}" placeholder="A few words about you"></label>
       <span class="flabel">Birthday</span>
-      <div class="bday">
-        <select class="input" name="bmonth" aria-label="Birthday month"><option value="">Month</option>${MONTHS.map((m, k) => `<option value="${k + 1}"${bm === k + 1 ? " selected" : ""}>${m}</option>`).join("")}</select>
-        <select class="input" name="bday" aria-label="Birthday day"><option value="">Day</option>${Array.from({ length: 31 }, (_, k) => `<option value="${k + 1}"${bd === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select>
-      </div>
+      ${bdayPick("bmonth", "bday", bm, bd)}
     </div>
 
     <div class="set-card" id="ed-tags"${sec === "tags" ? "" : " hidden"}>
@@ -13131,10 +13287,10 @@ function openProfileSection(focus) {
       <span class="flabel" style="margin-top:8px">Favorite brands</span>
       <div id="brandChips">${brandChips(prof.brands || [], true)}</div>
       <div class="brand-add">
-        <input class="input" id="brandIn" maxlength="40" list="brandList" placeholder="Add a store or brand" autocomplete="off" enterkeyhint="done" aria-label="Add a favorite brand">
+        <input class="input" id="brandIn" maxlength="40" placeholder="Add a store or brand" autocomplete="off" enterkeyhint="done" aria-label="Add a favorite brand">
         <button class="btn small" type="button" id="brandAdd">${PLUS} Add</button>
       </div>
-      <datalist id="brandList">${GIFT_LIST.map((g) => `<option value="${esc(g.name)}">`).join("")}</datalist>
+      <div class="pick-chips brand-sug" id="brandSug" aria-label="Suggestions" hidden></div>
       <span class="flabel">Gift style${tip(`How you like to get gifts. Pick up to ${GIFT_STYLE_MAX}.`)}</span>
       <div class="pick-chips" id="styleChips">${GIFT_STYLES.map(([k, l]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${(prof.giftStyle || []).includes(k)}">${DI(STYLE_ICON[k], 16)}${esc(styleName(k))}</button>`).join("")}</div>
       <span class="flabel">Favorite colors <em>(pick any)</em></span>
@@ -13155,7 +13311,7 @@ function openProfileSection(focus) {
     <div class="err" hidden></div>
     <button class="btn primary wide" type="submit">Save</button>
   </form>`, (v) => {
-  if (focus === "birthday") setTimeout(() => v.querySelector('[name="bmonth"]')?.focus(), 300);
+  if (focus === "birthday") setTimeout(() => openBdPick(v), 300);
 
   // Photo saves right away, like before.
   const file = $("#photoFile", v);
@@ -13283,6 +13439,7 @@ function openProfileSection(focus) {
   const addBrand = () => {
     const name = brandIn.value.replace(/\s+/g, " ").trim();
     brandIn.value = "";
+    paintSug();
     if (!name) return;
     if (brands.some((b) => b.toLowerCase() === name.toLowerCase())) return toast(`${name} is already on there`);
     if (brands.length >= 20) return toast("That's a lot of brands. Keep it to 20.");
@@ -13292,7 +13449,18 @@ function openProfileSection(focus) {
   paintBrands();
   $("#brandAdd", v).onclick = () => { addBrand(); brandIn.focus(); };
   brandIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addBrand(); } });
-  brandIn.addEventListener("input", (e) => { if (e.inputType === "insertReplacementText" || (!e.inputType && GIFT_LIST.some((g) => g.name === brandIn.value))) addBrand(); });
+  // Stores that match what's typed show as chips to tap (names starting with it first), like the gift card picker.
+  const sug = $("#brandSug", v);
+  const paintSug = () => {
+    const q = brandIn.value.trim().toLowerCase();
+    const have = new Set(brands.map((b) => b.toLowerCase()));
+    const names = !q ? [] : [...GIFT_LIST.filter((g) => g.name.toLowerCase().startsWith(q)), ...GIFT_LIST.filter((g) => !g.name.toLowerCase().startsWith(q) && g.name.toLowerCase().includes(q))]
+      .map((g) => g.name).filter((n) => !have.has(n.toLowerCase())).slice(0, 6);
+    sug.innerHTML = names.map((n) => `<button class="chip" type="button" data-v="${esc(n)}">${PLUS}${esc(n)}</button>`).join("");
+    sug.hidden = !names.length;
+    sug.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { brandIn.value = b.dataset.v; addBrand(); paintSug(); buzz(); }));
+  };
+  brandIn.addEventListener("input", paintSug);
   // Gift style: tap on and off, up to GIFT_STYLE_MAX. Surprise me and Stick to my list swap with each other.
   const picked = (attr) => [...v.querySelectorAll(`[${attr}][aria-pressed="true"]`)].map((b) => b.getAttribute(attr));
   v.querySelectorAll("[data-style]").forEach((b) => (b.onclick = () => {
@@ -13722,7 +13890,7 @@ async function renderSettings() {
 `,
     notify: `
     <p class="subtle set-intro">Turned on separately on each phone or computer.</p>
-    <div class="set-card" id="pushCard"><p class="sub">Checking this device...</p></div>
+    <div class="set-card" id="pushCard"><p class="sub">${SPIN}Checking this device...</p></div>
 
 `,
     signin: `
@@ -13825,7 +13993,7 @@ async function renderSettings() {
     </div>
 
 `,
-    inbox: `<div id="inbox"><p class="sub">Loading...</p></div>`,
+    inbox: `<div id="inbox"><p class="sub">${SPIN}Loading...</p></div>`,
     household: `
     <div class="label">Your household${tip("People you live or gift with. Add them to a circle together in one tap.")}</div>
     <div class="set-card">${householdCard()}</div>

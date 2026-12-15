@@ -3586,6 +3586,18 @@ async function dashboardAuth(req, env) {
   if (!row || row.value < now()) fail(403, "Enter your PIN to open the dashboard.", { locked: true });
   return { me, until: row.value };
 }
+// ID numbers (#12, migration 0065) for anyone who doesn't have one yet, in the order they joined. The counter in
+// app_keys only goes up, so a deleted person's number is never given to someone else.
+async function memberNums(env) {
+  const { results } = await env.DB.prepare("SELECT id FROM members WHERE num IS NULL ORDER BY created_at, rowid").all();
+  if (!results.length) return;
+  const row = await env.DB.prepare("SELECT value FROM app_keys WHERE name = 'member_num'").first();
+  const base = Math.max(Number(row?.value) || 0, (await env.DB.prepare("SELECT COALESCE(MAX(num), 0) AS n FROM members").first()).n);
+  await env.DB.batch([
+    ...results.map((r, k) => env.DB.prepare("UPDATE members SET num = ? WHERE id = ? AND num IS NULL").bind(base + k + 1, r.id)),
+    env.DB.prepare("INSERT INTO app_keys (name, value) VALUES ('member_num', ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value").bind(String(base + results.length)),
+  ]);
+}
 // People the owner shares a circle with: the only lists where the app already shows them marks. Not someone they
 // look after with purchases hidden (surpriseModes "hide").
 async function dashSeen(env, meId) {
@@ -7226,9 +7238,10 @@ const handlers = {
   // Everyone, their circles, wish counts and what might need a look.
   async "GET owner/dashboard"(req, env) {
     const { me, until } = await dashboardAuth(req, env);
+    await memberNums(env);
     const t = today();
     const { results: people } = await env.DB.prepare(
-      `SELECT m.id, m.name, m.last_name, m.created_at, m.managed_by, m.is_kid, m.household_id, m.ai_trusted, m.pin_hash IS NOT NULL AS has_pin,
+      `SELECT m.id, m.num, m.name, m.last_name, m.created_at, m.managed_by, m.is_kid, m.just_me, m.household_id, m.ai_trusted, m.pin_hash IS NOT NULL AS has_pin,
          (SELECT MAX(d.last_seen) FROM devices d WHERE d.member_id = m.id) AS last_seen,
          (SELECT GROUP_CONCAT(g.name, ', ') FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id = m.id) AS circles,
          (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND ${DASH_LISTED}) AS wishes,
@@ -7245,16 +7258,36 @@ const handlers = {
     const { results: circles } = await env.DB.prepare(
       `SELECT g.id, g.name, g.created_at, (SELECT COUNT(*) FROM group_members gm WHERE gm.group_id = g.id) AS people FROM groups g ORDER BY g.name COLLATE NOCASE`,
     ).all();
-    for (const c of circles) c.admin = managers.get(await adminOf(env, c.id)) || null;
-    const open = await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE done_at IS NULL").first();
+    for (const c of circles) c.admins = await adminIds(env, c.id);
+    const [{ results: gm }, { results: gh }, { results: hhs }, open] = await Promise.all([
+      env.DB.prepare("SELECT group_id, member_id, direct FROM group_members").all(),
+      env.DB.prepare("SELECT group_id, household_id FROM group_households").all(),
+      env.DB.prepare("SELECT id, name, created_at, anniversary FROM households").all(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE done_at IS NULL").first(),
+    ]);
+    const inHh = (hh) => people.filter((p) => p.household_id === hh);
     return {
       until,
       me: me.id,
       openReports: open?.n || 0,
-      circles: circles.map((c) => ({ id: c.id, name: c.name, people: c.people, admin: c.admin, since: c.created_at })),
+      circles: circles.map((c) => ({
+        id: c.id, name: c.name, people: c.people, admin: managers.get(c.admins[0]) || null, admins: c.admins, since: c.created_at,
+        // Everyone in it (direct: joined on their own, not only through their household) and the households in it.
+        members: gm.filter((r) => r.group_id === c.id).map((r) => ({ id: r.member_id, direct: !!r.direct })),
+        households: gh.filter((r) => r.group_id === c.id).map((r) => r.household_id),
+      })),
+      households: hhs.map((h) => ({
+        id: h.id, name: householdLabel(h.name, inHh(h.id).map((p) => p.name)), named: !!h.name, since: h.created_at, anniversary: h.anniversary || null,
+        people: inHh(h.id).map((p) => p.id),
+        circles: gh.filter((r) => r.household_id === h.id).map((r) => r.group_id),
+      })).sort((a, b) => a.name.localeCompare(b.name)),
       people: people.map((p) => ({
         id: p.id,
+        num: p.num,
         name: p.last_name ? `${p.name} ${p.last_name}` : p.name,
+        householdId: p.household_id || null,
+        lookedAfterById: p.managed_by || null,
+        justMe: !!p.just_me,
         you: p.id === me.id,
         since: p.created_at,
         lookedAfterBy: p.managed_by ? managers.get(p.managed_by) || "someone" : null,
@@ -7401,14 +7434,14 @@ const handlers = {
       if (g.category) cats.set(g.category, (cats.get(g.category) || 0) + 1);
       const host = (() => { try { return new URL(g.url).hostname.replace(/^www\./, ""); } catch { return null; } })();
       if (host) stores.set(host, (stores.get(host) || 0) + 1);
-      const f = forWhom.get(g.subject_id) || { name: nameOf.get(g.subject_id) || "Someone", gifts: 0, spent: 0 };
+      const f = forWhom.get(g.subject_id) || { id: g.subject_id, name: nameOf.get(g.subject_id) || "Someone", gifts: 0, spent: 0 };
       f.gifts++; f.spent += g.spent; forWhom.set(g.subject_id, f);
     }
     const top = (m, n = 8) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, count]) => ({ name, count }));
     // Recent gifts: what and for whom, never who bought it. Ideas show only as "A gift idea" (ideas stay private).
     const recent = [...gifts.values()].sort((a, b) => (a.first < b.first ? 1 : -1)).slice(0, 25).map((g) => ({
       kind: g.kind, title: g.kind === "idea" ? null : g.title, url: g.kind === "item" ? g.url || null : null,
-      for: nameOf.get(g.subject_id) || "Someone", spent: g.spent, at: g.first, groupGift: !!g.chip_in,
+      for: nameOf.get(g.subject_id) || "Someone", forId: g.subject_id, spent: g.spent, at: g.first, groupGift: !!g.chip_in,
     }));
     // Past occasions by year (gift history), same rule.
     const years = new Map();
@@ -7526,6 +7559,242 @@ const handlers = {
     await env.DB.batch(rows);
     const r = await env.DB.prepare("SELECT price_cents, category, category_auto FROM items WHERE id = ?").bind(item.id).first();
     return { ok: true, price_cents: r.price_cents, category: r.category || r.category_auto || null };
+  },
+  // One person's profile for the dashboard: who they are (ID number, name, birthday), who looks after them, their
+  // household and circles, and how they sign in. Kept apart from owner/person (their list), which never names
+  // anyone but them. ?member=
+  async "GET owner/profile"(req, env, url) {
+    await dashboardAuth(req, env);
+    await memberNums(env);
+    const id = String(url.searchParams.get("member") || "");
+    const row = await env.DB.prepare("SELECT * FROM members WHERE id = ?").bind(id).first();
+    if (!row) fail(404, "That person isn't on Hints anymore.");
+    const who = (r) => r && { id: r.id, num: r.num, name: r.last_name ? `${r.name} ${r.last_name}` : r.name };
+    const [keeper, { results: kept }, { results: mates }, hh, { results: circles }, seen, passkeys] = await Promise.all([
+      row.managed_by ? env.DB.prepare("SELECT id, num, name, last_name FROM members WHERE id = ?").bind(row.managed_by).first() : null,
+      env.DB.prepare("SELECT id, num, name, last_name FROM members WHERE managed_by = ? ORDER BY name COLLATE NOCASE").bind(id).all(),
+      env.DB.prepare("SELECT id, num, name, last_name FROM members WHERE household_id = ? AND id != ? ORDER BY name COLLATE NOCASE").bind(row.household_id || "", id).all(),
+      row.household_id ? env.DB.prepare("SELECT id, name FROM households WHERE id = ?").bind(row.household_id).first() : null,
+      env.DB.prepare(
+        `SELECT g.id, g.name, gm.direct, gm.joined_at,
+           EXISTS (SELECT 1 FROM group_households gh WHERE gh.group_id = g.id AND gh.household_id = ?2) AS via_household
+           FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id = ?1 ORDER BY g.name COLLATE NOCASE`,
+      ).bind(id, row.household_id || "").all(),
+      env.DB.prepare("SELECT COUNT(*) AS n, MAX(last_seen) AS last FROM devices WHERE member_id = ?").bind(id).first(),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM passkeys WHERE member_id = ?").bind(id).first(),
+    ]);
+    const admins = new Map();
+    for (const c of circles) admins.set(c.id, await adminIds(env, c.id));
+    const p = profileOut(row);
+    return {
+      id: row.id, num: row.num, first: row.name, last: row.last_name || "", name: who(row).name,
+      since: row.created_at, onboarded: row.onboarded_at || null, kid: !!row.is_kid, justMe: !!row.just_me,
+      lookedAfterBy: who(keeper), looksAfter: kept.map(who),
+      household: hh ? { id: hh.id, name: householdLabel(hh.name, [row.name, ...mates.map((m) => m.name)]), people: mates.map(who) } : null,
+      circles: circles.map((c) => ({
+        id: c.id, name: c.name, since: c.joined_at, viaHousehold: !!c.via_household && !c.direct,
+        admin: admins.get(c.id)[0] === id ? "main" : admins.get(c.id).includes(id) ? "co" : null,
+      })),
+      signIn: { devices: seen?.n || 0, lastSeen: seen?.last || null, pin: !!row.pin_hash, passkeys: passkeys?.n || 0, link: !!row.claim_hash },
+      profile: { birthday: p.birthday, bio: p.bio, likes: p.likes, dislikes: p.dislikes, sizes: p.sizes, avoid: p.avoid, owns: p.owns },
+    };
+  },
+  // Organize people, circles and households from the dashboard (owner only, after the PIN), so whoever runs Hints
+  // can tidy up after family members add people. Changes go straight through, without the Join / No thanks asks the
+  // app uses, and nobody gets a notification except a new keeper (manager). { action, ... }:
+  //   rename          { memberId, first, last }       Fix someone's name.
+  //   circle          { memberId, groupId, on }       Put someone in a circle on their own, or take them out.
+  //   household       { memberId, householdId }       Move someone to a household; null: no household; "new": a new one.
+  //   manager         { memberId, toId }              Who looks after someone who doesn't use the app yet.
+  //   circleName      { groupId, name }
+  //   circleAdmin     { groupId, memberId, on }       on: true co-admin, false not an admin, "main": the main admin.
+  //   householdName   { householdId, name }           "" goes back to the name made from its people.
+  //   householdCircle { householdId, groupId, on }    The whole household in or out of a circle.
+  async "POST owner/manage"(req, env) {
+    await dashboardAuth(req, env);
+    const b = await body(req);
+    const str = (v) => String(v ?? "");
+    const person = async (id) => {
+      const m = await env.DB.prepare("SELECT id, name, last_name, household_id, managed_by, just_me FROM members WHERE id = ?").bind(str(id)).first();
+      if (!m) fail(404, "That person isn't on Hints anymore.");
+      return m;
+    };
+    const circle = async (id) => {
+      const g = await env.DB.prepare("SELECT id, name FROM groups WHERE id = ?").bind(str(id)).first();
+      if (!g) fail(404, "That circle is gone.");
+      return g;
+    };
+    const household = async (id) => {
+      const h = await env.DB.prepare("SELECT id, name FROM households WHERE id = ?").bind(str(id)).first();
+      if (!h) fail(404, "That household is gone.");
+      return h;
+    };
+    const touched = new Set();
+    const done = async (out = {}) => {
+      for (const id of touched) await syncAround(env, id);
+      return { ok: true, ...out };
+    };
+    switch (b.action) {
+      case "rename": {
+        const m = await person(b.memberId);
+        const first = text(b.first, LIMITS.name, "First name", true), last = lastNameOf(b.last);
+        // Same rule as everywhere else: two people with the same name can't share a circle unless their households differ.
+        const { results } = await env.DB.prepare(
+          `SELECT g.name FROM group_members x JOIN groups g ON g.id = x.group_id JOIN group_members gm ON gm.group_id = x.group_id JOIN members m ON m.id = gm.member_id
+            WHERE x.member_id = ? AND m.id != ? AND ${SAME_SLOT} LIMIT 1`,
+        ).bind(m.id, m.id, first, last, m.household_id || null).all();
+        if (results.length) fail(409, clashMsg(first, last, results[0].name));
+        await env.DB.prepare("UPDATE members SET name = ?, last_name = ? WHERE id = ?").bind(first, last, m.id).run();
+        touched.add(m.id);
+        return done();
+      }
+      case "circle": {
+        const m = await person(b.memberId), g = await circle(b.groupId);
+        const row = await env.DB.prepare("SELECT direct FROM group_members WHERE group_id = ? AND member_id = ?").bind(g.id, m.id).first();
+        if (b.on) {
+          if (m.just_me) fail(400, `${m.name} is someone only one person shops for, so they stay out of circles.`);
+          if (row?.direct) fail(409, `${m.name} is already in ${g.name}.`);
+          if (!row) {
+            const clash = await env.DB.prepare(`SELECT 1 FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND ${SAME_SLOT}`)
+              .bind(g.id, m.name, m.last_name || null, m.household_id || null).first();
+            if (clash) fail(409, clashMsg(m.name, m.last_name, g.name));
+            const { n } = await env.DB.prepare("SELECT COUNT(*) AS n FROM group_members WHERE member_id = ?").bind(m.id).first();
+            if (n >= ABUSE.circlesPerMember) fail(409, `${m.name} is already in ${n} circles, the most allowed.`);
+            await circleRoom(env, g.id);
+          }
+          await env.DB.batch([
+            env.DB.prepare(JOIN_DIRECT).bind(g.id, m.id, now()),
+            env.DB.prepare("DELETE FROM join_requests WHERE group_id = ? AND member_id = ?").bind(g.id, m.id),
+            env.DB.prepare("DELETE FROM circle_invites WHERE group_id = ? AND member_id = ?").bind(g.id, m.id),
+          ]);
+        } else {
+          if (!row) return done();
+          const viaHousehold = m.household_id && (await env.DB.prepare("SELECT 1 FROM group_households WHERE group_id = ? AND household_id = ?").bind(g.id, m.household_id).first());
+          if (viaHousehold) fail(409, `${m.name}'s household is in ${g.name}. Take the whole household out, or move ${m.name} out of the household first.`);
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM group_members WHERE group_id = ? AND member_id = ?").bind(g.id, m.id),
+            env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(g.id, m.id),
+            env.DB.prepare("DELETE FROM item_hidden WHERE group_id = ? AND item_id IN (SELECT id FROM items WHERE owner_id = ?)").bind(g.id, m.id),
+          ]);
+          await adminOf(env, g.id);
+        }
+        touched.add(m.id);
+        return done();
+      }
+      case "household": {
+        const m = await person(b.memberId);
+        if (m.just_me) fail(400, `${m.name} is someone only one person shops for, so they stay out of households.`);
+        const to = b.householdId === "new" ? "new" : b.householdId ? (await household(b.householdId)).id : null;
+        if (to && to === m.household_id) return done();
+        if (to && to !== "new") {
+          // Check before taking them out of their old household, so a clash leaves everything as it was.
+          const { results } = await env.DB.prepare("SELECT group_id FROM group_households WHERE household_id = ?").bind(to).all();
+          const clash = await nameClash(env, results.map((r) => r.group_id), [m.id], to);
+          if (clash) fail(409, `Someone named ${m.name} with the same last name is already in ${clash}, which that household is in.`);
+        }
+        if (m.household_id) {
+          // Someone who doesn't use the app can't rejoin a circle themselves, so they keep the ones they're in.
+          if (m.managed_by) await env.DB.prepare("UPDATE group_members SET direct = 1 WHERE member_id = ?").bind(m.id).run();
+          await leaveHousehold(env, m.id);
+        }
+        let hh = to;
+        if (to === "new") {
+          hh = newId();
+          await env.DB.prepare("INSERT INTO households (id, name, created_at) VALUES (?, NULL, ?)").bind(hh, now()).run();
+        }
+        if (hh) await joinHousehold(env, m.id, hh);
+        touched.add(m.id);
+        return done({ householdId: hh });
+      }
+      case "manager": {
+        const m = await person(b.memberId);
+        if (!m.managed_by) fail(400, `${m.name} uses Hints on their own, so nobody looks after their list.`);
+        const to = await person(b.toId);
+        if (to.id === m.id || to.managed_by) fail(400, "Pick someone who uses the app.");
+        if (to.id === m.managed_by) return done();
+        if (m.just_me) {
+          // Someone only one person shops for stays theirs alone: moving them would show them to someone else.
+          fail(400, `${m.name} is someone only one person shops for. Ask them to share ${m.name} in the app instead.`);
+        }
+        await env.DB.prepare("UPDATE members SET managed_by = ?, claim_hash = NULL, claim_expires = NULL WHERE id = ?").bind(to.id, m.id).run();
+        await pushTo(env, to.id, {
+          title: `You look after ${m.name}'s list now`,
+          body: `Add ${m.name}'s wishes, or send ${m.name} an invite when they're ready.`,
+          url: `/#person/${m.id}`, tag: `handoff:${m.id}`,
+        }).catch((err) => console.error("manage push", err));
+        touched.add(m.id);
+        return done();
+      }
+      case "circleName": {
+        const g = await circle(b.groupId);
+        await env.DB.prepare("UPDATE groups SET name = ? WHERE id = ?").bind(text(b.name, LIMITS.group, "Circle name", true), g.id).run();
+        return done();
+      }
+      case "circleAdmin": {
+        const g = await circle(b.groupId), m = await person(b.memberId);
+        const admins = await adminIds(env, g.id);
+        if (b.on === false) {
+          if (!admins.includes(m.id)) return done();
+          const rest = admins.filter((a) => a !== m.id);
+          if (!rest.length) fail(409, "A circle needs an admin. Make someone else an admin first.");
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(g.id, m.id),
+            ...(admins[0] === m.id ? [
+              env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(rest[0], g.id),
+              env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(g.id, rest[0]),
+            ] : []),
+          ]);
+          return done();
+        }
+        if (m.managed_by) fail(400, "Pick someone who uses the app.");
+        if (!(await env.DB.prepare("SELECT 1 FROM group_members WHERE group_id = ? AND member_id = ?").bind(g.id, m.id).first())) fail(400, `${m.name} isn't in ${g.name}.`);
+        if (b.on === "main") {
+          const old = admins[0];
+          await env.DB.batch([
+            env.DB.prepare("UPDATE groups SET created_by = ? WHERE id = ?").bind(m.id, g.id),
+            env.DB.prepare("DELETE FROM group_admins WHERE group_id = ? AND member_id = ?").bind(g.id, m.id),
+            // The old main admin stays a co-admin.
+            ...(old && old !== m.id ? [env.DB.prepare("INSERT INTO group_admins (group_id, member_id, added_by, added_at) VALUES (?, ?, NULL, ?) ON CONFLICT DO NOTHING").bind(g.id, old, now())] : []),
+          ]);
+        } else if (!admins.includes(m.id)) {
+          await env.DB.prepare("INSERT INTO group_admins (group_id, member_id, added_by, added_at) VALUES (?, ?, NULL, ?) ON CONFLICT DO NOTHING").bind(g.id, m.id, now()).run();
+        }
+        return done();
+      }
+      case "householdName": {
+        const h = await household(b.householdId);
+        await env.DB.prepare("UPDATE households SET name = ? WHERE id = ?").bind(text(b.name, LIMITS.household, "Household name"), h.id).run();
+        return done();
+      }
+      case "householdCircle": {
+        const h = await household(b.householdId), g = await circle(b.groupId);
+        const { results: ppl } = await env.DB.prepare("SELECT id FROM members WHERE household_id = ?").bind(h.id).all();
+        const ids = ppl.map((p) => p.id);
+        const t = now();
+        if (b.on) {
+          const { n: already } = await env.DB.prepare(
+            "SELECT COUNT(*) AS n FROM group_members gm JOIN members m ON m.id = gm.member_id WHERE gm.group_id = ? AND m.household_id = ?",
+          ).bind(g.id, h.id).first();
+          await circleRoom(env, g.id, ids.length - already);
+          const clash = await nameClash(env, [g.id], ids, h.id);
+          if (clash) fail(409, `Someone in that household has the same name as someone already in ${clash}. Add a last name first.`);
+          await env.DB.batch([
+            env.DB.prepare("INSERT INTO group_households (group_id, household_id, added_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(g.id, h.id, t),
+            ...ids.map((id) => env.DB.prepare("INSERT INTO group_members (group_id, member_id, joined_at, direct) VALUES (?, ?, ?, 0) ON CONFLICT DO NOTHING").bind(g.id, id, t)),
+            ...ids.map((id) => env.DB.prepare("DELETE FROM join_requests WHERE group_id = ? AND member_id = ?").bind(g.id, id)),
+          ]);
+        } else {
+          const rows = [env.DB.prepare("DELETE FROM group_households WHERE group_id = ? AND household_id = ?").bind(g.id, h.id)];
+          for (const id of ids) rows.push(...(await dropViaHousehold(env, id, g.id)));
+          await env.DB.batch(rows);
+          await adminOf(env, g.id);
+        }
+        ids.forEach((id) => touched.add(id));
+        return done();
+      }
+      default:
+        fail(400, "Unknown change.");
+    }
   },
   async "POST owner/delete"(req, env) {
     const me = await auth(req, env);
