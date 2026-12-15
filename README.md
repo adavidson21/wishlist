@@ -131,7 +131,7 @@ No. It's free for everyone, with no ads.
 Yes. Go to **[hints.alexisdavidson.org](https://hints.alexisdavidson.org)** in any browser.
 
 **Can I add gifts for someone who doesn't use the app, like a kid or a grandparent?**
-Yes. Tap "Add a person who isn't on Hints" in the Circles tab or in Budget. You can keep their list for them, or just plan gifts for them.
+Yes. Tap "Add a person who isn't on Hints" in the Circles tab or in Gifts. You can keep their list for them, or just plan gifts for them.
 
 **Something isn't working, or I have an idea.**
 Tell Alexis! The easiest way is **Settings > Help > Questions or problems** in Hints. It goes straight to her.
