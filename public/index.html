@@ -2025,6 +2025,28 @@
   .pick.none { color: var(--muted); font-weight: 600; text-align: center; display: block; }
   .fillmsg { display: block; color: var(--muted); font-size: 14px; margin-top: 7px; }
   .fillmsg.ok { color: var(--ok); font-weight: 600; }
+  /* A link lookup in progress: a card with a spinner, bouncing dots and a sweeping bar, so it reads as busy, not done. */
+  .fillmsg.looking { display: flex; align-items: center; gap: 10px; position: relative; overflow: hidden; margin-top: 8px;
+    padding: 11px 13px 14px; border-radius: 12px; background: var(--soft); color: var(--soft-ink); font-weight: 600; }
+  .lookup-spin { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--brand) 22%, transparent);
+    border-top-color: var(--brand); animation: spin .8s linear infinite; }
+  .lookup-dots { display: inline-flex; gap: 3px; margin-left: 3px; vertical-align: middle; }
+  .lookup-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: lookDot 1.2s ease-in-out infinite; }
+  .lookup-dots i:nth-child(2) { animation-delay: .15s; } .lookup-dots i:nth-child(3) { animation-delay: .3s; }
+  .lookup-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, var(--brand) 15%, transparent); }
+  .lookup-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 3px; background: var(--brand); animation: lookBar 1.3s ease-in-out infinite; }
+  @keyframes lookDot { 0%, 80%, 100% { opacity: .25; transform: none; } 40% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes lookBar { from { translate: -100% 0; } to { translate: 250% 0; } }
+  /* The name box while the link fills it in: a soft shimmer and a "Getting the name" placeholder. */
+  .input.filling { background: linear-gradient(100deg, var(--card) 30%, var(--soft) 50%, var(--card) 70%) 0 0 / 300% 100%; animation: lookShim 1.4s linear infinite; }
+  .input.filling::placeholder { color: transparent; }
+  .name-loading { position: absolute; left: 17px; right: 52px; top: 50%; translate: 0 -50%; pointer-events: none;
+    color: var(--soft-ink); opacity: .8; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name-loading[hidden] { display: none; }
+  @keyframes lookShim { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  /* Save buttons wait for the name: spinner + "Getting the name...", still tappable (a tap waits for it). */
+  .btn.look-wait { opacity: .75; }
+  .btn.look-wait .lookup-spin { width: 16px; height: 16px; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }
 
   /* Budget */
   .pcard { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
@@ -2992,6 +3014,9 @@
   @keyframes toastOut { to { opacity: 0; transform: translateY(14px) scale(.96); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; } }
   :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after, :root[data-motion="off"] ::backdrop { animation: none !important; transition: none !important; }
+  /* A link lookup's spinner keeps turning with motion off: a still one looks like it's stuck. */
+  @media (prefers-reduced-motion: reduce) { .lookup-spin { animation: spin 1.2s linear infinite !important; } }
+  :root[data-motion="off"] .lookup-spin { animation: spin 1.2s linear infinite !important; }
   /* Gold accents: the hero's squiggle, carried into headings across the app. */
   :root { --squig: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10'%3E%3Cpath d='M2 6c6-5 11 3 17 0s11-5 17 0 11 3 17 0 5-2 5-2' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
   .sheet h3::after, .empty strong::after, .pf-name::after, .slide-card h2::after {
@@ -7528,8 +7553,19 @@ function wirePriceSync(form) {
 // What a link filled in follows the link: a new link replaces it and clearing the link removes it.
 // Anything you typed yourself is never overwritten.
 const looksLikeLink = (v) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+\/\S+/i.test(v) || /^https?:\/\/[\w-]+(\.[\w-]+)+\/?$/i.test(v);
-// How long Add waits for a link lookup that's still going before saving without it.
-const LOOKUP_GRACE_MS = 1500;
+// How long Add waits for a link lookup that's still going before saving without it. Long enough for slow stores
+// (looked up through Google Search) to give a real name, so wishes don't save as just "Something from amazon.com".
+const LOOKUP_GRACE_MS = 12000;
+const LOOKUP_SPIN = '<span class="lookup-spin" aria-hidden="true"></span>';
+// "Amazon", "Target": the store's name from a link, for "Getting the name from Amazon".
+function storeFromLink(raw) {
+  try {
+    const h = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.replace(/^(www|m|smile)\./, "");
+    if (/^(amzn\.|a\.co$|amazon\.)/i.test(h)) return "Amazon";
+    const w = h.split(".").slice(-2)[0];
+    return w && w.length >= 4 ? w.charAt(0).toUpperCase() + w.slice(1) : "the store";
+  } catch { return "the store"; }
+}
 function wireAutofill(form) {
   wirePhoto(form);
   wirePriceSync(form);
@@ -7538,7 +7574,46 @@ function wireAutofill(form) {
   // An AI tidy of a name the link filled in still counts as the link's, so clearing the link clears it too.
   const auto = { title: "", brand: "" };
   const name = wireName(form, (prev, next) => { if (prev && prev === auto.title) auto.title = next; });
+  // While a lookup runs: the name box shimmers with a placeholder, and the save buttons say they're getting the name.
+  // The main save button (the primary one, or the only one) says so; any other just dims.
+  const saves = [...form.querySelectorAll('[type="submit"]')];
+  const mainSave = saves.find((b) => b.classList.contains("primary")) || saves[0];
+  const namePh = document.createElement("span");
+  namePh.className = "name-loading"; namePh.hidden = true;
+  title.after(namePh);
+  const looking = (on, store) => {
+    form.classList.toggle("is-looking", on);
+    const fillingName = on && (!title.value.trim() || title.value === auto.title);
+    title.classList.toggle("filling", fillingName);
+    namePh.textContent = fillingName ? "Getting the name..." : "";
+    namePh.hidden = !fillingName || !!title.value.trim();
+    saves.forEach((b) => {
+      if (on && !b.classList.contains("look-wait")) {
+        b.classList.add("look-wait");
+        if (b === mainSave) { b._label = b.innerHTML; b.innerHTML = `${LOOKUP_SPIN} Getting the name...`; }
+      } else if (!on && b.classList.contains("look-wait")) {
+        b.classList.remove("look-wait");
+        if (b._label != null) { b.innerHTML = b._label; b._label = null; }
+      }
+    });
+  };
+  // Typing your own name mid-lookup: stop the shimmer on it (the lookup won't overwrite what you typed).
+  title.addEventListener("input", () => {
+    if (!title.classList.contains("filling")) return;
+    namePh.hidden = !!title.value.trim();
+    if (title.value.trim() && title.value !== auto.title) title.classList.remove("filling");
+  });
+  const sayLooking = (t) => {
+    msg.classList.remove("ok", "has-img");
+    msg.classList.add("looking");
+    // The last word and the dots stay together, so the dots never sit alone on a line.
+    const cut = t.lastIndexOf(" ");
+    msg.innerHTML = `${LOOKUP_SPIN}<span>${esc(t.slice(0, cut + 1))}<span style="white-space:nowrap">${esc(t.slice(cut + 1))}<span class="lookup-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></span><i class="lookup-bar" aria-hidden="true"></i>`;
+    msg.setAttribute("role", "status");
+    msg.hidden = false;
+  };
   const say = (t, ok, img, action) => {
+    msg.classList.remove("looking");
     msg.textContent = t;
     if (img) { const el = document.createElement("img"); el.src = img; el.alt = ""; el.referrerPolicy = "no-referrer"; el.onerror = () => el.remove(); msg.prepend(el); }
     if (action) { const b = document.createElement("button"); b.type = "button"; b.className = "linkbtn"; b.textContent = action.label; b.onclick = action.fn; msg.append(" ", b); }
@@ -7557,6 +7632,7 @@ function wireAutofill(form) {
     const v = url.value.trim();
     if (v && v !== last && looksLikeLink(v)) fill(false);
     if (running) {
+      sayLooking(`Hang on, getting the name from ${storeFromLink(url.value.trim())} before saving`);
       await Promise.race([running, new Promise((r) => setTimeout(r, LOOKUP_GRACE_MS))]);
       if (running) form.dataset.unfilled = "1";
     }
@@ -7596,10 +7672,12 @@ function wireAutofill(form) {
     delete form.dataset.unfilled;
     last = v;
     sync();
-    say("Looking it up..."); msg.insertAdjacentHTML("afterbegin", SPIN);
+    const store = storeFromLink(v);
+    sayLooking(`Getting the name, photo and price from ${store}`);
+    looking(true, store);
     clearTimeout(slow);
     // Blocked stores get looked up through Google Search, which takes a few seconds. Say so instead of looking stuck.
-    slow = setTimeout(() => { if (mine === seq) { say("Still looking. Some stores take a few seconds..."); msg.insertAdjacentHTML("afterbegin", SPIN); } }, 3500);
+    slow = setTimeout(() => { if (mine === seq) sayLooking(`Still looking. ${store === "the store" ? "Some stores" : store} can take a few seconds`); }, 3500);
     try {
       // A failed lookup (slow store, offline, too many links) still gives a name: the shared words or the link's own.
       // The wish is marked so the photo and price are fetched again later in the background.
@@ -7640,11 +7718,11 @@ function wireAutofill(form) {
         : kept.length ? `Kept what you typed.`
         : `Couldn't read details from ${r.site}. Type them in instead.`, filled.length > 0, r.image, replace);
     } catch (e) { if (mine === seq) say(e.message); }
-    finally { if (mine === seq) clearTimeout(slow); }
+    finally { if (mine === seq) { clearTimeout(slow); looking(false); } }
   }
   // Clear the link and everything it filled in. What you typed yourself stays.
   clear.addEventListener("click", () => {
-    seq++; clearTimeout(slow); clearTimeout(typing);
+    seq++; clearTimeout(slow); clearTimeout(typing); looking(false);
     url.value = ""; hint = ""; last = ""; guess = "";
     if (title.value && title.value === auto.title) name.set("");
     const brandEl = form.elements.brand;
