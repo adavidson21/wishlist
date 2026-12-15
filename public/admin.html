@@ -12,8 +12,10 @@
 <!--
   The owner's dashboard: a read-only look across everyone's lists for upkeep. Desktop first.
   Uses the sign-in Hints already saved in this browser (open Hints here first), then the owner's PIN.
-  API: owner/unlock, owner/lock, owner/dashboard, owner/person, owner/metrics (src/wishlist.js, "Dashboard").
-  Tabs: Overview (quick look, each card opens its detail), People, Shopping (who shops, budgets, groups), Activity, Inbox.
+  API: owner/unlock, owner/lock, owner/dashboard, owner/person, owner/profile, owner/manage, owner/metrics (src/wishlist.js, "Dashboard").
+  Tabs: Overview (quick look, each card opens its detail), People (everyone, circles and households, organized from the
+  side panel), Shopping (who shops, budgets, groups), Activity, Inbox.
+  Every person has an ID number (#12, members.num) wherever they show up here; click it to open their profile.
 -->
 <style>
   * { box-sizing: border-box; }
@@ -148,6 +150,22 @@
   .facts { display: flex; flex-direction: column; gap: 8px; }
   .facts div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
   .facts div:last-child { border-bottom: 0; }
+  .panel a, .kv a, .org a { color: var(--accent); }
+  a.num { display: inline-block; font: 600 12px/1.6 var(--sans); font-variant-numeric: tabular-nums; color: var(--muted); background: var(--panel); border-radius: 6px; padding: 0 6px; margin-left: 6px; text-decoration: none; white-space: nowrap; }
+  a.num:hover { color: var(--accent); text-decoration: underline; }
+  td.idcol a.num { margin-left: 0; }
+  .org { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
+  .org-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .org-row:last-child { border-bottom: 0; }
+  .org-row .who { min-width: 0; }
+  .org-row .btns { display: flex; gap: 6px; flex: none; }
+  .org-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; padding: 6px 10px; max-width: 100%; }
+  .org-add select { flex: 1; min-width: 160px; }
+  .rename { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+  .rename input { flex: 1; min-width: 120px; }
+  .kv { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; font-size: 14px; margin: 8px 0; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; }
   .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 10px; font-size: 14px; z-index: 9; }
 </style>
 </head>
@@ -203,6 +221,14 @@ const ago = (iso) => {
 const STALE_MAYBE = 60; // days
 const AWAY = 90; // days
 
+// ---------- ID numbers ----------
+// Everyone has an ID number (#12). numTag(id) is a small "#12" link that opens their profile from anywhere here.
+const byId = (id) => state.data?.people.find((p) => p.id === id);
+const numTag = (id) => { const p = byId(id); return p?.num != null ? `<a href="#${p.num}" class="num" data-open="${esc(p.id)}" title="Open ${esc(p.name)}'s profile">#${p.num}</a>` : ""; };
+const nameTag = (id, fallback = "Someone") => { const p = byId(id); return p ? `${esc(p.name)}${numTag(id)}` : esc(fallback); };
+const circleById = (id) => state.data?.circles.find((c) => c.id === id);
+const hhById = (id) => state.data?.households.find((h) => h.id === id);
+
 function gate(message = "") {
   $("#refresh").hidden = $("#lock").hidden = $("#tabs").hidden = true;
   $("#until").textContent = "";
@@ -242,6 +268,10 @@ async function load() {
   state.lockTimer = setTimeout(() => gate("Locked again after 30 minutes."), Math.max(0, until - Date.now()));
   state.metrics = null;
   markDupes(state.data.people);
+  // Deep link: /admin#12 opens person #12.
+  const n = Number((location.hash.match(/^#(\d+)$/) || [])[1]);
+  const linked = n && state.data.people.find((p) => p.num === n);
+  if (linked && !state.selected) { state.view = "people"; state.selected = linked.id; state.selKind = "person"; }
   show();
 }
 
@@ -255,7 +285,12 @@ function show() {
   if (state.view === "activity") return activity();
   if (state.view === "inbox") return inbox();
   render();
-  if (state.selected) openPerson(state.selected);
+  if (state.selected) openPanel();
+}
+function openPanel() {
+  if (state.selKind === "circle") return openCircle(state.selected);
+  if (state.selKind === "household") return openHousehold(state.selected);
+  return openPerson(state.selected);
 }
 
 // ---------- Overview, Shopping and Activity tabs (owner/metrics) ----------
@@ -342,7 +377,7 @@ function overview() {
           <div class="big">${lastN(m.wishes.weekly)} this week</div><div class="small">${trend(lastN(m.wishes.weekly), lastN(m.wishes.weekly, 2))}</div>
           ${spark(m.wishes.weekly)}${go("activity", "Activity")}</div>
         <div class="card ov-card wide"><h2>Top shoppers <span class="muted">this season</span></h2>
-          ${top.length ? `<div class="podium">${top.map((s, k) => `<div class="pod p${k + 1}"><span class="medal">${k + 1}</span><b>${esc(s.name)}</b><span class="muted">${s.gifts} ${s.gifts === 1 ? "gift" : "gifts"}, ${money(s.spent) || "$0"}</span><span class="muted">for ${s.forPeople} ${s.forPeople === 1 ? "person" : "people"}</span></div>`).join("")}</div>` : `<p class="muted">Nobody has marked a gift yet.</p>`}
+          ${top.length ? `<div class="podium">${top.map((s, k) => `<div class="pod p${k + 1}"><span class="medal">${k + 1}</span><b>${esc(s.name)}${numTag(s.id)}</b><span class="muted">${s.gifts} ${s.gifts === 1 ? "gift" : "gifts"}, ${money(s.spent) || "$0"}</span><span class="muted">for ${s.forPeople} ${s.forPeople === 1 ? "person" : "people"}</span></div>`).join("")}</div>` : `<p class="muted">Nobody has marked a gift yet.</p>`}
           ${go("shopping", "Every shopper")}</div>
         <div class="card ov-card wide"><h2>Households vs on their own</h2>
           ${hh?.people && solo?.people ? compare("Shopping now", share(hh, "shopping"), share(solo, "shopping"), (v) => `${v}%`)
@@ -380,7 +415,7 @@ function shopping() {
         <div class="scroll"><table id="shoppers"></table></div></div>
       <div class="grid2 section">
         <div class="card"><h2>Gifts by person <span class="muted">this season</span></h2>
-          ${g.forWhom.length ? hbars(g.forWhom.map((f) => [f.name, f.gifts, money(f.spent)])) : `<p class="muted">No gifts marked yet.</p>`}</div>
+          ${g.forWhom.length ? hbars(g.forWhom.map((f) => [byId(f.id)?.num != null ? `${f.name} #${byId(f.id).num}` : f.name, f.gifts, money(f.spent)])) : `<p class="muted">No gifts marked yet.</p>`}</div>
         <div class="card"><h2>What gets bought <span class="muted">by category</span></h2>
           ${g.categories.length ? hbars(g.categories.map((c) => [cap(c.name), c.count])) : `<p class="muted">Nothing with a category yet.</p>`}
           <h2 class="section">Where it's bought <span class="muted">by store link</span></h2>
@@ -392,7 +427,7 @@ function shopping() {
             <thead><tr><th>Gift</th><th>For</th><th class="num">Spent</th><th>Marked</th></tr></thead>
             <tbody>${g.recent.map((r) => `<tr>
               <td>${r.kind === "idea" ? `<span class="muted">A gift idea</span>` : r.kind === "card" ? `Gift card: ${esc(cap(r.title))}` : safeUrl(r.url) ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)}</a>` : esc(r.title)}${r.groupGift ? `<span class="chip">Group gift</span>` : ""}</td>
-              <td>${esc(r.for)}</td><td class="num">${money(r.spent)}</td><td class="muted">${ago(r.at)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No gifts marked yet.</td></tr>`}</tbody>
+              <td>${r.forId ? nameTag(r.forId, r.for) : esc(r.for)}</td><td class="num">${money(r.spent)}</td><td class="muted">${ago(r.at)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No gifts marked yet.</td></tr>`}</tbody>
           </table></div></div>
         <div class="card"><h2>Past years</h2>
           <table><thead><tr><th>Year</th><th class="num">Gifts</th><th class="num">Spent</th></tr></thead>
@@ -459,7 +494,7 @@ function paintShoppers() {
   });
   el.innerHTML = `<thead><tr>${SHOP_COLS.map(([c, l, num]) => `<th data-k="${c}" class="${num ? "num" : ""}" aria-sort="${k === c ? (state.shopDir > 0 ? "ascending" : "descending") : "none"}">${l}${k === c ? (state.shopDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
     <tbody>${rows.map((s) => `<tr>
-      <td>${esc(s.name)}${s.you ? `<span class="chip you">You</span>` : ""}${s.household ? `<span class="chip">Household</span>` : ""}${s.kid ? `<span class="chip">Kid</span>` : ""}</td>
+      <td>${esc(s.name)}${numTag(s.id)}${s.you ? `<span class="chip you">You</span>` : ""}${s.household ? `<span class="chip">Household</span>` : ""}${s.kid ? `<span class="chip">Kid</span>` : ""}</td>
       <td class="muted">${esc(s.circles)}</td>
       <td class="num">${s.gifts || `<span class="muted">0</span>`}${s.groupGifts ? ` <span class="muted" title="Group gift shares">(${s.groupGifts} group)</span>` : ""}</td>
       <td class="num">${s.forPeople || ""}</td><td class="num">${s.spent ? money(s.spent) : ""}</td>
@@ -513,23 +548,40 @@ function render() {
           <div class="toolbar">
             <h2 style="margin:0">People</h2><span class="grow" style="flex:1"></span>
             ${d.people.some((p) => p.dupes.length) ? `<label><input type="checkbox" id="dupesOnly"${state.dupesOnly ? " checked" : ""}> Possible duplicates only</label>` : ""}
-            <label>Find <input id="filter" type="search" value="${esc(state.filter)}" placeholder="Name or circle"></label>
+            <label>Find <input id="filter" type="search" value="${esc(state.filter)}" placeholder="Name, #ID or circle"></label>
           </div>
           <div class="scroll"><table id="people"></table></div>
           <div class="note">Taken counts are hidden on your own list, so your surprises stay safe. They show only for people you share a circle with, the same lists where the app already shows you marks. Never who bought what. Maybe wishes show as counts only.</div>
         </div>
         <div class="card section">
-          <h2>Circles</h2>
-          <div class="scroll"><table>
-            <thead><tr><th>Name</th><th class="num">People</th><th>Admin</th><th>Since</th></tr></thead>
-            <tbody>${d.circles.map((c) => `<tr><td>${esc(c.name)}</td><td class="num">${c.people}</td><td>${esc(c.admin || "")}</td><td class="muted">${day(c.since)}</td></tr>`).join("")}</tbody>
+          <h2>Circles <span class="muted">pick one to organize it</span></h2>
+          <div class="scroll"><table id="circlesTable">
+            <thead><tr><th>Name</th><th class="num">People</th><th>Households</th><th>Admin</th><th>Since</th></tr></thead>
+            <tbody>${d.circles.map((c) => `<tr tabindex="0" data-circle="${esc(c.id)}" class="${state.selKind === "circle" && state.selected === c.id ? "on" : ""}">
+              <td>${esc(c.name)}</td><td class="num">${c.people}</td><td class="num">${c.households.length || ""}</td>
+              <td>${c.admins.map((a) => nameTag(a)).join(", ")}</td><td class="muted">${day(c.since)}</td></tr>`).join("")}</tbody>
+          </table></div>
+        </div>
+        <div class="card section">
+          <h2>Households <span class="muted">pick one to organize it</span></h2>
+          <div class="scroll"><table id="hhTable">
+            <thead><tr><th>Name</th><th>People</th><th>Circles</th></tr></thead>
+            <tbody>${d.households.map((h) => `<tr tabindex="0" data-hh="${esc(h.id)}" class="${state.selKind === "household" && state.selected === h.id ? "on" : ""}">
+              <td>${esc(h.name)}</td><td>${h.people.map((id) => nameTag(id)).join(", ") || `<span class="muted">Nobody</span>`}</td>
+              <td class="muted">${h.circles.map((g) => esc(circleById(g)?.name || "")).join(", ")}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">No households yet.</td></tr>`}</tbody>
           </table></div>
         </div>
       </div>
-      <aside class="card panel" id="panel"><p class="muted">Pick someone to see their list.</p></aside>
+      <aside class="card panel" id="panel"><p class="muted">Pick someone to see their profile and list, or a circle or household to organize it.</p></aside>
     </div>`;
   $("#filter").addEventListener("input", (e) => { state.filter = e.target.value; paintPeople(); });
   $("#dupesOnly")?.addEventListener("change", (e) => { state.dupesOnly = e.target.checked; paintPeople(); });
+  for (const [sel, attr, open] of [["#circlesTable", "circle", openCircle], ["#hhTable", "hh", openHousehold]]) {
+    const tb = $(`${sel} tbody`);
+    const pick = (e) => { if (e.target.closest("a")) return; const id = e.target.closest("tr")?.dataset[attr]; if (id) open(id); };
+    tb.addEventListener("click", pick);
+    tb.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } });
+  }
   paintPeople();
 }
 
@@ -546,14 +598,14 @@ function markDupes(people) {
 }
 
 const COLS = [
-  ["name", "Name"], ["circles", "Circles"], ["wishes", "Wishes", true], ["maybes", "Maybe", true], ["taken", "Taken", true],
+  ["num", "ID", true], ["name", "Name"], ["circles", "Circles"], ["wishes", "Wishes", true], ["maybes", "Maybe", true], ["taken", "Taken", true],
   ["noPrice", "No price", true], ["noCategory", "No category", true], ["lastEdit", "Last edit"], ["lastSeen", "Last seen"],
 ];
 
 function paintPeople() {
   const q = state.filter.trim().toLowerCase();
   const rows = state.data.people
-    .filter((p) => !q || p.name.toLowerCase().includes(q) || p.circles.toLowerCase().includes(q))
+    .filter((p) => !q || p.name.toLowerCase().includes(q) || p.circles.toLowerCase().includes(q) || (/^#?\d+$/.test(q) && String(p.num) === q.replace("#", "")))
     .filter((p) => !state.dupesOnly || p.dupes.length)
     .sort((a, b) => {
       const k = state.sort, x = a[k], y = b[k];
@@ -572,7 +624,7 @@ function paintPeople() {
     state.sort = k;
     paintPeople();
   });
-  $("#people tbody").addEventListener("click", (e) => { const id = e.target.closest("tr")?.dataset.id; if (id) openPerson(id); });
+  $("#people tbody").addEventListener("click", (e) => { if (e.target.closest("a")) return; const id = e.target.closest("tr")?.dataset.id; if (id) openPerson(id); });
   $("#people tbody").addEventListener("keydown", (e) => {
     const id = e.target.closest("tr")?.dataset.id;
     if (id && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openPerson(id); }
@@ -588,7 +640,8 @@ function personRow(p) {
   ].join("");
   const staleMaybe = p.maybes && daysAgo(p.oldestMaybe) >= STALE_MAYBE;
   const away = !p.lookedAfterBy && (p.lastSeen == null || daysAgo(p.lastSeen) >= AWAY);
-  return `<tr tabindex="0" data-id="${esc(p.id)}" class="${state.selected === p.id ? "on" : ""}">
+  return `<tr tabindex="0" data-id="${esc(p.id)}" class="${state.selKind !== "circle" && state.selKind !== "household" && state.selected === p.id ? "on" : ""}">
+    <td class="num idcol">${numTag(p.id)}</td>
     <td>${esc(p.name)}${chips}</td>
     <td class="muted">${esc(p.circles)}</td>
     <td class="num">${p.wishes}</td>
@@ -601,14 +654,32 @@ function personRow(p) {
   </tr>`;
 }
 
+function highlight() {
+  const k = state.selKind, id = state.selected;
+  document.querySelectorAll("#people tbody tr").forEach((tr) => tr.classList.toggle("on", k === "person" && tr.dataset.id === id));
+  document.querySelectorAll("#circlesTable tbody tr").forEach((tr) => tr.classList.toggle("on", k === "circle" && tr.dataset.circle === id));
+  document.querySelectorAll("#hhTable tbody tr").forEach((tr) => tr.classList.toggle("on", k === "household" && tr.dataset.hh === id));
+}
+// Opens a panel from any tab: switches to People first.
+function toPeople() {
+  if (state.view === "people" && $("#panel")) return;
+  state.view = "people";
+  document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === "people")));
+  render();
+  scrollTo(0, 0);
+}
 async function openPerson(id) {
   state.selected = id;
-  document.querySelectorAll("#people tbody tr").forEach((tr) => tr.classList.toggle("on", tr.dataset.id === id));
+  state.selKind = "person";
+  toPeople();
+  highlight();
+  const p0 = byId(id);
+  if (p0?.num != null) history.replaceState(null, "", `#${p0.num}`);
   const panel = $("#panel");
   panel.innerHTML = `<p class="muted">Loading...</p>`;
-  let d;
+  let d, prof;
   try {
-    d = await api(`owner/person?member=${encodeURIComponent(id)}`);
+    [d, prof] = await Promise.all([api(`owner/person?member=${encodeURIComponent(id)}`), api(`owner/profile?member=${encodeURIComponent(id)}`)]);
   } catch (x) {
     if (x.status === 403 && x.out?.locked) return gate("Locked again after 30 minutes.");
     panel.innerHTML = `<p class="err">${esc(x.message)}</p>`;
@@ -619,7 +690,9 @@ async function openPerson(id) {
     ? (d.maybes.length ? d.maybes.map((i) => itemHtml(i, false)).join("") : `<p class="muted">Nothing in your Maybe.</p>`)
     : `<p class="muted">${d.maybeCount ? `${d.maybeCount} in Maybe. Oldest added ${day(d.oldestMaybe)}.` : "Nothing in Maybe."} What's in someone's Maybe stays private to them.</p>`;
   panel.innerHTML = `
-    <h2>${esc(d.member.name)}${d.member.you ? `<span class="chip you">You</span>` : ""}</h2>
+    <h2>${esc(d.member.name)}${numTag(id)}${d.member.you ? `<span class="chip you">You</span>` : ""}</h2>
+    ${profileHtml(prof)}
+    ${organizeHtml(prof)}
     ${personActions(d.member)}
     ${d.marksShown ? "" : `<div class="note">${d.member.you ? "Taken marks are hidden on your own list." : "Taken marks are hidden: you don't share a circle with them."}</div>`}
     <h2 class="section">On their list <span class="muted">(${d.wishes.length})</span></h2>
@@ -653,6 +726,13 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("[data-dupes]")) { e.preventDefault(); state.dupesOnly = true; state.view = "people"; return show(); }
   const pick = e.target.closest("[data-open]");
   if (pick) { e.preventDefault(); return openPerson(pick.dataset.open); }
+  const oc = e.target.closest("[data-open-circle]");
+  if (oc) { e.preventDefault(); return openCircle(oc.dataset.openCircle); }
+  const oh = e.target.closest("[data-open-hh]");
+  if (oh) { e.preventDefault(); return openHousehold(oh.dataset.openHh); }
+  const m = e.target.closest("[data-manage]");
+  if (m) { e.preventDefault(); return manage(m); }
+  if (state.selKind && state.selKind !== "person") return;
   const id = state.selected;
   const p = id && state.data?.people.find((x) => x.id === id);
   if (!p) return;
@@ -721,6 +801,162 @@ document.addEventListener("click", async (e) => {
   }
 });
 
+// ---------- Profile and organizing (owner/profile, owner/manage) ----------
+// Buttons carry what to change: data-manage="<action>", data-args='{"memberId":...}', and optionally data-fields
+// ("key:#inputSelector,...") for values typed or picked in the panel. data-sure asks for a second click first.
+const args = (o) => esc(JSON.stringify(o));
+const btn = (label, action, a, { fields = "", sure = "", cls = "small" } = {}) =>
+  `<button class="${cls}" data-manage="${action}" data-args="${args(a)}"${fields ? ` data-fields="${esc(fields)}"` : ""}${sure ? ` data-sure-text="${esc(sure)}"` : ""}>${label}</button>`;
+const peopleOptions = (list, blank) => `${blank ? `<option value="">${esc(blank)}</option>` : ""}${list
+  .sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<option value="${esc(p.id)}">${esc(p.name)} #${p.num}</option>`).join("")}`;
+const circleLink = (id) => `<a href="#" data-open-circle="${esc(id)}">${esc(circleById(id)?.name || "Circle")}</a>`;
+const hhLink = (id, label) => `<a href="#" data-open-hh="${esc(id)}">${esc(label || hhById(id)?.name || "Household")}</a>`;
+const bday = (v) => { if (!v) return ""; const [mm, dd] = v.split("-").map(Number); return new Date(2024, mm - 1, dd).toLocaleDateString(undefined, { month: "long", day: "numeric" }); };
+
+function profileHtml(p) {
+  const sizes = Object.entries(p.profile.sizes || {}).filter(([, v]) => v).map(([k, v]) => `${cap(k)} ${v}`).join(", ");
+  const rows = [
+    ["ID", `#${p.num}`],
+    ["Name", `${esc(p.first)} ${p.last ? esc(p.last) : `<span class="muted">(no last name)</span>`}`],
+    ["Joined", day(p.since)],
+    p.profile.birthday && ["Birthday", bday(p.profile.birthday)],
+    ["Kind", p.justMe ? "Someone only one person shops for" : p.lookedAfterBy ? (p.kid ? "Kid, looked after" : "Looked after (doesn't sign in yet)") : p.kid ? "Kid, signs in" : "Signs in on their own"],
+    p.lookedAfterBy && ["Looked after by", nameTag(p.lookedAfterBy.id, p.lookedAfterBy.name)],
+    p.looksAfter.length && ["Looks after", p.looksAfter.map((x) => nameTag(x.id, x.name)).join(", ")],
+    ["Household", p.household ? `${hhLink(p.household.id, p.household.name)}${p.household.people.length ? `<div class="muted" style="font-size:13px">With ${p.household.people.map((x) => nameTag(x.id, x.name)).join(", ")}</div>` : ""}` : `<span class="muted">None</span>`],
+    ["Circles", p.circles.length ? p.circles.map((c) => `${circleLink(c.id)}${c.admin ? `<span class="chip">${c.admin === "main" ? "Admin" : "Co-admin"}</span>` : ""}`).join(", ") : `<span class="muted">None</span>`],
+    !p.lookedAfterBy && !p.justMe && ["Sign-in", `${p.signIn.devices} ${p.signIn.devices === 1 ? "device" : "devices"}${p.signIn.pin ? ", PIN" : `, <span class="warn-text">no PIN</span>`}${p.signIn.passkeys ? `, ${p.signIn.passkeys} passkey${p.signIn.passkeys === 1 ? "" : "s"}` : ""}${p.signIn.lastSeen ? `. Last seen ${ago(p.signIn.lastSeen).toLowerCase()}` : ""}`],
+    p.profile.bio && ["About", esc(p.profile.bio)],
+    p.profile.likes?.length && ["Likes", esc(p.profile.likes.join(", "))],
+    p.profile.dislikes?.length && ["Not into", esc(p.profile.dislikes.join(", "))],
+    sizes && ["Sizes", esc(sizes)],
+  ].filter(Boolean);
+  return `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+}
+
+function organizeHtml(p) {
+  const d = state.data, id = p.id;
+  const notIn = d.circles.filter((c) => !p.circles.some((x) => x.id === c.id));
+  const keepers = d.people.filter((x) => !x.lookedAfterById && !x.justMe && x.id !== id && x.id !== p.lookedAfterBy?.id);
+  const hhChoices = d.households.filter((h) => h.id !== p.household?.id);
+  return `<details class="note" style="color:var(--ink)"${state.orgOpen ? " open" : ""} id="orgBox"><summary style="cursor:pointer;font-weight:700">Organize ${esc(p.first)}</summary>
+    <h2 class="section" style="font-size:14px">Name</h2>
+    <div class="rename"><input id="rnFirst" value="${esc(p.first)}" aria-label="First name" placeholder="First name"><input id="rnLast" value="${esc(p.last)}" aria-label="Last name" placeholder="Last name">
+      ${btn("Save name", "rename", { memberId: id }, { fields: "first:#rnFirst,last:#rnLast" })}</div>
+    ${p.justMe ? `<p class="muted">Only one person shops for ${esc(p.first)}, so they stay out of circles and households.</p>` : `
+    <h2 class="section" style="font-size:14px">Circles</h2>
+    <div class="org">${p.circles.map((c) => `<div class="org-row"><span class="who">${circleLink(c.id)}${c.viaHousehold ? `<span class="chip">Through household</span>` : ""}</span>
+      <span class="btns">${c.viaHousehold ? "" : btn("Take out", "circle", { memberId: id, groupId: c.id, on: false }, { sure: "Sure?" })}</span></div>`).join("") || `<p class="muted">Not in any circle.</p>`}</div>
+    ${notIn.length ? `<div class="org-add"><select id="addCircle" aria-label="Circle to add them to">${notIn.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select>
+      ${btn("Add to circle", "circle", { memberId: id, on: true }, { fields: "groupId:#addCircle" })}</div>` : ""}
+    <h2 class="section" style="font-size:14px">Household</h2>
+    <div class="org-add"><select id="moveHh" aria-label="Household">
+      ${p.household ? `<option value="" disabled selected>Move to...</option><option value="none">No household</option>` : `<option value="" disabled selected>Put in...</option>`}
+      <option value="new">A new household</option>
+      ${hhChoices.map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join("")}</select>
+      ${btn(p.household ? "Move" : "Put in household", "household", { memberId: id }, { fields: "householdId:#moveHh" })}</div>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">Joining a household puts them in every circle it's in. Leaving drops the circles they were only in through it (never their last one).</p>`}
+    ${p.lookedAfterBy && !p.justMe ? `<h2 class="section" style="font-size:14px">Looked after by</h2>
+      <div class="org-add"><select id="keeper" aria-label="Who looks after them">${peopleOptions(keepers)}</select>
+      ${btn("Hand over", "manager", { memberId: id }, { fields: "toId:#keeper" })}</div>
+      <p class="muted" style="font-size:12px;margin:6px 0 0">The new person gets a notification. Any invite link already sent for ${esc(p.first)} stops working.</p>` : ""}
+    <p class="muted" style="font-size:12px">Changes here go straight through, without asking anyone, and nobody is notified (except a new keeper).</p>
+  </details>`;
+}
+
+async function openCircle(gid) {
+  state.selected = gid;
+  state.selKind = "circle";
+  toPeople();
+  highlight();
+  history.replaceState(null, "", location.pathname);
+  const c = circleById(gid), d = state.data, panel = $("#panel");
+  if (!c) { panel.innerHTML = `<p class="muted">That circle is gone.</p>`; return; }
+  const admins = new Set(c.admins);
+  const viaHh = new Set(c.households.flatMap((h) => hhById(h)?.people || []));
+  const members = c.members.map((m) => ({ ...m, p: byId(m.id) })).filter((m) => m.p).sort((a, b) => a.p.name.localeCompare(b.p.name));
+  const outside = d.people.filter((p) => !c.members.some((m) => m.id === p.id) && !p.justMe);
+  const hhOut = d.households.filter((h) => !c.households.includes(h.id));
+  panel.innerHTML = `
+    <h2>${esc(c.name)} <span class="muted">circle</span></h2>
+    <div class="rename"><input id="cName" value="${esc(c.name)}" aria-label="Circle name">${btn("Rename", "circleName", { groupId: gid }, { fields: "name:#cName" })}</div>
+    <h2 class="section">Households <span class="muted">(${c.households.length})</span></h2>
+    <div class="org">${c.households.map((h) => `<div class="org-row"><span class="who">${hhLink(h)}<div class="muted" style="font-size:12px">${(hhById(h)?.people || []).map((id) => nameTag(id)).join(", ")}</div></span>
+      <span class="btns">${btn("Take out", "householdCircle", { householdId: h, groupId: gid, on: false }, { sure: "Sure?" })}</span></div>`).join("") || `<p class="muted">No whole households in it.</p>`}</div>
+    ${hhOut.length ? `<div class="org-add"><select id="addHh" aria-label="Household to add">${hhOut.map((h) => `<option value="${esc(h.id)}">${esc(h.name)}</option>`).join("")}</select>
+      ${btn("Add household", "householdCircle", { groupId: gid, on: true }, { fields: "householdId:#addHh" })}</div>` : ""}
+    <h2 class="section">People <span class="muted">(${members.length})</span></h2>
+    <div class="org">${members.map(({ id, direct, p }) => `<div class="org-row"><span class="who">${nameTag(id)}
+        ${c.admins[0] === id ? `<span class="chip you">Admin</span>` : admins.has(id) ? `<span class="chip you">Co-admin</span>` : ""}
+        ${p.lookedAfterById ? `<span class="chip">Looked after</span>` : ""}${!direct && viaHh.has(id) ? `<span class="chip">Through household</span>` : ""}</span>
+      <span class="btns">
+        ${p.lookedAfterById ? "" : admins.has(id) ? (c.admins.length > 1 ? btn("Not admin", "circleAdmin", { groupId: gid, memberId: id, on: false }) : "") : btn("Make admin", "circleAdmin", { groupId: gid, memberId: id, on: true })}
+        ${!direct && viaHh.has(id) ? "" : btn("Take out", "circle", { memberId: id, groupId: gid, on: false }, { sure: "Sure?" })}
+      </span></div>`).join("")}</div>
+    ${outside.length ? `<div class="org-add"><select id="addPerson" aria-label="Person to add">${peopleOptions(outside)}</select>
+      ${btn("Add to circle", "circle", { groupId: gid, on: true }, { fields: "memberId:#addPerson" })}</div>` : ""}
+    <p class="muted" style="font-size:12px">People in it through their household come out with the household. Changes go straight through, without asking, and nobody is notified.</p>`;
+}
+
+async function openHousehold(hid) {
+  state.selected = hid;
+  state.selKind = "household";
+  toPeople();
+  highlight();
+  history.replaceState(null, "", location.pathname);
+  const h = hhById(hid), d = state.data, panel = $("#panel");
+  if (!h) { panel.innerHTML = `<p class="muted">That household is gone (a household goes away when the last person leaves it).</p>`; return; }
+  const free = d.people.filter((p) => !p.householdId && !p.justMe);
+  const out = d.circles.filter((c) => !h.circles.includes(c.id));
+  panel.innerHTML = `
+    <h2>${esc(h.name)} <span class="muted">household</span></h2>
+    <div class="rename"><input id="hName" value="${h.named ? esc(h.name) : ""}" placeholder="${esc(h.name)} (made from their names)" aria-label="Household name">${btn("Rename", "householdName", { householdId: hid }, { fields: "name:#hName" })}</div>
+    <h2 class="section">People <span class="muted">(${h.people.length})</span></h2>
+    <div class="org">${h.people.map((id) => `<div class="org-row"><span class="who">${nameTag(id)}${byId(id)?.lookedAfterById ? `<span class="chip">Looked after</span>` : ""}</span>
+      <span class="btns">${btn("Take out", "household", { memberId: id, householdId: null }, { sure: "Sure?" })}</span></div>`).join("")}</div>
+    <div class="org-add"><select id="addToHh" aria-label="Person to add">${free.length ? peopleOptions(free) : `<option value="">Everyone is in a household</option>`}</select>
+      ${btn("Add to household", "household", { householdId: hid }, { fields: "memberId:#addToHh" })}</div>
+    <p class="muted" style="font-size:12px;margin:6px 0 0">Only people in no household are listed. To move someone from another household, open them and use Move.</p>
+    <h2 class="section">Circles <span class="muted">(${h.circles.length})</span></h2>
+    <div class="org">${h.circles.map((g) => `<div class="org-row"><span class="who">${circleLink(g)}</span>
+      <span class="btns">${btn("Take out", "householdCircle", { householdId: hid, groupId: g, on: false }, { sure: "Sure?" })}</span></div>`).join("") || `<p class="muted">Not in any circle as a household.</p>`}</div>
+    ${out.length ? `<div class="org-add"><select id="hhCircle" aria-label="Circle">${out.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select>
+      ${btn("Add to circle", "householdCircle", { householdId: hid, on: true }, { fields: "groupId:#hhCircle" })}</div>` : ""}
+    <p class="muted" style="font-size:12px">Everyone in the household is in each of its circles, including people added later.</p>`;
+}
+
+async function manage(b) {
+  if (b.dataset.sureText && !b.dataset.sure) {
+    b.dataset.sure = "1";
+    const was = b.textContent;
+    b.textContent = b.dataset.sureText;
+    b.classList.add("danger");
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = was; b.classList.remove("danger"); } }, 4000);
+    return;
+  }
+  const a = { action: b.dataset.manage, ...JSON.parse(b.dataset.args || "{}") };
+  for (const pair of (b.dataset.fields || "").split(",").filter(Boolean)) {
+    const [k, sel] = pair.split(":");
+    const v = $(sel)?.value ?? "";
+    a[k] = k === "householdId" && v === "none" ? null : v;
+    if (!v && k !== "last" && k !== "name") return toast("Pick one first.");
+  }
+  if (a.action === "circle" && typeof a.on !== "boolean") a.on = true;
+  state.orgOpen = !!$("#orgBox")?.open;
+  b.disabled = true;
+  try {
+    await api("owner/manage", a);
+    toast("Saved");
+    const scroll = $("#panel").scrollTop;
+    await load();
+    if ($("#panel")) $("#panel").scrollTop = scroll;
+  } catch (x) {
+    if (x.status === 403 && x.out?.locked) return gate("Locked again after 30 minutes.");
+    toast(x.message);
+    b.disabled = false;
+  }
+}
+
 // ---------- Inbox tab (reports, reports/done, reports/delete) ----------
 async function inbox() {
   main.innerHTML = `<p class="muted">Loading...</p>`;
@@ -736,7 +972,7 @@ async function inbox() {
   const row = (r) => `<div class="report${r.done ? " done" : ""}">
       <div>
         <div><strong>${r.kind === "note" ? `Note from ${esc(r.from?.name || "someone")}` : `Problem${r.count > 1 ? `, ${r.count} times` : ""}`}</strong>
-          <span class="muted" style="font-size:13px"> ${esc(when(r.lastAt))}${r.kind !== "note" && r.from ? `, ${esc(r.from.name)}` : ""}</span></div>
+          ${r.kind === "note" && r.from ? numTag(r.from.id) : ""}<span class="muted" style="font-size:13px"> ${esc(when(r.lastAt))}${r.kind !== "note" && r.from ? `, ${esc(r.from.name)}` : ""}</span>${r.kind !== "note" && r.from ? numTag(r.from.id) : ""}</div>
         <div class="body">${esc(r.body)}</div>
         ${r.detail ? `<details><summary class="muted" style="font-size:13px;cursor:pointer">Details</summary><pre>${esc(r.detail)}</pre></details>` : ""}
       </div>
