@@ -30,7 +30,7 @@ public/brand/         Shared brand tokens and components (synced, see brand/AGEN
 public/brands/        Gift card logos; public/giftcards.js lists the brands
 public/theme.js, xlsx.js, qr.js   Light/dark, the budget Excel export, the invite QR code
 scripts/              check-scripts, check-routes, check-delete, backup, import-history, compare-budgets, dev demos, readme-images
-test/                 node:test suites; harness.mjs (light) and worker-harness.mjs (real Worker in Miniflare)
+test/                 node:test suites; harness.mjs (light) and worker-harness.mjs (real Worker in Miniflare); browser/ (the app in Chromium)
 ```
 
 ## The app page
@@ -87,7 +87,7 @@ To try passkeys locally, run `npx wrangler dev --local-upstream localhost:8787` 
 
 ## Tests and checks
 
-`npm run check` runs on every push and PR (`.github/workflows/checks.yml`): the app script check, the route check, Delete my Hints coverage, `npm test`, and a `wrangler deploy --dry-run` of production and the preview.
+`npm run check` runs on every push and PR (`.github/workflows/checks.yml`): the app script check, the route check, Delete my Hints coverage, `npm test`, the browser tests, and a `wrangler deploy --dry-run` of production and the preview.
 
 **Accounts:** `npm test` runs everything with the shared Accounts service on (a stand-in, `test/fake-accounts.js`), `npm run test:no-accounts` without it, and `ACCOUNTS_REAL=../accounts npm test` against the real Accounts Worker. The before-and-after checklist for the switch is [accounts-move.md](accounts-move.md).
 
@@ -96,6 +96,8 @@ To try passkeys locally, run `npx wrangler dev --local-upstream localhost:8787` 
 - **Adding an API route** fails that test until it's listed in `ROUTES` in `test/surprise.test.mjs`: add a probe to `aliceView()`, or write down why the person a surprise is about can't learn anything from it.
 - `test/handover.test.mjs`: a list someone set up, handed over by personal link or from the circle link, and a phone passed from one person to another.
 - `test/worker-harness.mjs`: `w.vars({ PUSH_DEV_HOUR, PUSH_DEV_TODAY, PUSH_DEV_REMIND })` restarts the Worker with new bindings (the database is kept), `w.cron()` runs the hourly trigger, `person.pushes()` is what that person's phone got.
+
+**Browser tests** (`npm run test:browser`, part of `npm run check`): the real app page in Chromium against a local Hints with made-up people (`test/browser/server.mjs`: the real API on the in-memory database from `test/harness.mjs`). They fail on any error thrown on the page. `test/browser/app.test.mjs` covers the landing page, every tab, adding a wish from the Add button, and "I'll get this" (the mark is saved and the owner's own screen doesn't change). About 10 seconds. They use Playwright's Chromium if it's installed (`npx playwright install chromium`), otherwise Google Chrome, which GitHub's runners already have. Add a test here when a screen or flow matters enough that a broken button would hurt.
 
 Before a risky budget change, `npm run compare-budgets -- backups/<file>.sql` loads a backup twice and prints how every person's Budget page changes with this checkout's code and pending migrations.
 
