@@ -48,7 +48,7 @@ households, nicknames, per-circle hiding and drafts.
 1. In the Shortcut's **(i)** > **Setup** (Import Questions): add a question for the `x-hints-key` header value,
    prompt "Paste your Hints add key (Settings > Your list > Add from the Share button)". **This keeps your own key out of the shared copy.**
 2. Share > **Copy iCloud Link**.
-3. Put the link in `SHORTCUT_URL` in `public/index.html`. The Settings card then shows **Get the Shortcut** instead of
+3. Put the link in `SHORTCUT_URL` in `public/js/settings.js`. The Settings card then shows **Get the Shortcut** instead of
    the build steps, and setup becomes: Set it up > Copy key > Get the Shortcut > paste the key.
 
 ## When to revisit native

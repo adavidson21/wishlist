@@ -95,10 +95,10 @@ function coverValue(v) {
   return cover;
 }
 const LIMITS = { chat: 500, tag: 40, tags: 30, bio: 100, stash: 80, color: 40, household: 40, loves: 200, nickname: 40, name: 40, lastName: 40, size: 30, avoid: 300, brand: 40, brands: 20, giftCards: 60, group: 60, petName: 40, petNotes: 200, petFavorites: 120, title: 200, url: 2000, notes: 1000, extraLabel: 24 };
-// Wish categories. Must match CATS in public/index.html. NULL means "guess from the title" (done in the app).
+// Wish categories. Must match CATS in public/js/core.js. NULL means "guess from the title" (done in the app).
 const CATEGORIES = new Set(["beauty", "tech", "clothing", "shoes", "accessories", "home", "kitchen", "books", "toys", "outdoors", "treats", "experiences", "other"]);
 const category = (v) => (typeof v === "string" && CATEGORIES.has(v) ? v : null);
-// Progress stages for a gift you bought (NULL = ordered / on the way). Must match STAGES in public/index.html.
+// Progress stages for a gift you bought (NULL = ordered / on the way). Must match STAGES in public/js/budget.js.
 // How far along a purchase is, in order. NULL in the database is "ordered"; "home" means it arrived.
 const PURCHASE_ORDER = [null, "shipped", "home", "wrapped", "given"];
 const PURCHASE_STAGES = new Set(PURCHASE_ORDER.filter(Boolean));
@@ -502,7 +502,7 @@ async function newLookalikeJoined(env, group, joinerName, list) {
 }
 
 // Share buttons in store apps paste text plus a link ("Check out X! https://..."). Keep just the link.
-// Must match splitShared() in public/index.html.
+// Must match splitShared() in public/js/add.js.
 function sharedUrl(s) {
   if (/^https?:\/\/\S+$/i.test(s)) return s;
   const m = s.match(/https?:\/\/[^\s<>"']+/i) || s.match(/(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"']*/i);
@@ -642,9 +642,9 @@ async function auth(request, env) {
 
 // Profile details shown to family on your list (migration 0008). Reads with SELECT * so a missing column
 // just means an empty profile.
-// The four basic sizes, then optional extras (all optional; nobody has to fill any). Keys must match SIZE_ALL in public/index.html.
+// The four basic sizes, then optional extras (all optional; nobody has to fill any). Keys must match SIZE_ALL in public/js/profile.js.
 const SIZE_KEYS = ["shirt", "pants", "shoe", "ring", "tshirt", "sweater", "jacket", "dress", "bra", "hat", "gloves", "socks"];
-// Keys only; labels and colors live in public/index.html. Never rename a key (they're stored).
+// Keys only; labels and colors live in public/js/profile.js. Never rename a key (they're stored).
 const GIFT_STYLES = ["surprise", "experiences", "practical", "homemade", "consumable", "books", "together", "giftcards",
   "list", "sentimental", "funny", "thrifted", "cash"];
 const GIFT_STYLE_MAX = 5;
@@ -2896,7 +2896,7 @@ async function previewLink(env, rawUrl, { ai = false, hint = "" } = {}) {
 
 // ---------- Add to Hints from the iPhone Share button (POST quickadd) ----------
 
-// Turn "Check out Lip Oil on Ulta Beauty!" into "Lip Oil". Must match shareHint() in public/index.html.
+// Turn "Check out Lip Oil on Ulta Beauty!" into "Lip Oil". Must match shareHint() in public/js/add.js.
 function shareHint(t) {
   t = t.replace(/\s+/g, " ").trim()
     .replace(/^(hey[,!]?\s*)?(check (this|it) out|check out( this( product| item)?)?|look (at )?(what|this)( i found)?|i found this|found this|shop( now)?|buy( now)?)\s*(on|at|from)?\s*[:!.\-]*\s*/i, "")
@@ -3254,7 +3254,7 @@ async function estimatePrice(env, row) {
 }
 
 // ---------- category guess: sort wishes the owner didn't put in a category ----------
-// The app's keyword rules (CAT_RULES in public/index.html) only catch obvious names, so most wishes landed in Other.
+// The app's keyword rules (CAT_RULES in public/js/core.js) only catch obvious names, so most wishes landed in Other.
 // Gemini sorts them instead, from the name, brand and store only, many per call, saved in items.category_auto.
 // The owner's own pick (items.category) always wins. Runs right after a save and hourly for anything missed.
 const CATEGORY_PROMPT = `You sort gift wish list items into categories.

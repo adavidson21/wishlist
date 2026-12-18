@@ -18,16 +18,40 @@ src/push.js           Web Push: VAPID signing and payload encryption
 src/accounts.js       The shared Accounts service: one sign-in for every app (see accounts-move.md)
 src/stores.js         Stores photo search may link to, plus blocked marketplaces
 migrations/           D1 schema (wrangler d1 migrations)
-public/index.html     The app (single page)
+public/index.html     The app's page: markup only, loads app.css and the scripts in public/js/
+public/app.css        The app's styles
+public/js/            The app's code, one file per area (core, welcome, my-list, add, circles, person, budget, sharing, profile, settings, start)
 public/admin.html     Owner dashboard (desktop, read only)
 public/privacy.html   Privacy page
 public/sw.js          Service worker (network first, offline fallback, notifications)
 public/brand/         Shared brand tokens and components (synced, see brand/AGENTS.md)
 public/brands/        Gift card logos; public/giftcards.js lists the brands
 public/theme.js, xlsx.js, qr.js   Light/dark, the budget Excel export, the invite QR code
-scripts/              check-routes, check-delete, backup, import-history, compare-budgets, dev demos, readme-images
+scripts/              check-scripts, check-routes, check-delete, backup, import-history, compare-budgets, dev demos, readme-images
 test/                 node:test suites; harness.mjs (light) and worker-harness.mjs (real Worker in Miniflare)
 ```
+
+## The app page
+
+`public/index.html` is markup only. The styles are in `public/app.css` and the code is in `public/js/`, one file per area of the app. Each file says at the top what it holds.
+
+| File | What's in it |
+| --- | --- |
+| `core.js` | Helpers, drawn icons, `api()`, header, sheets and confirm dialogs, `state`, `render()` and `readHash()`, occasions, desktop sidebar |
+| `welcome.js` | Landing page, invites and joining, sign-in and PINs, welcome tour, install nudge |
+| `my-list.js` | My list and "Ideas for you" |
+| `add.js` | The Add sheet, Which one? (size and color), autofill from a link |
+| `circles.js` | Circles tab, activity feed, done shopping, household shopping, invites |
+| `person.js` | Someone's list, pet and household pages, chat, people you look after |
+| `budget.js` | Gifts tab: budgets, purchases, private ideas, gift history, budget guide |
+| `sharing.js` | Gift cards, received wishes, share links, Excel export |
+| `profile.js` | Profile tab |
+| `settings.js` | Settings, notifications, passkeys card, iPhone Share button, households, circle invites |
+| `start.js` | Runs last: starts the app |
+
+They are plain scripts (not modules), loaded in that order, so they share one global scope: any function can call a function in another file, and `onclick="..."` strings in the HTML keep working. No build step. Two rules, both checked by `npm run check` (`scripts/check-scripts.mjs`):
+- Code that runs while a file loads (anything outside a function, and the functions it calls right away) may only use names from that file or an earlier one. Code inside functions can use anything.
+- A new file goes in the `<script>` list at the bottom of `index.html` (before `start.js`) and in `SHELL` in `public/sw.js`. Bump `CACHE` in `sw.js` when that list changes.
 
 ## Run it locally
 
@@ -40,7 +64,7 @@ To try passkeys locally, run `npx wrangler dev --local-upstream localhost:8787` 
 
 ## Tests and checks
 
-`npm run check` runs on every push and PR (`.github/workflows/checks.yml`): the route check, Delete my Hints coverage, `npm test`, and a `wrangler deploy --dry-run` of production and the preview.
+`npm run check` runs on every push and PR (`.github/workflows/checks.yml`): the app script check, the route check, Delete my Hints coverage, `npm test`, and a `wrangler deploy --dry-run` of production and the preview.
 
 **Accounts:** `npm test` runs everything with the shared Accounts service on (a stand-in, `test/fake-accounts.js`), `npm run test:no-accounts` without it, and `ACCOUNTS_REAL=../accounts npm test` against the real Accounts Worker. The before-and-after checklist for the switch is [accounts-move.md](accounts-move.md).
 
