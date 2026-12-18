@@ -171,7 +171,6 @@ function renderPeopleTab(t, v) {
   const hasBudget = totalBudget > 0;
   const shown = hasBudget ? Math.abs(left) : totalSpent;
   const pct = hasBudget ? Math.min(100, Math.round((totalSpent / totalBudget) * 100)) : 0;
-  const what = view === "birthday" ? "upcoming birthdays" : `Christmas ${xmasYear(t)}`;
   const spentLine = `${money(totalSpent)} spent${guessed ? ` (${money(guessed)} of it estimated)` : ""}`;
   // The header is the same compact one as every other tab; the money is one slim summary under the picker.
   setHero(budgetTitle());
@@ -1606,7 +1605,7 @@ function editIdea(idea, subjectId, opts = {}) {
         occasion = wireOccPicker(box);
       };
       // Heads up when the idea matches one of their Nopes. Never blocks: the button just says Save anyway.
-      const saveBtn = form.querySelector('[type="submit"]'), saveLabel = "Save";
+      const saveBtn = form.querySelector('[type="submit"]');
       const checkNopes = () => {
         const who = form.subjectId?.value || idea.subject_id;
         const nopes = nopeHits(who, `${form.title.value} ${form.note.value}`);

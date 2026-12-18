@@ -12,7 +12,7 @@ test("People you look after lists who you keep, help with, and shop for alone", 
     const g = me.groups[0];
     const M = await w.join(g.code, "Mike", "2222");
     const jo = (await A.api("managed/add", { name: "Jo", groupIds: [g.id], joinHousehold: false })).id;
-    const kid = (await M.api("managed/add", { name: "Kendall", groupIds: [g.id], joinHousehold: false, kid: true })).id;
+    (await M.api("managed/add", { name: "Kendall", groupIds: [g.id], joinHousehold: false, kid: true })).id;
     await A.api("managed/add", { name: "Mr Lee", justMe: true });
     await A.api("item/save", { as: jo, title: "Slippers" });
     await A.api("managed/invite", { memberId: jo });

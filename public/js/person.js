@@ -66,7 +66,6 @@ async function renderPerson(id) {
   const gettingN = all.filter((i) => i.claim?.mine).length;
   // Already bought: anyone in your circles is getting it (you included). They never see this.
   const boughtN = all.filter((i) => i.claim).length;
-  const prices = all.map((i) => i.price_cents).filter((c) => c != null);
   const topN = all.filter((i) => i.priority === "must" && !i.removed).length;
   markSeen(id, all.filter((i) => !i.removed).length);
 
@@ -1200,7 +1199,7 @@ function personRow(i, kind, n = 0, simple = false) {
   const fresh = state.burst === key;
   let foot = "", cls = "", sub = "";
   const visit = i.url ? `<a class="open" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="View at ${esc(host(i.url))}"><span class="open-at">View at </span>${esc(host(i.url))} ${OUT}</a>` : "";
-  // Wishes can want more than one, and can have a group gift (gift: see giftOut in src/lib/looked-after.js). Ideas can't.
+  // Wishes can want more than one, and can have a group gift (gift: see giftOut in src/lib/wishes.js). Ideas can't.
   const g = kind === "item" ? i.gift : null;
   const grp = g?.group;
   const groupLine = () => {

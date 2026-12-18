@@ -87,7 +87,9 @@ To try passkeys locally, run `npx wrangler dev --local-upstream localhost:8787` 
 
 ## Tests and checks
 
-`npm run check` runs on every push and PR (`.github/workflows/checks.yml`): the app script check, the route check, Delete my Hints coverage, `npm test`, the browser tests, and a `wrangler deploy --dry-run` of production and the preview.
+`npm run check` runs on every push and PR (`.github/workflows/checks.yml`): lint, type check, the app script check, the route check, Delete my Hints coverage, `npm test`, the browser tests, and a `wrangler deploy --dry-run` of production and the preview.
+
+**Lint and types:** `npm run lint` is ESLint (`eslint.config.mjs`): names that don't exist, unused variables and imports, and ESLint's recommended checks, across `src/`, `public/`, `test/` and `scripts/`. The app's scripts share one global scope, so the config reads every top-level name in `public/js/` and treats it as a global. `npm run typecheck` runs TypeScript over `src/` as plain JavaScript (`tsconfig.json`, not strict, with Cloudflare's Workers types): wrong property names on known objects, wrong argument types for built-ins. When TypeScript can't tell what something is, a JSDoc comment says so (`/** @type {CryptoKeyPair} */ (...)`). `npx eslint . --fix` fixes the simple ones.
 
 **Accounts:** `npm test` runs everything with the shared Accounts service on (a stand-in, `test/fake-accounts.js`), `npm run test:no-accounts` without it, and `ACCOUNTS_REAL=../accounts npm test` against the real Accounts Worker. The before-and-after checklist for the switch is [accounts-move.md](accounts-move.md).
 

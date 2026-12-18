@@ -22,6 +22,7 @@ import { peopleList } from "./wishes.js";
 // Quiet hours: nothing is sent between 9 pm and 8 am New York time. Instant ones (group gifts, chat) wait in
 // push_later and go out with the 8 am run; the wish digest just waits for the morning.
 export const NOTIFY_KINDS = ["wishes", "birthdays", "groupGifts", "chat", "reminders", "feed"];
+/** @returns {Record<string, boolean>} */
 export function notifyPrefs(v) {
   let o = {};
   try { o = JSON.parse(v || "{}") || {}; } catch {}

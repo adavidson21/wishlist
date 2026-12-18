@@ -76,7 +76,6 @@ const FLAGS = JSON.parse(readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").matc
 
 // ---------- push decryption (the browser's side of RFC 8291) ----------
 const b64u = (buf) => Buffer.from(buf).toString("base64url");
-const unb64u = (s) => new Uint8Array(Buffer.from(s, "base64url"));
 const concat = (...parts) => { const o = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let a = 0; for (const p of parts) { o.set(p, a); a += p.length; } return o; };
 async function hkdf(salt, ikm, info, bytes) {
   const k = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);

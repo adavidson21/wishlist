@@ -304,13 +304,15 @@ async function readCapped(res, max) {
 }
 
 // fetch() that follows up to 5 redirects itself, checking every hop with fetchable(). Null if a hop isn't allowed.
+// The answer carries finalUrl: where the last redirect landed.
+/** @returns {Promise<(Response & { finalUrl: URL }) | null>} */
 async function safeFetch(url, init = {}, hops = 5) {
   let u = url instanceof URL ? url : new URL(url);
   for (let i = 0; i <= hops; i++) {
     if (!fetchable(u)) return null;
     const res = await fetch(u.toString(), { ...init, redirect: "manual" });
     const loc = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
-    if (!loc) return Object.defineProperty(res, "finalUrl", { value: u });
+    if (!loc) return /** @type {any} */ (Object.defineProperty(res, "finalUrl", { value: u }));
     res.body?.cancel().catch(() => {});
     u = new URL(loc, u);
   }

@@ -107,7 +107,6 @@ export function todayParts() {
 export const dateCode = (y, m, d) => y * 10000 + m * 100 + d;
 export const today = () => { const t = todayParts(); return dateCode(t.y, t.m, t.d); };
 const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-const daysIn = (m, y = 2024) => [31, isLeap(y) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
 // Feb 29 birthdays fall on Feb 28 in other years.
 const birthdayCode = (y, m, d) => dateCode(y, m, m === 2 && d === 29 && !isLeap(y) ? 28 : d);
 export const isoOf = (code) => `${Math.floor(code / 10000)}-${String(Math.floor(code / 100) % 100).padStart(2, "0")}-${String(code % 100).padStart(2, "0")}`;

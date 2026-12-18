@@ -66,7 +66,7 @@ test("every tab opens", async () => {
     assert.ok((await view(page).innerText()).trim().length > 0, `${tab} tab is empty`);
   }
   for (const hash of ["settings/app", "settings/household", "activity", `person/${app.w.sam.id}`]) {
-    await page.evaluate((h) => { location.hash = h; }, hash);
+    await page.evaluate((h) => { globalThis.location.hash = h; }, hash);
     await page.waitForTimeout(300);
     assert.ok((await view(page).innerText()).trim().length > 0, `#${hash} is empty`);
   }
