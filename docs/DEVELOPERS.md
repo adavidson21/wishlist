@@ -11,7 +11,9 @@ Hints is one Cloudflare Worker with a D1 database and no build step. It runs at 
 ```
 wrangler.jsonc        Cloudflare config: Worker, custom domains, D1, rate limits, hourly cron, the preview env
 src/worker.js         Router: /api/* to wishlist.js, /join/CODE invite pages, /s/ share pages, everything else from public/
-src/wishlist.js       API and privacy rules (D1), plus the hourly schedule
+src/wishlist.js       The API's front door: the privacy rules overview, every route merged from src/api/, handle() (errors, Accounts sync)
+src/api/              API routes by area, one object per file ("POST item/save" -> /api/item/save)
+src/lib/              What the routes share, by area (core, members, wishes, households, circles, products, ai, notify, ...)
 src/gemini.js         Gemini calls (link lookups, photo search, names, price guesses)
 src/limits.js         Abuse limits: rate limits, quotas and caps
 src/push.js           Web Push: VAPID signing and payload encryption
@@ -52,6 +54,27 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 They are plain scripts (not modules), loaded in that order, so they share one global scope: any function can call a function in another file, and `onclick="..."` strings in the HTML keep working. No build step. Two rules, both checked by `npm run check` (`scripts/check-scripts.mjs`):
 - Code that runs while a file loads (anything outside a function, and the functions it calls right away) may only use names from that file or an earlier one. Code inside functions can use anything.
 - A new file goes in the `<script>` list at the bottom of `index.html` (before `start.js`) and in `SHELL` in `public/sw.js`. Bump `CACHE` in `sw.js` when that list changes.
+
+## The API
+
+`src/wishlist.js` starts with the privacy rules every route must keep, then merges the routes from `src/api/` and wraps each call in `handle()`. Each file in `src/api/` exports one object of routes, keyed `"METHOD action"`:
+
+| File | Routes |
+| --- | --- |
+| `account.js` | lookup, join, start, me, passkeys, PINs, sign out, Delete my Hints, shared sign-in |
+| `wishes.js` | list, item/*, claim, group gifts, gift cards, link and photo lookups, nicknames, share links, quick add |
+| `gifts.js` | private ideas, purchases, budgets, done shopping, history, tracker |
+| `circles.js` | family/* |
+| `households.js` | household/*, pet/* |
+| `looked-after.js` | managed/*, looked, justme/* |
+| `social.js` | chat, feed, peeks |
+| `notifications.js` | push/*, seen, stale/ok |
+| `profile.js` | profile |
+| `owner.js` | problem reports, notes, owner/* (the owner dashboard) |
+
+`src/lib/` holds what the routes share. `core.js` (ids, occasions, PIN hashing, limits, shared constants) imports nothing from the other `lib` files, so its constants are ready before they load; keep it that way. The others import what they need from each other, which is fine for functions. A `const` that another file reads at load time (not inside a function) must come from `core.js`.
+
+**Adding a route:** add it to the right file in `src/api/`, then to `ROUTES` in `test/surprise.test.mjs` (see Tests). `npm run check` fails on a route key used twice.
 
 ## Run it locally
 

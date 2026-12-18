@@ -238,7 +238,7 @@ const ICON_RULES = [
   [/ticket|concert|experience|\bspa\b|massage|lesson|class\b/i, "ticket"],
 ];
 const iconFor = (title) => (ICON_RULES.find(([re]) => re.test(title || "")) || [, "gift"])[1];
-// Wish categories: [key, label, icon]. Must match CATEGORIES in src/wishlist.js. The owner can pick one;
+// Wish categories: [key, label, icon]. Must match CATEGORIES in src/lib/core.js. The owner can pick one;
 // otherwise it's guessed from the title (first match wins, so bags beat "Hat Company" and Kindle beats books).
 const CATS = [
   ["beauty", "Beauty", "bottle"], ["tech", "Tech", "device"], ["clothing", "Clothing", "shirt"], ["shoes", "Shoes", "shoe"],
@@ -625,7 +625,7 @@ function turnstileToken(siteKey) {
 }
 
 // ---------- passkeys ----------
-// Sign in with Face ID or a fingerprint (src/wishlist.js "passkey/*"). The passkey syncs through iCloud Keychain or
+// Sign in with Face ID or a fingerprint (src/api/account.js "passkey/*"). The passkey syncs through iCloud Keychain or
 // Google Password Manager, so it's there on a new phone. WebAuthn wants bytes; the server speaks base64url.
 const passkeyOk = () => !!window.PublicKeyCredential && window.isSecureContext;
 const fromB64u = (str) => Uint8Array.from(atob(String(str).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)).buffer;
@@ -1044,7 +1044,7 @@ const groupName = (id) => state.groups.find((g) => g.id === id)?.name || "a circ
 // Three layers: people, optional households (people who live or gift together), and circles (the
 // groups you share lists with). A circle can hold whole households and single people.
 const householdLabel = (id) => state.households?.[id]?.label || "Household";
-// The automatic name, same as householdLabel() in src/wishlist.js: "Alexis & Sam", "Jen, Mike & Ella", "Jen, Mike & 3 more".
+// The automatic name, same as householdLabel() in src/lib/households.js: "Alexis & Sam", "Jen, Mike & Ella", "Jen, Mike & 3 more".
 function householdAuto(names) {
   const f = names.map((n) => String(n || "").trim().split(/\s+/)[0]).filter(Boolean);
   if (!f.length) return "Household";

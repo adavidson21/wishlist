@@ -23,7 +23,7 @@ No paid plans, no card on file for any of these services.
 | SerpApi, Google Shopping engine | Many retailers in one call | 250 searches/month, 50/hour, no card | Main source. One call returns offers from many stores. |
 | Walmart Affiliate API (walmart.io) | Walmart only | Free developer account | Walmart blocks our Worker from reading its pages, so this fills that gap. |
 | Best Buy Developer API | Best Buy only | Free API key (approval) | Optional. Electronics heavy lists only. |
-| Store pages read directly | Whichever stores allow it | Free | Already done by `livePrice()` in `src/wishlist.js`. |
+| Store pages read directly | Whichever stores allow it | Free | Already done by `livePrice()` in `src/lib/products.js`. |
 | Gemini + Google Search | Fallback | 5,000 searches/month free on Gemini 3.x | Only if the above miss. Needs its own hard cap well under 5,000. |
 
 Ruled out:

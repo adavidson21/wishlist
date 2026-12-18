@@ -1079,7 +1079,7 @@ function wirePhoto(form) {
 }
 
 // Share buttons in store apps paste text plus a link ("Check out X! https://...").
-// Split it into the link and the leftover words. Must match sharedUrl() in src/wishlist.js.
+// Split it into the link and the leftover words. Must match sharedUrl() in src/lib/members.js.
 function splitShared(raw) {
   const s = String(raw || "").trim();
   if (/^https?:\/\/\S+$/i.test(s)) return { url: s, hint: "" };
@@ -1100,7 +1100,7 @@ function shareHint(t) {
 }
 
 // A name from the link's own words ("/p/cozy-knit-throw/-/A-123" -> "Cozy knit throw"), for when the store can't be
-// read at all. Same idea as titleFromPath() in src/wishlist.js.
+// read at all. Same idea as titleFromPath() in src/lib/products.js.
 function nameFromLink(raw) {
   let u;
   try { u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return ""; }

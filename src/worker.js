@@ -55,7 +55,7 @@ export default {
 async function route(request, env, url, ctx) {
   const isApi = url.pathname.startsWith("/api/");
   const join = url.pathname.match(/^\/join\/([A-Za-z0-9]{3,12})\/?$/);
-  // A read-only list shared outside the circle (src/wishlist.js sharePage).
+  // A read-only list shared outside the circle (src/lib/share.js sharePage).
   const share = url.pathname.match(/^\/s\/([A-Za-z0-9_-]{1,64})\/?$/);
   if ((isApi || join || share) && !(await burstOk(env, request))) {
     return isApi ? tooMany() : new Response("Too many requests. Wait a minute and try again.", { status: 429, headers: { "retry-after": "60" } });

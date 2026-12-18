@@ -992,7 +992,7 @@ function openHouseholds(gid) {
 }
 
 // Shared budgets: for people outside your household, your household shares one budget (their whole
-// household's at Christmas, see src/wishlist.js sharesBudget). o.household is set on a Christmas occasion
+// household's at Christmas, see src/lib/households.js sharesBudget). o.household is set on a Christmas occasion
 // planned for the whole household.
 const hhOf = (o) => (o?.household && state.tracker?.households?.[o.household]) || null;
 const sharedNames = () => (state.tracker?.sharedWith || []).map((x) => x.name);

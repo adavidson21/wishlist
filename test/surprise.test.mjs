@@ -14,7 +14,7 @@
 // tell her anything. The last test fails until it is.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { world, normalizer, nyToday, christmas, daysBefore, ROOT, SHOP } from "./worker-harness.mjs";
 
@@ -434,7 +434,8 @@ const ROUTES = {
 };
 
 test("every API route is covered by a probe or has a reason it can't spoil anything", () => {
-  const src = readFileSync(join(ROOT, "src/wishlist.js"), "utf8");
+  const api = join(ROOT, "src/api");
+  const src = readdirSync(api).filter((f) => f.endsWith(".js")).map((f) => readFileSync(join(api, f), "utf8")).join("\n");
   const routes = [...src.matchAll(/^ {2}async "((?:GET|POST) [^"]+)"\(/gm)].map((m) => m[1]);
   assert.ok(routes.length > 50, "found the routes");
   const missing = routes.filter((r) => !(r in ROUTES));

@@ -58,7 +58,7 @@ document.addEventListener("click", (e) => {
   }
 });
 const SIZE_LABELS = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"]];
-// Optional extra sizes, tucked under "More sizes" in the editors. Keys must match SIZE_KEYS in src/wishlist.js.
+// Optional extra sizes, tucked under "More sizes" in the editors. Keys must match SIZE_KEYS in src/lib/members.js.
 const SIZE_MORE = [["tshirt", "T-shirt"], ["sweater", "Sweater"], ["jacket", "Jacket / coat"], ["dress", "Dress"], ["bra", "Bra"], ["hat", "Hat"], ["gloves", "Gloves"], ["socks", "Socks"]];
 const SIZE_ALL = [...SIZE_LABELS, ...SIZE_MORE];
 const SIZE_EG = { shirt: "Medium", pants: "32 x 30", shoe: "8.5", ring: "7", tshirt: "Large", sweater: "Medium", jacket: "Medium", dress: "8", bra: "34C", hat: "7 1/4", gloves: "Medium", socks: "Large" };
@@ -81,7 +81,7 @@ function bdayIn(b) {
   if (next < t) next = new Date(t.getFullYear() + 1, m - 1, d);
   return Math.round((next - t) / 86400000);
 }
-// Fun profile extras. Keys must match GIFT_STYLES and FAV_COLORS in src/wishlist.js (never rename one).
+// Fun profile extras. Keys must match GIFT_STYLES and FAV_COLORS in src/lib/members.js (never rename one).
 // Labels can change freely; keys can't. "surprise" and "list" can't both be picked.
 const GIFT_STYLES = [["surprise", "Surprise me"], ["list", "Stick to my list"], ["experiences", "Experiences"], ["practical", "Practical"],
   ["homemade", "Handmade"], ["sentimental", "Sentimental"], ["funny", "Make me laugh"], ["consumable", "No clutter"],
@@ -91,7 +91,7 @@ const GIFT_STYLE_MAX = 5;
 const FAV_COLORS = [["red", "Red", "#C62E2E"], ["pink", "Pink", "#F08AB0"], ["orange", "Orange", "#EE8A2E"], ["yellow", "Yellow", "#F2C94C"],
   ["green", "Green", "#4E9A5A"], ["teal", "Teal", "#2A9D8F"], ["blue", "Blue", "#4A8FD8"], ["navy", "Navy", "#1F3263"], ["purple", "Purple", "#8A5CC2"],
   ["brown", "Brown", "#8B5E3C"], ["black", "Black", "#1C1C1C"], ["white", "White", "#FFFFFF"], ["gray", "Gray", "#9A9A9A"], ["gold", "Gold", "#C9A227"], ["silver", "Silver", "#C4C8CC"]];
-// Jewelry metals. Keys must match METALS in src/wishlist.js. The color is a little metallic gradient.
+// Jewelry metals. Keys must match METALS in src/lib/members.js. The color is a little metallic gradient.
 const METALS = [["gold", "Gold", "linear-gradient(135deg,#F6E27A,#C9A227 55%,#9C7A12)"], ["silver", "Silver", "linear-gradient(135deg,#F4F6F8,#BFC4C9 55%,#8E949A)"],
   ["rosegold", "Rose gold", "linear-gradient(135deg,#F7D3C4,#D99A85 55%,#B0705C)"], ["gunmetal", "Gunmetal", "linear-gradient(135deg,#7A7F86,#4A4F55 55%,#2B2E33)"]];
 const METAL_OF = Object.fromEntries(METALS.map(([k, l, c]) => [k, { l, c }]));

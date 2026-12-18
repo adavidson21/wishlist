@@ -901,7 +901,7 @@ function openAddFrom(gid) {
 // ---------- household requests ----------
 // Joining a household shares gift budgets and purchases both ways, so people who use Hints say yes first (unless a
 // circle admin they're under adds them: then they're told and can leave in Settings > Household)
-// (src/wishlist.js household/answer). The card shows on My list and in Settings > Household until answered.
+// (src/api/households.js household/answer). The card shows on My list and in Settings > Household until answered.
 // ---------- circle invites ----------
 // An admin asked you to join another circle (family/add asks people who use Hints first). Join or No thanks.
 function circleInviteCards() {

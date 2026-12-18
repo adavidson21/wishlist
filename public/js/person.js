@@ -280,7 +280,7 @@ async function renderPerson(id) {
 
 // ---------- pets and household pages ----------
 // Pets aren't people (no list or login): a name, what kind, one line of notes and a photo, so gift-givers
-// know about them. They live on a household, or on someone who isn't in one (src/wishlist.js, migration 0037).
+// know about them. They live on a household, or on someone who isn't in one (src/lib/households.js and src/api/households.js, migration 0037).
 // state.pets: { "h:<householdId>": [...], "m:<memberId>": [...] }.
 const PET_KINDS = [["dog", "Dog", "dog"], ["cat", "Cat", "cat"], ["bird", "Bird", "bird"], ["fish", "Fish", "fish"], ["bunny", "Bunny", "bunny"], ["reptile", "Reptile", "turtle"], ["horse", "Horse", "horse"], ["other", "Other", "paw"]];
 const PET_KIND = Object.fromEntries(PET_KINDS.map(([k, label, icon]) => [k, { label, icon }]));
@@ -1200,7 +1200,7 @@ function personRow(i, kind, n = 0, simple = false) {
   const fresh = state.burst === key;
   let foot = "", cls = "", sub = "";
   const visit = i.url ? `<a class="open" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="View at ${esc(host(i.url))}"><span class="open-at">View at </span>${esc(host(i.url))} ${OUT}</a>` : "";
-  // Wishes can want more than one, and can have a group gift (gift: see giftOut in src/wishlist.js). Ideas can't.
+  // Wishes can want more than one, and can have a group gift (gift: see giftOut in src/lib/looked-after.js). Ideas can't.
   const g = kind === "item" ? i.gift : null;
   const grp = g?.group;
   const groupLine = () => {
