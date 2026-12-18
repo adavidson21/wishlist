@@ -1,7 +1,8 @@
 // Network first so updates show up right away; cached copy only if offline.
 // API calls are never cached here (the page keeps its own last-loaded copy for offline viewing).
-const CACHE = "wishlist-v60";
-const SHELL = ["/", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/xlsx.js", "/giftcards.js", "/qr.js", "/brand/tokens.css", "/brand/fonts/figtree-latin-wght-normal.woff2", "/brand/fonts/inter-tight-latin-wght-normal.woff2", "/theme.js"];
+const CACHE = "wishlist-v61";
+const SHELL = ["/", "/app.css", "/js/core.js", "/js/welcome.js", "/js/my-list.js", "/js/add.js", "/js/circles.js", "/js/person.js",
+  "/js/budget.js", "/js/sharing.js", "/js/profile.js", "/js/settings.js", "/js/start.js", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-192.png", "/xlsx.js", "/giftcards.js", "/qr.js", "/brand/tokens.css", "/brand/fonts/figtree-latin-wght-normal.woff2", "/brand/fonts/inter-tight-latin-wght-normal.woff2", "/theme.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
