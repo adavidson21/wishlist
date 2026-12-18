@@ -8083,6 +8083,22 @@ const handlers = {
   },
 };
 
+// Actions that never change a person, household or circle, so there is nothing new to copy to Accounts after them.
+// These are most of what people do (wishes, gifts, chat), and each copy costs D1 work in both apps. Anything left
+// out of this list still copies, and the hourly syncAll catches anything a change missed.
+const NO_SYNC = new Set([
+  "POST chat/send", "POST chat/edit", "POST chat/delete", "POST feed/post", "POST feed/edit", "POST feed/delete", "POST feed/react",
+  "POST feed/comment", "POST feed/comment/delete", "POST item/save", "POST item/link", "POST item/publish", "POST item/order",
+  "POST item/unpublish", "POST item/got", "POST item/thanked", "POST item/unreceive", "POST item/remove", "POST claim", "POST group/buyer",
+  "POST group/bought", "POST group/paid", "POST me/pay", "POST giftcards/save", "POST giftcard/give", "POST idea/save", "POST idea/remove",
+  "POST idea/claim", "POST purchase/progress", "POST purchase/copy", "POST budget/skip", "POST done", "POST done/share", "POST budget/split",
+  "POST budget", "POST refresh", "POST estimate", "POST image", "POST prices", "POST preview", "POST name", "POST identify", "POST recommend",
+  "POST recommend/photo", "POST ideas/pref", "POST nickname", "POST push/subscribe", "POST push/unsubscribe", "POST push/prefs", "POST push/test",
+  "POST seen", "POST stale/ok", "POST managed/peek", "POST pin/seen", "POST onboarded", "POST share/link", "POST addkey", "POST quickadd",
+  "POST report", "POST note", "POST reports/done", "POST reports/delete", "POST owner/find", "POST owner/trust", "POST owner/unlock",
+  "POST owner/lock", "POST owner/wish", "POST pet/save", "POST pet/delete",
+]);
+
 async function handle(request, env, key, ctx) {
   if (!env.DB) return json({ error: "Hints database isn't set up yet (missing DB binding)." }, 500);
   try {
@@ -8093,7 +8109,7 @@ async function handle(request, env, key, ctx) {
     // Shared sign-in cookies (src/accounts.js) queued by signIn(), signout and session/*.
     for (const c of st.cookies) res.headers.append("set-cookie", c);
     // Copy what changed to Accounts in the background: whoever made the change, their household and circles.
-    if (request.method !== "GET" && st.member?.id && accountsOn(env) && !key.startsWith("POST session/")) {
+    if (request.method !== "GET" && st.member?.id && accountsOn(env) && !key.startsWith("POST session/") && !NO_SYNC.has(key)) {
       const job = syncAround(env, st.member.id);
       if (ctx?.waitUntil) ctx.waitUntil(job); else await job;
     }
