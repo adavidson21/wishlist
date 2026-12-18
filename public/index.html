@@ -4242,6 +4242,9 @@ function wireOccPicker(root) {
 }
 
 let meAt = 0;
+// Circles and My people reuse the main data when it's this fresh. Anything you change marks it stale right away, so
+// this only decides how soon other people's changes show up there.
+const ME_FRESH_MS = 30_000;
 async function refreshMe() {
   const data = await load("me");
   meAt = Date.now();
@@ -8403,7 +8406,7 @@ function wireJmRows(v) {
 // your circles sees any of it.
 async function renderMyPeople() {
   const isLive = renderLive();
-  const [t] = await Promise.all([loadTracker(), Date.now() - meAt > 3000 ? refreshMe().catch(() => {}) : null]);
+  const [t] = await Promise.all([loadTracker(), Date.now() - meAt > ME_FRESH_MS ? refreshMe().catch(() => {}) : null]);
   if (!isLive()) return;
   if (t) state.tracker = t;
   const solo = !state.groups.length;
@@ -8452,7 +8455,7 @@ async function renderFamily() {
   // Fresh wish counts (and "new" badges) every time, not the ones from when the app opened.
   // render() may have just fetched it; skip a second /me call right after.
   const isLive = renderLive();
-  const [t, pk] = await Promise.all([loadTracker(), api("peeks").catch(() => state.peeks || null), Date.now() - meAt > 3000 ? refreshMe().catch(() => {}) : null]);
+  const [t, pk] = await Promise.all([loadTracker(), api("peeks").catch(() => state.peeks || null), Date.now() - meAt > ME_FRESH_MS ? refreshMe().catch(() => {}) : null]);
   if (pk) state.peeks = pk;
   if (!isLive()) return;
   if (t) state.tracker = t; // households for each person's budget share (budgetMini)
@@ -9748,7 +9751,9 @@ function personTour(name, force = false) {
 // ---------- chat about a person ----------
 // A thread per circle about one person, which that person never sees (the API never sends it to them).
 // Opened from the bar on their page, or "Ask about this" on a wish or suggestion (tagged to it).
-const CHAT_POLL_MS = 20_000;
+// Chat checks for new messages every 20 seconds while it's open and showing, slowing to every minute once it's quiet
+// (each check is a request and a database read). A new message, or sending one, speeds it back up.
+const CHAT_POLL_MS = 20_000, CHAT_POLL_IDLE_MS = 60_000;
 // Circles you share with them: one thread each.
 const chatCircles = (personId) => state.groups.filter((g) => g.members.some((m) => m.id === personId) && g.members.some((m) => m.id === state.me.id));
 const chatUnreadFor = (personId) => chatCircles(personId).reduce((n, g) => n + (g.members.find((m) => m.id === personId)?.chatUnread || 0), 0);
@@ -9896,16 +9901,23 @@ function openChat(personId, opts = {}) {
       try {
         const r = await api(`chat?member=${encodeURIComponent(personId)}&group=${encodeURIComponent(gid)}&after=${encodeURIComponent(after)}`);
         after = r.now;
-        if (r.messages.length) { merge(r.messages); paint(); paintCompose(); }
+        if (r.messages.length) { quiet = 0; merge(r.messages); paint(); paintCompose(); } else quiet++;
       } catch {}
     }
-    function stop() { clearInterval(timer); timer = null; sheet.removeEventListener("close", onClose); }
+    // 20 s, then 40 s after a minute with nothing new, then every minute.
+    let quiet = 0;
+    function next() {
+      if (!timer) return;
+      timer = setTimeout(async () => { await poll(); next(); }, quiet >= 6 ? CHAT_POLL_IDLE_MS : quiet >= 3 ? 40_000 : CHAT_POLL_MS);
+    }
+    const lively = () => { quiet = 0; if (timer) { clearTimeout(timer); timer = true; next(); } };
+    function stop() { if (timer && timer !== true) clearTimeout(timer); timer = null; sheet.removeEventListener("close", onClose); }
     function onClose() {
       stop();
       // Refresh unread badges and the "Ask about this" counts on their page.
       if (changed) refreshMe().then(() => { if (state.tab === "family") render(); }).catch(() => {});
     }
-    timer = setInterval(poll, CHAT_POLL_MS);
+    timer = true; next();
     sheet.addEventListener("close", onClose);
 
     root.querySelectorAll("[data-circle]").forEach((b) => (b.onclick = () => { if (b.dataset.circle !== gid) { gid = b.dataset.circle; loadThread(); } }));
@@ -9926,6 +9938,7 @@ function openChat(personId, opts = {}) {
           const r = await api("chat/edit", { id: editing, body: text });
           merge([r.message]); editing = null;
         } else {
+          lively();
           const r = await api("chat/send", { group: gid, member: personId, body: text, itemId: tag?.kind === "item" ? tag.id : undefined, ideaId: tag?.kind === "idea" ? tag.id : undefined });
           merge([r.message]); tag = null; buzz();
         }
@@ -14718,7 +14731,11 @@ document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches('.row[role="button"]')) { e.preventDefault(); e.target.click(); }
 });
 // Refresh when coming back to the app so new wishes and marks show up.
-document.addEventListener("visibilitychange", () => { if (!document.hidden && getToken() && !sheet.open) { state.stale = true; render(); } });
+// Back in the app: refresh, unless the data is under a minute old (switching to Messages and back shouldn't reload
+// everything). Same rule as tapping the tab you're on.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && getToken() && !sheet.open && Date.now() - meAt > 60000) { state.stale = true; render(); }
+});
 
 readHash();
 // One sign-in for every app (src/accounts.js). Signed in on Kitch in this browser but not here: come straight in,

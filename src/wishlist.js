@@ -198,7 +198,7 @@ const newJoinCode = () => randomString(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789");
 // PINs. The base hash is SHA-256 of the member id and PIN. With only 10,000 PINs that alone is no protection if
 // the database or a backup ever leaked, so once PIN_PEPPER is set (a Worker secret, never in D1 or backups) the
 // stored hash is "p1:" + HMAC-SHA256(PIN_PEPPER, base hash). Wrapping the base hash (not the PIN) means old
-// hashes are upgraded without anyone's PIN: the hourly schedule does it (pepperPins), and checkPin accepts both.
+// hashes are upgraded without anyone's PIN: the nightly run does it (pepperPins), and checkPin accepts both.
 // Never change or remove PIN_PEPPER once set: every wrapped PIN would stop matching.
 const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 async function basePinHash(memberId, pin) {
@@ -838,7 +838,7 @@ const bundleCleanup = (env, bundleId) =>
 // Once an occasion passes, a wish marked for it is held (held_season) until its owner answers "Did you get
 // this?": received, or settled (back on the list, not asked again for that occasion). Held wishes leave
 // everyone's shopping view (ITEM_VISIBLE). "As many as you like" wishes are never held. A wish held for 30 days
-// is received. Runs hourly (runSchedule) and when an owner opens their list. ownerId limits it to one person.
+// is received. Runs nightly (runSchedule) and when an owner opens their list. ownerId limits it to one person.
 const RECEIVE_AFTER_DAYS = 30;
 function codeDaysAgo(n) {
   const t = todayParts();
@@ -866,7 +866,7 @@ async function settleReceived(env, ownerId = null) {
 // ---------- gift history ----------
 // Purchases for occasions that have passed, copied into gift_history (migration 0035) so they outlive edits and
 // deletes. Spent follows the tracker: what you paid, else the listed price (times how many), and a group gift
-// share counts only what you entered (the buyer: what's left, GROUP_SHARE_SQL). Runs hourly and right before a wish or idea is deleted.
+// share counts only what you entered (the buyer: what's left, GROUP_SHARE_SQL). Runs nightly and right before a wish or idea is deleted.
 async function snapshotGifts(env) {
   const t = today(), at = now();
   await env.DB.batch([
@@ -2748,6 +2748,18 @@ const LIVE_TTL = 12 * 3600, LIVE_MISS_TTL = 6 * 3600;
 // v5: drops cached answers from before Amazon stock was read from the availability box only.
 // v6: answers also carry the store's regular price when the item is on sale.
 const liveKey = (u) => new Request(`https://live-price.wishlist.invalid/v6/${encodeURIComponent(u)}`);
+// The saved live price for a link, without reading anything (null when there isn't one yet). Short links
+// (a.co/...) need a request to resolve, so they count as not saved.
+async function savedLivePrice(rawUrl) {
+  try {
+    const u = new URL(link(rawUrl));
+    if (SHORT_LINK.test(u.hostname)) return null;
+    const clean = cleanLink(u);
+    if (!clean) return null;
+    const hit = await caches.default.match(liveKey(clean));
+    return hit ? await hit.json() : null;
+  } catch { return null; }
+}
 async function livePrice(env, rawUrl, { ai = true } = {}) {
   let clean;
   try { clean = cleanLink(await resolveShortLink(new URL(link(rawUrl)))); } catch { return null; }
@@ -3429,6 +3441,11 @@ async function wishDigest(env, budget, hour) {
   const moveCursor = () => env.DB.prepare("INSERT INTO app_keys (name, value) VALUES ('wishes_cursor', ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value").bind(t).run();
   if (!cur) { await moveCursor(); return 0; } // First run: start counting from now.
   if (isQuiet(hour)) return 0;
+  // Most hours nobody adds anything. One look (items_created index, migration 0066) instead of a scan of every wish
+  // per person. The cursor stays put, so nothing is lost; the next run just looks over a longer stretch.
+  const any = await env.DB.prepare("SELECT 1 FROM items WHERE created_at > ? AND created_at <= ? AND removed_at IS NULL AND draft = 0 LIMIT 1")
+    .bind(cur.value, t).first();
+  if (!any) return 0;
   let sent = 0, finished = true;
   for (const r of await pushRecipients(env, "wishes")) {
     if (budget.left <= 0) { finished = false; break; }
@@ -3679,8 +3696,9 @@ async function problemPing(env, budget) {
   }, budget);
 }
 
-// The Cron Trigger (src/worker.js, hourly). Every run: drop subscriptions whose device is gone. Outside quiet
-// hours: what quiet hours held (8 am), the wish digest, and from 9 am the daily reminders. One shared budget.
+// The Cron Trigger (src/worker.js, hourly). Every run: drop subscriptions whose device is gone, and sort new wishes
+// into categories. At 3 am: cleanups, gift history and the full copy to Accounts. Outside quiet hours: what quiet
+// hours held (8 am), the wish digest, and from 9 am the daily reminders. One shared budget.
 export async function runSchedule(env) {
   if (!env.DB) return;
   const hour = nyHour(env);
@@ -3696,12 +3714,17 @@ export async function runSchedule(env) {
     const old = new Date(Date.now() - 90 * 86_400_000).toISOString();
     await env.DB.prepare("DELETE FROM reports WHERE done_at < ?1 OR (kind = 'error' AND last_at < ?1)").bind(old).run().catch(() => {});
     await feedSweep(env).catch((err) => console.error("feed sweep", err));
+    // Once a night is enough for these, and each reads a lot (D1 bills every row looked at):
+    // - occasions only pass at midnight, and opening someone's list settles theirs right away (GET list),
+    // - deleting a wish or idea snapshots its gifts first, so history never waits on this,
+    // - PINs are hashed the new way when set; this only converts old ones,
+    // - changes to people, households and circles copy to Accounts as they happen (handle -> syncAround); the
+    //   full copy only catches one that failed.
+    await settleReceived(env).catch((err) => console.error("settle", err));
+    await snapshotGifts(env).catch((err) => console.error("history", err));
+    await pepperPins(env).catch((err) => console.error("pepper", err));
+    await syncAll(env).catch((err) => console.error("accounts sync", err));
   }
-  await settleReceived(env).catch((err) => console.error("settle", err));
-  await snapshotGifts(env).catch((err) => console.error("history", err));
-  await pepperPins(env).catch((err) => console.error("pepper", err));
-  // Copy everyone to the shared Accounts service (src/accounts.js), which also catches anything a change missed.
-  await syncAll(env).catch((err) => console.error("accounts sync", err));
   const sorted = await guessCategories(env).catch((err) => (console.error("categories", err), 0));
   const later = isQuiet(hour) ? 0 : await flushLater(env, budget).catch((err) => (console.error("later", err), 0));
   const wishes = await wishDigest(env, budget, hour).catch((err) => (console.error("digest", err), 0));
@@ -4152,7 +4175,9 @@ const handlers = {
         : `${CHAT_SELECT} WHERE c.group_id = ?1 AND c.subject_id = ?2 AND c.created_at > ?3 ORDER BY c.created_at DESC LIMIT 200`,
     ).bind(...(after ? [groupId, subjectId, chatCutoff(), String(after)] : [groupId, subjectId, chatCutoff()])).all();
     const rows = after ? results : results.reverse();
-    if (!after || rows.length) await markChatRead(env, me.id, groupId, subjectId);
+    // A poll with nothing new (most of them): answer straight away, no more reads or writes.
+    if (after && !rows.length) return { messages: [], now: now() };
+    await markChatRead(env, me.id, groupId, subjectId);
     const nicks = await nicknamesFor(env, me.id);
     return { messages: rows.map((r) => chatOut(r, me.id, nicks)), admin: (await isAdmin(env, groupId, me.id)), now: now() };
   },
@@ -5291,14 +5316,16 @@ const handlers = {
   // signing in until remaining is 0, then redraws.
   async "POST refresh"(req, env) {
     const me = await auth(req, env);
-    // Over the limit: report nothing left, so the app stops asking until next time.
-    if (!(await underLimit(env, `refresh:${me.id}`, ABUSE.refreshPerMember))) return { checked: 0, updated: 0, remaining: 0 };
     const pick = (table, owner) => env.DB.prepare(
       `SELECT id, url FROM ${table} WHERE ${owner} = ? AND url IS NOT NULL AND url != '' AND details_v < ?${table === "items" ? " AND removed_at IS NULL" : ""} ORDER BY created_at DESC LIMIT ?`,
     ).bind(me.id, DETAILS_V, REFRESH_BATCH).all();
     const items = (await pick("items", "owner_id")).results.map((r) => ["items", r]);
     const ideas = items.length < REFRESH_BATCH ? (await pick("private_ideas", "author_id")).results.map((r) => ["private_ideas", r]) : [];
     const batch = [...items, ...ideas].slice(0, REFRESH_BATCH);
+    // Nothing to refresh (the usual case, every time the app opens): no count, no more reads.
+    if (!batch.length) return { checked: 0, updated: 0, remaining: 0 };
+    // Over the limit: report nothing left, so the app stops asking until next time.
+    if (!(await underLimit(env, `refresh:${me.id}`, ABUSE.refreshPerMember))) return { checked: 0, updated: 0, remaining: 0 };
     const done = await Promise.all(batch.map(([table, row]) => refreshRow(env, table, row)));
     const count = (table, owner) => env.DB.prepare(
       `SELECT COUNT(*) AS n FROM ${table} WHERE ${owner} = ? AND url IS NOT NULL AND url != '' AND details_v < ?${table === "items" ? " AND removed_at IS NULL" : ""}`,
@@ -5311,7 +5338,6 @@ const handlers = {
   async "POST estimate"(req, env) {
     const me = await auth(req, env);
     const { kind, id } = await body(req);
-    if (!(await underLimit(env, `estimate:${me.id}`, ABUSE.estimatePerMember))) return { price_est: null };
     let row;
     if (kind === "item") {
       row = await env.DB.prepare(
@@ -5326,6 +5352,8 @@ const handlers = {
     if (!row) fail(404, "Not found.");
     if (row.price_cents != null) return { price_est: null };
     if (row.price_est_cents != null) return { price_est: row.price_est_cents > 0 ? row.price_est_cents : null };
+    // Counted only when Gemini is really asked: a saved guess costs nothing (each count is a database write).
+    if (!(await underLimit(env, `estimate:${me.id}`, ABUSE.estimatePerMember))) return { price_est: null };
     const est = await estimatePrice(env, row).catch(() => undefined);
     if (est === undefined) return { price_est: null };
     const table = kind === "item" ? "items" : "private_ideas";
@@ -5340,7 +5368,6 @@ const handlers = {
   async "POST image"(req, env) {
     const me = await auth(req, env);
     const { kind, id } = await body(req);
-    if (!(await underLimit(env, `image:${me.id}`, ABUSE.imagePerMember))) return { image: null, price_cents: null };
     let row;
     if (kind === "item") {
       row = await env.DB.prepare(
@@ -5356,6 +5383,8 @@ const handlers = {
     const needImage = !row.image_checked_at;
     const needPrice = row.price_cents == null && !row.price_checked_at;
     if (!row.url || (!needImage && !needPrice)) return { image: row.image_url || null, price_cents: row.price_cents ?? null };
+    // Counted only when the store page is really read (each count is a database write).
+    if (!(await underLimit(env, `image:${me.id}`, ABUSE.imagePerMember))) return { image: null, price_cents: null };
     const preview = await previewLink(env, row.url).catch(() => ({}));
     const image = needImage ? preview.image || null : row.image_url || null;
     const price = needPrice && preview.price ? Math.round(preview.price * 100) : row.price_cents ?? null;
@@ -5374,7 +5403,6 @@ const handlers = {
   // Only things you can see; Gemini lookups (blocked stores) run a few at a time.
   async "POST prices"(req, env) {
     const me = await auth(req, env);
-    if (!(await underLimit(env, `prices:${me.id}`, ABUSE.pricesPerMember))) return { prices: {} };
     const { keys } = await body(req);
     const want = [...new Set((Array.isArray(keys) ? keys : []).map(String))].slice(0, 12);
     const rows = [];
@@ -5391,6 +5419,12 @@ const handlers = {
         if (idea && (await canSeeIdea(env, me.id, idea))) row = idea;
       }
       if (row?.url) rows.push([key, row.url, row]);
+    }
+    // Counted only when some store really has to be read: prices saved in the last few hours cost nothing (each
+    // count is a database write). Over the limit, just the saved ones.
+    const saved = await Promise.all(rows.map(([, u]) => savedLivePrice(u)));
+    if (saved.some((p) => !p) && !(await underLimit(env, `prices:${me.id}`, ABUSE.pricesPerMember))) {
+      for (let k = rows.length - 1; k >= 0; k--) if (!saved[k]) rows.splice(k, 1);
     }
     const prices = {};
     for (let i = 0; i < rows.length; i += 4) {

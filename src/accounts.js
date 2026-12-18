@@ -9,7 +9,7 @@
 //   - A browser that already has the cookie (signed in on Kitch) gets a Hints device token without signing in
 //     again (POST session/adopt). A device signed in before this gets the cookie on its next visit (POST session/link).
 //   - Hints is still where people, households and circles are changed. After every change it copies them to Accounts
-//     (syncAround, in the background), and the whole lot once an hour (syncAll), which also catches anything missed.
+//     (syncAround, in the background), and the whole lot once a night (syncAll), which also catches anything missed.
 //
 // Switch: ACCOUNTS_MODE = "on" (wrangler.jsonc var) plus the ACCOUNTS service binding. Anything else = off, and Hints
 // never calls Accounts. Turning it off again needs no data change: device tokens never stopped working.
@@ -123,7 +123,7 @@ export async function syncAround(env, memberId) {
   }
 }
 
-// Everything, once an hour. Also removes from Accounts anyone or anything Hints no longer has.
+// Everything, once a night (3 am New York, runSchedule). Also removes from Accounts anyone or anything Hints no longer has.
 export async function syncAll(env) {
   if (!accountsOn(env)) return null;
   const { results: ids } = await env.DB.prepare(`SELECT m.id FROM members m WHERE ${SHARED}`).all();
