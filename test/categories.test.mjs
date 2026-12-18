@@ -1,4 +1,4 @@
-// Category guess (guessCategories in src/wishlist.js): wishes the owner didn't put in a category get one from
+// Category guess (guessCategories in src/lib/ai.js): wishes the owner didn't put in a category get one from
 // Gemini, from the name, brand and store only. The owner's own pick is never touched, and a rename clears the guess.
 import test from "node:test";
 import assert from "node:assert/strict";

@@ -46,7 +46,7 @@ const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.bi
 const xmasYear = (t) => { const o = t.people[0] && viewOcc(t.people[0], "christmas"); return o ? occParts(o)[0] : ""; };
 
 // How a gift you bought is coming along, in order: [status, name]. null = ordered, "home" = arrived. One name per
-// step everywhere in the app. Must match PURCHASE_ORDER in src/wishlist.js.
+// step everywhere in the app. Must match PURCHASE_ORDER in src/lib/core.js.
 const STAGES = [[null, "Ordered"], ["shipped", "Shipped"], ["home", "Arrived"], ["wrapped", "Wrapped"], ["given", "Given"]];
 const stageAt = (status) => Math.max(0, STAGES.findIndex((s) => s[0] === (status || null)));
 const PIN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';

@@ -1,4 +1,4 @@
-// "I'll get this" tapped by two people at the same moment: only one of them gets the wish (src/wishlist.js POST claim).
+// "I'll get this" tapped by two people at the same moment: only one of them gets the wish (src/api/wishes.js POST claim).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { world } from "./harness.mjs";
