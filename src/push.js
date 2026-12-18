@@ -42,7 +42,7 @@ export async function vapidKeys(env) {
   const read = () => env.DB.prepare("SELECT value FROM app_keys WHERE name = 'vapid'").first();
   let row = await read();
   if (!row) {
-    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const pair = /** @type {CryptoKeyPair} */ (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]));
     const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
     const pub = b64u(await crypto.subtle.exportKey("raw", pair.publicKey));
     // OR IGNORE: if two requests race, the first key wins and both read it back.
@@ -81,10 +81,10 @@ async function hkdf(salt, ikm, info, bytes) {
 export async function encryptPayload(sub, text) {
   const uaPublic = unb64u(sub.p256dh);
   const authSecret = unb64u(sub.auth);
-  const local = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
-  const asPublic = new Uint8Array(await crypto.subtle.exportKey("raw", local.publicKey));
+  const local = /** @type {CryptoKeyPair} */ (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]));
+  const asPublic = new Uint8Array(/** @type {ArrayBuffer} */ (await crypto.subtle.exportKey("raw", local.publicKey)));
   const uaKey = await crypto.subtle.importKey("raw", uaPublic, { name: "ECDH", namedCurve: "P-256" }, false, []);
-  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, local.privateKey, 256));
+  const shared = new Uint8Array(await crypto.subtle.deriveBits(/** @type {any} */ ({ name: "ECDH", public: uaKey }), local.privateKey, 256));
   const ikm = await hkdf(authSecret, shared, concat(enc.encode("WebPush: info\0"), uaPublic, asPublic), 32);
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const cek = await hkdf(salt, ikm, enc.encode("Content-Encoding: aes128gcm\0"), 16);

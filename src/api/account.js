@@ -217,7 +217,6 @@ export default {
     const adminManaged = new Set(people.filter((p) => p.managed_by && adminCircles.has(p.group_id)).map((p) => p.id));
     const manages = (p) => !!p.managed_by && p.id !== me.id
       && (p.managed_by === me.id || (!!p.household_id && p.household_id === myHh) || adminManaged.has(p.id));
-    const tNow = now();
     const person = (p) => ({
       id: p.id, name: nicks.get(p.id) || p.name, fullName: p.name, lastName: p.last_name || null, itemCount: p.item_count, photo: p.photo_at || null,
       occasions: occasionsFor(p, t), householdId: p.household_id || null, hasPin: !!p.has_pin,

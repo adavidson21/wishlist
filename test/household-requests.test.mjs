@@ -1,9 +1,8 @@
 // Household requests (migration 0044): joining a household shares budgets and purchases, so app users say yes first.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { world, xmasCode } from "./harness.mjs";
+import { world } from "./harness.mjs";
 
-const X = xmasCode();
 const hhOf = (w, p) => w.sql("SELECT household_id AS h FROM members WHERE id = ?", p.id)[0].h;
 
 function setup() {

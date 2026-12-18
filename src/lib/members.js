@@ -287,6 +287,11 @@ export async function body(request, max = ABUSE.maxBody) {
 // With Accounts on (src/accounts.js), it also opens a shared session and sets the ad_session cookie, so the person
 // is signed in on Kitch and the other apps too. adoptSession: a session the browser already has (session/adopt),
 // so none is opened. If Accounts can't be reached, sign-in works exactly as before.
+/**
+ * @param {any} env
+ * @param {string} memberId
+ * @param {{ adoptSession?: string }} [opts]
+ */
 export async function signIn(env, memberId, { adoptSession } = {}) {
   const token = newToken();
   const t = now();

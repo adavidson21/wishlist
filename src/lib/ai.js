@@ -16,7 +16,7 @@ import {
 // Turn "Check out Lip Oil on Ulta Beauty!" into "Lip Oil". Must match shareHint() in public/js/add.js.
 function shareHint(t) {
   t = t.replace(/\s+/g, " ").trim()
-    .replace(/^(hey[,!]?\s*)?(check (this|it) out|check out( this( product| item)?)?|look (at )?(what|this)( i found)?|i found this|found this|shop( now)?|buy( now)?)\s*(on|at|from)?\s*[:!.\-]*\s*/i, "")
+    .replace(/^(hey[,!]?\s*)?(check (this|it) out|check out( this( product| item)?)?|look (at )?(what|this)( i found)?|i found this|found this|shop( now)?|buy( now)?)\s*(on|at|from)?\s*[:!.-]*\s*/i, "")
     .replace(/(\s+(on|at|from|via)\s+|\s+[|\-–]\s+)[\w&'. ]{2,30}[!.]*$/i, (x) => (/\b(app|beauty|store|shop|amazon|target|walmart|sephora|ulta|etsy)\b/i.test(x) ? "" : x))
     .replace(/^[\w&'. ]{2,30}:\s*/, (x) => (/\b(app|beauty|store|shop|amazon|target|walmart|sephora|ulta|etsy)\b/i.test(x) ? "" : x))
     .replace(/^["'\s:!.\-([]+|["'\s:!.\-([]+$/g, "");
@@ -229,7 +229,7 @@ export async function bestLink(x, grounded) {
   const raws = [...new Set((Array.isArray(x.links) ? x.links : []).filter((u) => typeof u === "string").map((u) => u.trim()))].slice(0, 3);
   const found = (await Promise.all(raws.map((u) => checkLink(u, brandDomain, grounded)))).filter(Boolean);
   // Best tier first; within a tier, a page we could read beats one we couldn't.
-  found.sort((a, b) => a.tier - b.tier || b.verified - a.verified);
+  found.sort((a, b) => a.tier - b.tier || Number(b.verified) - Number(a.verified));
   const best = found[0];
   if (best) {
     // No photo from the page (stores that block us, Amazon above all): Amazon's own photo by ASIN still works.
