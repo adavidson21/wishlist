@@ -68,7 +68,10 @@ test("PIN_PEPPER wraps old hashes without anyone's PIN, and sign-in keeps workin
   const ann = w.person("Ann", { circle: c });
   withPin(w, ann, "1111");
   w.env.PIN_PEPPER = "pepper";
-  await runSchedule(w.env);
+  // The 3 am run does it (runSchedule); other hours leave it alone.
+  await runSchedule({ ...w.env, PUSH_DEV_HOUR: "14" });
+  assert.doesNotMatch(w.sql("SELECT pin_hash AS h FROM members WHERE id = ?", ann.id)[0].h, /^p1:/);
+  await runSchedule({ ...w.env, PUSH_DEV_HOUR: "3" });
   assert.match(w.sql("SELECT pin_hash AS h FROM members WHERE id = ?", ann.id)[0].h, /^p1:[0-9a-f]{64}$/);
   assert.equal((await w.call(null, "POST join", { code: codeOf(w, c), memberId: ann.id, pin: "1111" })).status, 200);
   assert.equal((await w.call(null, "POST join", { code: codeOf(w, c), memberId: ann.id, pin: "1112" })).status, 403);
