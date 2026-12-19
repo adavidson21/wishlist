@@ -242,7 +242,9 @@ async function householdMate(env, viewerId, otherId) {
 }
 
 // occasion: which of the person's occasions it's for (absent = keep the current one, or the soonest).
-export async function setIdeaClaim(env, me, ideaId, on, price, occasion) {
+// status: where a new purchase starts ("home" = you have it already, like a gift card bought at the store); absent
+// or anything else = ordered. Only a new claim takes it; re-marking an idea you already bought keeps its progress.
+export async function setIdeaClaim(env, me, ideaId, on, price, occasion, status = null) {
   const idea = await env.DB.prepare(
     `SELECT p.*, c.buyer_id, c.season AS claim_season FROM private_ideas p
        LEFT JOIN idea_claims c ON c.idea_id = p.id AND ${ACTIVE_CLAIM("idea_claims", "idea_id", "p.id")} WHERE p.id = ?`,
@@ -258,8 +260,10 @@ export async function setIdeaClaim(env, me, ideaId, on, price, occasion) {
       await env.DB.prepare("UPDATE idea_claims SET price_cents = ?, season = ? WHERE idea_id = ? AND season = ?")
         .bind(paid, s, ideaId, idea.claim_season).run();
     } else {
-      await env.DB.prepare("INSERT INTO idea_claims (idea_id, season, buyer_id, price_cents, created_at) VALUES (?, ?, ?, ?, ?)")
-        .bind(ideaId, s, me.id, paid, now())
+      const t = now();
+      const start = status === "home" ? "home" : null;
+      await env.DB.prepare("INSERT INTO idea_claims (idea_id, season, buyer_id, price_cents, created_at, status, stage_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(ideaId, s, me.id, paid, t, start, start ? JSON.stringify({ [start]: t }) : null)
         .run();
     }
   } else if (idea.buyer_id) {

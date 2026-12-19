@@ -64,6 +64,11 @@ await w.api(alexis, "POST idea/save", { subjectId: richie.id, title: "Smoker woo
 await w.api(alexis, "POST idea/save", { subjectId: emily.id, title: "Pottery class", price: "65" });
 await w.api(alexis, "POST idea/save", { subjectId: nolan.id, title: "Dinosaur book", price: "18" });
 await w.api(alexis, "POST idea/save", { subjectId: kendall.id, title: "Cozy reading lamp", price: "40", note: "She keeps saying her corner is too dark" });
+// Gift cards to pick up at the store (planned, not bought yet). Mike planned Richie's, so it shows as his plan.
+await w.api(alexis, "POST idea/save", { subjectId: emily.id, title: "Target gift card", price: "25" });
+await w.api(alexis, "POST idea/save", { subjectId: nolan.id, title: "Target gift card", price: "25" });
+await w.api(alexis, "POST idea/save", { subjectId: lee.id, title: "Starbucks gift card", price: "15" });
+await w.api(mike, "POST idea/save", { subjectId: richie.id, title: "Amazon gift card", price: "20" });
 await w.api(alexis, "POST done", { subjectIds: [olivia.id], occasion: X, done: true });
 // Follow-along details for the To do tab: one late order, one shipped with tracking, one arriving soon.
 const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

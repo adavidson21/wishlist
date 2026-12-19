@@ -85,7 +85,8 @@ export default {
     if (b.priceRange !== undefined) await env.DB.prepare("UPDATE private_ideas SET price_range = ? WHERE id = ?").bind(PRICE_RANGES.has(b.priceRange) ? b.priceRange : null, id).run();
     await markUnfilled(env, "private_ideas", id, b, fields[1]);
     // "I bought this" on your own idea is the same as marking it purchased.
-    if (b.bought !== undefined) await setIdeaClaim(env, me, id, !!b.bought, b.paid, b.occasion);
+    // status "home": you have it already (bought in a store), so it skips Ordered and Shipped.
+    if (b.bought !== undefined) await setIdeaClaim(env, me, id, !!b.bought, b.paid, b.occasion, b.status);
     return { id };
   },
 
@@ -106,10 +107,11 @@ export default {
   },
 
   // Mark (on: true) or unmark an idea or shared suggestion as purchased, with optional price paid.
+  // status "home": you have it already (a gift card from the store), so it starts at Bought instead of Ordered.
   async "POST idea/claim"(req, env) {
     const me = await auth(req, env);
-    const { ideaId, on, price, occasion } = await body(req);
-    await setIdeaClaim(env, me, ideaId, !!on, price, occasion);
+    const { ideaId, on, price, occasion, status } = await body(req);
+    await setIdeaClaim(env, me, ideaId, !!on, price, occasion, status);
     return { ok: true };
   },
 

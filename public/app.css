@@ -3059,3 +3059,50 @@
   .tl-form .field { margin-bottom: 12px; }
   .tl-saved { display: flex; justify-content: space-between; align-items: center; margin: 2px 2px 14px; font-size: 13px; color: var(--muted); }
   .tl-saved span { color: var(--ok); font-weight: 700; display: inline-flex; gap: 4px; align-items: center; }
+  /* Gifts > People: how many are covered up top, groups by status, a status chip per row, planned gift cards
+     striped on the meter, and a row that opens in place to show that person's gifts. */
+  .b-cov .b-sum-top b { font-size: 22px; }
+  .b-cov .cov-meter { height: 8px; }
+  .b-cov .cov-meter.all i { background: var(--ok); }
+  .b-cov small.over { color: var(--warn); }
+  .b-ghead { margin: 20px 2px 8px; justify-content: flex-start; font-weight: 700; }
+  .b-ghead > span { display: inline-flex; align-items: center; gap: 8px; }
+  .b-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+  .b-nm { cursor: pointer; }
+  .b-nm:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .b-nm:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+  .b-face { display: contents; }
+  .b-st { font-size: 12.5px; padding: 2px 8px; font-family: var(--sans); }
+  .stage.none { background: var(--warn-soft); color: var(--warn); }
+  .stage.late { background: var(--warn-soft); color: var(--warn); }
+  .stage.plan { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  .plan-meter { display: flex; }
+  .plan-meter b { display: block; height: 100%; background: repeating-linear-gradient(135deg, var(--brand) 0 3px, transparent 3px 6px); opacity: .5; }
+  .b-add { flex: none; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--brand); background: var(--card); color: var(--brand); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .b-add svg { width: 16px; height: 16px; }
+  .brow.is-open { background: color-mix(in srgb, var(--panel) 55%, transparent); }
+  .brow-more { padding: 4px 14px 12px 54px; background: color-mix(in srgb, var(--panel) 55%, transparent); }
+  .bm-r { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
+  .bm-r:first-child { border-top: 0; }
+  .bm-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .bm-t b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bm-t small { font-size: 13px; color: var(--muted); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
+  .bm-r .td-go { min-height: 38px; padding: 0 10px; font-size: 13.5px; }
+  .bm-empty { margin: 6px 0; font-size: 14px; }
+  .bm-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding-top: 8px; }
+  .bm-foot .linkbtn { font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+  .bm-foot .linkbtn svg { width: 15px; height: 15px; }
+  .add.bought-bottom { margin: 18px 0 6px; min-height: 48px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  /* Gifts > To do: gift cards to buy, by store; Mine / Everyone; who bought each gift. */
+  .gc-buy { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 6px 14px 8px; margin-bottom: 10px; }
+  .gc-store { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 0 2px; }
+  .gc-store b { font-family: var(--display); font-size: 16px; }
+  .gc-store span { font-weight: 700; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .gcb-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); }
+  .gc-store + .gcb-row { border-top: 0; }
+  .gc-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+  .gc-who > span { display: flex; flex-direction: column; }
+  .gc-who small { font-weight: 500; font-size: 12.5px; color: var(--muted); }
+  .td-whose .seg { margin: 0 0 4px; }
+  .td-by { font-weight: 600; }
+  .gc-who .avatar { flex: none; }

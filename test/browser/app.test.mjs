@@ -105,3 +105,30 @@ test("I'll get this marks a wish, and its owner's screen doesn't change", async 
   await samAfter.done();
   await app.close();
 });
+
+test("Gifts: someone with no gift is listed first, a planned gift card waits in To do and Bought skips shipping", async () => {
+  const app = await serve(async (w) => {
+    const crew = w.circle("Holiday Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person("Sam", { circle: crew });
+    w.ava = w.person("Ava", { circle: crew });
+    w.card = (await w.api(w.alexis, "POST idea/save", { subjectId: w.sam.id, title: "Target gift card", price: "25" })).id;
+  });
+  const page = await open(app, app.w.alexis, "/#budget");
+  // People: 1 of 2 covered (Sam has a planned card); Ava still needs a gift and comes first with + Gift.
+  await view(page).getByText("1 of 2 covered").waitFor();
+  const first = view(page).locator(".brow[data-card]").first();
+  assert.match(await first.innerText(), /Ava/);
+  await first.locator("[data-add]").waitFor();
+  // Sam's row opens in place with the planned card.
+  await view(page).locator(".brow[data-card]", { hasText: "Sam" }).click();
+  await view(page).locator(".brow-more:not([hidden])").getByText("Target gift card").waitFor();
+  // To do: Gift cards to buy, grouped by store. Bought starts it at Bought (no Ordered or Shipped).
+  await page.locator('[data-btab="bought"]').click();
+  await view(page).getByText("Gift cards to buy").waitFor();
+  await view(page).locator("[data-plan-buy]").click();
+  await until(() => app.w.sql("SELECT status FROM idea_claims WHERE idea_id = ?", app.w.card)[0]?.status === "home", "the card is bought");
+  await view(page).locator(".td-sec", { hasText: "To wrap" }).waitFor();
+  await page.done();
+  await app.close();
+});
