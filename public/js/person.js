@@ -101,7 +101,7 @@ async function renderPerson(id) {
   const next = plan?.occasions.find((o) => personBudget(plan, o).budget != null) || plan?.occasions[0];
   const share = next && personBudget(plan, next);
   // Tapping it opens their budget sheet (what you got them, ideas, past years), the same one Budget used to open.
-  const forWhat = next && (next.christmas && !next.birthday ? `${esc(name)} this Christmas` : `${esc(name)}'s ${occName(next)}`);
+  const forWhat = next && (xmasOnly(next) ? `${esc(name)} this Christmas` : `${esc(name)}'s ${occName(next)}`);
   if (share && share.budget != null) {
     const over = share.spent > share.budget;
     const pct = share.budget ? Math.min(100, Math.round((share.spent / share.budget) * 100)) : 100;

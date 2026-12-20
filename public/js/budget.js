@@ -55,7 +55,7 @@ const PIN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
 const estMoney = (x, cents) => `${x.estimate ? "~" : ""}${money(cents)}`;
 const allBuys = (t) => dedupeBuys(t.people.flatMap((p) => p.occasions.flatMap((o) => o.purchases.map((x) => ({ x: x.total_cents != null ? { ...x, spent_cents: x.total_cents } : x, p, o })))))
   .sort((a, b) => a.o.code - b.o.code || String(a.x.date).localeCompare(String(b.x.date)));
-const occLabel = (p, o) => (o.christmas && !o.birthday ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} · ${occDay(o)}`);
+const occLabel = (p, o) => (xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} · ${occDay(o)}`);
 // Gift cards (a wished-for card, or an idea named "... gift card") use the same steps under different names:
 // "home" is Bought (it's in your hands) and "wrapped" is In a card. A card bought at the store starts at Bought.
 const isCardBuy = (x) => x.kind === "giftcard" || /gift ?card/i.test(x.title || "");
@@ -347,7 +347,7 @@ function rowGifts(c) {
   const gifts = [], plans = [];
   const g = o.purchases.map((x) => boughtRow(gifts, { x, p, o }, { forWho: false })).join("");
   const pl = plannedCards(p, o).map((i) => planCard(plans, { i, p, o }, { forWho: false })).join("");
-  const empty = !g && !pl ? `<p class="subtle bm-empty">Nothing yet for ${esc(p.name)}${o.christmas && !o.birthday ? " this Christmas" : ""}.</p>` : "";
+  const empty = !g && !pl ? `<p class="subtle bm-empty">Nothing yet for ${esc(p.name)}${xmasOnly(o) ? " this Christmas" : ""}.</p>` : "";
   return { gifts, plans, html: `${g}${pl}${empty}<div class="bm-foot"><button class="linkbtn" type="button" data-gadd>${PLUS} Add a gift</button><button class="linkbtn" type="button" data-glist>${esc(p.name)}'s list ›</button></div>` };
 }
 
@@ -447,7 +447,7 @@ function openBudgetFor(t, p, o) {
   if (c) openHhSheet(c, p.id); else openPersonSheet(p, o, view);
 }
 function openPersonSheet(p, o, view) {
-  const forWhat = o.christmas && !o.birthday ? `Christmas ${occParts(o)[0]}` : `${occName(o)} · ${occDay(o)}`;
+  const forWhat = xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${occName(o)} · ${occDay(o)}`;
   openSheet(`<h3>${esc(p.name)}${lockTip(budgetPrivacy(p))}</h3>
     ${sheetPeople([p], p.justMe ? () => "Who sees them" : undefined)}
     ${sheetMoney(o, forWhat)}
@@ -900,8 +900,8 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const ready = buys.filter((b) => at(b) === 3);
   const given = buys.filter((b) => at(b) === 4);
   // Name the occasion on a card only when gifts for more than one are on the list.
-  const occKeys = new Set(buys.map((b) => (b.o.christmas && !b.o.birthday ? "x" : `${b.o.code}:${b.p.id}`)));
-  const occOf = (b) => (occKeys.size > 1 ? (b.o.christmas && !b.o.birthday ? "Christmas" : `${b.p.name}'s birthday`) : "");
+  const occKeys = new Set(buys.map((b) => (xmasOnly(b.o) ? "x" : `${b.o.code}:${b.p.id}`)));
+  const occOf = (b) => (occKeys.size > 1 ? (xmasOnly(b.o) ? "Christmas" : `${b.p.name}'s birthday`) : "");
   // The countdown is to the soonest occasion that still has a gift on its way to being given.
   const open = buys.filter((b) => at(b) < 4);
   const next = (open.length ? open : buys).slice().sort((a, b) => a.o.code - b.o.code)[0];
@@ -924,7 +924,7 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const wrappedN = ready.length + given.length;
   const top = buys.length ? (() => {
     const d = daysUntil(next.o);
-    const to = next.o.christmas && !next.o.birthday ? "Christmas" : `${next.p.name}'s birthday`;
+    const to = xmasOnly(next.o) ? "Christmas" : `${next.p.name}'s birthday`;
     const when = d <= 0 ? `${to} is today` : d === 1 ? `1 day to ${to}` : `${d} days to ${to}`;
     const pct = Math.round((wrappedN / buys.length) * 100);
     const all = wrappedN === buys.length;
@@ -1612,9 +1612,9 @@ function editBudget(p, o, members = null, perPerson = false) {
   const canSplit = !!(h && o.shared && members?.length > 1);
   if (canSplit && o.split) return editSplitBudget(p, o, members);
   if (canSplit && perPerson) return startSplit(p, o, members).catch((e) => oops(e.message));
-  const forWhat = o.christmas && !o.birthday ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} (${occDay(o)})`;
+  const forWhat = xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} (${occDay(o)})`;
   openSheet(`
-    <h3>Budget for ${esc(h ? h.label : p.name)}${lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, h ? " They never see it." : ` ${p.name} never sees it.`)} Resets after ${o.christmas && !o.birthday ? "Christmas" : "the big day"}.`)}</h3>
+    <h3>Budget for ${esc(h ? h.label : p.name)}${lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, h ? " They never see it." : ` ${p.name} never sees it.`)} Resets after ${xmasOnly(o) ? "Christmas" : "the big day"}.`)}</h3>
     <form id="budgetForm" autocomplete="off">
       <div class="err" hidden></div>
       <p class="sheet-note">${esc(budgetNote(p, o))}</p>

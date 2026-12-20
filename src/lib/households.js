@@ -4,6 +4,7 @@ import { json } from "../gemini.js";
 import { isAdmin } from "./circles.js";
 import { circleRoom, fail, newId, now, today } from "./core.js";
 import { ownerFor } from "./looked-after.js";
+import { householdBudgetAt } from "./occasions.js";
 import { pushTo } from "./notify.js";
 
 // ---------- households ----------
@@ -28,9 +29,8 @@ export async function householdOf(env, memberId) {
 // whole household shares one budget for them and sees everything any of you bought for them. At Christmas the
 // budget covers their whole household (if they have one); birthdays stay per person. Inside your own household,
 // or when you have no household, budgets and purchases stay personal.
-export const isXmasCode = (code) => code % 10000 === 1225;
 export const sharesBudget = (myHh, subject) => !!myHh && subject.household_id !== myHh;
-export const budgetTarget = (subject, code) => (isXmasCode(code) && subject.household_id ? `h:${subject.household_id}` : `m:${subject.id}`);
+export const budgetTarget = (subject, code) => (householdBudgetAt(code) && subject.household_id ? `h:${subject.household_id}` : `m:${subject.id}`);
 // You plus everyone in your household who uses the app (the people whose purchases count toward shared budgets).
 export async function givers(env, me, myHh) {
   if (!myHh) return [{ id: me.id, name: me.name }];

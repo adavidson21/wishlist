@@ -1,8 +1,9 @@
 // API routes: Saving your profile.
 // Each key is "METHOD action", served at /api/action (src/wishlist.js merges these and routes them).
 import {
-  LIMITS, SAME_SLOT, clashMsg, coverValue, fail, hashPin, lastNameOf, now, occasionsFor, photoValue, text,
+  LIMITS, SAME_SLOT, clashMsg, coverValue, fail, hashPin, lastNameOf, now, photoValue, text,
 } from "../lib/core.js";
+import { occasionsFor } from "../lib/occasions.js";
 import { ownerFor } from "../lib/looked-after.js";
 import {
   FAV_COLORS, GIFT_STYLES, GIFT_STYLE_MAX, METALS, SIZE_KEYS, auth, birthdayValue, body, keysIn, keysOut,

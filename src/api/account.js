@@ -9,8 +9,9 @@ import {
 import { adminIds, adminOf, groupByCode, inviteInfo, isAdmin, newUniqueJoinCode, startSolo } from "../lib/circles.js";
 import {
   LIMITS, SAME_NAME, byName, circleRoom, fail, hashPin, lastNameOf, newId, newMemberAllowed, nicknamesFor, now,
-  occasionsFor, rateLimit, text, today,
+  rateLimit, text, today,
 } from "../lib/core.js";
+import { occasionsFor } from "../lib/occasions.js";
 import { deleteMember } from "../lib/delete-member.js";
 import { householdLabel, householdOf, petsFor } from "../lib/households.js";
 import { claimFor, newLinkToken, sha256 } from "../lib/looked-after.js";

@@ -6,12 +6,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { world } from "./harness.mjs";
-import { occasionsFor } from "../src/lib/core.js";
+import { householdBudgetAt, isXmasCode, occasionFromCode, occasionsFor } from "../src/lib/occasions.js";
 
 const codes = (list) => list.map((o) => o.code);
 
 test("a person has Christmas, plus their birthday if they added one, soonest first", () => {
-  assert.deepEqual(occasionsFor({}, 20261201), [{ code: 20261225, christmas: true, birthday: false, date: "2026-12-25" }]);
+  assert.deepEqual(occasionsFor({}, 20261201), [{ code: 20261225, date: "2026-12-25", kind: "christmas", kinds: ["christmas"], name: "Christmas", christmas: true, birthday: false }]);
   assert.deepEqual(codes(occasionsFor({ birthday: "03-05" }, 20261201)), [20261225, 20270305]);
   assert.deepEqual(codes(occasionsFor({ birthday: "12-10" }, 20261201)), [20261210, 20261225]);
 });
@@ -23,12 +23,20 @@ test("an occasion counts through its own day, then moves to next year", () => {
 });
 
 test("a Dec 25 birthday is one occasion that's both", () => {
-  assert.deepEqual(occasionsFor({ birthday: "12-25" }, 20261201), [{ code: 20261225, christmas: true, birthday: true, date: "2026-12-25" }]);
+  assert.deepEqual(occasionsFor({ birthday: "12-25" }, 20261201), [{ code: 20261225, date: "2026-12-25", kind: "birthday", kinds: ["birthday", "christmas"], name: "Birthday & Christmas", christmas: true, birthday: true }]);
 });
 
 test("a Feb 29 birthday falls on Feb 28 except in leap years", () => {
   assert.deepEqual(codes(occasionsFor({ birthday: "02-29" }, 20270101)).filter((c) => c % 10000 !== 1225), [20270228]);
   assert.deepEqual(codes(occasionsFor({ birthday: "02-29" }, 20271201)).filter((c) => c % 10000 !== 1225), [20280229]);
+});
+
+test("a date alone tells Christmas from a birthday, and only Christmas has one budget per household", () => {
+  assert.equal(occasionFromCode(20261225).name, "Christmas");
+  assert.equal(occasionFromCode(20270305).kind, "birthday");
+  assert.equal(occasionFromCode(20270305).name, "Birthday");
+  assert.ok(isXmasCode(20271225) && !isXmasCode(20271224));
+  assert.ok(householdBudgetAt(20261225) && !householdBudgetAt(20270305));
 });
 
 test("the app gets each person's occasions for the pinned day", async () => {

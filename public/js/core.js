@@ -1058,8 +1058,10 @@ function householdAuto(names) {
 const myHouseholdId = () => everyone().find((m) => m.id === state.me?.id)?.householdId || null;
 // ---------- occasions ----------
 // Marks and budgets belong to an occasion: Christmas for everyone, plus a person's birthday if they added
-// one. The server sends each person's upcoming occasions, soonest first: { code: YYYYMMDD, date, christmas,
-// birthday }. Things reset the day after an occasion.
+// one. The server sends each person's upcoming occasions, soonest first (src/lib/occasions.js): { code: YYYYMMDD,
+// date, kind, kinds, name, christmas, birthday }. Things reset the day after an occasion.
+// Just Christmas (not a Dec 25 birthday, which is both).
+const xmasOnly = (o) => o.christmas && !o.birthday;
 const occParts = (o) => o.date.split("-").map(Number);
 const occDay = (o) => { const [, m, d] = occParts(o); return `${MONTHS[m - 1].slice(0, 3)} ${d}`; };
 const daysUntil = (o) => {
@@ -1070,13 +1072,13 @@ const inDays = (o) => { const n = daysUntil(o); return n <= 0 ? "today" : n === 
 const occasionsOf = (id) => everyone().find((m) => m.id === id)?.occasions || [];
 // "Christmas", "birthday", or "birthday & Christmas", for "for ___" phrases.
 const occName = (o) => (o.christmas && o.birthday ? "birthday & Christmas" : o.christmas ? "Christmas" : "birthday");
-const occFor = (o, name) => (o.christmas && !o.birthday ? "Christmas" : `${name ? `${name}'s` : "their"} ${occName(o)}`);
+const occFor = (o, name) => (xmasOnly(o) ? "Christmas" : `${name ? `${name}'s` : "their"} ${occName(o)}`);
 const occFind = (id, code) => occasionsOf(id).find((o) => o.code === code);
 // A short "for Christmas" / "for their birthday" tag, only when the person has more than one occasion.
 function occTag(personId, code) {
   if (occasionsOf(personId).length < 2 || !code) return "";
   const o = occFind(personId, code);
-  return o ? ` for ${o.christmas && !o.birthday ? "Christmas" : `their ${occName(o)}`}` : "";
+  return o ? ` for ${xmasOnly(o) ? "Christmas" : `their ${occName(o)}`}` : "";
 }
 // Two-button picker for which occasion a gift is for. Empty when the person has just one occasion.
 function occPicker(personId, current) {
@@ -1085,7 +1087,7 @@ function occPicker(personId, current) {
   const pick = occ.some((o) => o.code === current) ? current : occ[0].code;
   return `<div class="field"><span>It's for</span>
     <div class="seg two" role="radiogroup" aria-label="Which occasion" data-occ>${occ.map((o) =>
-      `<button type="button" role="radio" data-v="${o.code}" aria-checked="${o.code === pick}">${o.christmas && !o.birthday ? "Christmas" : o.christmas ? "Birthday & Christmas" : "Birthday"} · ${occDay(o)}</button>`).join("")}</div></div>`;
+      `<button type="button" role="radio" data-v="${o.code}" aria-checked="${o.code === pick}">${esc(o.name)} · ${occDay(o)}</button>`).join("")}</div></div>`;
 }
 function wireOccPicker(root) {
   const el = root.querySelector("[data-occ]");
