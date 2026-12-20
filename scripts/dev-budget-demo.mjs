@@ -53,6 +53,8 @@ await w.api(alexis, "POST idea/save", { subjectId: sofia.id, title: "Wireless ea
 for (const [who, t, p] of [[richie, "Coffee grinder", 4500], [richie, "Hiking boots", 12000], [richie, "Grill tongs", 1800], [emily, "Yoga mat", 3000], [emily, "Novel", 1800],
   [maria, "Cozy socks", 1500], [nolan, "Lego set", 4000]]) w.item(who, t, p);
 w.buy(alexis, w.item(richie, "Wireless speaker", 6000));
+w.item(alexis, "Cozy blanket", 5000);
+w.item(alexis, "Running shoes", 12000);
 const art = w.item(olivia, "Art set", 4000);
 w.buy(alexis, art);
 w.run("UPDATE claims SET status = 'wrapped', stash = 'Hall closet' WHERE item_id = ?", art);
