@@ -264,6 +264,9 @@ async function renderPerson(id) {
     const [kind, itemId] = b.dataset.mark.split(":");
     const x = byKind[kind].find((r) => r.id === itemId);
     if (kind === "item" && x.claim?.mine && x.claim.chipIn && x.gift?.group) return groupSheet(x, name, id);
+    // A gift you're getting opens its own card, the same one as on Gifts (price, occasion, steps, tracking).
+    // A wish that wants several keeps the short sheet, which has How many.
+    if (x.claim?.mine && !x.claim.chipIn && (kind === "idea" || (x.gift?.quantity ?? 1) === 1) && openPurchase(kind, x.id)) return;
     markPurchased(kind, x, name, id, { list: all });
   }));
   v.querySelectorAll("[data-chip]").forEach((b) => (b.onclick = () => {
@@ -1216,7 +1219,7 @@ function personRow(i, kind, n = 0, simple = false) {
   if (i.claim?.mine) {
     cls = " mine";
     const what = i.claim.chipIn ? (grp?.buyer?.mine ? "You're buying the group gift" : "You're in on the group gift") : i.claim.qty > 1 ? `You're getting ${i.claim.qty}` : `You're getting this${occTag(state.person, i.claim.occasion) || " one"}`;
-    foot = `<span class="mine-line"><span class="chk${fresh ? " new" : ""}">${CHECK}</span>${what}</span><span class="spacer"></span>
+    foot = `<span class="mine-line"><span class="chk${fresh ? " new" : ""}">${CHECK}</span><span>${what}${i.claim.chipIn ? "" : stepPill(kind, i.id)}</span></span><span class="spacer"></span>
       <button class="btn small quiet" type="button" data-mark="${key}">${i.claim.chipIn && grp ? "Open" : "Edit"}</button>`;
     sub = (grp ? groupLine() : "") + leftLine();
   } else if (i.claim) {
@@ -1310,7 +1313,7 @@ function wishDetails(card, kind, i, name) {
   const notes = kind === "idea" ? i.note : i.notes;
   const meta = [
     kind === "idea" ? `Idea from ${esc(i.author_name)}` : i.created_at ? addedOn(i.created_at) : "",
-    i.claim ? `${esc(i.claim.buyerName)} ${i.claim.many ? "are" : "is"} getting this` : "",
+    i.claim?.mine ? "You're getting this" : i.claim ? `${esc(i.claim.buyerName)} ${i.claim.many ? "are" : "is"} getting this` : "",
   ].filter(Boolean).join(" · ");
   const btns = [...card.querySelectorAll(".row-foot button")];
   // Linked wishes, shown as cards you can open (the sheet switches to that wish).

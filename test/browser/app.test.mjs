@@ -160,3 +160,22 @@ test("Gifts: a bought gift's card changes its price, size and who it's for", asy
   await page.done();
   await app.close();
 });
+
+test("Edit on a wish you're getting opens the gift's card, which moves it to their birthday", async () => {
+  const app = await serve(async (w) => {
+    const crew = w.circle("Holiday Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person("Sam", { circle: crew, birthday: "06-15" });
+    w.boots = w.item(w.sam, "Hiking boots", 9000);
+    w.buy(w.alexis, w.boots);
+  });
+  const season0 = app.w.sql("SELECT season FROM claims WHERE item_id = ?", app.w.boots)[0].season;
+  const page = await open(app, app.w.alexis, `/#person/${app.w.sam.id}`);
+  await page.locator(`[data-mark="item:${app.w.boots}"]`).click();
+  const sheet = page.locator("#sheet[open]");
+  await sheet.locator(".gp-head").waitFor();
+  await sheet.locator("[data-occ] button", { hasText: "Birthday" }).click();
+  await until(() => app.w.sql("SELECT season FROM claims WHERE item_id = ?", app.w.boots)[0]?.season !== season0, "it counts toward the birthday now");
+  await page.done();
+  await app.close();
+});

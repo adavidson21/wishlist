@@ -2085,12 +2085,9 @@
   .buys { list-style: none; margin: 0 0 12px; padding: 0; }
   /* Budget sheet Bought cards (styled like the Ideas cards). */
   .buy-stack { margin-bottom: 12px; }
-  .buy-card { color: inherit; font: inherit; cursor: pointer; }
-  .buy-card-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; }
   .buy-person { color: inherit; font: inherit; cursor: pointer; }
   .buy-person .row-top { align-items: center; }
   .buy-person .chev-r { flex: none; color: var(--muted); }
-  .buy-card .row-title a { color: inherit; }
   .buys li { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 16px; }
   .buys small { display: block; color: var(--muted); font-size: 13px; }
   .buys b { font-family: var(--display); font-weight: 600; color: var(--soft-ink); white-space: nowrap; }
@@ -2220,13 +2217,6 @@
   .hist-year span { color: var(--muted); font-weight: 700; }
   .hist-year span small { color: var(--muted); font-weight: 600; }
   .hist-occ { margin: 14px 0 4px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-  .hist-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
-  .hist-row .t { flex: 1; min-width: 0; }
-  .hist-row .t strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hist-row .t a { color: inherit; }
-  .hist-row .t small { color: var(--muted); font-weight: 600; }
-  .hist-row b { white-space: nowrap; }
-  .given-card .hist-row:first-of-type { border-top: 0; }
   .btabs { display: flex; gap: 4px; border-bottom: 1.5px solid var(--line); margin: 0 0 16px; overflow-x: auto; scrollbar-width: none; }
   .btabs button { flex: 1; min-height: 48px; border: 0; background: none; font-weight: 700; font-size: 16px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 7px;
     border-bottom: 3px solid transparent; margin-bottom: -1.5px; white-space: nowrap; padding: 0 8px; }
@@ -3082,13 +3072,20 @@
   .b-add svg { width: 16px; height: 16px; }
   .brow.is-open { background: color-mix(in srgb, var(--panel) 55%, transparent); }
   .brow-more { padding: 6px 12px 12px; background: color-mix(in srgb, var(--panel) 55%, transparent); }
-  .brow-more .td-card, .bs-gifts .td-card { box-shadow: none; border: 1px solid var(--line); margin-bottom: 8px; padding: 10px; }
-  .brow-more .td-card .tile, .bs-gifts .td-card .tile, .brow-more .td-date, .bs-gifts .td-date { width: 40px; height: 40px; }
-  .brow-more .td-go, .bs-gifts .td-go { min-height: 38px; padding: 0 10px; font-size: 13.5px; }
+  .brow-more .td-card, #sheet .td-card { box-shadow: none; border: 1px solid var(--line); margin-bottom: 8px; padding: 10px; }
+  .brow-more .td-card .tile, #sheet .td-card .tile, .brow-more .td-date, #sheet .td-date { width: 40px; height: 40px; }
+  .brow-more .td-go, #sheet .td-card .td-go { min-height: 38px; padding: 0 10px; font-size: 13.5px; }
   .td-cost { font-weight: 700; color: var(--ink); }
   .plan-card { border: 1.5px dashed var(--line); box-shadow: none; background: color-mix(in srgb, var(--card) 70%, transparent); }
-  .brow-more .plan-card, .bs-gifts .plan-card { border-style: dashed; }
+  .brow-more .plan-card, #sheet .plan-card { border-style: dashed; }
   .bs-gifts { margin-top: 4px; }
+  .stack > .td-card { margin-bottom: 0; }
+  .td-note { font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mine-line .stage { margin-left: 6px; font-size: 12.5px; padding: 3px 8px; vertical-align: 1px; }
+  .stage.late { background: var(--warn-soft, var(--gold-soft)); color: var(--warn); }
+  .given-all { padding: 8px 0 0; }
+  .hist-card { cursor: default; }
+  .hist-card .td-t a { color: inherit; }
   .bm-empty { margin: 6px 0; font-size: 14px; }
   .bm-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding-top: 8px; }
   .bm-foot .linkbtn { font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
