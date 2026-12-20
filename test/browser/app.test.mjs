@@ -230,3 +230,19 @@ test("Forms: an idea's form says who it's for, and editing a wish ends with Save
   await me.done();
   await app.close();
 });
+
+test("Circles home: the Christmas countdown shows within 60 days of Christmas, fresh wishes show all year", async () => {
+  const app = await family();
+  for (const [day, days] of [[20261201, "24"], [20260901, null]]) {
+    app.w.today(day);
+    const page = await open(app, app.w.alexis);
+    await page.locator('.tab[data-tab="family"]').click();
+    await view(page).getByText("Fuzzy socks").first().waitFor();
+    const count = page.locator(".c-count .cc-days b[data-days]");
+    if (days) assert.equal(await count.getAttribute("data-days"), days, `countdown on ${day}`);
+    else assert.equal(await count.count(), 0, `no countdown on ${day}`);
+    await page.done();
+  }
+  app.w.today(null);
+  await app.close();
+});

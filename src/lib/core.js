@@ -97,7 +97,12 @@ export const now = () => new Date().toISOString();
 // if they added one. An occasion is stored as its date, YYYYMMDD (the `season` columns), and counts
 // through that day in New York. So a mark is "active" while its season >= today, and things reset the
 // day after the occasion. A Christmas gift bought before someone's November birthday stays marked.
+// Tests can pin "today" (setTestToday(YYYYMMDD)) to check date-based behavior on any day of the year. Nothing in
+// the app calls it, so production always uses the real day in New York.
+let pinnedToday = null;
+export function setTestToday(code) { pinnedToday = code ? Number(code) : null; }
 export function todayParts() {
+  if (pinnedToday) return { y: Math.floor(pinnedToday / 10000), m: Math.floor(pinnedToday / 100) % 100, d: pinnedToday % 100 };
   const p = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric" })
       .formatToParts(new Date()).map((x) => [x.type, x.value]),

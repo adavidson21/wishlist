@@ -4,6 +4,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
 import { routes } from "../src/wishlist.js";
+import { setTestToday, todayParts } from "../src/lib/core.js";
 import { FakeAccounts } from "./fake-accounts.js";
 
 // Every test runs with the shared Accounts service on (a stand-in, test/fake-accounts.js), like production.
@@ -79,6 +80,7 @@ export function freshDb() {
 //   w.household([alexis, mike]); // puts them in one household, synced into the household's circles
 //   await w.api(alexis, "POST budget", { ... })
 export function world() {
+  setTestToday(null); // each world starts on the real date; w.today(code) pins one
   const db = freshDb();
   const accounts = new FakeAccounts();
   const env = { DB: d1(db), GEMINI_DAILY_CAP: "0", ...(ACCOUNTS_OFF ? {} : { ACCOUNTS: accounts, ACCOUNTS_MODE: "on" }) };
@@ -89,6 +91,8 @@ export function world() {
     db,
     env,
     accounts,
+    // Pins the server's "today" (YYYYMMDD, New York) for everything after this call; null goes back to the real day.
+    today(code) { setTestToday(code); },
     sql: (q, ...a) => db.prepare(q).all(...a.map(norm)).map((r) => ({ ...r })),
     run: (q, ...a) => db.prepare(q).run(...a.map(norm)),
     circle(name = "Family") {
@@ -158,10 +162,8 @@ export function world() {
   return w;
 }
 
-// This year's Christmas occasion code (YYYYMMDD) as the API files it, matching today in New York.
+// This year's Christmas occasion code (YYYYMMDD) as the API files it, matching today in New York (or the pinned day).
 export function xmasCode() {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" })
-    .formatToParts(new Date()).map((x) => [x.type, x.value]));
-  const y = Number(p.year) + (Number(p.month) === 12 && Number(p.day) > 25 ? 1 : 0);
-  return y * 10000 + 1225;
+  const t = todayParts();
+  return (t.y + (t.m === 12 && t.d > 25 ? 1 : 0)) * 10000 + 1225;
 }
