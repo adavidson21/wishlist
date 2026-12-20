@@ -90,6 +90,48 @@ export default {
     return { id };
   },
 
+  // A gift idea's details from its gift sheet (bought or planned): only the fields sent change, so its photo, link
+  // and price stay as they are. title, size, color, note. forIds: who it's for, in order; the person it's for now
+  // stays the main one if they're still in the list, otherwise the first one is. The rest share it (also_for, one
+  // household). Moving it to someone else moves its purchase to their matching occasion (same Christmas, else their
+  // soonest). Only the idea's author can change it.
+  async "POST idea/details"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const id = String(b.id || "");
+    const row = await env.DB.prepare("SELECT id, subject_id FROM private_ideas WHERE id = ? AND author_id = ?").bind(id, me.id).first();
+    if (!row) fail(404, "Idea not found.");
+    const sets = [], vals = [];
+    if ("title" in b) { sets.push("title = ?"); vals.push(text(b.title, LIMITS.title, "Name", true)); }
+    if ("size" in b) { sets.push("size = ?"); vals.push(text(b.size, LIMITS.size, "Size")); }
+    if ("color" in b) { sets.push("color = ?"); vals.push(text(b.color, LIMITS.color, "Color")); }
+    if ("note" in b) { sets.push("note = ?"); vals.push(text(b.note, LIMITS.notes, "Note")); }
+    let moveTo = null;
+    if ("forIds" in b) {
+      const ids = [...new Set((Array.isArray(b.forIds) ? b.forIds : []).map(String))].filter(Boolean);
+      if (!ids.length) fail(400, "Pick who it's for.");
+      const main = ids.includes(row.subject_id) ? row.subject_id : ids[0];
+      if (main !== row.subject_id) {
+        if (main === me.id || !(await sharesGroup(env, me.id, main))) fail(400, "Pick who it's for.");
+        moveTo = main;
+      }
+      sets.push("subject_id = ?", "also_for = ?");
+      vals.push(main, await alsoForValue(env, me.id, main, ids.filter((x) => x !== main)));
+    }
+    if (!sets.length) fail(400, "Nothing to change.");
+    const rows = [env.DB.prepare(`UPDATE private_ideas SET ${sets.join(", ")}, updated_at = ? WHERE id = ?`).bind(...vals, now(), id)];
+    if (moveTo) {
+      const codes = (await memberOccasions(env, moveTo)).map((o) => o.code);
+      const { results: claims } = await env.DB.prepare("SELECT season FROM idea_claims WHERE idea_id = ? AND season >= ?").bind(id, today()).all();
+      for (const c of claims) {
+        const to = codes.includes(c.season) ? c.season : codes[0];
+        if (to != null && to !== c.season) rows.push(env.DB.prepare("UPDATE idea_claims SET season = ? WHERE idea_id = ? AND season = ?").bind(to, id, c.season));
+      }
+    }
+    await env.DB.batch(rows);
+    return { ok: true };
+  },
+
   async "POST idea/remove"(req, env) {
     const me = await auth(req, env);
     const { id } = await body(req);
@@ -494,7 +536,7 @@ export default {
            FROM claims c JOIN items i ON i.id = c.item_id WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
       ).bind(...teamIds, t).all(),
       env.DB.prepare(
-        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.image_url, p.price_cents AS list_cents, p.price_range, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.arrives_on, c.track_url, c.stage_at, c.buyer_id,
+        `SELECT p.subject_id, p.also_for, p.id, p.title, p.url, p.image_url, p.price_cents AS list_cents, p.price_range, p.size, p.color, p.note, c.price_cents AS paid_cents, c.created_at, c.season, c.status, c.stash, c.arrives_on, c.track_url, c.stage_at, c.buyer_id,
                 p.author_id, a.name AS author_name
            FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id JOIN members a ON a.id = p.author_id
           WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
@@ -553,6 +595,8 @@ export default {
       buyerName: buyerName(r.buyer_id),
       from: kind === "item" ? (r.chip_in ? "Group gift" : "Their list") : r.author_id === me.id ? "My idea" : r.author_id === r.buyer_id ? `${buyerName(r.author_id)}'s idea` : `Suggested by ${nicks.get(r.author_id) || r.author_name}`,
       ...(kind === "idea" && r.also_for ? { for_ids: ideaFor(r) } : {}),
+      // Your own idea: its name, size, color, note and who it's for can be changed from its gift sheet.
+      ...(kind === "idea" ? { size: r.size || null, color: r.color || null, note: r.note || null, editable: r.author_id === me.id } : {}),
     });
     // A gift for several people counts evenly against each of them (shares in cents, not rounded). total_cents
     // keeps what it cost; the app shows it once on the Purchases tab.

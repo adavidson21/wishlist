@@ -3081,13 +3081,14 @@
   .b-add { flex: none; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--brand); background: var(--card); color: var(--brand); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
   .b-add svg { width: 16px; height: 16px; }
   .brow.is-open { background: color-mix(in srgb, var(--panel) 55%, transparent); }
-  .brow-more { padding: 4px 14px 12px 54px; background: color-mix(in srgb, var(--panel) 55%, transparent); }
-  .bm-r { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
-  .bm-r:first-child { border-top: 0; }
-  .bm-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-  .bm-t b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .bm-t small { font-size: 13px; color: var(--muted); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
-  .bm-r .td-go { min-height: 38px; padding: 0 10px; font-size: 13.5px; }
+  .brow-more { padding: 6px 12px 12px; background: color-mix(in srgb, var(--panel) 55%, transparent); }
+  .brow-more .td-card, .bs-gifts .td-card { box-shadow: none; border: 1px solid var(--line); margin-bottom: 8px; padding: 10px; }
+  .brow-more .td-card .tile, .bs-gifts .td-card .tile, .brow-more .td-date, .bs-gifts .td-date { width: 40px; height: 40px; }
+  .brow-more .td-go, .bs-gifts .td-go { min-height: 38px; padding: 0 10px; font-size: 13.5px; }
+  .td-cost { font-weight: 700; color: var(--ink); }
+  .plan-card { border: 1.5px dashed var(--line); box-shadow: none; background: color-mix(in srgb, var(--card) 70%, transparent); }
+  .brow-more .plan-card, .bs-gifts .plan-card { border-style: dashed; }
+  .bs-gifts { margin-top: 4px; }
   .bm-empty { margin: 6px 0; font-size: 14px; }
   .bm-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding-top: 8px; }
   .bm-foot .linkbtn { font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
@@ -3106,3 +3107,26 @@
   .td-whose .seg { margin: 0 0 4px; }
   .td-by { font-weight: 600; }
   .gc-who .avatar { flex: none; }
+  /* A bought gift's own card (editPurchase): photo, name, size and color, who it's for and the price up top. */
+  .gp-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 10px; }
+  .gp-head > .tile { width: 72px; height: 72px; border-radius: 16px; font-size: 28px; flex: none; }
+  .gp-head > .tile svg { width: 36px; height: 36px; }
+  .gp-ht { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .gp-ht h3 { margin: 0; overflow-wrap: anywhere; }
+  .gp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .gp-chips:empty { display: none; }
+  .gp-chip { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 9px; background: var(--panel); color: var(--ink); }
+  .gp-from { color: var(--muted); font-size: 13.5px; }
+  .gp-for { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 12px; border-radius: 14px; background: var(--panel); margin-bottom: 12px; }
+  .gp-lbl { font-weight: 800; font-size: 14px; color: var(--muted); }
+  .gp-whos { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; }
+  .gp-who { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+  .gp-for .linkbtn { font-weight: 800; }
+  .gp-pick { margin: -4px 0 14px; padding: 12px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .gp-pick .chips { margin: 8px 0 12px; }
+  .gp-pick .chip { display: inline-flex; align-items: center; gap: 6px; }
+  .gp-paid .money-in input { font-family: var(--display); font-size: 22px; font-weight: 700; }
+  .gp-paid em { font-style: normal; font-weight: 600; color: var(--muted); font-size: 13px; }
+  .gp-sec { font-family: var(--display); font-weight: 700; font-size: 16px; margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .gp-more { display: inline-block; margin: -2px 0 4px; font-weight: 700; }
+  .gp-note { font-size: 14px; margin: 0 0 4px; }

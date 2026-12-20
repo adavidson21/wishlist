@@ -90,3 +90,32 @@ test("a gift you already have (a store gift card) starts at Bought, from a plann
   const mug = (await w.api(alexis, "GET tracker")).people.find((p) => p.id === ava.id).occasions.find((o) => o.code === X).purchases.find((x) => x.title === "Mug");
   assert.equal(mug.status, null);
 });
+
+test("a bought idea's sheet can change its name, size, color, note and who it's for, and nothing else moves", async () => {
+  const w = world();
+  const c = w.circle("Family");
+  const alexis = w.person("Alexis", { circle: c });
+  const ava = w.person("Ava", { circle: c });
+  const ben = w.person("Ben", { circle: c });
+  const cal = w.person("Cal", { circle: c, birthday: "03-02" });
+  const mike = w.person("Mike", { circle: c });
+  w.household([ava, ben]);
+  const { id } = await w.api(alexis, "POST idea/save", { subjectId: ava.id, title: "Sweater", url: "https://shop.test/sweater", price: "40", bought: true, paid: "35", occasion: X });
+  const buysFor = async (who) => (await w.api(alexis, "GET tracker")).people.find((p) => p.id === who.id).occasions.flatMap((o) => o.purchases);
+  await w.api(alexis, "POST idea/details", { id, title: "Wool sweater", size: "M", color: "Green", note: "Gift receipt in the bag" });
+  let [x] = await buysFor(ava);
+  assert.deepEqual([x.title, x.size, x.color, x.note, x.editable, x.paid_cents, x.url], ["Wool sweater", "M", "Green", "Gift receipt in the bag", true, 3500, "https://shop.test/sweater"]);
+  // Shared by both of Ava's household: counts half against each.
+  await w.api(alexis, "POST idea/details", { id, forIds: [ava.id, ben.id] });
+  assert.equal((await buysFor(ben))[0].spent_cents, 1750);
+  // Moved to Cal: it leaves Ava and Ben and counts for Cal's Christmas.
+  await w.api(alexis, "POST idea/details", { id, forIds: [cal.id] });
+  assert.equal((await buysFor(ava)).length, 0);
+  assert.equal((await buysFor(ben)).length, 0);
+  const moved = (await w.api(alexis, "GET tracker")).people.find((p) => p.id === cal.id).occasions.find((o) => o.code === X).purchases;
+  assert.equal(moved[0].title, "Wool sweater");
+  // Someone else's idea, or someone outside one household, is refused.
+  await assert.rejects(w.api(mike, "POST idea/details", { id, title: "Mine now" }), /not found/);
+  await assert.rejects(w.api(alexis, "POST idea/details", { id, forIds: [cal.id, ava.id] }), /one household/);
+  await assert.rejects(w.api(alexis, "POST idea/details", { id, forIds: [] }), /who it's for/);
+});
