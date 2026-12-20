@@ -72,7 +72,9 @@ They are plain scripts (not modules), loaded in that order, so they share one gl
 | `profile.js` | profile |
 | `owner.js` | problem reports, notes, owner/* (the owner dashboard) |
 
-`src/lib/` holds what the routes share. `core.js` (ids, occasions, PIN hashing, limits, shared constants) imports nothing from the other `lib` files, so its constants are ready before they load; keep it that way. The others import what they need from each other, which is fine for functions. A `const` that another file reads at load time (not inside a function) must come from `core.js`.
+`src/lib/` holds what the routes share. `core.js` (ids, dates, PIN hashing, limits, shared constants) imports nothing from the other `lib` files, so its constants are ready before they load; keep it that way. The others import what they need from each other, which is fine for functions. A `const` that another file reads at load time (not inside a function) must come from `core.js`.
+
+**Occasions** live in `occasions.js`: which kinds exist (`KINDS`), each person's upcoming occasions (`occasionsFor`), which one a mark or budget is filed under (`pickOccasion`), and which dates have one budget per household (`householdBudgetAt`). Each occasion the app gets has `code` (YYYYMMDD, the `season` columns), `kind`, `kinds`, `name` and the older `christmas` / `birthday` flags. Ask this file instead of checking for Dec 25 elsewhere; `test/occasions.test.mjs` pins how they work.
 
 **Adding a route:** add it to the right file in `src/api/`, then to `ROUTES` in `test/surprise.test.mjs` (see Tests). `npm run check` fails on a route key used twice.
 
