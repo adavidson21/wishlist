@@ -68,3 +68,25 @@ test("the person it's for never sees tracking", async () => {
   const t = await w.api(ava, "GET tracker");
   assert.ok(!JSON.stringify(t).includes("rei.com/t/1"));
 });
+
+test("a gift you already have (a store gift card) starts at Bought, from a planned idea or a new one", async () => {
+  const { w, alexis, ava } = setup();
+  // Planned: a gift card idea, then bought at the store.
+  const { id: card } = await w.api(alexis, "POST idea/save", { subjectId: ava.id, title: "Target gift card", price: "25" });
+  await w.api(alexis, "POST idea/claim", { ideaId: card, on: true, price: "25", occasion: X, status: "home" });
+  // Logged straight from the checkout.
+  await w.api(alexis, "POST idea/save", { subjectId: ava.id, title: "Starbucks gift card", price: "15", bought: true, paid: "15", occasion: X, status: "home" });
+  // Ordered online: starts at Ordered as before.
+  await w.api(alexis, "POST idea/save", { subjectId: ava.id, title: "Scarf", price: "30", bought: true, paid: "30", occasion: X });
+  const buys = (await w.api(alexis, "GET tracker")).people.find((p) => p.id === ava.id).occasions.find((o) => o.code === X).purchases;
+  const by = (t) => buys.find((x) => x.title === t);
+  assert.equal(by("Target gift card").status, "home");
+  assert.ok(by("Target gift card").stageAt.home);
+  assert.equal(by("Starbucks gift card").status, "home");
+  assert.equal(by("Scarf").status, null);
+  // Anything else is treated as ordered.
+  const { id: other } = await w.api(alexis, "POST idea/save", { subjectId: ava.id, title: "Mug", price: "10" });
+  await w.api(alexis, "POST idea/claim", { ideaId: other, on: true, occasion: X, status: "given" });
+  const mug = (await w.api(alexis, "GET tracker")).people.find((p) => p.id === ava.id).occasions.find((o) => o.code === X).purchases.find((x) => x.title === "Mug");
+  assert.equal(mug.status, null);
+});
