@@ -205,6 +205,7 @@ async function aliceView(x) {
   await post("buy a suggestion about me", "POST idea/claim", "idea/claim", { ideaId: secret.suggestion, on: true });
   await post("unbuy a suggestion about me", "POST idea/claim", "idea/claim", { ideaId: secret.suggestion, on: false });
   await post("edit a suggestion about me", "POST idea/save", "idea/save", { id: secret.suggestion, title: "x" });
+  await post("edit a suggestion about me from its gift sheet", "POST idea/details", "idea/details", { id: secret.suggestion, title: "x" });
   await post("remove a suggestion about me", "POST idea/remove", "idea/remove", { id: secret.suggestion });
   await post("price guess for a suggestion about me", "POST estimate", "estimate", { kind: "idea", id: secret.suggestion });
   await post("photo for a suggestion about me", "POST image", "image", { kind: "idea", id: secret.suggestion });
@@ -331,6 +332,7 @@ const ROUTES = {
   "GET ideas": "probe",
   "POST idea/save": "probe",
   "POST idea/remove": "probe",
+  "POST idea/details": "probe",
   "POST idea/claim": "probe",
   "POST purchase/progress": "probe",
   "POST purchase/copy": "probe",

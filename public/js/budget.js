@@ -916,16 +916,23 @@ function renderBoughtTab(t, v, allOf, still = false) {
 // The To do tab's count: gifts not wrapped or given yet, plus gift cards still to buy.
 const todoCount = (t) => allBuys(t).filter((b) => stageAt(b.x.status) < 3).length + plannedAll(t).length;
 
-// A purchase: a timeline of where it is (tap a step to jump there, or the big button for the next one), when it
-// should arrive, its tracking link, where it's hidden and what you paid. Everything saves as you go.
-// A housemate's purchase (shared budget): you can move it along and fill in the rest; the price and taking it back
-// stay with whoever bought it.
+// A purchase's own card: its photo, name, size and color, who it counts for and what you paid up top, then a
+// timeline of where it is (tap a step to jump there, or the big button for the next one), when it should arrive,
+// its tracking link and where it's hidden. Your own idea's name, size, color, note and who it's for can be changed
+// right here (Change moves it to someone else, or shares it across one household); Link, photo and more opens the
+// full edit sheet. Everything saves as you go.
+// A housemate's purchase (shared budget): you can move it along and fill in the rest; the price, the details and
+// taking it back stay with whoever bought it.
 function editPurchase(x, p, o) {
   const theirs = x.mine === false;
+  const own = x.kind === "idea" && x.editable && !theirs;
   // A gift card you already have (bought at a store) skips Ordered and Shipped: Bought, In a card, Given.
   const short = isCardBuy(x) && stageAt(x.status) >= 2;
   const first = short ? 2 : 0;
   let dirty = false;
+  const t0 = state.tracker;
+  const forIds = x.for_ids?.length ? x.for_ids : [p.id];
+  const nameOf = (id) => t0?.people.find((q) => q.id === id)?.name || personName(id) || "Someone";
   const paint = () => {
     const n = stageAt(x.status);
     const lateX = isLate(x);
@@ -954,20 +961,34 @@ function editPurchase(x, p, o) {
       if (await moveBuy(x, p, o, k, { undoable: false })) { dirty = true; paint(); }
     }));
   };
+  const chips = () => [x.size ? `Size ${esc(x.size)}` : "", x.color ? esc(x.color) : ""].filter(Boolean).map((c) => `<span class="gp-chip">${c}</span>`).join("");
+  const forHtml = () => forIds.map((id) => `<span class="gp-who">${avatar(nameOf(id), id, "xs")}${esc(nameOf(id))}</span>`).join("");
+  const money0 = x.total_cents ?? x.spent_cents;
   openSheet(`
-    <h3>${esc(x.title)}${lockTip(p.shared && sharedNames().length ? `Your household sees this. ${p.name} never will.` : `Only you see this. ${p.name} never will.`)}</h3>
-    <p class="what">For ${esc(p.name)} · ${esc(occLabel(p, o))} · ${theirs ? `${esc(x.buyerName)} got it` : esc(x.from)}${(x.total_cents ?? x.spent_cents) ? ` · ${estMoney(x, x.total_cents ?? x.spent_cents)}` : ""}</p>
-    <div class="tl" id="tlBox"></div>
+    <div class="gp-head">${tile(x, x.kind === "idea" ? "idea" : "item")}
+      <div class="gp-ht"><h3><span id="gpTitle">${esc(x.title)}</span>${lockTip(p.shared && sharedNames().length ? `Your household sees this. ${p.name} never will.` : `Only you see this. ${p.name} never will.`)}</h3>
+        <span class="gp-chips" id="gpChips">${chips()}</span>
+        <small class="gp-from">${esc(occLabel(p, o))} · ${theirs ? `${esc(x.buyerName)} got it` : esc(x.from)}${theirs && money0 ? ` · ${estMoney(x, money0)}` : ""}</small></div></div>
+    <div class="gp-for"><span class="gp-lbl">For</span><span class="gp-whos">${forHtml()}</span>${own ? `<button class="linkbtn" type="button" id="gpForChg">Change</button>` : ""}</div>
+    ${own ? `<div class="gp-pick" id="gpPick" hidden></div>` : ""}
     <form id="buyForm" autocomplete="off" class="tl-form">
       <div class="err" hidden></div>
+      ${theirs ? "" : `<label class="field gp-paid"><span>${isCardBuy(x) ? "Amount" : "Price you paid"}${x.for_ids?.length > 1 ? ` <em>(split ${x.for_ids.length} ways)</em>` : ""}</span>
+        <div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(x.paid_cents ?? x.list_cents))}" aria-label="Price you paid"></div></label>`}
+      <div class="tl" id="tlBox"></div>
+      ${own ? `<div class="gp-sec">Details</div>
+        <label class="field"><span>Name</span><input class="input" name="title" maxlength="200" value="${esc(x.title)}"></label>
+        <div class="tl-grid"><label class="field"><span>Size</span><input class="input" name="size" maxlength="30" value="${esc(x.size || "")}" placeholder="M, 10, 32x30"></label>
+          <label class="field"><span>Color</span><input class="input" name="color" maxlength="40" value="${esc(x.color || "")}" placeholder="Forest green"></label></div>
+        <label class="field"><span>Note</span><textarea class="input" name="note" maxlength="1000" rows="2" placeholder="Gift receipt, where you got it">${esc(x.note || "")}</textarea></label>
+        <button class="linkbtn gp-more" type="button" id="gpMore">Link, photo and more ›</button>` : x.kind === "item" ? `<p class="subtle gp-note">From ${esc(p.name)}'s wish list, so its name, size and color are theirs.</p>` : ""}
+      <div class="gp-sec">Tracking</div>
       <div class="tl-grid">
         ${short ? "" : `<label class="field"><span>Arrives by</span><input class="input" type="date" name="arrivesOn" value="${esc(x.arrivesOn || "")}"></label>`}
-        ${theirs ? "" : `<label class="field"><span>${isCardBuy(x) ? "Amount" : "Price you paid"}</span>
-          <div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(x.paid_cents ?? x.list_cents))}" aria-label="Price you paid"></div></label>`}
+        <label class="field"><span>Where it's hidden</span><input class="input" name="stash" maxlength="80" value="${esc(x.stash || "")}" placeholder="Hall closet"></label>
       </div>
       ${short ? "" : `<label class="field"><span>Tracking link</span><input class="input" type="url" inputmode="url" name="trackUrl" maxlength="2000" value="${esc(x.trackUrl || "")}" placeholder="Paste the link from your shipping email"></label>`}
-      <label class="field"><span>Where it's hidden</span><input class="input" name="stash" maxlength="80" value="${esc(x.stash || "")}" placeholder="Hall closet, top shelf"></label>
-      ${theirs ? `<p class="subtle">Only ${esc(x.buyerName)} can change the price or take it back.</p>` : ""}
+      ${theirs ? `<p class="subtle">Only ${esc(x.buyerName)} can change the price, the details or take it back.</p>` : ""}
       <p class="tl-saved" aria-live="polite"><span hidden>${CHECK} Saved</span><small>Saves as you go</small></p>
       ${theirs ? "" : `<button class="add soft copy-buy" type="button" id="copyBuy">${PLUS} Got one for someone else too</button>`}
       ${theirs ? "" : `<p class="hint remove-hint"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}
@@ -977,25 +998,87 @@ function editPurchase(x, p, o) {
       const saved = $(".tl-saved span", el);
       const flash = () => { saved.hidden = false; clearTimeout(saved._t); saved._t = setTimeout(() => (saved.hidden = true), 1600); };
       const errEl = $(".err", form);
+      const fail = (e) => { errEl.textContent = e.message; errEl.hidden = false; errEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+      const everyCopy = (apply) => { const t = state.tracker; for (const y of t ? sameBuy(t, x) : [x]) apply(y); apply(x); };
       const save = async (field, value, apply) => {
         errEl.hidden = true;
         try {
           if (field === "paid") await setPurchase(x, p, o, true, value);
           else await api("purchase/progress", { kind: x.kind, id: x.id, subjectId: p.id, occasion: o.code, [field]: value, buyerId: theirs ? x.buyerId : undefined });
-          const t = state.tracker;
-          for (const y of t ? sameBuy(t, x) : [x]) apply(y);
-          apply(x);
+          everyCopy(apply);
           dirty = true;
           flash();
           if (field === "arrivesOn") paint();
-        } catch (e) { errEl.textContent = e.message; errEl.hidden = false; }
+        } catch (e) { fail(e); }
+      };
+      // Your own idea's details: only the field you changed is sent.
+      const saveDetail = async (field, value) => {
+        errEl.hidden = true;
+        try {
+          await api("idea/details", { id: x.id, [field]: value });
+          everyCopy((y) => (y[field] = value || null));
+          if (field === "title") $("#gpTitle", el).textContent = value;
+          $("#gpChips", el).innerHTML = chips();
+          dirty = true;
+          flash();
+        } catch (e) { fail(e); }
       };
       form.addEventListener("submit", (e) => e.preventDefault());
-      const on = (name, fn) => { const i = form.elements[name]; if (!i) return; let last = i.value; i.addEventListener("change", () => { if (i.value.trim() === last.trim()) return; last = i.value; fn(i.value.trim()); }); };
+      const on = (name, fn) => {
+        const i = form.elements[name];
+        if (!i) return;
+        let last = i.value;
+        i.addEventListener("change", () => {
+          if (i.value.trim() === last.trim()) return;
+          if (name === "title" && !i.value.trim()) { i.value = last; return; } // a gift always has a name
+          last = i.value;
+          fn(i.value.trim());
+        });
+      };
       on("arrivesOn", (v) => save("arrivesOn", v, (y) => (y.arrivesOn = v || null)));
       on("trackUrl", (v) => save("trackUrl", v, (y) => (y.trackUrl = v ? (/^https?:\/\//i.test(v) ? v : `https://${v}`) : null)));
       on("stash", (v) => save("stash", v, (y) => (y.stash = v || null)));
       on("paid", (v) => save("paid", v, () => {}));
+      for (const f of ["title", "size", "color", "note"]) on(f, (v) => saveDetail(f, v));
+      // Who it counts for: tap people to add or take them off (more than one person shares it, within one household).
+      const pickBox = $("#gpPick", el);
+      $("#gpForChg", el)?.addEventListener("click", () => {
+        if (!pickBox.hidden) { pickBox.hidden = true; return; }
+        const picked = new Set(forIds);
+        const people = (state.tracker?.people || []).filter((q) => !q.skipped || picked.has(q.id));
+        pickBox.innerHTML = `<p class="subtle">Who's it for? Pick one person, or a few in one household to share it.</p>
+          <div class="chips wrap">${people.map((q) => `<button class="chip" type="button" data-for="${esc(q.id)}" aria-pressed="${picked.has(q.id)}">${avatar(q.name, q.id, "xs")}${esc(q.name)}</button>`).join("")}</div>
+          <button class="btn primary wide" type="button" id="gpForSave">Save</button>`;
+        pickBox.hidden = false;
+        pickBox.querySelectorAll("[data-for]").forEach((b) => (b.onclick = () => {
+          picked.has(b.dataset.for) ? picked.delete(b.dataset.for) : picked.add(b.dataset.for);
+          b.setAttribute("aria-pressed", String(picked.has(b.dataset.for)));
+          buzz();
+        }));
+        $("#gpForSave", pickBox).onclick = async (e) => {
+          errEl.hidden = true;
+          const btn = e.currentTarget;
+          const ids = [...picked];
+          if (!ids.length) return fail(new Error("Pick who it's for."));
+          btn.disabled = true;
+          try {
+            await api("idea/details", { id: x.id, forIds: ids.includes(p.id) ? [p.id, ...ids.filter((i) => i !== p.id)] : ids });
+            buzz();
+            toast(`${x.title}: now for ${andList(ids.map(nameOf))}`);
+            closeSheet();
+            render();
+          } catch (err) { btn.disabled = false; fail(err); }
+        };
+      });
+      // The full edit sheet (link, photo, category and the rest), for your own idea.
+      $("#gpMore", el)?.addEventListener("click", async () => {
+        try {
+          const { ideas } = await api(`ideas?subject=${encodeURIComponent(p.id)}`);
+          const idea = ideas.find((i) => i.id === x.id);
+          if (!idea) throw new Error("Couldn't find that gift. Try again.");
+          editIdea(idea, idea.subject_id);
+        } catch (e) { fail(e); }
+      });
       const done = () => { sheet.removeEventListener("close", done); if (dirty) render(); };
       sheet.addEventListener("close", done);
       $("#copyBuy", el)?.addEventListener("click", () => copyPurchase(x, p, o));

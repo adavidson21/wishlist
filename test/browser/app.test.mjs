@@ -132,3 +132,31 @@ test("Gifts: someone with no gift is listed first, a planned gift card waits in 
   await page.done();
   await app.close();
 });
+
+test("Gifts: a bought gift's card changes its price, size and who it's for", async () => {
+  const app = await serve(async (w) => {
+    const crew = w.circle("Holiday Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person("Sam", { circle: crew });
+    w.ava = w.person("Ava", { circle: crew });
+    w.gift = (await w.api(w.alexis, "POST idea/save", { subjectId: w.sam.id, title: "Sweater", price: "40", bought: true, paid: "40" })).id;
+  });
+  const page = await open(app, app.w.alexis, "/#budget");
+  await page.locator('[data-btab="bought"]').click();
+  await view(page).locator(".td-card", { hasText: "Sweater" }).click();
+  const sheet = page.locator("#sheet[open]");
+  await sheet.locator("input[name=paid]").fill("35");
+  await sheet.locator("input[name=paid]").press("Tab");
+  await sheet.locator("input[name=size]").fill("M");
+  await sheet.locator("input[name=size]").press("Tab");
+  await until(() => app.w.sql("SELECT size FROM private_ideas WHERE id = ?", app.w.gift)[0]?.size === "M", "the size is saved");
+  await until(() => app.w.sql("SELECT price_cents FROM idea_claims WHERE idea_id = ?", app.w.gift)[0]?.price_cents === 3500, "the price is saved");
+  // Move it from Sam to Ava.
+  await sheet.locator("#gpForChg").click();
+  await sheet.locator(`[data-for="${app.w.sam.id}"]`).click();
+  await sheet.locator(`[data-for="${app.w.ava.id}"]`).click();
+  await sheet.locator("#gpForSave").click();
+  await until(() => app.w.sql("SELECT subject_id FROM private_ideas WHERE id = ?", app.w.gift)[0]?.subject_id === app.w.ava.id, "it's for Ava now");
+  await page.done();
+  await app.close();
+});
