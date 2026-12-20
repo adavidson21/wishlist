@@ -560,7 +560,7 @@ async function openSetBudgets(t, view, draft = new Map(), changed = { any: false
       ${off.length ? `<div class="sb-off"><div class="label">Not shopping for</div>
         ${off.map((o, k) => `<div class="sb-row is-off">${o.face}<span class="sb-who"><strong>${esc(o.name)}</strong></span>
           <button class="btn small" type="button" data-back="${k}">Add back</button></div>`).join("")}</div>` : ""}
-      ${lines.length ? `<button class="btn primary wide" type="submit">Save</button>` : ""}
+      ${lines.length ? `<div class="actions sticky"><button class="btn primary wide" type="submit">Save</button></div>` : ""}
     </form>`, (el) => {
     const inputs = [...el.querySelectorAll("[data-k]")];
     const upd = () => { const sum = $("#sbSum", el); if (sum) sum.textContent = money(inputs.reduce((n, i) => n + (toC(i.value) || 0), 0)); };
@@ -814,13 +814,24 @@ function wireGiftCards(root, gifts, plans, redraw) {
 }
 // The gift's own card for a purchase found by kind and id in the loaded tracker (from someone's page, where the
 // gift is a wish or idea rather than a purchase). Returns false when it isn't one of the loaded purchases.
-function openPurchase(kind, id) {
-  const t = state.tracker;
-  for (const p of t?.people || []) for (const o of p.occasions) {
+function findPurchase(kind, id) {
+  for (const p of state.tracker?.people || []) for (const o of p.occasions) {
     const x = o.purchases.find((y) => y.kind === kind && y.id === id && y.mine !== false);
-    if (x) { editPurchase(x, p, o); return true; }
+    if (x) return { x, p, o };
   }
-  return false;
+  return null;
+}
+function openPurchase(kind, id) {
+  const f = findPurchase(kind, id);
+  if (f) editPurchase(f.x, f.p, f.o);
+  return !!f;
+}
+// The step a gift you're getting is at, as the same pill To do shows ("Ordered", "Arrived"), for wish and idea cards.
+function stepPill(kind, id) {
+  const f = findPurchase(kind, id);
+  if (!f) return "";
+  const n = stageAt(f.x.status);
+  return isLate(f.x) ? `<span class="stage s0 late">Late</span>` : `<span class="stage s${n}">${stageName(f.x, n)}</span>`;
 }
 
 const isLate = (x) => stageAt(x.status) < 2 && !!x.arrivesOn && x.arrivesOn < localDay();
@@ -994,6 +1005,9 @@ function editPurchase(x, p, o) {
   const chips = () => [x.size ? `Size ${esc(x.size)}` : "", x.color ? esc(x.color) : ""].filter(Boolean).map((c) => `<span class="gp-chip">${c}</span>`).join("");
   const forHtml = () => forIds.map((id) => `<span class="gp-who">${avatar(nameOf(id), id, "xs")}${esc(nameOf(id))}</span>`).join("");
   const money0 = x.total_cents ?? x.spent_cents;
+  // Which occasion it counts toward (Christmas or their birthday), for someone with both coming up. A group gift
+  // goes with the occasion it was started for, and a wished gift card stays where it was given.
+  const occOk = !theirs && !x.chipIn && x.kind !== "giftcard" && occasionsOf(p.id).length > 1;
   openSheet(`
     <div class="gp-head">${tile(x, x.kind === "idea" ? "idea" : "item")}
       <div class="gp-ht"><h3><span id="gpTitle">${esc(x.title)}</span>${lockTip(p.shared && sharedNames().length ? `Your household sees this. ${p.name} never will.` : `Only you see this. ${p.name} never will.`)}</h3>
@@ -1001,6 +1015,7 @@ function editPurchase(x, p, o) {
         <small class="gp-from">${esc(occLabel(p, o))} · ${theirs ? `${esc(x.buyerName)} got it` : esc(x.from)}${theirs && money0 ? ` · ${estMoney(x, money0)}` : ""}</small></div></div>
     <div class="gp-for"><span class="gp-lbl">For</span><span class="gp-whos">${forHtml()}</span>${own ? `<button class="linkbtn" type="button" id="gpForChg">Change</button>` : ""}</div>
     ${own ? `<div class="gp-pick" id="gpPick" hidden></div>` : ""}
+    ${occOk ? `<div class="gp-occ">${occPicker(p.id, o.code)}</div>` : ""}
     <form id="buyForm" autocomplete="off" class="tl-form">
       <div class="err" hidden></div>
       ${theirs ? "" : `<label class="field gp-paid"><span>${isCardBuy(x) ? "Amount" : "Price you paid"}${x.for_ids?.length > 1 ? ` <em>(split ${x.for_ids.length} ways)</em>` : ""}</span>
@@ -1021,7 +1036,8 @@ function editPurchase(x, p, o) {
       ${theirs ? `<p class="subtle">Only ${esc(x.buyerName)} can change the price, the details or take it back.</p>` : ""}
       <p class="tl-saved" aria-live="polite"><span hidden>${CHECK} Saved</span><small>Saves as you go</small></p>
       ${theirs ? "" : `<button class="add soft copy-buy" type="button" id="copyBuy">${PLUS} Got one for someone else too</button>`}
-      ${theirs ? "" : `<p class="hint remove-hint"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}
+      <div class="actions sticky"><button class="btn primary wide" type="button" id="gpDone">Done</button>
+        ${theirs ? "" : `<p class="end-link"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}</div>
     </form>`, (el) => {
       paint();
       const form = $("#buyForm", el);
@@ -1070,6 +1086,22 @@ function editPurchase(x, p, o) {
       on("stash", (v) => save("stash", v, (y) => (y.stash = v || null)));
       on("paid", (v) => save("paid", v, () => {}));
       for (const f of ["title", "size", "color", "note"]) on(f, (v) => saveDetail(f, v));
+      // Moving it to the other occasion: the same claim, with the price you paid kept.
+      const occBox = $(".gp-occ [data-occ]", el);
+      if (occBox) wireSeg(occBox, async (code) => {
+        if (code === String(o.code)) return;
+        errEl.hidden = true;
+        const same = (y) => String(y.code) === code;
+        const to = state.tracker?.people.find((q) => q.id === p.id)?.occasions.find(same) || occasionsOf(p.id).find(same);
+        if (!to) return;
+        try {
+          await setPurchase(x, p, to, true, form.elements.paid?.value ?? priceIn(x.paid_cents));
+          o = to;
+          $(".gp-from", el).textContent = `${occLabel(p, o)} · ${x.from}`;
+          dirty = true;
+          flash();
+        } catch (e) { fail(e); }
+      });
       // Who it counts for: tap people to add or take them off (more than one person shares it, within one household).
       const pickBox = $("#gpPick", el);
       $("#gpForChg", el)?.addEventListener("click", () => {
@@ -1112,6 +1144,7 @@ function editPurchase(x, p, o) {
       const done = () => { sheet.removeEventListener("close", done); if (dirty) render(); };
       sheet.addEventListener("close", done);
       $("#copyBuy", el)?.addEventListener("click", () => copyPurchase(x, p, o));
+      $("#gpDone", el).onclick = () => closeSheet();
       $("#unbuy", el)?.addEventListener("click", async () => {
         if (!(await ask(`Take back "${x.title}"? It won't count as purchased anymore.`, { yes: "Take back", danger: true }))) return;
         try { await setPurchase(x, p, o, false); closeSheet(); toast("Taken back"); render(); } catch (e) { oops(e.message); }
@@ -1160,10 +1193,6 @@ function setPurchase(x, p, o, on, price) {
 // Ideas: every open idea you have, by person, plus a quick way to add one for people with none.
 // ---------- gift history ----------
 // "Christmas 2025" or "Sam's birthday 2025" for a past occasion.
-function histRow(g, showWho = true, when = "") {
-  const what = [showWho ? esc(g.subjectName) : "", when ? esc(when) : "", g.by ? `from ${esc(g.by)}` : "", g.note ? esc(g.note) : "", g.chipIn ? "group gift share" : "", g.qty > 1 ? `×${g.qty}` : ""].filter(Boolean).join(" · ");
-  return `<div class="hist-row"><span class="t"><strong>${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.title)}</a>` : esc(g.title)}</strong>${what ? `<small>${what}</small>` : ""}</span>${g.spent_cents ? `<b>${estMoney(g, g.spent_cents)}</b>` : ""}</div>`;
-}
 // History's one-line summary above the list (the header stays the compact Budget title, like People and Gifts).
 const histSumLine = (n, total, years) => `<p class="b-sum-line">${plural(n, "gift", "gifts")} given · ${money(total)} across ${years === 1 ? "one year" : `${years} years`}</p>`;
 // Budget > History: everything given for occasions that have passed (including years imported from spreadsheets,
@@ -1213,13 +1242,10 @@ function histPersonRow(r, n) {
 // A past gift as a card like Bought's: photo or drawing, name (a link when there is one), price, who gave it.
 // lead: "For Sofia" where gifts for several people are listed together.
 function histCard(g, lead = "") {
-  const sub = [lead, g.by ? `From ${g.by}` : "", g.note || "", g.chipIn ? "Group gift share" : ""].filter(Boolean).join(" · ");
-  return `<div class="row buy-card">
-    <span class="row-top">${tile({ ...g, id: g.id || g.title })}
-      <span class="row-main">
-        <span class="row-head"><span class="row-title">${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.title)}</a>` : esc(g.title)}${g.qty > 1 ? ` <small>×${g.qty}</small>` : ""}</span>${g.spent_cents ? `<span class="row-price">${estMoney(g, g.spent_cents)}</span>` : ""}</span>
-        ${sub ? `<span class="from">${esc(sub)}</span>` : ""}
-      </span></span></div>`;
+  const sub = [lead, g.by ? `From ${g.by}` : "", g.note || "", g.chipIn ? "Group gift share" : ""].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("");
+  return `<div class="td-card hist-card">${tile({ ...g, id: g.id || g.title })}
+    <span class="td-main"><span class="td-t">${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.title)}</a>` : esc(g.title)}${g.qty > 1 ? ` <small>×${g.qty}</small>` : ""}</span>
+      <span class="td-s">${g.spent_cents ? `<span class="td-cost">${estMoney(g, g.spent_cents)}</span>` : ""}${sub}</span></span></div>`;
 }
 // What you gave someone for one past occasion: the same sheet as Budget's, with gift cards and no editing.
 function openHistorySheet(r) {
@@ -1293,8 +1319,8 @@ async function paintGivenCard(slot, id, name) {
   if (!gifts.length || !slot.isConnected) return;
   const recent = gifts.slice(0, 5);
   slot.innerHTML = `<div class="label">You've given ${esc(name)}${tip("Gifts for past Christmases and birthdays. Only you (and your household) see this.")}</div>
-    <div class="set-card given-card">${recent.map((g) => histRow(g, false, g.season % 10000 === 1225 ? `Christmas ${Math.floor(g.season / 10000)}` : `Birthday ${Math.floor(g.season / 10000)}`)).join("")}
-    ${gifts.length > recent.length ? `<button class="linkbtn" type="button" id="givenAll" style="padding:8px 0 0">See all ${gifts.length}</button>` : ""}</div>`;
+    ${buyList(recent.map((g) => histCard(g, g.season % 10000 === 1225 ? `Christmas ${histYear(g.season)}` : `Birthday ${histYear(g.season)}`)).join(""))}
+    ${gifts.length > recent.length ? `<button class="linkbtn given-all" type="button" id="givenAll">See all ${gifts.length}</button>` : ""}`;
   $("#givenAll", slot)?.addEventListener("click", () => { state.histQ = name; setBudgetTab("history"); setTab("notes"); });
 }
 
@@ -1625,16 +1651,16 @@ function ideaRow(i, forName = "") {
   const bought = !!i.claim;
   const see = ideaSee(i);
   const status = !bought ? (i.mine === false ? `Idea from ${i.author_name}` : see === "all" ? "Shared with others" : see === "household" ? "Your household sees this" : "Just for you")
-    : i.claim.mine ? `You're getting this${occTag(i.subject_id, i.claim.occasion) || " one"}` : `${i.claim.buyerName} is getting this${occTag(i.subject_id, i.claim.occasion)}`;
-  return `<div class="row${bought ? (i.claim.mine ? " mine" : " taken") : ""}" role="button" tabindex="0" data-idea="${esc(i.id)}" aria-label="Edit idea ${esc(i.title)}">
-    <div class="row-top">${tile(i, "idea")}
-      <div class="row-main">
-        <div class="row-head"><span class="row-title">${esc(i.title)}</span>${i.price_cents != null ? `<span class="row-price${isGuess(i) ? " guess" : ""}"${isGuess(i) ? guessTip : ""}>${isGuess(i) ? "~" : ""}${money(i.price_cents)}</span>` : ""}</div>
-        ${i.note ? `<span class="row-notes">${esc(i.note)}</span>` : ""}
-        <span class="from">${forName ? `For ${esc(forName)} · ` : ""}${esc(status)}${i.url ? ` · <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : ""}</span>
-      </div>
-    </div>
-  </div>`;
+    : i.claim.mine ? `You're getting this${occTag(i.subject_id, i.claim.occasion) || ""}` : `${i.claim.buyerName} is getting this${occTag(i.subject_id, i.claim.occasion)}`;
+  // The same row as To do and People (tile, name, one line under it), with an Idea or Planned pill.
+  const sub = [
+    forName ? `<span class="td-for">For ${esc(forName)}</span>` : "",
+    bought && i.claim.mine ? stepPill("idea", i.id) : `<span class="stage plan">${isCardIdea(i) ? "Planned" : "Idea"}</span>`,
+    i.price_cents != null ? `<span class="td-cost${isGuess(i) ? " guess" : ""}"${isGuess(i) ? guessTip : ""}>${isGuess(i) ? "~" : ""}${money(i.price_cents)}</span>` : "",
+    `<span>${esc(status)}</span>`,
+  ].filter(Boolean).join("");
+  return `<div class="td-card idea-row${bought ? "" : " plan-card"}" role="button" tabindex="0" data-idea="${esc(i.id)}" aria-label="${bought && i.claim.mine ? "Open" : "Edit idea"} ${esc(i.title)}">
+    ${tile(i, "idea")}<span class="td-main"><span class="td-t">${esc(i.title)}</span><span class="td-s">${sub}</span>${i.note ? `<span class="td-note">${esc(i.note)}</span>` : ""}</span></div>`;
 }
 
 function wireIdeaRows(root, ideas) {
@@ -1644,6 +1670,7 @@ function wireIdeaRows(root, ideas) {
       const i = ideas.find((x) => x.id === el.dataset.idea);
       // Someone else in your household's idea: open it on that person's page, where you can get it.
       if (i && i.mine === false) { closeSheet(); setTab("family", i.subject_id); return; }
+      if (i?.claim?.mine && openPurchase("idea", i.id)) return;
       editIdea(i);
     };
   });
@@ -1750,7 +1777,7 @@ function editIdea(idea, subjectId, opts = {}) {
   const catChips = !pick ? "" : `<div class="field k-idea"><span>What kind of thing?</span><input type="hidden" name="category" value="${esc(idea.category || "")}">
     <div class="chips" data-cats>${IDEA_CATS.map((k) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${idea.category === k}">${catIcon(k, 15)}${esc(CAT[k].label)}</button>`).join("")}</div></div>`;
   openSheet(`
-    <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${esc(name)} like?` : "What would they like?") : "Gift for someone") : getting ? "Edit gift" : "Edit idea"}</h3>
+    <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${esc(name)} like?` : "What would they like?") : "What did you get?") : esc(idea.title)}${isNew ? "" : lockTip(`${personName(idea.subject_id) || "They"} never sees this.`)}</h3>
     ${chips}
     ${isNew && subjectId && canManageId(subjectId) ? `<p class="hint" style="margin-top:0">You look after ${esc(name)}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : ""}
     <form id="ideaForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${idea.own_photo ? ' data-had-photo="1"' : ""}${getting ? " data-getting" : ""}${idea.price_auto ? ` data-price-auto="${esc(priceIn(idea.price_cents))}"` : ""}${idea.price_auto && idea.price_guess ? ' data-price-guess="1"' : ""}>
@@ -1769,7 +1796,7 @@ function editIdea(idea, subjectId, opts = {}) {
       <div${pick ? ' class="k-any"' : ""} id="alsoFor"></div>
       ${isNew ? "" : `<div class="k-thing">${linkField(idea.url)}</div>`}
       <div class="k-photo">${photoField(true, idea.own_photo ? idea.image_url : "")}</div>
-      <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
+      <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}" aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
       <div class="k-any">${sizeColorRow()}</div>
       <label class="field${pick ? " k-any" : ""}"><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Where to buy, anything else">${esc(idea.note)}</textarea></label>
       ${boughtByOther ? `<p class="hint">${esc(idea.claim.buyerName)} is getting this.</p>` : `
@@ -1778,7 +1805,7 @@ function editIdea(idea, subjectId, opts = {}) {
         ${fresh ? seg("Where are you at?", [["", "Just an idea"], ["1", "Ordered it"], ["2", "Have it now"]], gotVal, "three status-seg")
           : seg("Where are you at?", [["", "Just an idea"], ["1", "I'm getting it"]], gotVal, "two status-seg")}</div>`}
       <div id="occField" class="k-got"></div>
-      <label class="field k-got" id="paidField"><span>Price you paid</span><input class="input" name="paid" inputmode="decimal" value="${esc(priceIn(idea.claim?.price_cents ?? idea.price_cents))}"></label>`}
+      <label class="field k-got" id="paidField"><span>Price you paid</span><div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(idea.claim?.price_cents ?? idea.price_cents))}" aria-label="Price you paid"></div></label>`}
       <section class="see${pick ? " k-any" : ""}">
         <button type="button" class="see-row" aria-expanded="false" aria-controls="ideaSee"><span class="see-txt"><small>Who sees this</small><b data-see-sum></b></span><span class="see-chg">Change</span></button>
         <div class="see-pick" id="ideaSee" hidden>
@@ -1787,9 +1814,9 @@ function editIdea(idea, subjectId, opts = {}) {
           <small class="hint" id="shareHint" style="display:block;margin-top:8px"></small>
         </div>
       </section>
-      ${isNew ? "" : `<p class="hint remove-hint"><button class="linkbtn" type="button" id="removeIdea">Delete this ${getting ? "gift" : "idea"}</button></p>`}
       <div class="actions sticky${pick ? " k-any" : ""}">
-        <button class="btn primary${isNew ? " wide" : ""}" type="submit" id="ideaSave">Save</button>
+        <button class="btn primary wide" type="submit" id="ideaSave">Save</button>
+        ${isNew ? "" : `<p class="end-link"><button class="linkbtn" type="button" id="removeIdea">Delete this ${getting ? "gift" : "idea"}</button></p>`}
       </div>
     </form>`, (el) => {
       const form = $("#ideaForm", el);

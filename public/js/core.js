@@ -51,9 +51,11 @@ function tileAvatar(name, key, size, memberIds) {
   return avatar(name, key, size).replace('class="avatar', 'class="avatar tile').replace(`aria-hidden="true">${esc(initial(name))}`, `aria-hidden="true">${esc(initials2(name))}`);
 }
 // "Add a photo / Remove" row for a circle or household. save(dataUrl) and save("") to remove.
-const photoRowHtml = (name, key) => `<div class="photo-row">${tileAvatar(name, key, "huge")}<div class="btns">
-  <button class="btn small" type="button" data-pick-photo>${CAMERA} ${PHOTOS.has(key) ? "Change photo" : "Add a photo"}</button>
-  ${PHOTOS.has(key) ? '<button class="btn small quiet danger" type="button" data-drop-photo>Remove</button>' : ""}</div>
+// The picture itself is the button (a camera badge on it says so), with one line beside it saying what a tap does.
+const picTap = (pic, has, attrs) => `<button class="pic-tap${has ? "" : " empty"}" type="button" ${attrs} aria-label="${has ? "Change photo" : "Add a photo"}">${pic}<span class="pic-badge" aria-hidden="true">${CAMERA}</span></button>
+  <div class="btns"><span class="pic-hint">${has ? "Tap the picture to change it" : "Tap the picture to add a photo"}</span>
+  ${has ? `<button class="linkbtn pic-drop" type="button" ${attrs.includes("id=") ? 'id="removePhoto"' : "data-drop-photo"}>Remove photo</button>` : ""}</div>`;
+const photoRowHtml = (name, key) => `<div class="photo-row">${picTap(tileAvatar(name, key, "huge"), PHOTOS.has(key), "data-pick-photo")}
   <input type="file" accept="image/*" data-photo-file hidden></div>`;
 function wirePhotoRow(el, save, { tile = true } = {}) {
   const file = el.querySelector("[data-photo-file]"), pick = el.querySelector("[data-pick-photo]");

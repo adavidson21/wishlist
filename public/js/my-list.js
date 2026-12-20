@@ -712,11 +712,9 @@ function linkSheet(a, b) {
     <h3>Link these?</h3>
     <div class="lk-pair">${lkCard(a, { sub: sub(a), extra: " " })}<span class="lk-join">${LINK_I.replace('width="13" height="13"', 'width="18" height="18"')}</span>${lkCard(b, { sub: sub(b), extra: " " })}</div>
     <div class="goes-kind">${seg("How they go together", [["together", "Both or neither"], ["needs", "Only with it"]], "together", "two")}<p class="hint" data-why>${why("together")}</p></div>
-    <button class="btn primary wide" type="button" id="lkGo">${LINK_I} Link them</button>
-    <button class="btn quiet wide" type="button" id="lkNo" style="margin-top:6px">Cancel</button>`, (el) => {
+    <button class="btn primary wide" type="button" id="lkGo">${LINK_I} Link them</button>`, (el) => {
     let kind = "together";
     wireSeg($(".seg", el), (v) => { kind = v; $("[data-why]", el).innerHTML = why(v); });
-    $("#lkNo", el).onclick = closeSheet;
     $("#lkGo", el).onclick = async () => {
       try {
         await api("item/link", { id: a.id, with: b.id, kind });

@@ -942,7 +942,7 @@ function openHouseholds(gid) {
       const id = b.dataset.rename;
       const h = state.households[id] || {};
       const auto = householdAuto((by.get(id) || []).map((m) => m.name));
-      openSheet(`<h3>Edit household</h3>
+      openSheet(`<h3>${esc(householdLabel(id))}</h3>
         ${photoRowHtml(householdLabel(id), `h:${id}`)}
         <hr class="set-div">
         <form id="hhRename" autocomplete="off"><div class="err" hidden></div>
