@@ -179,3 +179,54 @@ test("Edit on a wish you're getting opens the gift's card, which moves it to the
   await page.done();
   await app.close();
 });
+
+test("Forms: the nickname sheet is just the nickname, and a looked-after profile opens by section", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Holiday Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person("Sam", { circle: crew });
+    w.grandma = w.person("Grandma", { circle: crew, managedBy: w.alexis });
+  });
+  const page = await open(app, app.w.alexis, `/#person/${app.w.sam.id}`);
+  const sheet = page.locator("#sheet[open]");
+  await page.locator("#editBtn").click();
+  await sheet.locator("input[name=nickname]").waitFor();
+  assert.equal(await sheet.locator("input[name=amount]").count(), 0, "no budget on the nickname sheet");
+  await sheet.locator("input[name=nickname]").fill("Sammy");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await until(() => app.w.sql("SELECT nickname FROM nicknames WHERE subject_id = ?", app.w.sam.id)[0]?.nickname === "Sammy", "the nickname is saved");
+  await page.done();
+
+  const g = await open(app, app.w.alexis, `/#person/${app.w.grandma.id}`);
+  await g.locator("#mgProfile").click();
+  const gs = g.locator("#sheet[open]");
+  await gs.locator('[data-sec="sizes"]').click();
+  await gs.locator("input[name=size_shoe]").fill("8.5");
+  await gs.getByRole("button", { name: "Save" }).click();
+  await until(() => JSON.parse(app.w.sql("SELECT sizes FROM members WHERE id = ?", app.w.grandma.id)[0]?.sizes || "{}").shoe === "8.5", "the shoe size is saved");
+  await g.done();
+  await app.close();
+});
+
+test("Forms: an idea's form says who it's for, and editing a wish ends with Save then Remove", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Holiday Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person("Sam", { circle: crew });
+    w.mine = w.item(w.alexis, "Cozy blanket", 5000);
+  });
+  const page = await open(app, app.w.alexis, `/#person/${app.w.sam.id}`);
+  await page.locator("#psIdeas").click();
+  await page.locator("#addIdea").click();
+  const sheet = page.locator("#sheet[open]");
+  await sheet.locator(".for-row.gp-for", { hasText: "Sam" }).waitFor();
+  await page.done();
+
+  const me = await open(app, app.w.alexis, "/#mine");
+  await view(me).getByText("Cozy blanket").first().click();
+  const s2 = me.locator("#sheet[open]");
+  await s2.locator(".actions #itemSave").waitFor();
+  await s2.locator(".actions .end-link #removeItem").waitFor();
+  await me.done();
+  await app.close();
+});

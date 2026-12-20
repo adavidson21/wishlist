@@ -745,7 +745,7 @@
   /* Forms */
   label.field { display: block; margin-bottom: 16px; }
   label.field > span { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
-  label.field > span em, .photo-slim > span em { font-style: normal; font-weight: 500; color: var(--faint); }
+  .field > span em, .photo-slim > span em, .sz-more summary small { font-style: normal; font-weight: 500; color: var(--faint); }
   div.field { margin-bottom: 16px; }
   div.field > span { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
   .input { width: 100%; border: 1.5px solid var(--line); background: var(--card); border-radius: 14px; padding: 13px 15px; font-size: 17px; min-height: 54px; }
@@ -802,6 +802,10 @@
     padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--bg) 90%, transparent);
     -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
   .actions.sticky .btn.danger { flex: 0 0 auto; padding-left: 18px; padding-right: 18px; }
+  /* Every form ends the same way: one named button, then a quiet remove link under it. */
+  .actions:has(.end-link) { flex-wrap: wrap; }
+  .end-link { flex-basis: 100%; text-align: center; margin: 2px 0 0; font-size: 14px; }
+  .end-link .linkbtn { color: var(--muted); }
   dialog.sheet :is(.input, textarea) { scroll-margin-bottom: 110px; }
   /* Sections in the edit wish sheet */
   .fsec { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 6px; }
@@ -3122,8 +3126,31 @@
   .gp-pick { margin: -4px 0 14px; padding: 12px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--line); }
   .gp-pick .chips { margin: 8px 0 12px; }
   .gp-pick .chip { display: inline-flex; align-items: center; gap: 6px; }
-  .gp-paid .money-in input { font-family: var(--display); font-size: 22px; font-weight: 700; }
   .gp-paid em { font-style: normal; font-weight: 600; color: var(--muted); font-size: 13px; }
   .gp-sec { font-family: var(--display); font-weight: 700; font-size: 16px; margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
   .gp-more { display: inline-block; margin: -2px 0 4px; font-weight: 700; }
   .gp-note { font-size: 14px; margin: 0 0 4px; }
+  /* Who it's for on add forms: the same "For" row as a gift's card, with Change opening the people list. */
+  .for-dd .for-row.gp-for { justify-content: flex-start; margin-bottom: 8px; }
+  .for-dd .for-row.gp-for .for-who { flex: none; max-width: none; min-height: 36px; padding: 0 4px; border: 0; border-radius: 8px; background: none;
+    color: var(--brand); font-size: 15px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+  .for-none-yet { color: var(--muted); font-weight: 600; }
+  /* Tap the picture to add or change a photo: a camera badge on it, a soft pulse while there's none yet. */
+  .pic-tap { position: relative; flex: none; border: 0; padding: 0; background: none; border-radius: 22px; cursor: pointer; transition: transform .14s var(--spring); }
+  .pic-tap:active { transform: scale(.95); }
+  .pic-tap:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+  .pic-tap.empty > .avatar, .pic-tap.empty > span > .avatar { outline: 2px dashed color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 3px; }
+  .pic-badge { position: absolute; right: -6px; bottom: -6px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--brand); color: var(--brand-ink); box-shadow: 0 0 0 3px var(--bg), 0 2px 6px rgb(0 0 0 / .18); }
+  .pic-badge svg { width: 18px; height: 18px; }
+  @media (prefers-reduced-motion: no-preference) { .pic-tap.empty .pic-badge { animation: picPulse 2.4s ease-in-out 3; } }
+  @keyframes picPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+  .pic-hint { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .photo-row .btns:has(.pic-hint) { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .pic-drop { font-size: 14px; color: var(--muted); }
+  .photo-box .photo-row { gap: 14px; margin: 4px 0 8px; }
+  .photo-box .pic-tap .own-thumb { width: 72px; height: 72px; border-radius: 18px; overflow: hidden; display: grid; place-items: center; background: var(--panel); }
+  .photo-box .pic-tap .own-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-box .pic-tap.empty .own-thumb { outline: 2px dashed color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 3px; color: var(--muted); }
+  .photo-ways { display: flex; gap: 8px; flex-wrap: wrap; }
+  .photo-row:has(.pic-tap) { margin-bottom: 14px; }

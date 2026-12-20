@@ -121,7 +121,7 @@ async function renderPerson(id) {
   setHero(`${helpBtn ? `<div class="hero-top"><button class="back" type="button" id="backBtn">${BACK} Circles</button>${helpBtn}</div>` : `<button class="back" type="button" id="backBtn">${BACK} Circles</button>`}
     <div class="hero-row p-head">${avatar(name, id, true)}
       <div class="who-name"><h1>${esc(name)}'s list</h1>${list.member.fullName && list.member.fullName !== name ? `<span class="realname">${esc(list.member.fullName)}</span>` : ""}${tag && tag !== hhLabel ? `<span class="realname">${esc(tag)}</span>` : ""}${sharedLine(id)}</div>
-      <button class="hero-edit" type="button" id="editBtn" aria-label="Nickname and budget for ${esc(name)}" title="Nickname and budget">${PENCIL}</button></div>${heroMeta}${meter}`, heroCover(list.member));
+      <button class="hero-edit" type="button" id="editBtn" aria-label="Nickname for ${esc(name)}" title="Nickname">${PENCIL}</button></div>${heroMeta}${meter}`, heroCover(list.member));
 
   // One quiet row like My list (how many, Simple list, Filter), then quick chips: All, Still available, You're getting,
   // Top picks and categories. Sort and price live in the Filter sheet. Categories and the sheet show from 8 wishes.
@@ -192,7 +192,7 @@ async function renderPerson(id) {
       <button class="add soft" type="button" id="addIdea">${PLUS} Add your own idea for ${esc(name)}</button>
     </div>`}</div></div></div>`;
   $("#backBtn").onclick = () => setTab("family");
-  $("#editBtn").onclick = () => editPerson(list.member, plan);
+  $("#editBtn").onclick = () => editPerson(list.member);
   $("#heroBudget")?.addEventListener("click", () => openBudgetFor(t, plan, next));
   $("#addIdea")?.addEventListener("click", () => addThing(id));
   v.querySelectorAll("[data-iwho]").forEach((b) => (b.onclick = () => { state.personTab.who = b.dataset.iwho; render(); }));
@@ -356,11 +356,9 @@ function editPet(pet, owner) {
   const preview = () => {
     const had = pet && PHOTOS.has(`p:${pet.id}`) && photo === undefined;
     const src = photo || (had ? photoUrl(`p:${pet.id}`) : "");
-    return `<span class="avatar huge pet-av" aria-hidden="true">${DI(PET_KIND[kind].icon, "1.05em")}${src ? `<img src="${esc(src)}" alt="">` : ""}</span>
-      <div class="btns"><button class="btn small" type="button" data-pick-photo>${CAMERA} ${src ? "Change photo" : "Add a photo"}</button>
-      ${src ? '<button class="btn small quiet danger" type="button" data-drop-photo>Remove</button>' : ""}</div>`;
+    return picTap(`<span class="avatar huge pet-av" aria-hidden="true">${DI(PET_KIND[kind].icon, "1.05em")}${src ? `<img src="${esc(src)}" alt="">` : ""}</span>`, !!src, "data-pick-photo");
   };
-  openSheet(`<h3>${pet ? `Edit ${esc(pet.name)}` : "Add a pet"}</h3>
+  openSheet(`<h3>${pet ? esc(pet.name) : "Add a pet"}</h3>
     <form id="petForm" autocomplete="off"><div class="err" hidden></div>
       <div class="photo-row" id="petPhoto">${preview()}</div>
       <input type="file" accept="image/*" id="petFile" hidden>
@@ -528,7 +526,7 @@ async function renderHousehold(id) {
     const auto = householdAuto(people.map((m) => m.name));
     const back = (msg) => { closeSheet(); toast(msg); state.stale = true; render(); };
     const [am, ad] = h.anniversary ? h.anniversary.split("-").map(Number) : [0, 0];
-    openSheet(`<h3>Edit household</h3>
+    openSheet(`<h3>${esc(label)}</h3>
       ${photoRowHtml(label, `h:${id}`)}
       <hr class="set-div">
       <form id="hhRename2" autocomplete="off"><div class="err" hidden></div>
@@ -854,7 +852,7 @@ function wireManageCard(v, list, name, id) {
   $("#mgAdd", v)?.addEventListener("click", add);
   $("#firstWish", v)?.addEventListener("click", add);
   $("#mgProfile", v).onclick = () => editManagedProfile(list.member, name);
-  $("[data-mg-sizes]", v)?.addEventListener("click", () => editManagedProfile(list.member, name));
+  $("[data-mg-sizes]", v)?.addEventListener("click", () => editManagedProfile(list.member, name, "sizes"));
   // Purchases by others stay hidden from a kid's parents unless they turn this on (never who bought it).
   $("#mgPeek", v)?.addEventListener("click", async () => {
     const show = !list.surprise.show;
@@ -1081,26 +1079,40 @@ function addManaged(only = "", { see, householdId, after } = {}) {
     });
 }
 // Their name, birthday, photo, sizes, loves, nopes and allergies. A short version of your own profile page.
-function editManagedProfile(member, name) {
+// Someone you look after: the same sections as your own profile (About, Loves and nopes, Sizes, Allergies), each its
+// own short form. sec picks one; without it, the list of sections. Every section's form holds all the fields (the
+// others hidden) so a save sends the whole profile, as before.
+const MG_SECTIONS = { about: ["About", "Photo, name, birthday and kid"], tags: ["Loves and nopes", "What they're into and what to skip"],
+  sizes: ["Sizes", "Clothes, shoes, rings and things they already have"], careful: ["Allergies and hard nos", "So nobody misses them"] };
+function editManagedProfile(member, name, sec = "") {
   const p = member.profile || {};
   const [bm, bd] = p.birthday ? p.birthday.split("-").map(Number) : [0, 0];
   const real = member.fullName || member.name;
+  if (!sec) {
+    const row = (k) => `<button class="hh-link" type="button" data-sec="${k}"><span class="mg-txt"><strong>${k === "about" ? `About ${esc(name)}` : MG_SECTIONS[k][0]}</strong><small>${MG_SECTIONS[k][1]}</small></span>${CHEV}</button>`;
+    return openSheet(`<h3>${esc(name)}</h3><div class="stack">${Object.keys(MG_SECTIONS).map(row).join("")}</div>`, (el) => {
+      el.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => editManagedProfile(member, name, b.dataset.sec)));
+    });
+  }
+  const part = (k, html) => `<div data-part="${k}"${k === sec ? "" : " hidden"}>${html}</div>`;
   openSheet(`
-    <h3>${esc(name)}'s profile</h3>
-    <div id="mgPhoto">${photoRowHtml(real, member.id)}</div>
+    <h3>${sec === "about" ? `About ${esc(name)}` : MG_SECTIONS[sec][0]}</h3>
+    ${sec === "about" ? `<div id="mgPhoto">${photoRowHtml(real, member.id)}</div>` : ""}
     <form id="mgProfileForm" autocomplete="off">
       <div class="err" hidden></div>
-      ${nameFields("", real, member.lastName || "")}
-      <div class="field"><span>Birthday</span>${bdayPick("bm", "bd", bm, bd)}</div>
-      <label class="check"><span>${esc(name)} is a kid<small>Shows a Kid tag and reminds you to keep their sizes up to date</small></span><input type="checkbox" name="kid"${p.kid ? " checked" : ""}></label>
-      ${sizeFieldsHtml(p.sizes || {})}
-      <label class="field"><span>Loves <em style="font-weight:600;color:var(--muted)">(commas between)</em></span><input class="input" name="likes" value="${esc((p.likes || []).join(", "))}" placeholder="Things they're into"></label>
-      <label class="field"><span>Nopes</span><input class="input" name="dislikes" value="${esc((p.dislikes || []).join(", "))}" placeholder="Things to skip"></label>
-      <label class="field"><span>Already has</span><input class="input" name="owns" value="${esc((p.owns || []).join(", "))}" placeholder="So nobody buys a second one"></label>
-      <label class="field"><span>Allergies and hard nos</span><textarea class="input" name="avoid" maxlength="300">${esc(p.avoid || "")}</textarea></label>
+      ${part("about", `${nameFields("", real, member.lastName || "")}
+      <div class="field"><span>Birthday <em>(optional)</em></span>${bdayPick("bm", "bd", bm, bd)}</div>
+      <label class="check"><span>${esc(name)} is a kid<small>Shows a Kid tag and reminds you to keep their sizes up to date</small></span><input type="checkbox" name="kid"${p.kid ? " checked" : ""}></label>`)}
+      ${part("sizes", `${sizeFieldsHtml(p.sizes || {})}
+      <label class="field"><span>Already has <em>(optional)</em></span><input class="input" name="owns" value="${esc((p.owns || []).join(", "))}" placeholder="So nobody buys a second one"></label>`)}
+      ${part("tags", `<label class="field"><span>Loves <em>(optional)</em></span><input class="input" name="likes" value="${esc((p.likes || []).join(", "))}" placeholder="Things they're into, with commas between"></label>
+      <label class="field"><span>Nopes <em>(optional)</em></span><input class="input" name="dislikes" value="${esc((p.dislikes || []).join(", "))}" placeholder="Things to skip"></label>`)}
+      ${part("careful", `<label class="field"><span>Allergies and hard nos <em>(optional)</em></span><textarea class="input" name="avoid" maxlength="300">${esc(p.avoid || "")}</textarea></label>`)}
       <button class="btn primary wide" type="submit">Save</button>
     </form>`, (el) => {
-      wirePhotoRow($("#mgPhoto", el), async (photo) => { await api("profile", { as: member.id, photo }); closeSheet(); toast(photo ? "Photo saved" : "Photo removed"); state.stale = true; render(); }, { tile: false });
+      if ($("#mgPhoto", el)) wirePhotoRow($("#mgPhoto", el), async (photo) => { await api("profile", { as: member.id, photo }); closeSheet(); toast(photo ? "Photo saved" : "Photo removed"); state.stale = true; render(); }, { tile: false });
+      // Fields of the other sections are hidden, so the browser can't point at one; the server checks them.
+      $("#mgProfileForm", el).noValidate = true;
       wireForm($("#mgProfileForm", el), async (d) => {
         if ((d.bm && !d.bd) || (!d.bm && d.bd)) throw new Error("Pick both the month and the day, or neither.");
         const tags = (v) => v.split(",").map((x) => x.trim()).filter(Boolean);
@@ -1119,80 +1131,27 @@ function editManagedProfile(member, name) {
     });
 }
 
-// Edit someone: your own name for them ("Grandma" instead of "Jane Doe") and your budget for them. Both only for you.
-// At Christmas someone in another household shares one budget with everyone in it. Here you pick: just this person
-// (the household's budget gets split per person, like Budget's "Split per person") or the whole household.
-function editPerson(member, plan) {
+// The pencil on someone's page: your own nickname for them. Their budget is edited from the budget bar under it.
+function editPerson(member) {
   const real = member.fullName || member.name;
-  const next = plan?.occasions[0];
-  const h = hhOf(next);
-  const year = next ? occParts(next)[0] : "";
-  // A household's Christmas you plan together, with others in it: per person or the whole household.
-  const choose = !!(h && next.shared && h.members.length > 1);
-  const mates = choose ? h.members.filter((x) => x !== member.id).map(personName) : [];
-  const own = choose && next.split ? next.people?.[member.id]?.budget_cents ?? null : null;
-  // Not split yet: their even share of the household's budget (what the header shows).
-  const evenShare = choose && !next.split && next.budget_cents != null ? Math.round(next.budget_cents / h.members.length) : null;
-  const justWas = next?.split ? own : evenShare;
-  const forWhat = !next ? "" : h && !choose ? `${h.label}, Christmas ${year}` : next.christmas && !next.birthday ? `Christmas ${year}` : `${member.name}'s ${occName(next)} (${occDay(next)})`;
   const hasNick = member.name !== real;
-  const shared = plan?.shared && sharedNames().length;
-  const justNote = next?.split ? `Part of ${h.label}'s budget, ${money(next.budget_cents || 0)} in all.`
-    : next?.budget_cents != null ? `${andList(mates)} ${mates.length > 1 ? "each keep" : "keeps"} an even share of the ${money(next.budget_cents)}.`
-    : `${andList(mates)} won't have a budget until you add one.`;
-  const budgetField = !next ? "" : !choose
-    ? `<label class="field"><span>Budget for ${esc(forWhat)}</span>
-        <div class="input money-in"><span>$</span><input name="amount" inputmode="decimal" value="${esc(priceIn(next.budget_cents))}" placeholder="100" aria-label="Budget amount"></div></label>`
-    : `<div class="field"><span>Budget for Christmas ${esc(year)}</span>
-        <div class="seg two" role="radiogroup" aria-label="Whose budget" id="budgetWho">
-          <button type="button" role="radio" data-v="just" aria-checked="true">Just ${esc(member.name)}</button>
-          <button type="button" role="radio" data-v="hh" aria-checked="false">Whole household</button></div>
-        <div class="input money-in"><span>$</span><input name="amount" inputmode="decimal" value="${esc(priceIn(justWas))}" placeholder="${next.split ? "0" : "50"}" aria-label="Budget for ${esc(member.name)}"></div>
-        <p class="sheet-note budget-who-note" id="budgetWhoNote">${esc(justNote)}</p></div>`;
   openSheet(`
-    <h3>Edit ${esc(member.name)}${lockTip(shared ? `Your nickname is just for you. The budget is shared with ${peopleNames(sharedNames())}.` : "Only you see these.")}</h3>
+    <h3>${esc(real)}${lockTip("Only you see your nickname for them.")}</h3>
     <form id="personForm" autocomplete="off">
       <div class="err" hidden></div>
       <label class="field"><span>Nickname</span>
         <input class="input" name="nickname" maxlength="40" value="${hasNick ? esc(member.name) : ""}" placeholder="${esc(real)}"></label>
-      ${budgetField}
+      <p class="hint" style="margin-top:0">What you call them in Hints. ${esc(real)} never sees it.</p>
       <button class="btn primary wide" type="submit">Save</button>
     </form>`, (el) => {
-      let mode = "just";
-      const amt = $("[name=amount]", el);
-      $("#budgetWho", el)?.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
-        if (mode === b.dataset.v) return;
-        mode = b.dataset.v;
-        el.querySelectorAll("#budgetWho [data-v]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
-        amt.value = priceIn(mode === "hh" ? next.budget_cents : justWas);
-        amt.placeholder = mode === "hh" ? "100" : next.split ? "0" : "50";
-        amt.setAttribute("aria-label", mode === "hh" ? `Budget for ${h.label}` : `Budget for ${member.name}`);
-        $("#budgetWhoNote", el).textContent = mode === "hh"
-          ? (next.split ? `One budget for all of ${h.label} again, instead of one each.` : `One budget for all of ${h.label}.`)
-          : justNote;
-      }));
-      wireForm($("#personForm", el), async ({ nickname, amount }) => {
+      wireForm($("#personForm", el), async ({ nickname }) => {
         const nick = nickname.trim();
-        const a = (amount ?? "").trim();
-        let changed = false;
-        if (nick !== (hasNick ? member.name : "")) { await api("nickname", { subjectId: member.id, nickname: nick }); changed = true; }
-        if (next && amount !== undefined) {
-          if (!choose) {
-            if (a !== priceIn(next.budget_cents)) { if (!(await saveBudget(member.id, a, next.code, next.budget_cents ?? null))) { render(); return; } changed = true; }
-          } else if (mode === "just" && a !== priceIn(justWas)) {
-            // Split the household's budget per person first (even shares), then set this person's own amount.
-            if (!next.split) await api("budget/split", { subjectId: member.id, occasion: next.code, on: true });
-            if (!(await saveBudget(member.id, a, next.code, next.split ? own : undefined))) { render(); return; }
-            changed = true;
-          } else if (mode === "hh" && (next.split || a !== priceIn(next.budget_cents))) {
-            // Back to one budget for the household (keeps the sum), then the total you typed.
-            if (next.split) await api("budget/split", { subjectId: member.id, occasion: next.code, on: false });
-            if (a !== priceIn(next.budget_cents) && !(await saveBudget(member.id, a, next.code, next.budget_cents ?? null))) { render(); return; }
-            changed = true;
-          }
-        }
+        if (nick === (hasNick ? member.name : "")) return closeSheet();
+        await api("nickname", { subjectId: member.id, nickname: nick });
         closeSheet();
-        if (changed) { toast("Saved"); state.stale = true; render(); }
+        toast("Saved");
+        state.stale = true;
+        render();
       });
     });
 }
@@ -1486,6 +1445,7 @@ function markPurchased(kind, x, name, personId, opts = {}) {
   openSheet(`
     <h3>${title}</h3>
     <p class="what">${esc(x.title)}</p>
+    ${personId ? `<div class="gp-for"><span class="gp-lbl">For</span><span class="gp-whos"><span class="gp-who">${avatar(who, personId, "xs")}${esc(who)}</span></span></div>` : ""}
     ${x.price_cents == null && (x.price_range || x.flex) ? `<p class="hint said" style="margin-top:0">${esc(who === "them" ? "They" : who)} said ${[x.price_range ? `<b>${rangeLabel(x.price_range)}</b>` : "", x.flex && FLEX_SAY[x.flex] ? `<b>${esc(FLEX_SAY[x.flex].toLowerCase())}</b>` : ""].filter(Boolean).join(", ")}.</p>`
       : x.flex && x.flex !== "exact" && FLEX_SAY[x.flex] ? `<p class="hint said" style="margin-top:0">${esc(who === "them" ? "They" : who)} said <b>${esc(FLEX_SAY[x.flex].toLowerCase())}</b>.</p>` : ""}
     ${chip && !editing ? `<p class="hint" style="margin-top:0">${chipHint}</p>` : ""}
@@ -1493,15 +1453,14 @@ function markPurchased(kind, x, name, personId, opts = {}) {
       <div class="err" hidden></div>
       ${maxQty > 1 ? `<label class="field"><span>How many are you getting?</span><select class="input" name="qty">
         ${Array.from({ length: maxQty }, (_, k) => `<option value="${k + 1}"${(mineQty || 1) === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></label>` : ""}
-      <label class="field"><span>${chip ? "Your share" : editing ? "Price you paid" : "Price"}</span>
+      <label class="field"><span>${chip ? "Your share" : "Price you paid"}</span>
         <div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(paid))}" placeholder="${chip ? "Optional" : x.price_range ? "What you paid (optional)" : "0"}" aria-label="${chip ? "Your share" : "Price"}"></div></label>
       ${chip && grp && (joining || othersInGroup) ? "" : occPicker(personId, x.claim?.occasion)}
       ${goesBox}
       ${editing || chip ? "" : `<p class="hint">Not bought yet? Mark it anyway so nobody doubles up.</p>`}
       ${editing ? `<button class="btn primary wide" type="submit">Save</button><p class="hint remove-hint"><button class="linkbtn" type="button" id="unmark">${chip ? "Leave the group gift" : "I'm not getting it after all"}</button></p>`
-        : `<button class="btn primary wide" type="submit">${chip ? (joining ? "Chip in" : "Start a group gift") : "Yes, I'm getting it"}</button><button class="btn quiet wide" type="button" id="cancelMark" style="margin-top:6px">Cancel</button>`}
+        : `<button class="btn primary wide" type="submit">${chip ? (joining ? "Chip in" : "Start a group gift") : "Yes, I'm getting it"}</button>`}
     </form>`, (el) => {
-      $("#cancelMark", el)?.addEventListener("click", closeSheet);
       const occasion = wireOccPicker(el);
       wireForm($("#markForm", el), async ({ price, qty }) => {
         const payload = { [key]: x.id, on: true, price, occasion: occasion() };

@@ -67,7 +67,7 @@ function sizeFieldsHtml(sizes = {}, labelStyle = "") {
   const field = ([k, l]) => `<label class="field"><span${labelStyle ? ` style="${labelStyle}"` : ""}>${l}</span><input class="input" name="size_${k}" maxlength="30" value="${esc(sizes[k] || "")}" placeholder="${SIZE_EG[k]}"></label>`;
   const anyMore = SIZE_MORE.some(([k]) => sizes[k]);
   return `<div class="two">${SIZE_LABELS.map(field).join("")}</div>
-    <details class="sz-more"${anyMore ? " open" : ""}><summary>More sizes <small>optional</small></summary><div class="two">${SIZE_MORE.map(field).join("")}</div></details>`;
+    <details class="sz-more"${anyMore ? " open" : ""}><summary>More sizes <small>(optional)</small></summary><div class="two">${SIZE_MORE.map(field).join("")}</div></details>`;
 }
 function bdayText(b) {
   const [m, d] = b.split("-").map(Number);
@@ -620,11 +620,7 @@ function openProfileSection(focus) {
     <div class="set-card" id="ed-about"${sec === "about" ? "" : " hidden"}>
       <h4>About you</h4>
       <div class="photo-row">
-        <span id="mePhoto">${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}</span>
-        <div class="btns">
-          <button class="btn small" type="button" id="pickPhoto">${CAMERA} ${PHOTOS.has(state.me.id) ? "Change photo" : "Add a photo"}</button>
-          ${PHOTOS.has(state.me.id) ? '<button class="btn small quiet danger" type="button" id="removePhoto">Remove</button>' : ""}
-        </div>
+        ${picTap(`<span id="mePhoto">${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}</span>`, PHOTOS.has(state.me.id), 'id="pickPhoto"')}
         <input type="file" accept="image/*" id="photoFile" hidden>
       </div>
       <hr class="set-div">

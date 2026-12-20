@@ -33,8 +33,9 @@ function whoChips(selected, { self = true } = {}) {
   const row = (p, label) => `<li><button type="button" role="option" aria-selected="${p.id === who?.id}" data-who="${esc(p.id)}" data-q="${esc((label || p.name).toLowerCase())}">${avatar(p.name, p.id, "sm")}<span>${esc(label || p.name)}</span>${p.id === who?.id ? CHECK : ""}</button></li>`;
   const head = (t) => `<li class="for-h" role="presentation">${t}</li>`;
   return `<fieldset class="for for-dd"><legend class="vh">Who's it for?</legend>
-    <div class="for-row"><span class="for-lbl">Who's it for?</span>
-      <button class="for-who" type="button" aria-haspopup="listbox" aria-expanded="${who ? "false" : "true"}" aria-controls="forPick">${who ? `${avatar(who.name, who.id, "sm")}<span>${mine ? "Me" : esc(who.name)}</span>` : "<span>Choose someone</span>"}${CHEV_D}</button></div>
+    <div class="for-row gp-for"><span class="gp-lbl">For</span>
+      <span class="gp-whos">${who ? `<span class="gp-who">${avatar(who.name, who.id, "xs")}${mine ? "Me" : esc(who.name)}</span>` : '<span class="for-none-yet">Choose someone</span>'}</span>
+      <button class="linkbtn for-who" type="button" aria-haspopup="listbox" aria-expanded="${who ? "false" : "true"}" aria-controls="forPick" aria-label="Change who it's for">${who ? "Change" : "Pick"}</button></div>
     ${note}
     <div class="for-pick" id="forPick"${who ? " hidden" : ""}>
       ${search}
@@ -451,7 +452,7 @@ function editItem(item, opts = {}) {
   const canMaybe = !asId && !isNew && !draft && !item.held && !item.received_at;
   // Price is in view on a specific thing, so only what's under More details counts here.
   const hasDetails = !!item.notes || !!item.category || !!item.brand || (item.quantity ?? 1) !== 1;
-  const priceField = `<label class="field"><span>Price</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(item.price_cents))}" placeholder="${isNew ? "Fills in from the link" : item.price_est ? `About ${money(item.price_est)} (a guess)` : "From the link"}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>`;
+  const priceField = `<label class="field"><span>Price</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(item.price_cents))}" placeholder="${isNew ? "Fills in from the link" : item.price_est ? `About ${money(item.price_est)} (a guess)` : "From the link"}" aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>`;
   const catField = `<label class="field${pick ? " cat-line k-thing" : ""}"><span>Category</span>
     <select class="input" name="category"><option value="">${isNew ? "Pick for me" : "Auto"}${item.title ? ` (${esc(CAT[catOf({ ...item, category: null })].label)})` : ""}</option>
       ${CATS.map(([k, label]) => `<option value="${k}"${item.category === k ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></label>`;
@@ -478,7 +479,7 @@ function editItem(item, opts = {}) {
     ${pairsNow.length ? `<p class="hint" style="margin:8px 0 0">${andList(pairsNow.map((x) => esc(x.title)))} ${pairsNow.length > 1 ? "are" : "is"} only wanted with this one.</p>` : ""}
   </section>`;
   openSheet(`
-    <h3>${asId ? (isNew ? `Add a wish for ${esc(asName)}` : `Edit ${esc(asName)}'s wish`) : isNew ? "What would you like?" : "Edit wish"}</h3>
+    <h3>${isNew ? (asId ? `What would ${esc(asName)} like?` : "What would you like?") : esc(item.title || "Wish")}</h3>
     ${isNew && opts.chooser && !asId ? whoChips(state.me.id) : ""}
     ${draft && !isNew ? MAYBE_NOTE : ""}
     <form id="itemForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${quick ? " data-quick" : ""}${isNew ? "" : ' data-editing="1"'}${item.own_photo ? ' data-had-photo="1"' : ""}${item.price_auto ? ` data-price-auto="${esc(priceIn(item.price_cents))}"` : ""}${item.price_auto && item.price_guess ? ' data-price-guess="1"' : ""}>
@@ -532,7 +533,7 @@ function editItem(item, opts = {}) {
           ${familySwitches(item.hiddenFrom || [], false)}
         </div>
       </section>`}
-      ${!isNew ? `<p class="hint remove-hint"><button class="linkbtn" type="button" id="removeItem">Remove this wish</button></p>` : !asId && buyFor().length ? `<p class="hint bought-hint"><button class="linkbtn" type="button" id="toPurchase">${DI("gift", 16)} I bought a gift for someone</button></p>` : ""}` : ""}
+      ${isNew && !asId && buyFor().length ? `<p class="hint bought-hint"><button class="linkbtn" type="button" id="toPurchase">${DI("gift", 16)} I bought a gift for someone</button></p>` : ""}` : ""}
       ${draft && !isNew && !pick ? `<button class="btn quiet wide" type="button" id="publishItem">${PUBLISH_ICON} Publish to my wish list</button>` : ""}
       ${canMaybe && !pick ? `<button class="btn quiet wide" type="button" id="toMaybe">${LOCK} Move to Maybe</button>` : ""}
       <div class="actions sticky">
@@ -542,6 +543,7 @@ function editItem(item, opts = {}) {
           ? `<button class="btn${startMaybe ? " primary" : ""} wide${pick ? " k-any" : ""}" type="submit" data-save="maybe">${LOCK} Save to Maybe</button>
              <button class="btn${startMaybe ? "" : " primary"} wide${pick ? " k-any" : ""}" type="submit" id="addBtn" data-save="list">${PUBLISH_ICON} Add to wish list</button>`
           : `<button class="btn primary${pick ? " wide" : ""}" type="submit" id="itemSave">Save</button>`}
+        ${!isNew && pick ? `<p class="end-link"><button class="linkbtn" type="button" id="removeItem">Remove this wish</button></p>` : ""}
       </div>
     </form>`, (el) => {
       const form = $("#itemForm", el);
@@ -847,14 +849,14 @@ function photoField(own, ownSrc) {
   return `<div class="photo-box"${own ? " data-own" : ""}>
       <input type="file" accept="image/*" capture="environment" data-photo-cam hidden>
       <input type="file" accept="image/*" data-photo hidden>
-      ${own ? `<div class="own-photo" data-own-row${ownSrc ? "" : " hidden"}>
-        <span class="own-thumb">${ownSrc ? `<img src="${esc(ownSrc)}" alt="Your photo">` : ""}</span>
-        <button class="btn small" type="button" data-photo-change>Change photo</button>
-        <button class="btn small quiet" type="button" data-photo-drop>Remove photo</button>
+      ${own ? `<div class="own-photo photo-row" data-own-row${ownSrc ? "" : " hidden"}>
+        <button class="pic-tap" type="button" data-photo-tap aria-label="Change photo"><span class="own-thumb">${ownSrc ? `<img src="${esc(ownSrc)}" alt="Your photo">` : ""}</span><span class="pic-badge" aria-hidden="true">${CAMERA}</span></button>
+        <div class="btns"><span class="pic-hint">Tap the picture to change it</span><button class="linkbtn pic-drop" type="button" data-photo-drop>Remove photo</button></div>
       </div>` : ""}
-      <div class="photo-pick" data-photo-pick${ownSrc ? " hidden" : ""}>
-        <button class="btn photo-btn" type="button" data-photo-btn>${CAMERA} ${own ? "Take a photo" : "Snap a photo"}</button>
-        <button class="btn photo-btn" type="button" data-photo-lib>${GALLERY_I} Library</button>
+      <div class="photo-pick photo-row" data-photo-pick${ownSrc ? " hidden" : ""}>
+        <button class="pic-tap empty" type="button" data-photo-tap aria-label="Add a photo"><span class="own-thumb pic-blank">${GALLERY_I}</span><span class="pic-badge" aria-hidden="true">${CAMERA}</span></button>
+        <div class="btns"><span class="pic-hint">Tap to add a photo</span>
+          <span class="photo-ways" data-photo-ways hidden><button class="btn small" type="button" data-photo-btn>${CAMERA} Camera</button><button class="btn small" type="button" data-photo-lib>${GALLERY_I} Library</button></span></div>
       </div>
       <div class="photo-status" hidden></div>
       <div class="picks" hidden></div>
@@ -1008,8 +1010,14 @@ function wirePhoto(form) {
   };
   box.querySelector("[data-photo-btn]").addEventListener("click", () => cam.click());
   box.querySelector("[data-photo-lib]").addEventListener("click", () => input.click());
-  // Change photo: show the camera / library choice again under the current photo.
-  box.querySelector("[data-photo-change]")?.addEventListener("click", () => { btn.hidden = !btn.hidden; });
+  // Tap the picture: the phone's own chooser (camera or library) where it has one. Android's photo picker has no
+  // camera, so there the two choices show beside the picture instead.
+  const ways = box.querySelector("[data-photo-ways]");
+  box.querySelectorAll("[data-photo-tap]").forEach((t) => t.addEventListener("click", () => {
+    if (!/Android/i.test(navigator.userAgent)) return input.click();
+    btn.hidden = false;
+    ways.hidden = !ways.hidden;
+  }));
   box.querySelector("[data-photo-drop]")?.addEventListener("click", () => {
     if (form.dataset.hadPhoto) form.dataset.photo = "";
     else delete form.dataset.photo;

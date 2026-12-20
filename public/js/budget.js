@@ -560,7 +560,7 @@ async function openSetBudgets(t, view, draft = new Map(), changed = { any: false
       ${off.length ? `<div class="sb-off"><div class="label">Not shopping for</div>
         ${off.map((o, k) => `<div class="sb-row is-off">${o.face}<span class="sb-who"><strong>${esc(o.name)}</strong></span>
           <button class="btn small" type="button" data-back="${k}">Add back</button></div>`).join("")}</div>` : ""}
-      ${lines.length ? `<button class="btn primary wide" type="submit">Save</button>` : ""}
+      ${lines.length ? `<div class="actions sticky"><button class="btn primary wide" type="submit">Save</button></div>` : ""}
     </form>`, (el) => {
     const inputs = [...el.querySelectorAll("[data-k]")];
     const upd = () => { const sum = $("#sbSum", el); if (sum) sum.textContent = money(inputs.reduce((n, i) => n + (toC(i.value) || 0), 0)); };
@@ -1036,7 +1036,8 @@ function editPurchase(x, p, o) {
       ${theirs ? `<p class="subtle">Only ${esc(x.buyerName)} can change the price, the details or take it back.</p>` : ""}
       <p class="tl-saved" aria-live="polite"><span hidden>${CHECK} Saved</span><small>Saves as you go</small></p>
       ${theirs ? "" : `<button class="add soft copy-buy" type="button" id="copyBuy">${PLUS} Got one for someone else too</button>`}
-      ${theirs ? "" : `<p class="hint remove-hint"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}
+      <div class="actions sticky"><button class="btn primary wide" type="button" id="gpDone">Done</button>
+        ${theirs ? "" : `<p class="end-link"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}</div>
     </form>`, (el) => {
       paint();
       const form = $("#buyForm", el);
@@ -1143,6 +1144,7 @@ function editPurchase(x, p, o) {
       const done = () => { sheet.removeEventListener("close", done); if (dirty) render(); };
       sheet.addEventListener("close", done);
       $("#copyBuy", el)?.addEventListener("click", () => copyPurchase(x, p, o));
+      $("#gpDone", el).onclick = () => closeSheet();
       $("#unbuy", el)?.addEventListener("click", async () => {
         if (!(await ask(`Take back "${x.title}"? It won't count as purchased anymore.`, { yes: "Take back", danger: true }))) return;
         try { await setPurchase(x, p, o, false); closeSheet(); toast("Taken back"); render(); } catch (e) { oops(e.message); }
@@ -1775,7 +1777,7 @@ function editIdea(idea, subjectId, opts = {}) {
   const catChips = !pick ? "" : `<div class="field k-idea"><span>What kind of thing?</span><input type="hidden" name="category" value="${esc(idea.category || "")}">
     <div class="chips" data-cats>${IDEA_CATS.map((k) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${idea.category === k}">${catIcon(k, 15)}${esc(CAT[k].label)}</button>`).join("")}</div></div>`;
   openSheet(`
-    <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${esc(name)} like?` : "What would they like?") : "Gift for someone") : getting ? "Edit gift" : "Edit idea"}</h3>
+    <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${esc(name)} like?` : "What would they like?") : "What did you get?") : esc(idea.title)}${isNew ? "" : lockTip(`${personName(idea.subject_id) || "They"} never sees this.`)}</h3>
     ${chips}
     ${isNew && subjectId && canManageId(subjectId) ? `<p class="hint" style="margin-top:0">You look after ${esc(name)}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : ""}
     <form id="ideaForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${idea.own_photo ? ' data-had-photo="1"' : ""}${getting ? " data-getting" : ""}${idea.price_auto ? ` data-price-auto="${esc(priceIn(idea.price_cents))}"` : ""}${idea.price_auto && idea.price_guess ? ' data-price-guess="1"' : ""}>
@@ -1794,7 +1796,7 @@ function editIdea(idea, subjectId, opts = {}) {
       <div${pick ? ' class="k-any"' : ""} id="alsoFor"></div>
       ${isNew ? "" : `<div class="k-thing">${linkField(idea.url)}</div>`}
       <div class="k-photo">${photoField(true, idea.own_photo ? idea.image_url : "")}</div>
-      <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><input class="input" name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}"><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
+      <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}" aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
       <div class="k-any">${sizeColorRow()}</div>
       <label class="field${pick ? " k-any" : ""}"><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Where to buy, anything else">${esc(idea.note)}</textarea></label>
       ${boughtByOther ? `<p class="hint">${esc(idea.claim.buyerName)} is getting this.</p>` : `
@@ -1803,7 +1805,7 @@ function editIdea(idea, subjectId, opts = {}) {
         ${fresh ? seg("Where are you at?", [["", "Just an idea"], ["1", "Ordered it"], ["2", "Have it now"]], gotVal, "three status-seg")
           : seg("Where are you at?", [["", "Just an idea"], ["1", "I'm getting it"]], gotVal, "two status-seg")}</div>`}
       <div id="occField" class="k-got"></div>
-      <label class="field k-got" id="paidField"><span>Price you paid</span><input class="input" name="paid" inputmode="decimal" value="${esc(priceIn(idea.claim?.price_cents ?? idea.price_cents))}"></label>`}
+      <label class="field k-got" id="paidField"><span>Price you paid</span><div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(idea.claim?.price_cents ?? idea.price_cents))}" aria-label="Price you paid"></div></label>`}
       <section class="see${pick ? " k-any" : ""}">
         <button type="button" class="see-row" aria-expanded="false" aria-controls="ideaSee"><span class="see-txt"><small>Who sees this</small><b data-see-sum></b></span><span class="see-chg">Change</span></button>
         <div class="see-pick" id="ideaSee" hidden>
@@ -1812,9 +1814,9 @@ function editIdea(idea, subjectId, opts = {}) {
           <small class="hint" id="shareHint" style="display:block;margin-top:8px"></small>
         </div>
       </section>
-      ${isNew ? "" : `<p class="hint remove-hint"><button class="linkbtn" type="button" id="removeIdea">Delete this ${getting ? "gift" : "idea"}</button></p>`}
       <div class="actions sticky${pick ? " k-any" : ""}">
-        <button class="btn primary${isNew ? " wide" : ""}" type="submit" id="ideaSave">Save</button>
+        <button class="btn primary wide" type="submit" id="ideaSave">Save</button>
+        ${isNew ? "" : `<p class="end-link"><button class="linkbtn" type="button" id="removeIdea">Delete this ${getting ? "gift" : "idea"}</button></p>`}
       </div>
     </form>`, (el) => {
       const form = $("#ideaForm", el);
