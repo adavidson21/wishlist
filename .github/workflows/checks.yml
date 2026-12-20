@@ -13,3 +13,10 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run check
+      # Pictures of every main screen at phone and desktop width (test/browser/screens.test.mjs).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: test/browser/screens/
+          retention-days: 14
