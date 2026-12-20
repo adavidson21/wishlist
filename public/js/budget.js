@@ -338,21 +338,17 @@ function budgetRow(c, view, n = 0) {
     ${check}${face}
     <span class="brow-who"><span class="b-line"><strong>${name}</strong>${chip}</span><small>${when}${done && !c.h ? `<span class="done-txt">${esc(doneLabel(o))}</span> · ` : ""}${what}</small>
       ${done ? "" : thumbs}${kids}${meter}</span>
-    ${right}</div>${c.h ? "" : `<div class="brow-more" data-more="${esc(key)}"${isOpen ? "" : " hidden"}>${rowGifts(c)}</div>`}`;
+    ${right}</div>${c.h ? "" : `<div class="brow-more" data-more="${esc(key)}"${isOpen ? "" : " hidden"}></div>`}`;
 }
-// Under an open row: each gift with its step and its next-step button, gift cards still to buy with Bought, and
-// links to add a gift or see their list.
+// Under an open row: the same gift rows as To do (without the name, it's their row), gift cards still to buy with
+// Bought, and links to add a gift or see their list. Returns { html, gifts, plans } for wireGiftCards.
 function rowGifts(c) {
   const { p, o } = c;
-  const gifts = o.purchases.map((x, k) => {
-    const n = stageAt(x.status), lateX = isLate(x);
-    const sub = [lateX ? `<span class="td-late">${esc(arriveLine(x))}</span>` : stageName(x, n), n < 2 && !lateX ? arriveLine(x) : "", n >= 2 && x.stash ? `${PIN} ${esc(x.stash)}` : "", x.mine === false ? `${esc(x.buyerName)} got it` : ""].filter(Boolean).join(" · ");
-    const nb = nextBtn(x, n);
-    return `<div class="bm-r"><button class="bm-t" type="button" data-gopen="${k}"><b>${esc(x.title)}</b><small>${sub}</small></button>${nb ? `<button class="td-go" type="button" data-gnext="${k}" aria-label="${esc(x.title)}: mark ${stageName(x, Math.max(n + 1, 2)).toLowerCase()}">${CHECK} ${nb}</button>` : `<span class="stage s4">${stageName(x, n)}</span>`}</div>`;
-  }).join("");
-  const plans = plannedCards(p, o).map((i, k) => `<div class="bm-r"><button class="bm-t" type="button" data-popen="${k}"><b>${esc(i.title)}</b><small>Planned${i.price_cents ? ` · ${money(i.price_cents)}` : ""}</small></button><button class="td-go" type="button" data-pbuy="${k}" aria-label="Bought ${esc(i.title)}">${CHECK} Bought</button></div>`).join("");
-  const empty = !gifts && !plans ? `<p class="subtle bm-empty">Nothing yet for ${esc(p.name)}${o.christmas && !o.birthday ? " this Christmas" : ""}.</p>` : "";
-  return `${gifts}${plans}${empty}<div class="bm-foot"><button class="linkbtn" type="button" data-gadd>${PLUS} Add a gift</button><button class="linkbtn" type="button" data-glist>${esc(p.name)}'s list ›</button></div>`;
+  const gifts = [], plans = [];
+  const g = o.purchases.map((x) => boughtRow(gifts, { x, p, o }, { forWho: false })).join("");
+  const pl = plannedCards(p, o).map((i) => planCard(plans, { i, p, o }, { forWho: false })).join("");
+  const empty = !g && !pl ? `<p class="subtle bm-empty">Nothing yet for ${esc(p.name)}${o.christmas && !o.birthday ? " this Christmas" : ""}.</p>` : "";
+  return { gifts, plans, html: `${g}${pl}${empty}<div class="bm-foot"><button class="linkbtn" type="button" data-gadd>${PLUS} Add a gift</button><button class="linkbtn" type="button" data-glist>${esc(p.name)}'s list ›</button></div>` };
 }
 
 function wireBudgetRow(el, c, t, view, v) {
@@ -391,18 +387,9 @@ function wireBudgetRow(el, c, t, view, v) {
   });
   if (!more) return;
   const redraw = () => { $("#view").classList.add("still"); renderPeopleTab(t, v); };
-  more.querySelectorAll("[data-gopen]").forEach((b) => (b.onclick = () => editPurchase(c.o.purchases[+b.dataset.gopen], c.p, c.o)));
-  more.querySelectorAll("[data-gnext]").forEach((b) => (b.onclick = () => {
-    const x = c.o.purchases[+b.dataset.gnext];
-    b.disabled = true;
-    moveBuy(x, c.p, c.o, Math.max(stageAt(x.status) + 1, 2), { redraw }).then((ok) => { if (!ok) b.disabled = false; });
-  }));
-  const plans = plannedCards(c.p, c.o);
-  more.querySelectorAll("[data-popen]").forEach((b) => (b.onclick = () => editIdea(plans[+b.dataset.popen], c.p.id)));
-  more.querySelectorAll("[data-pbuy]").forEach((b) => (b.onclick = () => {
-    b.disabled = true;
-    buyPlanned(plans[+b.dataset.pbuy], c.p, c.o).then((ok) => { if (!ok) b.disabled = false; });
-  }));
+  const rg = rowGifts(c);
+  more.innerHTML = rg.html;
+  wireGiftCards(more, rg.gifts, rg.plans, redraw);
   $("[data-gadd]", more).onclick = () => editIdea(null, c.p.id, { purchase: true, view });
   $("[data-glist]", more).onclick = toList;
 }
@@ -438,17 +425,18 @@ function sheetMoney(o, label) {
       ${budgetBtn(budget != null)}</div>
     ${budget != null ? `<span class="meter${over ? " over" : ""}"><i style="width:${over ? 100 : pct}%"></i></span>` : ""}</div>`;
 }
-// A gift on a budget sheet: a card like the Ideas below it (photo or drawing, name, price, where it came from) with
-// where it is (Ordered, Shipped, Arrived...) under the name.
-const buyLi = (x, k, forLine = "") => `<button type="button" class="row buy-card" data-sbuy="${k}" aria-label="${esc(x.title)}, ${stageName(x)}. Edit">
-  <span class="row-top">${tile(x)}
-    <span class="row-main">
-      <span class="row-head"><span class="row-title">${esc(x.title)}${x.qty > 1 ? ` <small>×${x.qty}</small>` : ""}</span><span class="row-price">${estMoney(x, x.total_cents ?? x.spent_cents)}</span></span>
-      <span class="from">${forLine}${x.mine === false ? `${esc(x.buyerName)} got it` : esc(x.from)}${x.stash ? ` · ${esc(x.stash)}` : ""}</span>
-      <span class="buy-card-foot">${stagePill(x)}${x.mine === false ? avatar(x.buyerName, x.buyerId, "xs") : ""}</span>
-    </span></span></button>`;
-// Bought cards sit in a stack like the Ideas section.
+// The Bought list on a budget sheet: the same gift rows as To do and People. rows: [{ x, p, o, forLine }].
+// Painted into the sheet's #bsGifts box and redrawn there after a one-tap step.
+function sheetGifts(el, rows) {
+  const box = $("#bsGifts", el);
+  if (!box) return;
+  const gifts = [];
+  box.innerHTML = rows.map((r) => boughtRow(gifts, r, { forWho: !!r.forLine, forLine: r.forLine ? `<span class="td-for">${esc(r.forLine)}</span>` : "" })).join("");
+  wireGiftCards(box, gifts, [], () => sheetGifts(el, rows));
+}
+// Past gifts (History) sit in a stack like the Ideas section.
 const buyList = (html) => `<div class="stack buy-stack">${html}</div>`;
+const bsGifts = '<div class="bs-gifts" id="bsGifts"></div>';
 
 // Someone's details from Budget: what you got them, your ideas, and the budget.
 // Someone's budget sheet from their page: their household's sheet (picked to them) when the household shares one
@@ -463,10 +451,10 @@ function openPersonSheet(p, o, view) {
   openSheet(`<h3>${esc(p.name)}${lockTip(budgetPrivacy(p))}</h3>
     ${sheetPeople([p], p.justMe ? () => "Who sees them" : undefined)}
     ${sheetMoney(o, forWhat)}
-    ${sheetLists(o.purchases.length, buyList(o.purchases.map((x, k) => buyLi(x, k)).join("")), p.ideas)}
+    ${sheetLists(o.purchases.length, bsGifts, p.ideas)}
     <div id="bsHist"></div>`, (el) => {
     paintSheetHistory($("#bsHist", el), [p]);
-    el.querySelectorAll("[data-sbuy]").forEach((b) => (b.onclick = () => editPurchase(o.purchases[+b.dataset.sbuy], p, o)));
+    sheetGifts(el, o.purchases.map((x) => ({ x, p, o })));
     wireIdeaRows(el, p.ideas);
     $("#bsBought", el).onclick = () => editIdea(null, p.id, { purchase: true, view });
     $("#bsIdea", el).onclick = () => addThing(p.id);
@@ -489,7 +477,7 @@ function openHhSheet(c, who = "all") {
       ${members.map((m) => `<option value="${esc(m.p.id)}"${one === m ? " selected" : ""}>${esc(m.p.name)}</option>`).join("")}</select>${CHEV_D}</label>`;
   const wire = (el, buys, ideas, after) => {
     $("#hhPick", el).onchange = (e) => { buzz(); openHhSheet(c, e.target.value); };
-    el.querySelectorAll("[data-sbuy]").forEach((b) => (b.onclick = () => { const { x, m } = buys[+b.dataset.sbuy]; editPurchase(x, m.p, m.o); }));
+    sheetGifts(el, buys.map(({ x, m, forLine }) => ({ x, p: m.p, o: m.o, forLine })));
     wireIdeaRows(el, ideas);
     $("#bsEdit", el).onclick = () => editBudget(members[0].p, o, members);
     after();
@@ -500,12 +488,12 @@ function openHhSheet(c, who = "all") {
     const pp = per?.[p.id];
     const share = per ? { budget_cents: pp?.budget_cents ?? null, spent_cents: pp?.spent_cents || 0 }
       : { budget_cents: o.budget_cents == null ? null : Math.round(o.budget_cents / members.length), spent_cents: mo.own_spent_cents ?? 0 };
-    const buys = mo.purchases.map((x) => ({ x, m: one }));
+    const buys = mo.purchases.map((x) => ({ x, m: one, forLine: forWho(x, ids) ? `For ${forWho(x, ids)}` : "" }));
     const note = !per && o.budget_cents != null ? `<p class="subtle bs-split">Even share of ${money(o.budget_cents)} for ${esc(h.label)}</p>` : "";
     openSheet(`<h3>${pick}${lockTip(budgetPrivacy(p))}</h3>
       ${sheetPeople([p])}
       ${sheetMoney(share, year)}${note}
-      ${sheetLists(buys.length, buyList(buys.map(({ x }, k) => buyLi(x, k, forWho(x, ids) ? `For ${esc(forWho(x, ids))} · ` : "")).join("")), p.ideas)}
+      ${sheetLists(buys.length, bsGifts, p.ideas)}
       <div id="bsHist"></div>`, (el) => wire(el, buys, p.ideas, () => {
       paintSheetHistory($("#bsHist", el), [p]);
       $("#bsBought", el).onclick = () => editIdea(null, p.id, { purchase: true, view: "christmas" });
@@ -514,14 +502,14 @@ function openHhSheet(c, who = "all") {
     }));
     return;
   }
-  const buys = dedupeBuys(members.flatMap((m) => m.o.purchases.map((x) => ({ x, m }))));
+  const buys = dedupeBuys(members.flatMap((m) => m.o.purchases.map((x) => ({ x, m })))).map((b) => ({ ...b, forLine: `For ${forWho(b.x, ids) || b.m.p.name}` }));
   const ideas = [...new Map(members.flatMap((m) => m.p.ideas).map((i) => [i.id, i])).values()];
   const ideaFor = (i) => members.find((m) => m.p.id === i.subject_id)?.p.name;
   openSheet(`<h3>${pick}${lockTip(budgetPrivacy(members[0].p).replace(` ${members[0].p.name} never sees it.`, " They never see it."))}</h3>
     ${sheetPeople(members.map((m) => m.p))}
     ${sheetMoney(o, `${h.label} · ${year}`)}
     ${per ? `<p class="subtle bs-split">${members.map((m) => `${esc(m.p.name)} ${money(per[m.p.id]?.spent_cents || 0)}${per[m.p.id]?.budget_cents != null ? ` of ${money(per[m.p.id].budget_cents)}` : ""}`).join(" · ")}</p>` : ""}
-    ${sheetLists(buys.length, buyList(buys.map(({ x, m }, k) => buyLi(x, k, `For ${esc(forWho(x, ids) || m.p.name)} · `)).join("")), ideas,
+    ${sheetLists(buys.length, bsGifts, ideas,
       o.unseen ? `<p class="subtle unseen-line">${plural(o.unseen.count, "gift", "gifts")} for someone in their household you're not in a circle with · ${money(o.unseen.cents)}</p>` : "", ideaFor)}
     <div id="bsHist"></div>`, (el) => wire(el, buys, ideas, () => {
     paintSheetHistory($("#bsHist", el), members.map((m) => m.p));
@@ -747,6 +735,94 @@ function openBudgetWho(t, after = () => { state.lastLeft = null; renderTracker()
   });
 }
 
+// ---------- one gift row, everywhere ----------
+// A bought gift looks the same wherever it shows (To do, a person's open row on People, the budget sheets): its photo
+// (or the day it's due), its name, then who it's for, where it is, what it cost, where it's hidden and who got it;
+// on the right, its next step (or the wrapping tick on To do's checklist). Tapping it opens the gift's own card
+// (editPurchase), the one place to change it. A gift card you still have to buy is the same row with Planned and
+// a Bought button; tapping it opens the idea.
+// b: { x, p, o }. opts: tick (wrapping checklist), forWho (show who it's for; off where the person is obvious),
+// occ (the occasion, when gifts for more than one are listed), by (who bought it, in a household), still (no slide).
+function boughtRow(list, b, { tick = false, forWho = true, occ = "", by = false, still = true, forLine = "" } = {}) {
+  const k = list.push(b) - 1;
+  const { x, p } = b;
+  const n = stageAt(x.status), lateX = isLate(x);
+  const dateBadge = n < 2 && x.arrivesOn && !lateX ? (() => { const [y, m, d] = x.arrivesOn.split("-").map(Number); const dt = new Date(y, m - 1, d);
+    return `<span class="td-date" aria-hidden="true"><small>${dt.toLocaleDateString(undefined, { weekday: "short" })}</small><b>${d}</b></span>`; })() : tile(x);
+  const cost = x.total_cents ?? x.spent_cents;
+  const sub = [
+    forLine || (forWho ? `<span class="td-for">${avatar(p.name, p.id, "xs")}${esc(p.name)}</span>` : ""),
+    occ ? esc(occ) : "",
+    lateX ? `<span class="td-late">${esc(arriveLine(x))}</span>` : `<span class="stage s${n}">${stageName(x, n)}</span>`,
+    cost ? `<span class="td-cost">${estMoney(x, cost)}</span>` : "",
+    n >= 2 && x.stash ? `<span class="td-spot">${PIN} ${esc(x.stash)}</span>` : "",
+    by ? `<span class="td-by">by ${x.mine === false ? esc(x.buyerName) : "you"}</span>` : x.mine === false ? `<span class="td-by">${esc(x.buyerName)} got it</span>` : "",
+  ].filter(Boolean).join("");
+  const done = n >= 3;
+  const nb = tick ? `<button class="td-tick${done ? " on" : ""}" type="button" data-wrap="${k}" aria-pressed="${done}" aria-label="${esc(x.title)} ${isCardBuy(x) ? "in a card" : "wrapped"}">${CHECK}</button>`
+    : lateX && x.trackUrl ? `<a class="td-go" href="${esc(x.trackUrl)}" target="_blank" rel="noopener" data-stop>Track</a>`
+    : nextBtn(x, n) ? `<button class="td-go" type="button" data-next="${k}" aria-label="${esc(x.title)}: mark ${stageName(x, Math.max(n + 1, 2)).toLowerCase()}">${CHECK} ${nextBtn(x, n)}</button>` : "";
+  return `<div class="td-card${still ? "" : " slide"}${tick && done ? " is-wrapped" : ""}" role="button" tabindex="0" data-tcard="${k}" aria-label="${esc(x.title)} for ${esc(p.name)}, ${lateX ? "late" : stageName(x, n)}. Open">
+    ${dateBadge}<span class="td-main"><span class="td-t">${esc(x.title)}${x.qty > 1 ? ` <small>×${x.qty}</small>` : ""}</span><span class="td-s">${sub}</span></span>${nb}</div>`;
+}
+// A gift card you plan to buy, as the same row: Planned, its amount, and Bought.
+function planCard(list, pl, { forWho = true, by = false } = {}) {
+  const k = list.push(pl) - 1;
+  const { i, p } = pl;
+  const sub = [
+    forWho ? `<span class="td-for">${avatar(p.name, p.id, "xs")}${esc(p.name)}</span>` : "",
+    `<span class="stage plan">Planned</span>`,
+    i.price_cents ? `<span class="td-cost">${money(i.price_cents)}</span>` : "",
+    by && !i.mine ? `<span class="td-by">${esc(i.author_name || "Your household")}'s plan</span>` : "",
+  ].filter(Boolean).join("");
+  return `<div class="td-card plan-card" role="button" tabindex="0" data-plan-open="${k}" aria-label="${esc(i.title)} for ${esc(p.name)}, planned. Edit">
+    ${tile(i, "idea")}<span class="td-main"><span class="td-t">${esc(i.title)}</span><span class="td-s">${sub}</span></span>
+    <button class="td-go" type="button" data-plan-buy="${k}" aria-label="Bought ${esc(i.title)} for ${esc(p.name)}">${CHECK} Bought</button></div>`;
+}
+// Wires the rows boughtRow and planCard drew into root: open, next step, wrapping tick, Bought, open the plan.
+function wireGiftCards(root, gifts, plans, redraw) {
+  root.querySelectorAll("[data-tcard]").forEach((el) => {
+    const b = gifts[+el.dataset.tcard];
+    const go = (e) => { if (e.target.closest("[data-next], [data-stop], [data-wrap]")) return; editPurchase(b.x, b.p, b.o); };
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); go(e); } });
+  });
+  root.querySelectorAll("[data-next]").forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    const b = gifts[+el.dataset.next];
+    el.disabled = true;
+    moveBuy(b.x, b.p, b.o, Math.max(stageAt(b.x.status) + 1, 2), { redraw }).then((ok) => { if (!ok) el.disabled = false; });
+  }));
+  root.querySelectorAll("[data-wrap]").forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    const b = gifts[+el.dataset.wrap];
+    el.disabled = true;
+    moveBuy(b.x, b.p, b.o, stageAt(b.x.status) === 3 ? 2 : 3, { redraw }).then((ok) => { if (!ok) el.disabled = false; });
+  }));
+  root.querySelectorAll("[data-plan-open]").forEach((el) => {
+    const pl = plans[+el.dataset.planOpen];
+    const go = (e) => { if (e.target.closest("[data-plan-buy]")) return; editIdea(pl.i, pl.p.id); };
+    el.addEventListener("click", go);
+    el.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); go(e); } });
+  });
+  root.querySelectorAll("[data-plan-buy]").forEach((el) => (el.onclick = (e) => {
+    e.stopPropagation();
+    const pl = plans[+el.dataset.planBuy];
+    el.disabled = true;
+    buyPlanned(pl.i, pl.p, pl.o).then((ok) => { if (!ok) el.disabled = false; });
+  }));
+}
+// The gift's own card for a purchase found by kind and id in the loaded tracker (from someone's page, where the
+// gift is a wish or idea rather than a purchase). Returns false when it isn't one of the loaded purchases.
+function openPurchase(kind, id) {
+  const t = state.tracker;
+  for (const p of t?.people || []) for (const o of p.occasions) {
+    const x = o.purchases.find((y) => y.kind === kind && y.id === id && y.mine !== false);
+    if (x) { editPurchase(x, p, o); return true; }
+  }
+  return false;
+}
+
 const isLate = (x) => stageAt(x.status) < 2 && !!x.arrivesOn && x.arrivesOn < localDay();
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 // "2026-12-10" -> "Thu, Dec 10" (date-only strings read as local days, not UTC).
@@ -818,45 +894,21 @@ function renderBoughtTab(t, v, allOf, still = false) {
   // The countdown is to the soonest occasion that still has a gift on its way to being given.
   const open = buys.filter((b) => at(b) < 4);
   const next = (open.length ? open : buys).slice().sort((a, b) => a.o.code - b.o.code)[0];
-  const cards = [];
-  // A gift card. tick: the wrapping checklist's round check on the right (To wrap and Wrapped); otherwise the
-  // button for its next step (Here, or Track when it's late and has a link).
-  const card = (b, { tick = false } = {}) => {
-    const k = cards.push(b) - 1;
-    const x = b.x, n = at(b), lateX = isLate(x);
-    const arr = arriveLine(x);
-    const dateBadge = n < 2 && x.arrivesOn && !lateX ? (() => { const [y, m, d] = x.arrivesOn.split("-").map(Number); const dt = new Date(y, m - 1, d);
-      return `<span class="td-date" aria-hidden="true"><small>${dt.toLocaleDateString(undefined, { weekday: "short" })}</small><b>${d}</b></span>`; })() : tile(x);
-    const sub = [
-      `<span class="td-for">${avatar(b.p.name, b.p.id, "xs")}${esc(b.p.name)}</span>`,
-      occOf(b) ? esc(occOf(b)) : "",
-      n < 2 ? (lateX ? `<span class="td-late">${esc(arr)}</span>` : `<span class="stage s${n}">${stageName(x, n)}</span>`) : "",
-      n >= 2 && x.stash ? `<span class="td-spot">${PIN} ${esc(x.stash)}</span>` : "",
-      pair && !mineOnly ? `<span class="td-by">by ${x.mine === false ? esc(x.buyerName) : "you"}</span>` : x.mine === false ? `${esc(x.buyerName)} got it` : "",
-    ].filter(Boolean).join("");
-    const done = n >= 3;
-    const nb = tick ? `<button class="td-tick${done ? " on" : ""}" type="button" data-wrap="${k}" aria-pressed="${done}" aria-label="${esc(x.title)} ${isCardBuy(x) ? "in a card" : "wrapped"}">${CHECK}</button>`
-      : lateX && x.trackUrl ? `<a class="td-go" href="${esc(x.trackUrl)}" target="_blank" rel="noopener" data-stop>Track</a>`
-      : nextBtn(x, n) ? `<button class="td-go" type="button" data-next="${k}" aria-label="${esc(x.title)}: mark ${stageName(x, Math.max(n + 1, 2)).toLowerCase()}">${CHECK} ${nextBtn(x, n)}</button>` : "";
-    return `<div class="td-card${still ? "" : " slide"}${tick && done ? " is-wrapped" : ""}" role="button" tabindex="0" data-tcard="${k}" aria-label="${esc(x.title)} for ${esc(b.p.name)}, ${lateX ? "late" : stageName(x, n)}. Open">
-      ${dateBadge}<span class="td-main"><span class="td-t">${esc(x.title)}</span><span class="td-s">${sub}</span></span>${nb}</div>`;
-  };
-  const sec = (title, list, opts = {}) => list.length ? `<div class="label occ-label td-sec${opts.cls ? ` ${opts.cls}` : ""}"><span>${title}<span class="chip-n">${list.length}</span></span>${opts.small ? `<small>${opts.small}</small>` : ""}</div>
+  const gifts = [], plans = [];
+  const by = pair && !mineOnly;
+  const card = (b, opts = {}) => boughtRow(gifts, b, { ...opts, occ: occOf(b), by, still });
+  const sec = (title, list, opts = {}) => list.length ? `<div class="label occ-label td-sec"><span>${title}<span class="chip-n">${list.length}</span></span>${opts.small ? `<small>${opts.small}</small>` : ""}</div>
     ${list.map((b) => card(b, opts)).join("")}` : "";
   const fold = (key, title, list, opts = {}) => list.length ? `${foldHead(`td:${key}`, title, { n: list.length, def: true })}${foldBody(`td:${key}`, list.map((b) => card(b, opts)).join(""), true)}` : "";
-  // Gift cards to buy: one block per store, its total, and a Bought button per card.
-  const plans = [];
+  // Gift cards to buy: grouped by store (each with its total), the same rows as every gift, with Bought.
   const stores = new Map();
   for (const pl of planned) { const k = storeOf(pl.i.title); stores.set(k, [...(stores.get(k) || []), pl]); }
   const plannedTotal = planned.reduce((n, pl) => n + (pl.i.price_cents || 0), 0);
   const toBuy = planned.length ? `<div class="label occ-label td-sec"><span>Gift cards to buy<span class="chip-n">${planned.length}</span></span>${plannedTotal ? `<small>${money(plannedTotal)} in all</small>` : ""}</div>
-    <div class="gc-buy${still ? "" : " slide"}">${[...stores].map(([store, list]) => {
+    ${[...stores].map(([store, list]) => {
       const sum = list.reduce((n, pl) => n + (pl.i.price_cents || 0), 0);
-      return `<div class="gc-store"><b>${esc(store)}</b>${sum ? `<span>${money(sum)}</span>` : ""}</div>
-        ${list.map((pl) => { const k = plans.push(pl) - 1;
-          return `<div class="gcb-row"><button class="gc-who" type="button" data-plan-open="${k}" aria-label="${esc(pl.i.title)} for ${esc(pl.p.name)}. Edit">${avatar(pl.p.name, pl.p.id, "sm")}<span>${esc(pl.p.name)}${pl.i.price_cents ? ` · ${money(pl.i.price_cents)}` : ""}${pair && !mineOnly && !pl.i.mine ? `<small>${esc(pl.i.author_name || "Your household")}'s plan</small>` : ""}</span></button>
-            <button class="td-go" type="button" data-plan-buy="${k}" aria-label="Bought ${esc(pl.i.title)} for ${esc(pl.p.name)}">${CHECK} Bought</button></div>`; }).join("")}`;
-    }).join("")}</div>` : "";
+      return `<div class="gc-store"><b>${esc(store)}</b>${sum ? `<span>${money(sum)}</span>` : ""}</div>${list.map((pl) => planCard(plans, pl, { by })).join("")}`;
+    }).join("")}` : "";
   // Wrapped counts given too (a given gift was wrapped). Of everything you bought for what's coming up.
   const wrappedN = ready.length + given.length;
   const top = buys.length ? (() => {
@@ -889,29 +941,7 @@ function renderBoughtTab(t, v, allOf, still = false) {
   wireFolds(v);
   const whoseSeg = $(".td-whose .seg", v);
   if (whoseSeg) wireSeg(whoseSeg, (w) => { try { w === "mine" ? localStorage.setItem(TODO_MINE_KEY, "1") : localStorage.removeItem(TODO_MINE_KEY); } catch {} buzz(); redraw(); });
-  v.querySelectorAll("[data-plan-buy]").forEach((el) => (el.onclick = () => {
-    const pl = plans[+el.dataset.planBuy];
-    el.disabled = true;
-    buyPlanned(pl.i, pl.p, pl.o).then((ok) => { if (!ok) el.disabled = false; });
-  }));
-  v.querySelectorAll("[data-plan-open]").forEach((el) => (el.onclick = () => { const pl = plans[+el.dataset.planOpen]; editIdea(pl.i, pl.p.id); }));
-  v.querySelectorAll("[data-tcard]").forEach((el) => {
-    const b = cards[+el.dataset.tcard];
-    const go = (e) => { if (e.target.closest("[data-next], [data-stop], [data-wrap]")) return; editPurchase(b.x, b.p, b.o); };
-    el.addEventListener("click", go);
-    if (el.getAttribute("role") === "button") el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(e); } });
-  });
-  v.querySelectorAll("[data-next]").forEach((el) => (el.onclick = (e) => {
-    e.stopPropagation();
-    const b = cards[+el.dataset.next];
-    el.disabled = true;
-    moveBuy(b.x, b.p, b.o, Math.max(stageAt(b.x.status) + 1, 2), { redraw }).then((ok) => { if (!ok) el.disabled = false; });
-  }));
-  v.querySelectorAll("[data-wrap]").forEach((el) => (el.onclick = () => {
-    const b = cards[+el.dataset.wrap];
-    el.disabled = true;
-    moveBuy(b.x, b.p, b.o, stageAt(b.x.status) === 3 ? 2 : 3, { redraw }).then((ok) => { if (!ok) el.disabled = false; });
-  }));
+  wireGiftCards(v, gifts, plans, redraw);
 }
 // The To do tab's count: gifts not wrapped or given yet, plus gift cards still to buy.
 const todoCount = (t) => allBuys(t).filter((b) => stageAt(b.x.status) < 3).length + plannedAll(t).length;
@@ -1651,7 +1681,13 @@ function ideaCard(i, n = 0, from = null) {
 function wireIdeaCards(root, ideas, name, personId) {
   const find = (id) => ideas.find((x) => x.id === id);
   root.querySelectorAll("[data-idea-card]").forEach((el) => {
-    const open = (e) => { if (e.target.closest("a, button")) return; editIdea(find(el.dataset.ideaCard)); };
+    // A gift you're getting opens its own card (the same one as on Gifts); an idea opens its edit sheet.
+    const open = (e) => {
+      if (e.target.closest("a, button")) return;
+      const i = find(el.dataset.ideaCard);
+      if (i?.claim?.mine && openPurchase("idea", i.id)) return;
+      editIdea(i);
+    };
     el.onclick = open;
     el.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); open(e); } };
   });
