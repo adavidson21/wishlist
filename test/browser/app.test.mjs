@@ -246,3 +246,19 @@ test("Circles home: the Christmas countdown shows within 60 days of Christmas, f
   app.w.today(null);
   await app.close();
 });
+
+test("Signed out by the server while a sheet is open: the sheet closes and adding an idea doesn't crash", async () => {
+  const app = await family();
+  const page = await open(app, app.w.alexis, `/#person/${app.w.sam.id}`);
+  await page.locator("#psIdeas").click();
+  await page.locator("#addIdea").click();
+  await page.locator("#sheet[open]").waitFor();
+  // The sign-in ends elsewhere: the next call gets a 401.
+  await page.route("**/api/**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.evaluate(() => globalThis.api("me").catch(() => {}));
+  await page.locator("#sheet[open]").waitFor({ state: "detached" });
+  // A button left on screen from before still does nothing harmful.
+  await page.evaluate((id) => globalThis.editIdea(null, id), app.w.sam.id);
+  await page.done();
+  await app.close();
+});
