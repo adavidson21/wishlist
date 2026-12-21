@@ -6,11 +6,12 @@ import {
   generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } from "@simplewebauthn/server";
-import { adminIds, adminOf, groupByCode, inviteInfo, isAdmin, newUniqueJoinCode, startSolo } from "../lib/circles.js";
+import { adminOf, adminsFor, groupByCode, inviteInfo, isAdmin, newUniqueJoinCode, startSolo } from "../lib/circles.js";
 import {
   LIMITS, SAME_NAME, byName, circleRoom, fail, hashPin, lastNameOf, newId, newMemberAllowed, nicknamesFor, now,
-  occasionsFor, rateLimit, text, today,
+  rateLimit, text, today,
 } from "../lib/core.js";
+import { occasionsFor } from "../lib/occasions.js";
 import { deleteMember } from "../lib/delete-member.js";
 import { householdLabel, householdOf, petsFor } from "../lib/households.js";
 import { claimFor, newLinkToken, sha256 } from "../lib/looked-after.js";
@@ -180,12 +181,12 @@ export default {
   // Who you are, your groups, and everyone in them with their item counts.
   async "GET me"(req, env) {
     const me = await auth(req, env);
-    const { results: groups } = await env.DB.prepare(
+    // Everything below is reads that don't depend on each other, so they run together (one wait, not 25).
+    const [{ results: groups }, { results: people }, nicks, myHh, unread] = await Promise.all([env.DB.prepare(
       "SELECT g.id, g.name, g.join_code, g.created_by, g.photo_at, g.ask_to_join FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id = ? ORDER BY gm.joined_at",
     )
       .bind(me.id)
-      .all();
-    const { results: people } = await env.DB.prepare(
+      .all(), env.DB.prepare(
       `SELECT gm.group_id, m.id, m.name, m.last_name, m.photo_at, m.birthday, m.household_id, m.dislikes, m.owns, m.is_kid, m.managed_by, m.claim_hash IS NOT NULL AS has_link, m.pin_hash IS NOT NULL AS has_pin,
               (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.removed_at IS NULL AND i.draft = 0 AND i.held_season IS NULL AND i.received_at IS NULL
                   AND NOT EXISTS (SELECT 1 FROM item_hidden h WHERE h.item_id = i.id AND h.group_id = gm.group_id)) AS item_count
@@ -194,12 +195,10 @@ export default {
         ORDER BY m.name COLLATE NOCASE`,
     )
       .bind(me.id)
-      .all();
-    const nicks = await nicknamesFor(env, me.id);
+      .all(), nicknamesFor(env, me.id), householdOf(env, me.id), chatUnread(env, me.id)]);
     const t = today();
-    const myHh = await householdOf(env, me.id);
-    const unread = await chatUnread(env, me.id);
-    for (const g of groups) { g.created_by = await adminOf(env, g.id); g.admins = await adminIds(env, g.id); }
+    const admins = await adminsFor(env, groups.map((g) => g.id));
+    for (const g of groups) { g.created_by = admins.get(g.id)?.main ?? null; g.admins = admins.get(g.id)?.ids || []; }
     // People not on Hints yet in a circle you're an admin of: you can run their list too (canManage).
     const adminCircles = new Set(groups.filter((g) => g.admins.includes(me.id)).map((g) => g.id));
     // For circle admins only: who's signed in somewhere and who has notifications on, so Manage can show who
@@ -276,44 +275,61 @@ export default {
     const solo = [...new Set([...people.filter((p) => !p.household_id).map((p) => p.id), ...(myHh ? [] : [me.id])])];
     const pets = await petsFor(env, Object.keys(households), solo);
     let pinCleared = null;
-    const owner = await appOwner(env);
-    const isOwner = owner?.id === me.id;
-    const openReports = isOwner
-      ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE done_at IS NULL").first())?.n || 0
-      : 0;
-    const prefsRow = await env.DB.prepare("SELECT notify, stale_ok_year, share_token, created_at, ideas_off, claim_hash IS NOT NULL AS has_link, add_key_hash IS NOT NULL AS has_add_key FROM members WHERE id = ?").bind(me.id).first();
-    const { results: seenRows } = await env.DB.prepare("SELECT owner_id, seen_count FROM list_seen WHERE viewer_id = ?").bind(me.id).all();
-    // Circles you asked to join and are waiting on, and (for circles you run) who's waiting on you.
-    const { results: pendingRows } = await env.DB.prepare(
-      "SELECT g.id, g.name, g.created_by FROM join_requests r JOIN groups g ON g.id = r.group_id WHERE r.member_id = ? ORDER BY r.created_at",
-    ).bind(me.id).all();
-    const pending = [];
-    for (const g of pendingRows) {
-      const a = await adminOf(env, g.id);
-      const admin = a && (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(a).first());
-      pending.push({ id: g.id, name: g.name, admin: admin?.name || null });
-    }
     const runIds = [...adminCircles];
-    // Circles someone asked you to join (family/add asks people who use Hints first).
-    const { results: ciRows } = await env.DB.prepare(
+    const [owner, prefsRow, { results: seenRows }, { results: pendingRows }, { results: ciRows }, { results: reqRows }, { results: askRows }, { results: sentRows }, { results: jmRows }, profile, passkeys, deviceRow] = await Promise.all([
+      appOwner(env),
+      env.DB.prepare("SELECT notify, stale_ok_year, share_token, created_at, ideas_off, claim_hash IS NOT NULL AS has_link, add_key_hash IS NOT NULL AS has_add_key FROM members WHERE id = ?").bind(me.id).first(),
+      env.DB.prepare("SELECT owner_id, seen_count FROM list_seen WHERE viewer_id = ?").bind(me.id).all(),
+      // Circles you asked to join and are waiting on, and (for circles you run) who's waiting on you.
+      env.DB.prepare(
+        "SELECT g.id, g.name, g.created_by FROM join_requests r JOIN groups g ON g.id = r.group_id WHERE r.member_id = ? ORDER BY r.created_at",
+      ).bind(me.id).all(),
+      // Circles someone asked you to join (family/add asks people who use Hints first).
+      env.DB.prepare(
       `SELECT ci.id, ci.group_id, g.name, ci.invited_by, m.name AS by_name,
               (SELECT COUNT(*) FROM group_members x WHERE x.group_id = ci.group_id) AS people
          FROM circle_invites ci JOIN groups g ON g.id = ci.group_id JOIN members m ON m.id = ci.invited_by
         WHERE ci.member_id = ? ORDER BY ci.created_at`,
-    ).bind(me.id).all();
-    const circleInvites = ciRows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, by: nicks.get(r.invited_by) || r.by_name, people: r.people }));
-    const { results: reqRows } = runIds.length
-      ? await env.DB.prepare(
+      ).bind(me.id).all(),
+      runIds.length
+        ? env.DB.prepare(
         `SELECT r.group_id, r.created_at, m.id, m.name, m.last_name FROM join_requests r JOIN members m ON m.id = r.member_id
           WHERE r.group_id IN (${runIds.map(() => "?").join(",")}) ORDER BY r.created_at`,
-      ).bind(...runIds).all()
-      : { results: [] };
-    // Household requests (migration 0044): ones asking you, and ones you can see waiting on someone (that you sent,
-    // for your household, or for a household in a circle you run).
-    const { results: askRows } = await env.DB.prepare(
-      `SELECT r.id, r.household_id, r.invited_by, m.name AS by_name FROM household_requests r JOIN members m ON m.id = r.invited_by
-        WHERE r.member_id = ? ORDER BY r.created_at`,
-    ).bind(me.id).all();
+        ).bind(...runIds).all()
+        : Promise.resolve({ results: [] }),
+      // Household requests (migration 0044): ones asking you, and ones you can see waiting on someone (that you sent,
+      // for your household, or for a household in a circle you run).
+      env.DB.prepare(
+        `SELECT r.id, r.household_id, r.invited_by, m.name AS by_name FROM household_requests r JOIN members m ON m.id = r.invited_by
+          WHERE r.member_id = ? ORDER BY r.created_at`,
+      ).bind(me.id).all(),
+      env.DB.prepare(
+        `SELECT r.id, r.member_id, r.household_id, m.name FROM household_requests r JOIN members m ON m.id = r.member_id
+          WHERE r.invited_by = ?1 OR (r.household_id IS NOT NULL AND (r.household_id = ?2
+             OR r.household_id IN (SELECT gh.household_id FROM group_households gh JOIN groups g ON g.id = gh.group_id
+               WHERE g.created_by = ?1 OR g.id IN (SELECT group_id FROM group_admins WHERE member_id = ?1))))
+          ORDER BY r.created_at`,
+      ).bind(me.id, myHh || "").all(),
+      // People only you shop for (and ones your household shares with you). Budget only; never in a circle.
+      env.DB.prepare(
+        "SELECT id, name, managed_by, just_me_hh FROM members WHERE just_me = 1 AND (managed_by = ?1 OR (just_me_hh IS NOT NULL AND just_me_hh = ?2)) ORDER BY name COLLATE NOCASE",
+      ).bind(me.id, myHh || "").all(),
+      profileOf(env, me.id),
+      passkeysOf(env, me.id),
+      env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE member_id = ?").bind(me.id).first(),
+    ]);
+    const isOwner = owner?.id === me.id;
+    const openReports = isOwner
+      ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE done_at IS NULL").first())?.n || 0
+      : 0;
+    // Who runs each circle you're waiting on: two statements for all of them, plus one for their names.
+    const pendingAdmins = await adminsFor(env, pendingRows.map((g) => g.id));
+    const adminNameIds = [...new Set([...pendingAdmins.values()].map((a) => a.main).filter(Boolean))];
+    const adminNames = new Map(adminNameIds.length
+      ? (await env.DB.prepare(`SELECT id, name FROM members WHERE id IN (${adminNameIds.map(() => "?").join(",")})`).bind(...adminNameIds).all()).results.map((r) => [r.id, r.name])
+      : []);
+    const pending = pendingRows.map((g) => ({ id: g.id, name: g.name, admin: adminNames.get(pendingAdmins.get(g.id)?.main) || null }));
+    const circleInvites = ciRows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, by: nicks.get(r.invited_by) || r.by_name, people: r.people }));
     const householdInvites = [];
     for (const r of askRows) {
       const hhId = r.household_id || (await householdOf(env, r.invited_by));
@@ -334,29 +350,18 @@ export default {
         fresh: !inIt.length && asked.length > 0,
       });
     }
-    const { results: sentRows } = await env.DB.prepare(
-      `SELECT r.id, r.member_id, r.household_id, m.name FROM household_requests r JOIN members m ON m.id = r.member_id
-        WHERE r.invited_by = ?1 OR (r.household_id IS NOT NULL AND (r.household_id = ?2
-           OR r.household_id IN (SELECT gh.household_id FROM group_households gh JOIN groups g ON g.id = gh.group_id
-             WHERE g.created_by = ?1 OR g.id IN (SELECT group_id FROM group_admins WHERE member_id = ?1))))
-        ORDER BY r.created_at`,
-    ).bind(me.id, myHh || "").all();
     const householdAsks = sentRows.map((r) => ({ id: r.id, memberId: r.member_id, name: nicks.get(r.member_id) || r.name, householdId: r.household_id || myHh || null }));
     if (me.pinClearedAt) {
       const by = me.pinClearedBy && (await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(me.pinClearedBy).first());
       pinCleared = { by: (by && (nicks.get(me.pinClearedBy) || by.name)) || "Someone", at: me.pinClearedAt };
     }
-    // People only you shop for (and ones your household shares with you). Budget only; never in a circle.
-    const { results: jmRows } = await env.DB.prepare(
-      "SELECT id, name, managed_by, just_me_hh FROM members WHERE just_me = 1 AND (managed_by = ?1 OR (just_me_hh IS NOT NULL AND just_me_hh = ?2)) ORDER BY name COLLATE NOCASE",
-    ).bind(me.id, myHh || "").all();
     const justMe = jmRows.map((r) => ({ id: r.id, name: nicks.get(r.id) || r.name, shared: !!r.just_me_hh, mine: r.managed_by === me.id }));
     return {
       me: {
         id: me.id, name: me.name, lastName: me.lastName, hasPin: me.hasPin, onboarded: me.onboarded, photo: people.find((p) => p.id === me.id)?.photo_at || (await env.DB.prepare("SELECT photo_at FROM members WHERE id = ?").bind(me.id).first())?.photo_at || null,
         // Someone cleared your forgotten PIN (see "POST pin/clear"). Shown once as a notice.
         pinCleared,
-        profile: await profileOf(env, me.id), household: myHousehold,
+        profile, household: myHousehold,
         // Requests to join a household waiting on you, and ones you can see waiting on others.
         householdInvites, householdAsks,
         justMe,
@@ -372,8 +377,8 @@ export default {
         // You have an add key for the iPhone Shortcut (also can't be shown again).
         hasAddKey: !!prefsRow?.has_add_key,
         // Passkeys (Settings) and what the "save a passkey" nudge needs: signed-in devices and account age.
-        passkeys: await passkeysOf(env, me.id),
-        devices: (await env.DB.prepare("SELECT COUNT(*) AS n FROM devices WHERE member_id = ?").bind(me.id).first())?.n || 0,
+        passkeys,
+        devices: deviceRow?.n || 0,
         since: prefsRow?.created_at || null,
       },
       // Whoever runs Hints (appOwner): whether that's you, and for them, the Inbox's open count. Never their name:

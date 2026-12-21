@@ -5,11 +5,12 @@ import { LIMITS as ABUSE } from "../limits.js";
 import { DETAILS_V, markUnfilled } from "../lib/ai.js";
 import {
   GIFT_CARD_NAMES, GROUP_OTHERS_SQL, LIMITS, PURCHASE_ORDER, PURCHASE_STAGES, bdayOf, byName, category, fail,
-  isoOf, memberOccasions, newId, nicknamesFor, now, occasionsFor, ownPhotoRows, pickOccasion, renameRow, text,
+  newId, nicknamesFor, now, ownPhotoRows, renameRow, text,
   today, tracking, wishPhotoValue,
 } from "../lib/core.js";
+import { householdBudgetAt, isXmasCode, memberOccasions, occasionFromCode, occasionsFor, pickOccasion } from "../lib/occasions.js";
 import {
-  budgetTarget, givers, householdLabel, householdOf, isXmasCode, mateSees, setSplitAmount, setterName, sharedFor,
+  budgetTarget, givers, householdLabel, householdOf, mateSees, setSplitAmount, setterName, sharedFor,
   sharesBudget, splitEvenly,
 } from "../lib/households.js";
 import { surpriseIdea, surpriseModes } from "../lib/looked-after.js";
@@ -359,7 +360,7 @@ export default {
       householdOf(env, me.id),
       env.DB.prepare("SELECT id, household_id FROM members WHERE id = ?").bind(String(subjectId)).first(),
     ]);
-    if (!isXmasCode(s) || !subject?.household_id || !sharesBudget(myHh, subject)) fail(400, "Only a household's Christmas budget can be split.");
+    if (!householdBudgetAt(s) || !subject?.household_id || !sharesBudget(myHh, subject)) fail(400, "Only a household's Christmas budget can be split.");
     const target = `h:${subject.household_id}`;
     const row = await env.DB.prepare("SELECT amount_cents, split FROM household_budgets WHERE household_id = ? AND target = ? AND season = ?").bind(myHh, target, s).first();
     const stamp = now();
@@ -404,7 +405,7 @@ export default {
     const seen = await mateSees(env, me.id, myHh);
     // Shared when someone else in your household can see them, or (at Christmas) anyone in their household.
     let shared = sharedFor(myHh, seen, subject);
-    if (!shared && sharesBudget(myHh, subject) && isXmasCode(s) && subject.household_id) {
+    if (!shared && sharesBudget(myHh, subject) && householdBudgetAt(s) && subject.household_id) {
       const { results } = await env.DB.prepare("SELECT id FROM members WHERE household_id = ?").bind(subject.household_id).all();
       shared = results.some((r) => seen.has(r.id));
     }
@@ -716,10 +717,7 @@ export default {
         // A mark or budget filed under an old birthday date (they changed it) still shows until that date passes.
         const sharedCodes = shared.results.filter((b) => b.target === `m:${p.id}`).map((b) => b.season);
         for (const code of new Set([...(sharesOwn ? sharedCodes : mine(budgets.results).map((b) => b.season)), ...mine(purchases).map((x) => x.occasion)])) {
-          if (!occasions.some((o) => o.code === code)) {
-            const xmas = isXmasCode(code);
-            occasions.push({ code, date: isoOf(code), christmas: xmas, birthday: !xmas });
-          }
+          if (!occasions.some((o) => o.code === code)) occasions.push(occasionFromCode(code));
         }
         occasions.sort((a, b) => a.code - b.code);
         return {
@@ -747,7 +745,7 @@ export default {
         function occOut(o) {
             const bought = mine(purchases).filter((x) => x.occasion === o.code);
             const ownSpent = bought.reduce((sum, x) => sum + x.spent_cents, 0);
-            if (isXmasCode(o.code) && inTarget(p)) {
+            if (householdBudgetAt(o.code) && inTarget(p)) {
               // Their household's Christmas: one budget, everything any of you bought for any of them counts, the
               // same number for everyone in your household.
               const target = `h:${p.household_id}`;

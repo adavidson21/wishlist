@@ -9,9 +9,10 @@ import {
 } from "../lib/ai.js";
 import {
   CATEGORIES, GIFT_CARD_NAMES, HttpError, LIMITS, PAY_APPS, PHOTO_RE, category, dollars, dropWishPhoto, fail,
-  newId, newToken, nicknamesFor, now, pickOccasion, rateLimit, renameRow, text, today, underLimit, wishPhotoRows,
+  newId, newToken, nicknamesFor, now, rateLimit, renameRow, text, today, underLimit, wishPhotoRows,
   wishPhotoValue,
 } from "../lib/core.js";
+import { pickOccasion } from "../lib/occasions.js";
 import { canManage, fixerFor, ownerFor, sha256, surpriseIdea, surpriseModes, surpriseRows } from "../lib/looked-after.js";
 import {
   IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,

@@ -2,8 +2,9 @@
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
 import {
   ACTIVE_CLAIM, GIFT_CARD_NAMES, IDEA_PHOTO_URL, LIMITS, PAY_APPS, WISH_PHOTO_URL, fail, nicknamesFor, now,
-  pickOccasion, text, today,
+  text, today,
 } from "./core.js";
+import { pickOccasion } from "./occasions.js";
 import { householdOf } from "./households.js";
 import { cents, sharesGroup } from "./members.js";
 import { pushRecipients, pushTo } from "./notify.js";

@@ -41,6 +41,30 @@ export async function adminIds(env, groupId) {
   return [...new Set([main, ...results.map((r) => r.member_id)].filter(Boolean))];
 }
 
+// adminOf + adminIds for many circles at once: two statements however many circles (GET me). Map of circle id to
+// { main, ids }. A circle whose main admin left goes through adminOf, which picks and saves the next one.
+export async function adminsFor(env, groupIds) {
+  const out = new Map();
+  if (!groupIds.length) return out;
+  const marks = groupIds.map(() => "?").join(",");
+  const [{ results: mains }, { results: co }] = await Promise.all([
+    env.DB.prepare(
+      `SELECT g.id, g.created_by AS admin, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND member_id = g.created_by) AS inIt
+         FROM groups g WHERE g.id IN (${marks})`,
+    ).bind(...groupIds).all(),
+    env.DB.prepare(
+      `SELECT a.group_id, a.member_id FROM group_admins a JOIN group_members gm ON gm.group_id = a.group_id AND gm.member_id = a.member_id
+        WHERE a.group_id IN (${marks}) ORDER BY a.added_at`,
+    ).bind(...groupIds).all(),
+  ]);
+  for (const g of mains) {
+    const main = g.admin && g.inIt ? g.admin : await adminOf(env, g.id);
+    const ids = [main, ...co.filter((r) => r.group_id === g.id).map((r) => r.member_id)];
+    out.set(g.id, { main, ids: [...new Set(ids.filter(Boolean))] });
+  }
+  return out;
+}
+
 // Signs out (on every device) someone who's in no circle and waiting on no request: there's nothing to show them.
 // Just you, no circle (POST start without a circle name). Your personal sign-in link is made right away (link
 // + PIN is how you get back in on a new phone until you're in a circle).

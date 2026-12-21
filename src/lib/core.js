@@ -92,11 +92,8 @@ export const GIFT_CARD_NAMES = new Map(globalThis.GIFT_CARDS.map((g) => [g.key, 
 
 export const now = () => new Date().toISOString();
 
-// ---------- occasions ----------
-// Purchased marks and budgets belong to an occasion: Christmas for everyone, plus each person's birthday
-// if they added one. An occasion is stored as its date, YYYYMMDD (the `season` columns), and counts
-// through that day in New York. So a mark is "active" while its season >= today, and things reset the
-// day after the occasion. A Christmas gift bought before someone's November birthday stays marked.
+// ---------- dates ----------
+// Dates are YYYYMMDD numbers ("codes") for the day in New York. Occasions are in occasions.js.
 // Tests can pin "today" (setTestToday(YYYYMMDD)) to check date-based behavior on any day of the year. Nothing in
 // the app calls it, so production always uses the real day in New York.
 let pinnedToday = null;
@@ -111,9 +108,6 @@ export function todayParts() {
 }
 export const dateCode = (y, m, d) => y * 10000 + m * 100 + d;
 export const today = () => { const t = todayParts(); return dateCode(t.y, t.m, t.d); };
-const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-// Feb 29 birthdays fall on Feb 28 in other years.
-const birthdayCode = (y, m, d) => dateCode(y, m, m === 2 && d === 29 && !isLeap(y) ? 28 : d);
 export const isoOf = (code) => `${Math.floor(code / 10000)}-${String(Math.floor(code / 100) % 100).padStart(2, "0")}-${String(code % 100).padStart(2, "0")}`;
 
 // A member row's birthday (members.birthday "MM-DD", no year: Hints never shows ages) as numbers, or null.
@@ -121,39 +115,6 @@ export function bdayOf(m) {
   const x = typeof m?.birthday === "string" && m.birthday.match(/^(\d{2})-(\d{2})$/);
   return x ? { month: +x[1], day: +x[2] } : null;
 }
-// Upcoming occasions for a member row (birthday), soonest first.
-// Each: { code, date, christmas, birthday }. A Dec 25 birthday is one occasion that's both.
-export function occasionsFor(m, now = today()) {
-  const y = Math.floor(now / 10000);
-  const xmas = dateCode(y, 12, 25) >= now ? dateCode(y, 12, 25) : dateCode(y + 1, 12, 25);
-  const list = [{ code: xmas, christmas: true, birthday: false }];
-  const b = bdayOf(m);
-  if (b) {
-    let code = birthdayCode(y, b.month, b.day);
-    if (code < now) code = birthdayCode(y + 1, b.month, b.day);
-    const same = list.find((o) => o.code === code);
-    if (same) same.birthday = true;
-    else list.push({ code, christmas: false, birthday: true });
-  }
-  return list.sort((a, b) => a.code - b.code).map((o) => ({ ...o, date: isoOf(o.code) }));
-}
-
-export async function memberOccasions(env, memberId) {
-  const m = await env.DB.prepare("SELECT birthday FROM members WHERE id = ?").bind(memberId).first();
-  return occasionsFor(m);
-}
-// The occasion to file a mark or budget under: the one asked for if it's one of the person's upcoming
-// occasions, else `fallback` (an existing mark's), else the soonest.
-export async function pickOccasion(env, subjectId, wanted, fallback) {
-  const codes = (await memberOccasions(env, subjectId)).map((o) => o.code);
-  const w = Number(wanted);
-  if (wanted !== undefined && wanted !== null && wanted !== "") {
-    if (!codes.includes(w)) fail(400, "Pick Christmas or their birthday.");
-    return w;
-  }
-  return fallback ?? codes[0];
-}
-
 // SQL: join the active (soonest not yet passed) claim. Bind today once.
 export const ACTIVE_CLAIM = (table, key, outer) =>
   `c.season = (SELECT MIN(c2.season) FROM ${table} c2 WHERE c2.${key} = ${outer} AND c2.season >= ?)`;

@@ -72,7 +72,9 @@ They are plain scripts (not modules), loaded in that order, so they share one gl
 | `profile.js` | profile |
 | `owner.js` | problem reports, notes, owner/* (the owner dashboard) |
 
-`src/lib/` holds what the routes share. `core.js` (ids, occasions, PIN hashing, limits, shared constants) imports nothing from the other `lib` files, so its constants are ready before they load; keep it that way. The others import what they need from each other, which is fine for functions. A `const` that another file reads at load time (not inside a function) must come from `core.js`.
+`src/lib/` holds what the routes share. `core.js` (ids, dates, PIN hashing, limits, shared constants) imports nothing from the other `lib` files, so its constants are ready before they load; keep it that way. The others import what they need from each other, which is fine for functions. A `const` that another file reads at load time (not inside a function) must come from `core.js`.
+
+**Occasions** live in `occasions.js`: which kinds exist (`KINDS`), each person's upcoming occasions (`occasionsFor`), which one a mark or budget is filed under (`pickOccasion`), and which dates have one budget per household (`householdBudgetAt`). Each occasion the app gets has `code` (YYYYMMDD, the `season` columns), `kind`, `kinds`, `name` and the older `christmas` / `birthday` flags. Ask this file instead of checking for Dec 25 elsewhere; `test/occasions.test.mjs` pins how they work.
 
 **Adding a route:** add it to the right file in `src/api/`, then to `ROUTES` in `test/surprise.test.mjs` (see Tests). `npm run check` fails on a route key used twice.
 
@@ -101,6 +103,8 @@ To try passkeys locally, run `npx wrangler dev --local-upstream localhost:8787` 
 - `test/worker-harness.mjs`: `w.vars({ PUSH_DEV_HOUR, PUSH_DEV_TODAY, PUSH_DEV_REMIND })` restarts the Worker with new bindings (the database is kept), `w.cron()` runs the hourly trigger, `person.pushes()` is what that person's phone got.
 
 **Browser tests** (`npm run test:browser`, part of `npm run check`): the real app page in Chromium against a local Hints with made-up people (`test/browser/server.mjs`: the real API on the in-memory database from `test/harness.mjs`). They fail on any error thrown on the page. `test/browser/app.test.mjs` covers the landing page, every tab, adding a wish from the Add button, and "I'll get this" (the mark is saved and the owner's own screen doesn't change). About 10 seconds. They use Playwright's Chromium if it's installed (`npx playwright install chromium`), otherwise Google Chrome, which GitHub's runners already have. Every change to a screen or flow adds or updates a test here (and an API test in `test/` for any route it touches).
+
+**Screen checks** (`test/browser/screens.test.mjs`, part of the browser tests): every main screen at phone (390px) and desktop (1280px) width fails on a page error, a page that scrolls sideways, or anything past the right edge that isn't inside something that scrolls or clips. Each screen is saved to `test/browser/screens/` (not committed), and CI keeps them with each run (Actions > the run > Artifacts > screens). A new screen goes in `screens()` there. No pixel-by-pixel comparisons: fonts differ between machines, so they fail for no reason.
 
 **House rules for changes:** every screen or feature change ships with automated tests. Check the layout on a phone-sized screen. Keep the backend modular: routes in `src/api/`, shared logic in `src/lib/`. Keep queries few and indexed, and keep the existing caching. Don't over-engineer the database: reuse columns and routes before adding tables. The app's scripts share one global scope, and ESLint doesn't catch two files defining the same top-level function, so grep `public/js/` before naming a new one.
 
