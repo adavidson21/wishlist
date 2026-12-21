@@ -11,9 +11,11 @@
 
 ---
 
-## 🎄 What is Hints?
+## 🎁 What is Hints?
 
-Hints is a wish list app for families and friends. Everyone keeps a list of things they'd love, and the people in their circle can see it.
+*A little list of things you'd love.*
+
+Hints is a wish list app for families and friends, all year round. Everyone keeps a list of things they'd love, and the people in their circle can see it.
 
 When you decide to buy something from someone's list, you tap **"I'll get this."** Everyone else sees it's taken, so nobody buys the same thing twice. **The person it's for never finds out.**
 

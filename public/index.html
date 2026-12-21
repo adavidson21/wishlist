@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hints</title>
-<meta name="description" content="Wish lists for your circle: share what you'd like, mark what you're getting, keep private gift notes.">
+<meta name="description" content="A little list of things you'd love. Share what you'd like, mark what you're getting, keep gifts a surprise.">
 <!-- Link previews. src/worker.js swaps the title and description for invite links (/join/CODE). -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Hints">
 <meta property="og:title" content="Hints">
-<meta property="og:description" content="Wish lists for your circle: share what you'd like, mark what you're getting, keep gifts a surprise.">
+<meta property="og:description" content="A little list of things you'd love. Share what you'd like, mark what you're getting, keep gifts a surprise.">
 <meta property="og:url" content="https://hints.alexisdavidson.org/">
 <meta property="og:image" content="https://hints.alexisdavidson.org/og-invite.png">
 <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
 <meta property="og:image:alt" content="You're invited to Hints: a gift box on a burgundy card">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Hints">
-<meta name="twitter:description" content="Wish lists for your circle: share what you'd like, mark what you're getting, keep gifts a surprise.">
+<meta name="twitter:description" content="A little list of things you'd love. Share what you'd like, mark what you're getting, keep gifts a surprise.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#4A0E22" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#2B0D18" media="(prefers-color-scheme: dark)">
@@ -39,7 +39,14 @@
   ac = { navy: "sapphire", plum: "amethyst", teal: "tourmaline" }[ac] || ac;
   if (ac === "sapphire" || ac === "amethyst" || ac === "tourmaline" || ac === "mono") { document.documentElement.dataset.accent = ac; localStorage.setItem("wishlist-accent", ac); }
   else localStorage.removeItem("wishlist-accent");
-  if (ac === "mono") document.querySelectorAll('meta[name="theme-color"]').forEach(function (m, i) { m.content = ["#161314", "#0E0E0E"][i]; }); } catch (e) {}</script>
+  // The header band follows the season (data-season, colors in app.css): wine Dec to Feb, raspberry Mar to May,
+  // bright rose Jun to Aug, cranberry Sep to Nov. The phone's status bar matches it (light, dark).
+  var mo = new Date().getMonth() + 1;
+  var season = mo === 12 || mo <= 2 ? "winter" : mo <= 5 ? "spring" : mo <= 8 ? "summer" : "fall";
+  document.documentElement.dataset.season = season;
+  globalThis.HINTS_BAR = { winter: ["#4A0E22", "#2B0D18"], spring: ["#8E2F4F", "#5A1A30"], summer: ["#B4475F", "#6E2438"], fall: ["#6A2318", "#3E150F"] }[season];
+  var bar = ac === "mono" ? ["#161314", "#0E0E0E"] : globalThis.HINTS_BAR;
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m, i) { m.content = bar[i]; }); } catch (e) {}</script>
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>

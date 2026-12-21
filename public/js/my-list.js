@@ -310,7 +310,7 @@ async function renderMine() {
     api("stale/ok", {}).catch(() => {});
     $("#staleNudge")?.remove();
     oneNudge();
-    toast("Great. Your list is ready for the holidays.");
+    toast("Great. Your list is all set.");
   });
   $("#bdayLater")?.addEventListener("click", () => { try { localStorage.setItem(BDAY_NUDGE_KEY, state.me.id); } catch {} $("#bdayNudge")?.remove(); oneNudge(); });
   v.querySelectorAll("[data-idea]").forEach((b) => (b.onclick = () => {
