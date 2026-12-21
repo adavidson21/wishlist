@@ -399,7 +399,7 @@ function startCircleSheet() {
     <p class="subtle">Name it, then send everyone one link. Your list comes with you.</p>
     <form id="startForm" autocomplete="off">
       <div class="err" hidden></div>
-      <label class="field"><span>Circle name</span><input class="input" name="groupName" maxlength="60" placeholder="Family Christmas, Book club" required></label>
+      <label class="field"><span>Circle name</span><input class="input" name="groupName" maxlength="60" placeholder="Family, Book club, Roommates" required></label>
       <button class="btn primary wide" type="submit">Create circle</button>
     </form>`, (el) => wireForm($("#startForm", el), async ({ groupName: n }) => {
       const { group: g } = await api("family/start", { groupName: n });

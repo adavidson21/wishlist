@@ -8,7 +8,7 @@ const MOTION_KEY = "wishlist-motion";
 const SUN_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const MOON_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
 // App color: per device, applied in <head> before paint. The brand's jewel accents (garnet is the default, no
-// attribute) change buttons, links and highlights and keep the wine band. Black & white turns everything monochrome,
+// attribute) change buttons, links and highlights and keep the seasonal band. Black & white turns everything monochrome,
 // the band included.
 // [key, label, swatch, status bar light, status bar dark]
 const ACCENTS = [["garnet", "Garnet", "#7A1B36", "#4A0E22", "#2B0D18"], ["sapphire", "Sapphire", "#33407A", "#4A0E22", "#2B0D18"],
@@ -18,7 +18,9 @@ function setAccent(v) {
   const root = document.documentElement, a = ACCENTS.find(([k]) => k === v) || ACCENTS[0];
   try { a[0] === "garnet" ? localStorage.removeItem("wishlist-accent") : localStorage.setItem("wishlist-accent", a[0]); } catch {}
   if (a[0] === "garnet") delete root.dataset.accent; else root.dataset.accent = a[0];
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => (m.content = a[3 + i]));
+  // The status bar follows the seasonal band (index.html sets HINTS_BAR), except in Black & white.
+  const bar = a[0] !== "mono" && globalThis.HINTS_BAR ? globalThis.HINTS_BAR : a.slice(3);
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => (m.content = bar[i]));
 }
 const TEXT_SIZES = [["sm", "Small", 14], ["md", "Normal", 17], ["lg", "Large", 20], ["xl", "Extra large", 23]];
 
@@ -57,7 +59,7 @@ function setMotion(on) {
 // Web Push, per device. iPhones only allow it from the home screen app (iOS 16.4+). The server side is src/push.js.
 // A device's notifications belong to its sign-in: signing out ends them (here and on the server).
 const PUSH_KINDS = [["wishes", "New wishes", "When someone adds to their list (at most once an hour)"],
-  ["birthdays", "Birthdays and Christmas", "Two weeks and two days before, and in December if you still need gifts"],
+  ["birthdays", "Birthdays and holidays", "Two weeks and two days before, and in December if you still need gifts"],
   ["groupGifts", "Group gifts", "When someone starts one you can chip in on"],
   ["chat", "Chats", "New messages in a chat about someone (once until you read it)"],
   ["chatText", "Show message text", "Put what was said in chat notifications. Off, they just say \"New message about Mom\", in case they see your lock screen"],

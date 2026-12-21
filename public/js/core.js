@@ -26,7 +26,7 @@ const photoUrl = (id) => {
   const [k, v] = id.startsWith("g:") ? ["g", id.slice(2)] : id.startsWith("h:") ? ["h", id.slice(2)] : id.startsWith("p:") ? ["p", id.slice(2)] : ["m", id];
   return `${API}photo?${k}=${encodeURIComponent(v)}&v=${encodeURIComponent(PHOTOS.get(id))}`;
 };
-// Up to two initials for a circle or household: "Family Christmas" FC, "Alexis & Sam" AS, "Jen's household" J.
+// Up to two initials for a circle or household: "Book club" BC, "Alexis & Sam" AS, "Jen's household" J.
 function initials2(n) {
   const w = String(n || "").replace(/'s household$/i, "").split(/\s+/).filter((x) => x && !/^(&|and|the|\+)$/i.test(x));
   return (w.slice(0, 2).map((x) => x.charAt(0)).join("") || "?").toUpperCase();
@@ -841,17 +841,28 @@ function buzz() { try { navigator.vibrate?.(12); } catch {} }
 // ---------- header band ----------
 // cover: optional markup behind the header (someone's cover, see heroCover).
 // tint: a colour for the hero instead of the app's (Circles shows the picked circle's colour). Every other screen resets it.
-// December: light snow drifts down the header band. Never with motion off (Settings or the system setting).
+// The season's doodles drift down the header band: snow in winter, petals in spring, specks of sun in summer,
+// leaves in fall. Never with motion off (Settings or the system setting).
 // Negative delays put flakes mid-fall right away, so a re-render doesn't restart them all from the top.
+// The season comes from index.html (data-season on <html>), so the band color and the doodles always agree.
+const SEASON_DOODLE = {
+  winter: { n: 22, colors: ["#fff"] },
+  spring: { n: 14, colors: ["#F0B5C4", "#E6C3EE", "#FFF1F4"] },
+  summer: { n: 12, colors: ["#F1D08A", "#FFE9A8", "#A7DFED"] },
+  fall: { n: 14, colors: ["#F2C27A", "#F98B6F", "#D9A94A"] },
+};
+const seasonNow = () => document.documentElement.dataset.season || "winter";
 function snowHtml() {
-  if (new Date().getMonth() !== 11 || reduceMotion()) return "";
+  const season = seasonNow(), d = SEASON_DOODLE[season];
+  if (!d || reduceMotion()) return "";
   let out = "";
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < d.n; i++) {
     const r = (n) => (hash(`snow${i}:${n}`) % 1000) / 1000;
     const dur = 9 + r(1) * 9;
-    out += `<i style="left:${(r(0) * 100).toFixed(1)}%;--s:${(2 + r(2) * 3).toFixed(1)}px;--x:${Math.round(r(3) * 40 - 20)}px;opacity:${(.35 + r(4) * .45).toFixed(2)};animation-duration:${dur.toFixed(1)}s;animation-delay:-${(r(5) * dur).toFixed(1)}s"></i>`;
+    const c = d.colors.length > 1 ? `--c:${d.colors[i % d.colors.length]};` : "";
+    out += `<i style="${c}left:${(r(0) * 100).toFixed(1)}%;--s:${(2 + r(2) * 3).toFixed(1)}px;--x:${Math.round(r(3) * 40 - 20)}px;opacity:${(.35 + r(4) * .45).toFixed(2)};animation-duration:${dur.toFixed(1)}s;animation-delay:-${(r(5) * dur).toFixed(1)}s"></i>`;
   }
-  return `<div class="snow" aria-hidden="true">${out}</div>`;
+  return `<div class="snow ${season}" aria-hidden="true">${out}</div>`;
 }
 function setHero(html, cover = "", tint = "") {
   const h = $("#hero");

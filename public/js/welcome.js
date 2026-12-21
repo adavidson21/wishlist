@@ -307,7 +307,7 @@ async function renderWelcome(step = "code", info = {}) {
         <div class="err" hidden></div>
         <div class="name-preview" id="namePrev">${avatar("?", "new", true)}</div>
         ${starting ? "" : `<p class="hint" style="margin-top:0">Already on Hints?${tip("Sign in as yourself, then join this circle from Settings. That way you keep one list.")}</p>`}
-        ${starting ? `<label class="field"><span>Circle name</span><input class="input" name="groupName" maxlength="60" placeholder="Family Christmas, Book club" required></label>` : ""}
+        ${starting ? `<label class="field"><span>Circle name</span><input class="input" name="groupName" maxlength="60" placeholder="Family, Book club, Roommates" required></label>` : ""}
         ${nameFields("Your")}
         <p class="hint" style="margin-top:-4px">Only needed if someone here has the same first name.</p>
         ${pinField()}
@@ -383,7 +383,7 @@ function renderLanding() {
   const v = $("#view");
   invite = null;
   $("#hero").classList.add("tall");
-  setHero(`<img class="welcome-logo" src="/icons/icon.svg" alt="" style="margin-inline:auto">${heroTitle("Hints", "Wish lists that keep the surprise")}
+  setHero(`<img class="welcome-logo" src="/icons/icon.svg" alt="" style="margin-inline:auto">${heroTitle("Hints", "A little list of things you'd love")}
     <p class="hero-sub land-sub">Everyone shares what they'd love. Nobody sees what's been bought for them.</p>`);
   const feat = (bg, icon, title, text, i) => `<div class="perk slide" style="animation-delay:${0.15 + i * 0.06}s"><span class="pi" style="background:var(--${bg});color:var(--${bg}-ink)">${icon}</span><span>${title}<small>${text}</small></span></div>`;
   const start = (id, label) => `<button class="add big shine" type="button" id="${id}">${PLUS} ${label}</button>`;
@@ -419,7 +419,7 @@ function renderLanding() {
       ${feat("t1", L_CHECK, "No doubles, no spoilers", "Quietly mark what you're getting so nobody buys the same thing. The person never sees it.", 1)}
       ${feat("t2", LOCK.replace(/width="14" height="14"/, 'width="22" height="22"'), "Plan in secret", "Private gift ideas and a budget for each person, hidden from the people you shop for.", 2)}
       ${feat("t3", L_CHAT, "A chat they can't see", "Talk about someone's gifts with the rest of the circle (\"Is she still a size M?\") without tipping them off.", 3)}
-      ${feat("t0", L_BELL, "A heads up when it matters", "Get a nudge when someone adds wishes, a birthday is two weeks out, or Christmas is close.", 4)}
+      ${feat("t0", L_BELL, "A heads up when it matters", "Get a nudge when someone adds wishes, and before birthdays and holidays.", 4)}
       ${feat("t1", L_HOME, "Room for everyone", "Set up lists for kids and grandparents who'll never download an app, and keep each family together.", 5)}
     </div>
 

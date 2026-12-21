@@ -1,7 +1,7 @@
 {
   "name": "Hints",
   "short_name": "Hints",
-  "description": "Wish lists for your circle, with private gift notes.",
+  "description": "A little list of things you'd love, shared with your people.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

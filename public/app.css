@@ -10,6 +10,20 @@
     --warn-bar: color-mix(in srgb, var(--warn) 70%, var(--gold));
     --pv-l: #7A1B36; --pv-d: #E59AAE;
   }
+  /* Seasonal band (data-season, set in index.html's <head>): wine in winter (the brand's own, no override), raspberry
+     in spring, bright rose in summer, cranberry in fall. Each keeps white lettering readable (4.5:1 or more for
+     --hero-muted). Gold, buttons and the jewel accents don't change. Black & white (below) wins over the season. */
+  :root[data-season="spring"] { --hero: #8E2F4F; }
+  :root[data-season="summer"] { --hero: #B4475F; --hero-muted: #FFF0F3; }
+  :root[data-season="fall"] { --hero: #6A2318; }
+  @media (prefers-color-scheme: dark) {
+    :root[data-season="spring"]:not([data-theme="light"]) { --hero: #5A1A30; }
+    :root[data-season="summer"]:not([data-theme="light"]) { --hero: #6E2438; --hero-muted: var(--p-garnet-225); }
+    :root[data-season="fall"]:not([data-theme="light"]) { --hero: #3E150F; }
+  }
+  :root[data-season="spring"][data-theme="dark"] { --hero: #5A1A30; }
+  :root[data-season="summer"][data-theme="dark"] { --hero: #6E2438; --hero-muted: var(--p-garnet-225); }
+  :root[data-season="fall"][data-theme="dark"] { --hero: #3E150F; }
   /* Settings > Appearance swatch previews, one pair per jewel */
   :root[data-accent="sapphire"] { --pv-l: #33407A; --pv-d: #B4BDF0; }
   :root[data-accent="tourmaline"] { --pv-l: #056374; --pv-d: #7FCBDE; }
@@ -1130,6 +1144,10 @@
   .c-count .chev { color: var(--hero-muted); }
   .snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .snow i { position: absolute; top: -8px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; animation: snowFall linear infinite; }
+  /* The same drift in every season: snow in winter, blossom petals in spring, sunny specks in summer, leaves in fall. */
+  .snow.spring i { background: var(--c, #F0B5C4); border-radius: 70% 0 70% 0; width: calc(var(--s) * 1.6); }
+  .snow.summer i { background: var(--c, #F1D08A); box-shadow: 0 0 6px var(--c, #F1D08A); }
+  .snow.fall i { background: var(--c, #F2C27A); border-radius: 0 80% 0 80%; width: calc(var(--s) * 1.8); height: calc(var(--s) * 1.2); }
   @keyframes snowFall { to { transform: translate(var(--x), 260px); } }
   .gp { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 10px 6px; border: 0; border-radius: var(--r); background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
   .gp-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 2px 0; border-radius: 12px; }
