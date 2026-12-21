@@ -1643,7 +1643,7 @@ function editBudget(p, o, members = null, perPerson = false) {
 }
 
 // People in your household who use the app (they see your gift ideas unless you keep one to yourself).
-const ideaMates = () => (state.me.household?.members || []).filter((m) => m.id !== state.me.id && m.usesApp);
+const ideaMates = () => (state.me?.household?.members || []).filter((m) => m.id !== state.me.id && m.usesApp);
 // Who sees an idea: "all" (everyone shopping for them), "household" (the default) or "me".
 const ideaSee = (i) => (i.shared ? "all" : i.household !== false && ideaMates().length ? "household" : "me");
 // forName: "For Mike · " in front of the status, where ideas for several people are listed together.
@@ -1755,6 +1755,7 @@ function nopeHits(id, text, key = "nopes") {
 // getting it (the occasion and price you paid). { purchase: true } ("I bought a gift for someone", Budget's
 // "Add a purchase") opens the same sheet with I'm getting it already on.
 function editIdea(idea, subjectId, opts = {}) {
+  if (!state.me) return; // signed out while a button was still on screen
   const isNew = !idea;
   const c = opts.carry;
   const purchase = isNew && (opts.purchase || c?.status === "getting");

@@ -590,7 +590,9 @@ async function apiCall(path, data) {
   catch { const e = new Error("You're offline. Try again when you have a connection."); e.offline = true; throw e; }
   noteVersion(res.headers.get("x-app-version"));
   const out = await res.json().catch(() => ({}));
-  if (res.status === 401 && t) { setToken(null); state.me = null; dropBrowserPush(); render(); }
+  // Signed out by the server (the sign-in expired or was ended elsewhere): close any open sheet too, since its
+  // buttons (Add an idea, I bought a gift) need to know who you are and would fail with no one signed in.
+  if (res.status === 401 && t) { setToken(null); state.me = null; dropBrowserPush(); delete sheet.dataset.locked; closeSheet(); render(); }
   // A PIN sign-in that needs a quick Turnstile check first (only when Hints has it set up): pass it, then try again.
   if (!res.ok && out.turnstile && data && typeof data === "object" && !data.turnstile) {
     const token = await turnstileToken(out.turnstile);
