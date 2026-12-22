@@ -1,9 +1,18 @@
-"use strict";
 // The Gifts tab: budgets, purchases and their progress, private gift ideas, gift history and the budget guide.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- budget: per person budgets, purchases, ideas (private) ----------
 // Four tabs: People (everyone as one checklist, Christmas or Birthdays), Bought (every gift you've bought for an
 // upcoming occasion and how it's coming along), Ideas (your open ideas by person), and History.
+import { $, DI, LOCK } from "./base.js";
+import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, GUESS_TITLE, MSG, PENCIL, PLUS, SPIN, SQUIGGLE, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, host, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
+import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, wireGiftBox } from "./welcome.js";
+import { CHECK_SM } from "./my-list.js";
+import { EXT_I, IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, editItem, ideaKind, imageFor, linkField, photoField, rangeLabel, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireSizeColor, wireWhoChips } from "./add.js";
+import { budgetPrivacy, dedupeBuys, doneLabel, forWho, hhOf, openDoneShare, peopleNames, setDoneTap, sharedNames, toggleDone, wireDone } from "./circles.js";
+import { addManaged, markPurchased } from "./person.js";
+import { gcChips } from "./sharing.js";
+import { CHECK_I, CHEV_R, GIFT_I, NOPE_I, andList } from "./profile.js";
+import { hhAsks, seg, swRow, wireSeg } from "./settings.js";
 const BUDGET_VIEW_KEY = "wishlist-budget-view";
 const BUDGET_TAB_KEY = "wishlist-budget-tab";
 function budgetView() { try { return localStorage.getItem(BUDGET_VIEW_KEY) === "birthday" ? "birthday" : "christmas"; } catch { return "christmas"; } }
@@ -16,14 +25,14 @@ function budgetFolds() { try { return JSON.parse(localStorage.getItem(BUDGET_FOL
 const isFolded = (key, def = false) => budgetFolds()[key] ?? def;
 function setFolded(key, on) { const f = budgetFolds(); f[key] = on; try { localStorage.setItem(BUDGET_FOLD_KEY, JSON.stringify(f)); } catch {} }
 // A section heading that folds its section: the title (and count) is the toggle; `extra` (like + Add) sits beside it.
-const foldHead = (key, title, { n, small = "", extra = "", def = false, cls = "" } = {}) => {
+export const foldHead = (key, title, { n, small = "", extra = "", def = false, cls = "" } = {}) => {
   const open = !isFolded(key, def);
   return `<div class="label occ-label fold-head${cls ? ` ${cls}` : ""}"><button class="fold-tog" type="button" data-fold="${esc(key)}" data-fold-def="${def ? 1 : 0}" aria-expanded="${open}">
     <span class="fold-t">${title}</span>${n ? `<span class="chip-n">${n}</span>` : ""}${CHEV_D}</button>${small ? `<small>${small}</small>` : ""}${extra}</div>`;
 };
-const foldBody = (key, html, def = false) => `<div class="fold-body" data-fold-body="${esc(key)}"${isFolded(key, def) ? " hidden" : ""}>${html}</div>`;
+export const foldBody = (key, html, def = false) => `<div class="fold-body" data-fold-body="${esc(key)}"${isFolded(key, def) ? " hidden" : ""}>${html}</div>`;
 // Toggles in place (no redraw), and remembers it.
-function wireFolds(v) {
+export function wireFolds(v) {
   v.querySelectorAll("[data-fold]").forEach((b) => (b.onclick = () => {
     const open = b.getAttribute("aria-expanded") !== "true";
     b.setAttribute("aria-expanded", open);
@@ -40,20 +49,20 @@ function foldAnimate(body, open) {
   if (open) { body.hidden = false; void body.offsetWidth; body.classList.add("unfold"); body._fold = setTimeout(() => body.classList.remove("unfold"), 320); }
   else { body.classList.add("refold"); body._fold = setTimeout(() => { body.hidden = true; body.classList.remove("refold"); }, 160); }
 }
-function setBudgetTab(v) { try { v === "people" ? localStorage.removeItem(BUDGET_TAB_KEY) : localStorage.setItem(BUDGET_TAB_KEY, v); } catch {} }
+export function setBudgetTab(v) { try { v === "people" ? localStorage.removeItem(BUDGET_TAB_KEY) : localStorage.setItem(BUDGET_TAB_KEY, v); } catch {} }
 // The occasion a person's card shows in a view (null: no birthday yet).
-const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.birthday : o.christmas)) || null;
-const xmasYear = (t) => { const o = t.people[0] && viewOcc(t.people[0], "christmas"); return o ? occParts(o)[0] : ""; };
+export const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.birthday : o.christmas)) || null;
+export const xmasYear = (t) => { const o = t.people[0] && viewOcc(t.people[0], "christmas"); return o ? occParts(o)[0] : ""; };
 
 // How a gift you bought is coming along, in order: [status, name]. null = ordered, "home" = arrived. One name per
 // step everywhere in the app. Must match PURCHASE_ORDER in src/lib/core.js.
-const STAGES = [[null, "Ordered"], ["shipped", "Shipped"], ["home", "Arrived"], ["wrapped", "Wrapped"], ["given", "Given"]];
-const stageAt = (status) => Math.max(0, STAGES.findIndex((s) => s[0] === (status || null)));
+export const STAGES = [[null, "Ordered"], ["shipped", "Shipped"], ["home", "Arrived"], ["wrapped", "Wrapped"], ["given", "Given"]];
+export const stageAt = (status) => Math.max(0, STAGES.findIndex((s) => s[0] === (status || null)));
 const PIN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 // Every purchase for an upcoming occasion, with who it's for and the occasion, soonest occasion first.
 // A purchase with no price counts the low end of its range; "~" says it is a guess.
 const estMoney = (x, cents) => `${x.estimate ? "~" : ""}${money(cents)}`;
-const allBuys = (t) => dedupeBuys(t.people.flatMap((p) => p.occasions.flatMap((o) => o.purchases.map((x) => ({ x: x.total_cents != null ? { ...x, spent_cents: x.total_cents } : x, p, o })))))
+export const allBuys = (t) => dedupeBuys(t.people.flatMap((p) => p.occasions.flatMap((o) => o.purchases.map((x) => ({ x: x.total_cents != null ? { ...x, spent_cents: x.total_cents } : x, p, o })))))
   .sort((a, b) => a.o.code - b.o.code || String(a.x.date).localeCompare(String(b.x.date)));
 const occLabel = (p, o) => (xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} · ${occDay(o)}`);
 // Gift cards (a wished-for card, or an idea named "... gift card") use the same steps under different names:
@@ -61,7 +70,6 @@ const occLabel = (p, o) => (xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${p.n
 const isCardBuy = (x) => x.kind === "giftcard" || /gift ?card/i.test(x.title || "");
 const CARD_STEPS = ["Ordered", "Shipped", "Bought", "In a card", "Given"];
 const stageName = (x, n = stageAt(x.status)) => (isCardBuy(x) ? CARD_STEPS[n] : STAGES[n][1]);
-const stagePill = (x) => { const n = stageAt(x.status); return `<span class="stage s${n}">${stageName(x, n)}</span>`; };
 // Planned gift cards: your open gift card ideas (and your household's), not bought yet. Each one counts toward the
 // person's next occasion, as planned money on their budget, and shows on To do under Gift cards to buy.
 const isCardIdea = (i) => /gift ?card/i.test(i.title || "");
@@ -79,7 +87,7 @@ async function buyPlanned(i, p, o) {
   return true;
 }
 
-async function renderTracker() {
+export async function renderTracker() {
   const isLive = renderLive();
   const t = await load("tracker");
   if (!isLive()) return;
@@ -157,7 +165,7 @@ function glideTabInk(bar, from) {
 
 // The cards on the People tab for a view: one per person, and at Christmas one per household you plan for as a whole
 // ({ h, o, members: [{ p, o }] }). Skipped people stay off.
-function budgetCards(t, view) {
+export function budgetCards(t, view) {
   const rows = t.people.filter((p) => !p.skipped).map((p) => ({ p, o: viewOcc(p, view) })).filter((r) => r.o);
   if (view === "birthday") rows.sort((a, b) => a.o.code - b.o.code);
   const cards = [];
@@ -174,7 +182,7 @@ const cardDone = (c) => (c.h ? c.members.every((m) => m.o.done) : !!c.o.done);
 const cardBuys = (c) => (c.h ? dedupeBuys(c.members.flatMap((m) => m.o.purchases.map((x) => ({ x, m })))).map((b) => b.x) : c.o.purchases);
 const cardKey = (c) => (c.h ? `h:${c.h.id}` : c.p.id);
 
-function renderPeopleTab(t, v) {
+export function renderPeopleTab(t, v) {
   const view = budgetView();
   const skippedN = t.people.filter((p) => p.skipped).length;
   const cards = budgetCards(t, view);
@@ -381,7 +389,7 @@ function wireBudgetRow(el, c, t, view, v) {
   if (!c.h) wireDone(el, () => toggleDone(t, [{ p: c.p, o: c.o }], c.p.name));
   el.querySelectorAll("[data-done-m]").forEach((k) => {
     const m = c.members.find((x) => x.p.id === k.dataset.doneM);
-    const go = (e) => { e.preventDefault(); e.stopPropagation(); doneTap = k; toggleDone(t, [m], m.p.name); };
+    const go = (e) => { e.preventDefault(); e.stopPropagation(); setDoneTap(k); toggleDone(t, [m], m.p.name); };
     k.addEventListener("click", go);
     k.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") go(e); });
   });
@@ -441,7 +449,7 @@ const bsGifts = '<div class="bs-gifts" id="bsGifts"></div>';
 // Someone's details from Budget: what you got them, your ideas, and the budget.
 // Someone's budget sheet from their page: their household's sheet (picked to them) when the household shares one
 // Christmas budget, else their own.
-function openBudgetFor(t, p, o) {
+export function openBudgetFor(t, p, o) {
   const view = o.christmas ? "christmas" : "birthday";
   const c = view === "christmas" && hhOf(o) ? budgetCards(t, view).find((x) => x.h && x.members.some((m) => m.p.id === p.id)) : null;
   if (c) openHhSheet(c, p.id); else openPersonSheet(p, o, view);
@@ -466,7 +474,7 @@ function openPersonSheet(p, o, view) {
 // A household's Christmas from Budget: c = { h, o, members: [{ p, o }] }. A picker in the heading switches between
 // everyone together (the household's budget, every gift labeled by who it's for) and each person on their own (the
 // same sheet as a single person: their share of the budget, what you got them, their ideas).
-function openHhSheet(c, who = "all") {
+export function openHhSheet(c, who = "all") {
   const { h, o, members } = c;
   const ids = members.map((m) => m.p.id);
   const year = `Christmas ${occParts(o)[0]}`;
@@ -626,9 +634,9 @@ async function openSetBudgets(t, view, draft = new Map(), changed = { any: false
 }
 
 // People only you shop for (Budget > People): a name, and whether your household sees them too.
-const afterJustMe = async (msg) => { closeSheet(); toast(msg); await refreshMe(); state.lastLeft = null; render().catch(() => {}); };
-const addJustMe = () => addManaged("", { see: "me" });
-function openJustMe(p) {
+export const afterJustMe = async (msg) => { closeSheet(); toast(msg); await refreshMe(); state.lastLeft = null; render().catch(() => {}); };
+export const addJustMe = () => addManaged("", { see: "me" });
+export function openJustMe(p) {
   const jm = justMePeople().find((x) => x.id === p.id) || { mine: p.justMeMine, shared: p.justMeShared };
   const hh = state.me?.household;
   openSheet(`<h3>${esc(p.name)}</h3>
@@ -682,7 +690,7 @@ function partnerCardDue() {
 // Who's in your budget: switch off a household or one person you've agreed not to exchange gifts with. Only for
 // you; they drop off the People tab, the totals and the gift reminders. Purchases and ideas for them stay.
 // `after` runs when the sheet closes with changes (Budget re-renders itself; Circles passes its own).
-function openBudgetWho(t, after = () => { state.lastLeft = null; renderTracker().catch(() => {}); }) {
+export function openBudgetWho(t, after = () => { state.lastLeft = null; renderTracker().catch(() => {}); }) {
   const skips = new Set(t.skips || []);
   const byHh = new Map(), loose = [];
   for (const p of t.people) p.householdId ? byHh.set(p.householdId, [...(byHh.get(p.householdId) || []), p]) : loose.push(p);
@@ -821,13 +829,13 @@ function findPurchase(kind, id) {
   }
   return null;
 }
-function openPurchase(kind, id) {
+export function openPurchase(kind, id) {
   const f = findPurchase(kind, id);
   if (f) editPurchase(f.x, f.p, f.o);
   return !!f;
 }
 // The step a gift you're getting is at, as the same pill To do shows ("Ordered", "Arrived"), for wish and idea cards.
-function stepPill(kind, id) {
+export function stepPill(kind, id) {
   const f = findPurchase(kind, id);
   if (!f) return "";
   const n = stageAt(f.x.status);
@@ -1312,7 +1320,7 @@ async function renderHistoryTab(v) {
   }));
 }
 // On someone's page: what you (and your household) gave them before. Painted after the page loads.
-async function paintGivenCard(slot, id, name) {
+export async function paintGivenCard(slot, id, name) {
   if (!slot) return;
   let gifts = [];
   try { ({ gifts } = await api(`history?member=${encodeURIComponent(id)}`)); } catch { return; }
@@ -1424,7 +1432,7 @@ const budgetScenes = {
 };
 function budgetGuide() {
   if (tourEl.open || $(".coach")) return;
-  guidedThisVisit = true;
+  markGuided();
   const names = sharedNames();
   const spots = !!$("#occPick") && !!$(".brow");
   // Only talk about households when you shop for one; on your own, it reads as just you and your people.
@@ -1474,10 +1482,10 @@ document.addEventListener("click", (e) => { if (e.target.closest?.("#budgetHelp"
 // Spotlight walkthrough shared by Budget and someone's list: dims the page, cuts a hole around each step's element
 // and shows a little card next to it. Steps whose element isn't on the page are dropped.
 // brief: started on its own (not from "How it works"), so show the first tip only, with "Show me around" for the rest.
-function coachTour(allSteps, label, brief = false) {
+export function coachTour(allSteps, label, brief = false) {
   const steps = allSteps.filter((x) => $(x.sel));
   if (!steps.length || $(".coach")) return;
-  guidedThisVisit = true;
+  markGuided();
   let more = brief && steps.length > 1;
   const wrap = document.createElement("div");
   wrap.className = "coach";
@@ -1523,13 +1531,6 @@ function coachTour(allSteps, label, brief = false) {
   show();
 }
 
-// The "+ Set budget" pill sits inside the card's expand button, so it handles its own tap (and Enter/Space).
-function wireSetBudget(card, open) {
-  card.querySelectorAll("[data-setbudget]").forEach((el) => {
-    el.addEventListener("click", (e) => { e.stopPropagation(); open(); });
-    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); open(); } });
-  });
-}
 
 // One plain sentence under the budget sheet's title: what the budget covers and who sees it.
 function budgetNote(p, o) {
@@ -1643,11 +1644,11 @@ function editBudget(p, o, members = null, perPerson = false) {
 }
 
 // People in your household who use the app (they see your gift ideas unless you keep one to yourself).
-const ideaMates = () => (state.me?.household?.members || []).filter((m) => m.id !== state.me.id && m.usesApp);
+export const ideaMates = () => (state.me?.household?.members || []).filter((m) => m.id !== state.me.id && m.usesApp);
 // Who sees an idea: "all" (everyone shopping for them), "household" (the default) or "me".
 const ideaSee = (i) => (i.shared ? "all" : i.household !== false && ideaMates().length ? "household" : "me");
 // forName: "For Mike · " in front of the status, where ideas for several people are listed together.
-function ideaRow(i, forName = "") {
+export function ideaRow(i, forName = "") {
   const bought = !!i.claim;
   const see = ideaSee(i);
   const status = !bought ? (i.mine === false ? `Idea from ${i.author_name}` : see === "all" ? "Shared with others" : see === "household" ? "Your household sees this" : "Just for you")
@@ -1663,7 +1664,7 @@ function ideaRow(i, forName = "") {
     ${tile(i, "idea")}<span class="td-main"><span class="td-t">${esc(i.title)}</span><span class="td-s">${sub}</span>${i.note ? `<span class="td-note">${esc(i.note)}</span>` : ""}</span></div>`;
 }
 
-function wireIdeaRows(root, ideas) {
+export function wireIdeaRows(root, ideas) {
   root.querySelectorAll("[data-idea]").forEach((el) => {
     el.onclick = (e) => {
       if (e.target.closest("a")) return;
@@ -1680,7 +1681,7 @@ function wireIdeaRows(root, ideas) {
 // store's, or a drawing with Add a photo. Get it on the picture marks it as something you're getting.
 // from: who added it, for someone else's idea (shared with you). Its card opens the read-only details, and Get it
 // claims it like a wish (data-mark); the hidden foot gives the details sheet its buttons.
-function ideaCard(i, n = 0, from = null) {
+export function ideaCard(i, n = 0, from = null) {
   const c = i.claim;
   const price = c?.mine && c.price_cents != null ? c.price_cents : i.price_cents;
   const tag = price != null ? `<span class="gprice${isGuess(i, price) ? " guess" : ""}"${isGuess(i, price) ? ` title="${GUESS_TITLE}"` : ""}>${isGuess(i, price) ? "~" : ""}${money(price)}</span>`
@@ -1705,7 +1706,7 @@ function ideaCard(i, n = 0, from = null) {
     ${from ? `<div class="row-foot" hidden>${c && !c.mine ? "" : `<button class="btn small${c?.mine ? " quiet" : " primary"}" type="button" data-mark="${key}">${c?.mine ? "Edit" : `${GIFT_SM} I'll get this`}</button>`}<button class="btn small quiet ask-btn" type="button" data-ask="${key}" aria-label="Ask the circle about this">${MSG}</button></div>` : ""}
   </div>`;
 }
-function wireIdeaCards(root, ideas, name, personId) {
+export function wireIdeaCards(root, ideas, name, personId) {
   const find = (id) => ideas.find((x) => x.id === id);
   root.querySelectorAll("[data-idea-card]").forEach((el) => {
     // A gift you're getting opens its own card (the same one as on Gifts); an idea opens its edit sheet.
@@ -1754,7 +1755,7 @@ function nopeHits(id, text, key = "nopes") {
 // wishes (a specific thing, an idea, an experience, a gift card) and "Where are you at?": Just an idea, or I'm
 // getting it (the occasion and price you paid). { purchase: true } ("I bought a gift for someone", Budget's
 // "Add a purchase") opens the same sheet with I'm getting it already on.
-function editIdea(idea, subjectId, opts = {}) {
+export function editIdea(idea, subjectId, opts = {}) {
   if (!state.me) return; // signed out while a button was still on screen
   const isNew = !idea;
   const c = opts.carry;

@@ -20,9 +20,9 @@ src/push.js           Web Push: VAPID signing and payload encryption
 src/accounts.js       The shared Accounts service: one sign-in for every app (see accounts-move.md)
 src/stores.js         Stores photo search may link to, plus blocked marketplaces
 migrations/           D1 schema (wrangler d1 migrations)
-public/index.html     The app's page: markup only, loads app.css and the scripts in public/js/
+public/index.html     The app's page: markup only, loads app.css and public/js/app.js
 public/app.css        The app's styles
-public/js/            The app's code, one file per area (core, welcome, my-list, add, circles, person, budget, sharing, profile, settings, start)
+public/js/            The app's code as ES modules, one file per area (base, core, welcome, my-list, add, circles, person, budget, sharing, profile, settings, start)
 public/admin.html     Owner dashboard (desktop, read only)
 public/privacy.html   Privacy page
 public/sw.js          Service worker (network first, offline fallback, notifications)
@@ -39,6 +39,8 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 
 | File | What's in it |
 | --- | --- |
+| `app.js` | The one script `index.html` loads: imports every file below |
+| `base.js` | The few things other files use while they load: `$`, drawn icons (`DI`), the lock icon. Imports nothing |
 | `core.js` | Helpers, drawn icons, `api()`, header, sheets and confirm dialogs, `state`, `render()` and `readHash()`, occasions, desktop sidebar |
 | `welcome.js` | Landing page, invites and joining, sign-in and PINs, welcome tour, install nudge |
 | `my-list.js` | My list and "Ideas for you" |
@@ -51,9 +53,11 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 | `settings.js` | Settings, notifications, passkeys card, iPhone Share button, households, circle invites |
 | `start.js` | Runs last: starts the app |
 
-They are plain scripts (not modules), loaded in that order, so they share one global scope: any function can call a function in another file, and `onclick="..."` strings in the HTML keep working. No build step. Two rules, both checked by `npm run check` (`scripts/check-scripts.mjs`):
-- Code that runs while a file loads (anything outside a function, and the functions it calls right away) may only use names from that file or an earlier one. Code inside functions can use anything.
-- A new file goes in the `<script>` list at the bottom of `index.html` (before `start.js`) and in `SHELL` in `public/sw.js`. Bump `CACHE` in `sw.js` when that list changes.
+They are ES modules: each file imports what it uses from the others and exports what the others use, so there are no shared globals (ESLint catches a name that isn't imported). No build step yet. Rules, checked by `npm run check` (`scripts/check-scripts.mjs`):
+- Files import each other in circles, which is fine inside functions. But code that runs while a file loads (anything outside a function, and the functions it calls right away) may only use a `const` or `let` from a file that has already run. The check works out the order the browser runs them in and names the problem. The fix is usually to move that constant to `base.js`, or use it inside a function.
+- Another file can't assign a name it imported. Export a small setter instead (`setDoneTap`, `markGuided`, `clearInvite`).
+- A new file is imported from `app.js` (before `start.js`) and listed in `SHELL` in `public/sw.js`. Bump `CACHE` in `sw.js` when that list changes.
+- Tests that call app code from the page use `await import("/js/core.js")`, which gives the same copy the page runs.
 
 ## The API
 
@@ -91,7 +95,7 @@ To try passkeys locally, run `npx wrangler dev --local-upstream localhost:8787` 
 
 `npm run check` runs on every push and PR (`.github/workflows/checks.yml`): lint, type check, the app script check, the route check, Delete my Hints coverage, `npm test`, the browser tests, and a `wrangler deploy --dry-run` of production and the preview.
 
-**Lint and types:** `npm run lint` is ESLint (`eslint.config.mjs`): names that don't exist, unused variables and imports, and ESLint's recommended checks, across `src/`, `public/`, `test/` and `scripts/`. The app's scripts share one global scope, so the config reads every top-level name in `public/js/` and treats it as a global. `npm run typecheck` runs TypeScript over `src/` as plain JavaScript (`tsconfig.json`, not strict, with Cloudflare's Workers types): wrong property names on known objects, wrong argument types for built-ins. When TypeScript can't tell what something is, a JSDoc comment says so (`/** @type {CryptoKeyPair} */ (...)`). `npx eslint . --fix` fixes the simple ones.
+**Lint and types:** `npm run lint` is ESLint (`eslint.config.mjs`): names that don't exist, unused variables and imports, and ESLint's recommended checks, across `src/`, `public/`, `test/` and `scripts/`. The app's files in `public/js/` are linted as modules. `npm run typecheck` runs TypeScript over `src/` as plain JavaScript (`tsconfig.json`, not strict, with Cloudflare's Workers types): wrong property names on known objects, wrong argument types for built-ins. When TypeScript can't tell what something is, a JSDoc comment says so (`/** @type {CryptoKeyPair} */ (...)`). `npx eslint . --fix` fixes the simple ones.
 
 **Accounts:** `npm test` runs everything with the shared Accounts service on (a stand-in, `test/fake-accounts.js`), `npm run test:no-accounts` without it, and `ACCOUNTS_REAL=../accounts npm test` against the real Accounts Worker. The before-and-after checklist for the switch is [accounts-move.md](accounts-move.md).
 

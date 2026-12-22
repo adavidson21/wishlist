@@ -1,22 +1,31 @@
-"use strict";
 // The Circles tab: circles, the activity feed, done shopping, gifts for several people, household shopping and invites.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- family ----------
 // "2 new" on a Family row: wishes added since you last opened that person's list. Kept on the server (GET me
 // "seen", POST seen) so it's the same on every device. This device's old local copy is sent up once
 // (copySeenOnce) so nobody's badges reset, and still fills in for anyone the server doesn't have yet.
+import { $, DI, LOCK } from "./base.js";
+import { BACK, CHECK, CHEV, DOODLE, ME_FRESH_MS, MSG, PLUS, SPIN, SQUIGGLE, STAR, api, ask, avatar, buzz, circleColor, closeSheet, daysUntil, dupeHtml, dupeTag, esc, everyone, group, groupName, hash, helpQ, heroTitle, householdAuto, householdLabel, iconTile, inDays, justMePeople, loadTracker, meAt, money, multi, myHouseholdId, occName, offAppTag, oops, openSheet, others, personName, photoRowHtml, photoTile, plural, reduceMotion, refreshMe, render, renderLive, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
+import { DOTS, giftBox, party, readPasted, wireGiftBox } from "./welcome.js";
+import { CHECK_SM, CLOSE_I, SEARCH_I } from "./my-list.js";
+import { gotoLinked } from "./add.js";
+import { addManaged, chatDay, openHousehold, petCount, petsOf } from "./person.js";
+import { addJustMe, allBuys, openBudgetWho, renderPeopleTab, setBudgetTab, stageAt } from "./budget.js";
+import { shareOutside } from "./sharing.js";
+import { CHEV_R, andList } from "./profile.js";
+import { addFromCandidates, adminsOf, askedMsg, hhAskRows, isAdmin, joinCircle, openAddFrom, openCircleManage, swRow, wireHhAsks } from "./settings.js";
 const SEEN_KEY = "wishlist-seen";
 const SEEN_SYNC_KEY = "wishlist-seen-synced";
 function readLocalSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch { return {}; } }
 const readSeen = () => ({ ...readLocalSeen(), ...(state.seen || {}) });
-function markSeen(id, count) {
+export function markSeen(id, count) {
   try { const s = readLocalSeen(); s[id] = count; localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch {}
   if (state.seen?.[id] === count) return;
   state.seen = { ...(state.seen || {}), [id]: count };
   api("seen", { ownerId: id, count }).catch(() => {});
   updateAppBadge();
 }
-function copySeenOnce() {
+export function copySeenOnce() {
   try {
     if (localStorage.getItem(SEEN_SYNC_KEY) === state.me.id) return;
     const local = readLocalSeen();
@@ -33,7 +42,7 @@ function newBadge(m) {
   return n > 0 ? `<span class="new-badge">${n} new</span>` : "";
 }
 // The number on the home screen icon (installed app, where the phone supports it): new wishes across everyone.
-function updateAppBadge() {
+export function updateAppBadge() {
   if (!("setAppBadge" in navigator) || !state.groups) return;
   const best = new Map();
   for (const g of state.groups) for (const m of g.members) if (m.id !== state.me?.id) best.set(m.id, Math.max(best.get(m.id) || 0, newCount(m)));
@@ -51,9 +60,9 @@ const FEED_EMOJI = ["❤️", "😂", "😍", "🎁", "🔥"];
 const REACT_ICON = { "❤️": "heart", "😂": "laugh", "😍": "loveeyes", "🎁": "gift", "🔥": "flame" };
 const rxIcon = (e, size = 18) => (REACT_ICON[e] ? DI(REACT_ICON[e], size) : esc(e));
 const HEART = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
-const SHARE_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>';
+export const SHARE_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>';
 // Activity (the feed: new wishes, profile updates, posts) is its own page under Circles, opened from the New row.
-async function renderActivity() {
+export async function renderActivity() {
   if (!state.groups.length) return renderNoCircle();
   setHero(`<button class="back" type="button" id="backBtn">${BACK} Circles</button>${heroTitle("", "Activity")}`);
   const v = $("#view");
@@ -68,8 +77,8 @@ async function renderActivity() {
 const CV_KEY = "wishlist-circle-view";
 // My people: a private space, always in the picker, for people only you (or your household) shop for. They're in no
 // circle. Someone in no circle at all uses it as their home page.
-const MY_PEOPLE = "me";
-function pickedCircle() {
+export const MY_PEOPLE = "me";
+export function pickedCircle() {
   let id = "";
   try { id = localStorage.getItem(CV_KEY) || ""; } catch {}
   if (id === MY_PEOPLE) return id;
@@ -79,7 +88,7 @@ function pickedCircle() {
 // The picker shows once there's more than one place to pick: 2+ circles, or a circle plus My people.
 const hasPicker = () => multi() || (state.groups.length > 0 && justMePeople().length > 0);
 const myPeopleTile = (cls = "") => `<span class="ctab-all my-tile${cls}" aria-hidden="true">${LOCK}</span>`;
-function pickCircle(id) { try { id ? localStorage.setItem(CV_KEY, id) : localStorage.removeItem(CV_KEY); } catch {} }
+export function pickCircle(id) { try { id ? localStorage.setItem(CV_KEY, id) : localStorage.removeItem(CV_KEY); } catch {} }
 
 // "How circles work": shown once, the first time someone is in two or more circles, and from the link in Circles.
 const INTRO_KEY = "wishlist-circles-intro";
@@ -393,7 +402,7 @@ function renderNoCircle() {
 
 // Start a circle while signed in (Settings, the Circles tab, My list). Then the invite sheet, so the next step is
 // sending the link.
-function startCircleSheet() {
+export function startCircleSheet() {
   openSheet(`
     <h3>Start a new circle</h3>
     <p class="subtle">Name it, then send everyone one link. Your list comes with you.</p>
@@ -414,7 +423,7 @@ function startCircleSheet() {
 }
 
 // The + at the end of the circle switcher (and links on Profile): start a circle, or join one with a code.
-function circleNewSheet(first = false) {
+export function circleNewSheet(first = false) {
   openSheet(`
     <h3>${first ? "Start or join a circle" : "Another circle"}</h3>
     <p class="subtle">Friends, your partner's family, a book club. Your one list works in every circle.</p>
@@ -606,7 +615,7 @@ async function renderMyPeople() {
   v.querySelector("[data-circle-new]")?.addEventListener("click", () => circleNewSheet(true));
 }
 
-async function renderFamily() {
+export async function renderFamily() {
   if (!state.groups.length && !justMePeople().length) return renderNoCircle();
   if (!state.groups.length || pickedCircle() === MY_PEOPLE) return renderMyPeople();
   // Fresh wish counts (and "new" badges) every time, not the ones from when the app opened.
@@ -852,7 +861,7 @@ async function renderFamily() {
 // Circles > Manage > Households (admin only): group the circle's people into households, rename them,
 // and add or take people out. A new household made here is put in this circle. The admin can also set up
 // households of people who aren't on Hints yet (they show "Not on Hints yet" with an Invite button).
-function openHouseholds(gid) {
+export function openHouseholds(gid) {
   const g = state.groups.find((x) => x.id === gid);
   if (!g || !isAdmin(g)) return closeSheet();
   const by = new Map(), loose = [];
@@ -994,16 +1003,16 @@ function openHouseholds(gid) {
 // Shared budgets: for people outside your household, your household shares one budget (their whole
 // household's at Christmas, see src/lib/households.js sharesBudget). o.household is set on a Christmas occasion
 // planned for the whole household.
-const hhOf = (o) => (o?.household && state.tracker?.households?.[o.household]) || null;
-const sharedNames = () => (state.tracker?.sharedWith || []).map((x) => x.name);
+export const hhOf = (o) => (o?.household && state.tracker?.households?.[o.household]) || null;
+export const sharedNames = () => (state.tracker?.sharedWith || []).map((x) => x.name);
 // "Shared with Sam" / "Only you see this." for a tracker person.
-const budgetPrivacy = (p) => (p?.shared && sharedNames().length ? `Shared with ${peopleNames(sharedNames())}. ${p.name} never sees it.` : "Only you see this.");
-function peopleNames(list) { return list.length <= 2 ? list.join(" and ") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`; }
+export const budgetPrivacy = (p) => (p?.shared && sharedNames().length ? `Shared with ${peopleNames(sharedNames())}. ${p.name} never sees it.` : "Only you see this.");
+export function peopleNames(list) { return list.length <= 2 ? list.join(" and ") : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`; }
 
 // One person's share of an occasion's budget: { budget, spent } in cents (budget null: none set).
 // A household Christmas split per person uses that person's own amount; one budget for the whole household is
 // divided evenly between everyone in it (so is what's been spent), the same math as Budget's household rows.
-function personBudget(p, o) {
+export function personBudget(p, o) {
   const h = hhOf(o);
   if (!h) return { budget: o.budget_cents ?? null, spent: o.spent_cents || 0 };
   const per = o.split ? o.people?.[p.id] : null;
@@ -1041,13 +1050,12 @@ function budgetMini(p) {
 // A check per person per occasion: you're done shopping for them. Yours, or from someone in your household who shares
 // their checks (doneBy). The person it's about never sees it. Other tabs go by their next occasion.
 const isDoneFor = (p) => !!p?.occasions?.[0]?.done;
-const doneLabel = (o) => (o.doneMine || !o.doneBy?.length ? "Done shopping" : `${o.doneBy[0]} is done`);
-// The round check on a Budget card (it sits inside the card's expand button, so it's a span like the + Budget pill).
-const doneToggle = (o, name) => `<span class="done-tog${o.done ? " on" : ""}" role="button" tabindex="0" data-done aria-pressed="${!!o.done}" aria-label="Done shopping for ${esc(name)}">${CHECK}</span>`;
+export const doneLabel = (o) => (o.doneMine || !o.doneBy?.length ? "Done shopping" : `${o.doneBy[0]} is done`);
 // Check or uncheck people (a whole household at Christmas) for occasion o, then redraw Budget so they re-sort.
 // A check only someone else in your household made is theirs to undo.
 let doneTap = null; // the check you just tapped, so it can pop before the list re-sorts
-async function toggleDone(t, rows, name) {
+export const setDoneTap = (el) => { doneTap = el; };
+export async function toggleDone(t, rows, name) {
   const tap = doneTap;
   doneTap = null;
   const o = rows[0].o;
@@ -1093,14 +1101,14 @@ const allDoneFor = (t, code) => {
   const os = (t?.people || []).filter((p) => !p.skipped).map((p) => p.occasions.find((o) => o.code === code)).filter(Boolean);
   return os.length > 0 && os.every((o) => o.done);
 };
-function wireDone(card, open) {
+export function wireDone(card, open) {
   card.querySelectorAll("[data-done]").forEach((el) => {
     el.addEventListener("click", (e) => { e.stopPropagation(); doneTap = el; open(); });
     el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); doneTap = el; open(); } });
   });
 }
 // Who sees your checks: just you, or your household too (never the people they're about).
-function openDoneShare(t) {
+export function openDoneShare(t) {
   const hh = state.me?.household;
   openSheet(`<h3>Done shopping checks</h3>
     <p class="subtle">Check someone off when you've finished shopping for them. They move to the bottom and drop off "Still need a gift for" and reminders. It starts fresh each Christmas and birthday. The people you check off never see it.</p>
@@ -1120,52 +1128,18 @@ function openDoneShare(t) {
 // A gift idea or purchase can be for several people in one household (for_ids). The tracker lists it under each of
 // them with their even share (spent_cents) and what it cost (total_cents). Shown once where gifts are listed.
 const buyKey = (x) => `${x.kind}:${x.id}:${x.buyerId}:${x.occasion}`;
-function dedupeBuys(list, get = (b) => b.x) {
+export function dedupeBuys(list, get = (b) => b.x) {
   const seen = new Set();
   return list.filter((b) => { const x = get(b); if (!x.for_ids || x.for_ids.length < 2) return true; const k = buyKey(x); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 // "Everyone", "Maria and Nolan" for a gift for several people in household `hhIds` (all of its people when known).
-function forWho(x, hhIds) {
+export function forWho(x, hhIds) {
   if (!x.for_ids || x.for_ids.length < 2) return null;
   if (hhIds && hhIds.length && hhIds.every((id) => x.for_ids.includes(id))) return "everyone";
   return peopleNames(x.for_ids.map((id) => personName(id)));
 }
 
 // ---------- shopping as a household ----------
-// The color someone has everywhere (their avatar), so "You $120 · Mike $80" matches the faces.
-const personColor = (id) => AV_COLORS[hash(id) % AV_COLORS.length];
-// Who in your household spent what on one shared occasion: [{ id, name, cents }], you first.
-function giverSplit(o, buys) {
-  const by = new Map();
-  const nameOf = (id) => (id === state.me.id ? "You" : (state.tracker?.sharedWith || []).find((m) => m.id === id)?.name || "Someone");
-  const add = (id, cents) => { const g = by.get(id) || { id, name: nameOf(id), cents: 0 }; g.cents += cents; by.set(id, g); };
-  for (const x of buys) add(x.buyerId, x.spent_cents);
-  for (const [id, c] of Object.entries(o.unseen?.byBuyer || {})) add(id, c);
-  return [...by.values()].filter((g) => g.cents > 0).sort((a, b) => (a.id === state.me.id ? -1 : b.id === state.me.id ? 1 : b.cents - a.cents));
-}
-// The meter for a shared occasion: one piece per person who's bought something, in their color, plus who spent
-// what under it. Only once two or more of you have bought; otherwise the plain meter.
-function sharedMeter(o, buys, still) {
-  const budget = o.budget_cents;
-  const over = budget != null && o.spent_cents > budget;
-  const givers = o.shared && sharedNames().length ? giverSplit(o, buys) : [];
-  if (givers.length < 2) {
-    const pct = budget ? Math.min(100, Math.round((o.spent_cents / budget) * 100)) : 100;
-    return budget != null ? `<span class="meter${over ? " over" : ""}"><i style="width:${over ? 100 : pct}%${still ? ";animation:none" : ""}"></i></span>` : "";
-  }
-  const whole = Math.max(budget || 0, o.spent_cents) || 1;
-  return `<span class="meter split${over ? " over" : ""}">${givers.map((g) => `<i style="width:${(g.cents / whole) * 100}%;background:${personColor(g.id)}${still ? ";animation:none" : ""}"></i>`).join("")}</span>
-    <span class="giver-key">${givers.map((g) => `<span><b style="background:${personColor(g.id)}"></b>${esc(g.name)} ${money(g.cents)}</span>`).join("")}</span>`;
-}
-// "Mike got the Lego set · 2 days ago": the newest gift someone else in your household bought, within a week.
-function recentLine(buys) {
-  const x = buys.filter((b) => !b.mine && daysSince(b.date) <= 7).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
-  if (!x) return "";
-  // Calendar days on this device, so last night reads "yesterday".
-  const day = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
-  const d = Math.round((day(Date.now()) - day(x.date)) / 864e5);
-  return `<p class="recent-line">${avatar(x.buyerName, x.buyerId, "xs")}<span>${esc(x.buyerName)} got ${esc(x.title)} · ${d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`}</span></p>`;
-}
 
 // ---------- invites ----------
 // The link opens a landing page for that family, and `from` lets it say who sent it.
@@ -1174,13 +1148,13 @@ const inviteLink = (g) => `${location.origin}/join/${encodeURIComponent(g.code)}
 const inviteText = (g) => `${state.me.name} invited you to ${g.name} on Hints 🎁 ${(g.members || []).some((m) => m.managedBy && !m.kid)
   ? "Your list is already set up: open the link, tap your name, and add a PIN so only you can sign in as you."
   : "Add what you'd love this year, see what everyone's hoping for, and keep gifts a surprise."}`;
-const COPY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-const HANDOFF_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13l-4-4M20 15H7l4 4"/></svg>';
-const SEND = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>';
+export const COPY = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+export const HANDOFF_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13l-4-4M20 15H7l4 4"/></svg>';
+export const SEND = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>';
 const QR_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>';
 
 // A ticket with the code, the link, Copy / Send, and a QR code to show someone in person.
-function inviteCard(g) {
+export function inviteCard(g) {
   const link = inviteLink(g);
   const canSend = !!navigator.share;
   return `<div class="ticket" data-ticket>
@@ -1209,7 +1183,7 @@ function loadQr() {
   }));
 }
 
-function wireInviteCard(root, g) {
+export function wireInviteCard(root, g) {
   const card = $("[data-ticket]", root);
   if (!card) return;
   const link = inviteLink(g);
@@ -1241,33 +1215,33 @@ function wireInviteCard(root, g) {
   };
 }
 
-function openInvite(g) {
+export function openInvite(g) {
   openSheet(`<h3>Invite to ${esc(g.name)}</h3>${inviteCard(g)}`, (el) => wireInviteCard(el, g));
 }
 
 // Personal invite for someone who isn't on Hints yet (you set up their list). Opening the link signs them in
 // as themselves, so there's no shared PIN and no picking a name. One link per person; a new one replaces the old.
-const notJoined = (m) => (m.managedBy && m.canManage ? `<br><small>${m.inviteSent ? "Invite sent" : "Not joined yet"}</small>` : "");
+export const notJoined = (m) => (m.managedBy && m.canManage ? `<br><small>${m.inviteSent ? "Invite sent" : "Not joined yet"}</small>` : "");
 // Circles > Manage (admin only): who still needs a hand getting set up. setup comes from GET me for circles you
 // run: signedIn (on Hints on at least one phone or computer) and push (notifications on somewhere). People
 // someone looks after don't sign in, so they're left out.
 const setupPeople = (list) => list.filter((m) => m.setup && !m.managedBy);
-function setupTodo(m) {
+export function setupTodo(m) {
   if (!m.setup || m.managedBy) return "";
   const todo = [!m.setup.signedIn && "Not signed in", !m.hasPin && "No PIN", !m.setup.push && "Notifications off"].filter(Boolean);
   return `<br><small${todo.length ? ' class="todo"' : ""}>${todo.length ? esc(todo.join(" · ")) : "All set ✓"}</small>`;
 }
-function setupSummary(list) {
+export function setupSummary(list) {
   const ppl = setupPeople(list);
   if (!ppl.length) return "";
   const n = (f) => ppl.filter(f).length;
   return `<p class="setup-sum"><b>${n((m) => m.setup.signedIn)} of ${ppl.length}</b> signed in · <b>${n((m) => m.hasPin)}</b> with a PIN · <b>${n((m) => m.setup.push)}</b> with notifications</p>`;
 }
 // A person row's buttons, kept together so they drop below the name as a group when space runs out.
-const hhActs = (html) => (html.trim() ? `<span class="hh-acts">${html}</span>` : "");
-const inviteBtn = (m) => (m.managedBy && m.canManage ? `<button class="btn small${m.inviteSent ? " quiet" : ""}" type="button" data-hi="${esc(m.id)}">${m.inviteSent ? "Resend" : "Invite"}</button>` : "");
-const wireInviteBtns = (el) => el.querySelectorAll("[data-hi]").forEach((b) => (b.onclick = () => sendPersonalInvite(b.dataset.hi)));
-function sendPersonalInvite(id) {
+export const hhActs = (html) => (html.trim() ? `<span class="hh-acts">${html}</span>` : "");
+export const inviteBtn = (m) => (m.managedBy && m.canManage ? `<button class="btn small${m.inviteSent ? " quiet" : ""}" type="button" data-hi="${esc(m.id)}">${m.inviteSent ? "Resend" : "Invite"}</button>` : "");
+export const wireInviteBtns = (el) => el.querySelectorAll("[data-hi]").forEach((b) => (b.onclick = () => sendPersonalInvite(b.dataset.hi)));
+export function sendPersonalInvite(id) {
   const m = everyone().find((x) => x.id === id);
   const g = state.groups.find((x) => x.members.some((y) => y.id === id));
   if (!m || !g) return oops("Person not found");
@@ -1310,7 +1284,7 @@ function sendPersonalInvite(id) {
 }
 
 // "Remind them" on someone's empty list.
-async function shareInvite(g, nudgeName) {
+export async function shareInvite(g, nudgeName) {
   const link = inviteLink(g);
   const text = `Hi ${nudgeName}! Add a few things to your list on Hints so we know what to get you 🎁`;
   try {

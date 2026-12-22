@@ -1,19 +1,22 @@
-"use strict";
 // Gift cards, received wishes, share links outside your circle, and the Excel export.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- gift cards ----------
 // Brands come from public/giftcards.js (shared with the server). A gift card is never "taken":
 // anyone can give one, and the owner never learns who.
-const GIFT_LIST = window.GIFT_CARDS || [];
+import { $, DI } from "./base.js";
+import { CHECK, CONFETTI, GIFT_SM, OUT, PLUS, api, buzz, closeSheet, esc, lockTip, money, occPicker, occTag, occasionsOf, oops, openSheet, plural, priceIn, reduceMotion, render, setTab, state, tip, toast, wireForm, wireOccPicker } from "./core.js";
+import { party } from "./welcome.js";
+import { STAGES, foldBody, foldHead, stageAt, viewOcc, xmasYear } from "./budget.js";
+export const GIFT_LIST = window.GIFT_CARDS || [];
 // A drawing per store group, for stores without a logo (the emoji in giftcards.js stays for the server).
 const GC_ICON = { "Coffee & food": "mug", Groceries: "bag", Shopping: "bag", Clothing: "shirt", "Shoes & active": "shoe", Home: "sofa",
   "Beauty & spa": "bottle", "Tech & electronics": "device", "Games & apps": "game", "Pets & hobbies": "paw", "Trips & outings": "plane" };
-const GC = Object.fromEntries(GIFT_LIST.map((g) => [g.key, g]));
+export const GC = Object.fromEntries(GIFT_LIST.map((g) => [g.key, g]));
 // The stores shown as quick picks for a gift card idea (Someone else). Any other store can be typed.
 const GC_QUICK = ["amazon", "target", "visa", "starbucks", "sephora", "apple", "homedepot", "etsy"];
 // The store chips under "Which store?": popular stores while the box is empty, then the stores that match what's
 // typed (names starting with it first). The one that matches the box exactly shows as picked.
-function gcChips(typed = "") {
+export function gcChips(typed = "") {
   const q = String(typed || "").trim().toLowerCase();
   const names = !q ? GC_QUICK.filter((k) => GC[k]).map((k) => GC[k].name) : [
     ...GIFT_LIST.filter((g) => g.name.toLowerCase().startsWith(q)),
@@ -38,7 +41,7 @@ function giftCard(g, extra = "") {
 // An occasion code (YYYYMMDD) that has passed: "Christmas 2026", or "birthday 2026".
 const seasonLabel = (code, whose = "") => (code % 10000 === 1225 ? `Christmas ${Math.floor(code / 10000)}` : `${whose ? `${whose} ` : ""}birthday ${Math.floor(code / 10000)}`);
 // After an occasion: wishes that were on the list for it, waiting on "Got it" or "Still want it". as: someone you look after.
-function heldCard(held, as = null, asName = "") {
+export function heldCard(held, as = null, asName = "") {
   if (!held?.length) return "";
   const seasons = [...new Set(held.map((i) => i.held))];
   const whose = as ? `${asName}'s` : "your";
@@ -52,7 +55,7 @@ function heldCard(held, as = null, asName = "") {
     ${held.length > 1 ? `<button class="linkbtn held-all" type="button" id="gotAll">Got them all</button>` : ""}
   </section>`;
 }
-function receivedSection(received, as = null) {
+export function receivedSection(received, as = null) {
   if (!received?.length) return "";
   const open = state.receivedOpen ? " open" : "";
   return `<details class="received"${open} id="receivedBox"><summary>${CHECK} Received <span class="chip-n">${received.length}</span></summary>
@@ -62,7 +65,7 @@ function receivedSection(received, as = null) {
       <button class="btn small quiet" type="button" data-unreceive="${esc(r.id)}" aria-label="Put back on the list">Put back</button></div>`).join("")}
   </details>`;
 }
-function wireReceived(v, as = null) {
+export function wireReceived(v, as = null) {
   const done = async (body, msg) => { try { await api("item/got", { ...body, as: as || undefined }); toast(msg); state.stale = true; render(); } catch (e) { oops(e.message); } };
   v.querySelectorAll("[data-got]").forEach((b) => (b.onclick = () => { buzz(); done({ id: b.dataset.got, got: true }, "Nice! It's in Received."); }));
   v.querySelectorAll("[data-got-no]").forEach((b) => (b.onclick = () => done({ id: b.dataset.gotNo, got: false }, "Back on the list")));
@@ -80,7 +83,7 @@ function wireReceived(v, as = null) {
 // ---------- share outside your circle ----------
 // A read-only link (/s/TOKEN) for people who aren't in your circles. as / asName: someone you look after.
 // saved(token) keeps the caller's copy of the token current.
-function shareOutside(token, as = null, asName = "", saved = (t) => { state.me.shareToken = t; }) {
+export function shareOutside(token, as = null, asName = "", saved = (t) => { state.me.shareToken = t; }) {
   const whose = as ? `${esc(asName)}'s` : "your";
   const link = (t) => `${location.origin}/s/${t}`;
   openSheet(`<h3>Share ${whose} list</h3>
@@ -111,7 +114,7 @@ function shareOutside(token, as = null, asName = "", saved = (t) => { state.me.s
 }
 
 // With some picked, the heading folds the row away (remembered on this device) and keeps the count showing.
-function myGiftCards(cards = []) {
+export function myGiftCards(cards = []) {
   const list = cards.filter((c) => GC[c.brand]);
   let k = 0;
   const why = tip("They stay on your list every year, and people can give as many as they like.");
@@ -128,7 +131,7 @@ const GC_FOLD = "mine:giftcards";
 
 // Pick gift cards: tap stores on and off, then save. Replaces the whole set.
 // as / asName: someone you look after (their gift cards instead of yours).
-function pickGiftCards(current = [], as = null, asName = "") {
+export function pickGiftCards(current = [], as = null, asName = "") {
   const before = new Set(current.map((c) => c.brand).filter((k) => GC[k]));
   const chosen = new Set(before);
   const card = (g) => `<button class="gc-item" type="button" data-pick="${g.key}" aria-pressed="${chosen.has(g.key)}" aria-label="${esc(g.name)}">${giftCard(g, `<span class="gc-check">${CHECK}</span>`)}</button>`;
@@ -197,7 +200,7 @@ function pickGiftCards(current = [], as = null, asName = "") {
 
 // Someone else's list: their gift cards. Never shown as taken. Removed ones only show if you're giving it.
 // c.mine: your gifts for their upcoming occasions, [{ occasion, amount_cents }].
-function theirGiftCards(cards = [], name, personId) {
+export function theirGiftCards(cards = [], name, personId) {
   const list = cards.filter((c) => GC[c.brand]);
   if (!list.length) return "";
   return `<div class="label">Gift cards ${esc(name)} would love${tip(`Anyone can give one. ${name} won't see who.`)}</div>
@@ -217,7 +220,7 @@ function theirGiftCards(cards = [], name, personId) {
 
 // "I'm giving one" for one of their occasions (Christmas, or their birthday if they added one), with an
 // optional amount. Picking an occasion you already gave for switches to editing that gift.
-function giveGiftCard(c, member, name, personId) {
+export function giveGiftCard(c, member, name, personId) {
   if (!c) return;
   const g = GC[c.brand];
   const who = name || "them";
@@ -285,7 +288,7 @@ function loadXlsx() {
 }
 
 // Exports the view you're looking at (Christmas or Birthdays).
-async function exportExcel(t, view) {
+export async function exportExcel(t, view) {
   try {
     await loadXlsx();
     const dollars = (c) => (c == null ? null : c / 100);

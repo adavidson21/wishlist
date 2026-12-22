@@ -1,9 +1,16 @@
-"use strict";
 // Settings: look and feel, notifications, sign-in and passkeys, Add to Hints from the iPhone Share button, households and circle invites.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- settings ----------
 // Opens from the gear on Profile. Phones get a menu (#settings) and each section is its own page
 // (#settings/look, notify, signin, list, circles, household, help, account, inbox); wide screens show a side list.
+import { $, DI } from "./base.js";
+import { BACK, CHECK, DOWN, PLUS, SPIN, TEXT_KEY, api, appVersion, ask, avatar, buzz, closeSheet, createPasskey, esc, everyone, groupName, heroTitle, householdAuto, householdLabel, justMePeople, load, multi, myHouseholdId, oops, openSheet, others, passkeyOk, personName, photoRowHtml, pinField, plural, refreshMe, render, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
+import { installDue, installPrompt, isAppleMobile, isStandalone, myLinkUrl, oneNudge, openTour, party, signOutHere, startInstall } from "./welcome.js";
+import { onPhone } from "./my-list.js";
+import { COPY, hhActs, inviteBtn, notJoined, openHouseholds, openInvite, peopleNames, setupSummary, setupTodo, startCircleSheet, wireInviteBtns } from "./circles.js";
+import { addManaged, chatDay, chatTime, openHousehold, renderLooked } from "./person.js";
+import { exportExcel } from "./sharing.js";
+import { CHEV_R, SET_I, andList } from "./profile.js";
 const MOTION_KEY = "wishlist-motion";
 const SUN_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const MOON_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
@@ -24,17 +31,17 @@ function setAccent(v) {
 }
 const TEXT_SIZES = [["sm", "Small", 14], ["md", "Normal", 17], ["lg", "Large", 20], ["xl", "Extra large", 23]];
 
-function seg(name, options, current, cls = "") {
+export function seg(name, options, current, cls = "") {
   return `<div class="seg ${cls}" role="radiogroup" aria-label="${esc(name)}">${options.map(([v, l]) =>
     `<button type="button" role="radio" data-v="${v}" aria-checked="${v === current}">${l}</button>`).join("")}</div>`;
 }
-function wireSeg(el, onPick) {
+export function wireSeg(el, onPick) {
   el.querySelectorAll("button").forEach((b) => (b.onclick = () => {
     el.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
     onPick(b.dataset.v);
   }));
 }
-const swRow = (id, title, sub, on) => `<button class="sw-row" type="button" role="switch" id="${id}" aria-checked="${on}">
+export const swRow = (id, title, sub, on) => `<button class="sw-row" type="button" role="switch" id="${id}" aria-checked="${on}">
   <span class="txt"><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="switch" aria-hidden="true"></span></button>`;
 
 const themeAuto = () => !document.documentElement.dataset.theme;
@@ -65,7 +72,7 @@ const PUSH_KINDS = [["wishes", "New wishes", "When someone adds to their list (a
   ["chatText", "Show message text", "Put what was said in chat notifications. Off, they just say \"New message about Mom\", in case they see your lock screen"],
   ["reminders", "Your list", "Once in November if your list hasn't changed since last year"],
   ["feed", "Comments", "When someone comments on your posts and updates in the feed"]];
-const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+export const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 function keyBytes(b64) {
   const t = b64.replace(/-/g, "+").replace(/_/g, "/");
   return Uint8Array.from(atob(t + "===".slice((t.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -75,7 +82,7 @@ async function pushSub() {
   return { reg, sub: await reg.pushManager.getSubscription() };
 }
 // Asks for permission (must come from a tap) and turns notifications on for this device. True when it worked.
-async function enablePush() {
+export async function enablePush() {
   if ((await Notification.requestPermission()) !== "granted") return false;
   const { reg } = await pushSub();
   const { key } = await api("push/key");
@@ -87,7 +94,7 @@ async function enablePush() {
 // On every start: re-register this device's subscription with the server (push services rotate them, and a
 // subscription only counts for the sign-in that sent it). Once per page load.
 let pushSynced = false;
-async function syncPush() {
+export async function syncPush() {
   if (pushSynced || !pushSupported() || Notification.permission !== "granted") return;
   pushSynced = true;
   try {
@@ -97,7 +104,7 @@ async function syncPush() {
   } catch {}
 }
 // Forget this browser's subscription (signing out, or signed out by the server).
-async function dropBrowserPush() {
+export async function dropBrowserPush() {
   pushSynced = false;
   try {
     if (!pushSupported()) return;
@@ -117,7 +124,7 @@ function pushNudgeDue() {
   const st = readPushNudge();
   return !st.off && Date.now() > (st.until || 0) && everyone().some((m) => m.id !== state.me.id);
 }
-function paintPushNudge() {
+export function paintPushNudge() {
   const slot = $("#pushSlot");
   if (!slot) return;
   if (!pushNudgeDue()) { slot.innerHTML = ""; return; }
@@ -316,7 +323,7 @@ function peopleCards() {
   return `<div class="set-menu-h">People</div>${hhCard}${lookCard}${cCard}`;
 }
 
-async function renderSettings() {
+export async function renderSettings() {
   const iOS = isAppleMobile();
   const root = document.documentElement;
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
@@ -723,8 +730,8 @@ async function resetInvite(g, reload) {
 
 // Manage a circle (Circles tab, admin only; the API checks too): photo, name, its households, and who's admin.
 // Co-admins: everyone in g.admins runs the circle (older servers only send createdBy).
-const isAdmin = (g) => !!g && (g.admins || [g.createdBy]).includes(state.me.id);
-const adminsOf = (g) => (g?.admins || [g?.createdBy]).filter(Boolean);
+export const isAdmin = (g) => !!g && (g.admins || [g.createdBy]).includes(state.me.id);
+export const adminsOf = (g) => (g?.admins || [g?.createdBy]).filter(Boolean);
 // "Clear PIN" buttons (circle Manage, Settings > Household): for someone who forgot theirs. They'll see who cleared it.
 function wireClearPin(el, reload) {
   el.querySelectorAll("[data-clear-pin]").forEach((b) => (b.onclick = async () => {
@@ -735,7 +742,7 @@ function wireClearPin(el, reload) {
     catch (e) { oops(e.message); b.disabled = false; }
   }));
 }
-function openCircleManage(gid) {
+export function openCircleManage(gid) {
   const g = state.groups.find((x) => x.id === gid);
   if (!g || !isAdmin(g)) return closeSheet();
   const reload = async (msg) => { closeSheet(); toast(msg); await refreshMe(); render(); };
@@ -822,7 +829,7 @@ function openCircleManage(gid) {
 
 // People in your other circles who aren't in circle g yet (not you), for Manage > Add from your other circles.
 // Each: { m, circles: [names of your other circles they're in] }.
-function addFromCandidates(g) {
+export function addFromCandidates(g) {
   const inIt = new Set(g.members.map((m) => m.id));
   const found = new Map();
   for (const o of state.groups) {
@@ -839,7 +846,7 @@ function addFromCandidates(g) {
 }
 // Circles > Manage > Add from your other circles (admin only; family/add checks too). People are grouped by
 // household, each one ticked on their own, so you can add Richie without Emily. "Everyone" ticks a whole household.
-function openAddFrom(gid) {
+export function openAddFrom(gid) {
   const g = state.groups.find((x) => x.id === gid);
   if (!g || !isAdmin(g)) return closeSheet();
   const list = addFromCandidates(g);
@@ -906,14 +913,14 @@ function openAddFrom(gid) {
 // (src/api/households.js household/answer). The card shows on My list and in Settings > Household until answered.
 // ---------- circle invites ----------
 // An admin asked you to join another circle (family/add asks people who use Hints first). Join or No thanks.
-function circleInviteCards() {
+export function circleInviteCards() {
   return (state.circleInvites || []).map((r) => `<div class="starter slide hh-invite" data-circle-invite="${esc(r.id)}">
     <div class="hh-invite-top">${tileAvatar(r.name, `g:${r.groupId}`)}<div><strong>${esc(r.by)} wants to add you to ${esc(r.name)}</strong>
       <p>${esc(r.name)} has ${plural(r.people, "person", "people")}. Everyone there would see your wish list, and you'd see theirs.</p></div></div>
     <div class="err" hidden></div>
     <div class="actions" style="margin:0"><button class="btn quiet" type="button" data-ci-no>No thanks</button><button class="btn primary" type="button" data-ci-yes>Join</button></div></div>`).join("");
 }
-function wireCircleInvites(root) {
+export function wireCircleInvites(root) {
   root.querySelectorAll("[data-circle-invite]").forEach((card) => {
     const id = card.dataset.circleInvite;
     const answer = async (accept, btn) => {
@@ -930,14 +937,14 @@ function wireCircleInvites(root) {
   });
 }
 
-function hhInviteCards() {
+export function hhInviteCards() {
   return (state.me?.householdInvites || []).map((r) => `<div class="starter slide hh-invite" data-hh-invite="${esc(r.id)}">
     <div class="hh-invite-top">${tileAvatar(r.label, `hhinv:${r.id}`, undefined, r.people.map((p) => p.id))}<div><strong>${r.fresh ? `${esc(r.by)} wants to make ${esc(r.label)} a household` : `${esc(r.by)} wants to add you to ${esc(r.label === `${r.by}'s household` ? "their household" : r.label)}`}</strong>
       <p>You'd share gift budgets and see what each other buys for everyone outside it. Ideas, and gifts for each other, stay private.</p></div></div>
     <div class="err" hidden></div>
     <div class="actions" style="margin:0"><button class="btn quiet" type="button" data-hh-no>No thanks</button><button class="btn primary" type="button" data-hh-yes>Join</button></div></div>`).join("");
 }
-function wireHhInvites(root, after = () => render()) {
+export function wireHhInvites(root, after = () => render()) {
   root.querySelectorAll("[data-hh-invite]").forEach((card) => {
     const id = card.dataset.hhInvite;
     const answer = async (accept, btn) => {
@@ -958,13 +965,13 @@ function wireHhInvites(root, after = () => render()) {
   });
 }
 // People asked to join household `hhId` (null: yours, including "start one with me") who haven't answered yet.
-const hhAsks = (hhId) => (state.me?.householdAsks || []).filter((a) => (hhId ? a.householdId === hhId : !a.householdId || a.householdId === state.me.household?.id));
-function hhAskRows(hhId) {
+export const hhAsks = (hhId) => (state.me?.householdAsks || []).filter((a) => (hhId ? a.householdId === hhId : !a.householdId || a.householdId === state.me.household?.id));
+export function hhAskRows(hhId) {
   const asks = hhAsks(hhId);
   return asks.map((a) => `<div class="hh-row hh-asked">${avatar(a.name, a.memberId)}<strong>${esc(a.name)}<small>Asked to join</small></strong>
     ${hhActs(`<button class="btn small quiet" type="button" data-hh-unask="${esc(a.id)}">Take back</button>`)}</div>`).join("");
 }
-function wireHhAsks(root, reload) {
+export function wireHhAsks(root, reload) {
   root.querySelectorAll("[data-hh-unask]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     try { await api("household/uninvite", { id: b.dataset.hhUnask }); reload("Request taken back"); } catch (e) { oops(e.message); b.disabled = false; }
@@ -973,7 +980,7 @@ function wireHhAsks(root, reload) {
 // After household/add or household/create: what to say.
 // Join a circle while signed in. If someone there already set up a list that looks like you, ask first: "That's me"
 // nudges whoever set it up to send your own link (returns null, nothing joined); "Not me" joins as you.
-async function joinCircle(code) {
+export async function joinCircle(code) {
   try { return await api("family/join", { code }); }
   catch (e) {
     const w = e.status === 409 && e.detail?.waiting?.[0];
@@ -987,12 +994,12 @@ async function joinCircle(code) {
     return null;
   }
 }
-const askedMsg = (r, name) => (r?.asked ? (r.again ? `You already asked ${name}` : `Asked ${name}. They'll join once they say yes.`) : null);
+export const askedMsg = (r, name) => (r?.asked ? (r.again ? `You already asked ${name}` : `Asked ${name}. They'll join once they say yes.`) : null);
 
 // The moment you start (or stop) sharing budgets with someone: who's in your household using the app, compared
 // with last time on this device. The first look on a device just remembers, so nobody gets a sheet out of nowhere.
 const HH_MATES_KEY = "hints-hh-mates";
-function noteHouseholdChange() {
+export function noteHouseholdChange() {
   const me = state.me;
   if (!me) return;
   const mates = (me.household?.members || []).filter((m) => m.usesApp && m.id !== me.id);

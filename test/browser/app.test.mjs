@@ -255,10 +255,11 @@ test("Signed out by the server while a sheet is open: the sheet closes and addin
   await page.locator("#sheet[open]").waitFor();
   // The sign-in ends elsewhere: the next call gets a 401.
   await page.route("**/api/**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
-  await page.evaluate(() => globalThis.api("me").catch(() => {}));
+  // The app is ES modules: import() hands back the same copy the page runs.
+  await page.evaluate(async () => (await import("/js/core.js")).api("me").catch(() => {}));
   await page.locator("#sheet[open]").waitFor({ state: "detached" });
   // A button left on screen from before still does nothing harmful.
-  await page.evaluate((id) => globalThis.editIdea(null, id), app.w.sam.id);
+  await page.evaluate(async (id) => (await import("/js/budget.js")).editIdea(null, id), app.w.sam.id);
   await page.done();
   await app.close();
 });

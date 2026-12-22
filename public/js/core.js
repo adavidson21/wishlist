@@ -1,28 +1,35 @@
-"use strict";
 // Shared by every screen: small helpers, drawn icons, the API call, header, sheets and confirm dialogs, app state and routing (render, readHash), occasions and the desktop sidebar.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
-const API = "/api/";
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
+import { $, LOCK } from "./base.js";
+import { finishJoin, invite, openTour, renderWaiting, renderWelcome, requirePin } from "./welcome.js";
+import { ideaTile, renderMine } from "./my-list.js";
+import { addThing, rangeLabel, squarePhoto } from "./add.js";
+import { copySeenOnce, renderActivity, renderFamily, updateAppBadge } from "./circles.js";
+import { renderHousehold, renderPerson } from "./person.js";
+import { renderTracker } from "./budget.js";
+import { MONTHS, renderProfile } from "./profile.js";
+import { dropBrowserPush, noteHouseholdChange, renderSettings, syncPush, wireSeg } from "./settings.js";
+export const API = "/api/";
 const TOKEN_KEY = "wishlist-token";
-const CACHE_KEY = "wishlist-cache";
-const TEXT_KEY = "wishlist-text";
+export const CACHE_KEY = "wishlist-cache";
+export const TEXT_KEY = "wishlist-text";
 
 // ---------- tiny helpers ----------
-const $ = (s, el = document) => el.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const money = (c) => (c == null ? "" : (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: c % 100 ? 2 : 0 }));
-const priceIn = (c) => (c == null ? "" : String(c / 100));
-const initial = (n) => (n || "?").trim().charAt(0).toUpperCase();
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const reduceMotion = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
-const hash = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
-const AV_COLORS = ["#7A1B36", "#2F6B4F", "#33407A", "#6A3667", "#A0651A", "#A23B6D", "#4F7A2B", "#2C7A86"];
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+export const money = (c) => (c == null ? "" : (c / 100).toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: c % 100 ? 2 : 0 }));
+export const priceIn = (c) => (c == null ? "" : String(c / 100));
+export const initial = (n) => (n || "?").trim().charAt(0).toUpperCase();
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+export const reduceMotion = () => document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const hash = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
+export const AV_COLORS = ["#7A1B36", "#2F6B4F", "#33407A", "#6A3667", "#A0651A", "#A23B6D", "#4F7A2B", "#2C7A86"];
 // A circle's own colour: the same one its initials tile uses, so the tile, the switcher and the header all match.
-const circleColor = (id) => AV_COLORS[hash(`g:${id}`) % AV_COLORS.length];
+export const circleColor = (id) => AV_COLORS[hash(`g:${id}`) % AV_COLORS.length];
 // Profile photos: member id -> photo version (when it was last changed). Filled from every API answer that lists people.
-const PHOTOS = new Map();
-function notePhotos(people) { for (const p of people || []) if (p?.id) p.photo ? PHOTOS.set(p.id, p.photo) : PHOTOS.delete(p.id); }
+export const PHOTOS = new Map();
+export function notePhotos(people) { for (const p of people || []) if (p?.id) p.photo ? PHOTOS.set(p.id, p.photo) : PHOTOS.delete(p.id); }
 // Keys: a person's id, "g:<id>" for a circle, "h:<id>" for a household, "p:<id>" for a pet.
-const photoUrl = (id) => {
+export const photoUrl = (id) => {
   const [k, v] = id.startsWith("g:") ? ["g", id.slice(2)] : id.startsWith("h:") ? ["h", id.slice(2)] : id.startsWith("p:") ? ["p", id.slice(2)] : ["m", id];
   return `${API}photo?${k}=${encodeURIComponent(v)}&v=${encodeURIComponent(PHOTOS.get(id))}`;
 };
@@ -35,7 +42,7 @@ function initials2(n) {
 // A household without a photo is split down the middle between two of its people (their photos or initials),
 // people who use the app and have a photo first.
 // memberIds: whose faces to split it between, when it isn't a household in state.households (a household request).
-function tileAvatar(name, key, size, memberIds) {
+export function tileAvatar(name, key, size, memberIds) {
   if ((key.startsWith("h:") || memberIds) && !PHOTOS.has(key)) {
     const ids = memberIds || state.households?.[key.slice(2)]?.memberIds || [];
     const known = new Map(everyone().map((m) => [m.id, m]));
@@ -52,12 +59,12 @@ function tileAvatar(name, key, size, memberIds) {
 }
 // "Add a photo / Remove" row for a circle or household. save(dataUrl) and save("") to remove.
 // The picture itself is the button (a camera badge on it says so), with one line beside it saying what a tap does.
-const picTap = (pic, has, attrs) => `<button class="pic-tap${has ? "" : " empty"}" type="button" ${attrs} aria-label="${has ? "Change photo" : "Add a photo"}">${pic}<span class="pic-badge" aria-hidden="true">${CAMERA}</span></button>
+export const picTap = (pic, has, attrs) => `<button class="pic-tap${has ? "" : " empty"}" type="button" ${attrs} aria-label="${has ? "Change photo" : "Add a photo"}">${pic}<span class="pic-badge" aria-hidden="true">${CAMERA}</span></button>
   <div class="btns"><span class="pic-hint">${has ? "Tap the picture to change it" : "Tap the picture to add a photo"}</span>
   ${has ? `<button class="linkbtn pic-drop" type="button" ${attrs.includes("id=") ? 'id="removePhoto"' : "data-drop-photo"}>Remove photo</button>` : ""}</div>`;
-const photoRowHtml = (name, key) => `<div class="photo-row">${picTap(tileAvatar(name, key, "huge"), PHOTOS.has(key), "data-pick-photo")}
+export const photoRowHtml = (name, key) => `<div class="photo-row">${picTap(tileAvatar(name, key, "huge"), PHOTOS.has(key), "data-pick-photo")}
   <input type="file" accept="image/*" data-photo-file hidden></div>`;
-function wirePhotoRow(el, save, { tile = true } = {}) {
+export function wirePhotoRow(el, save, { tile = true } = {}) {
   const file = el.querySelector("[data-photo-file]"), pick = el.querySelector("[data-pick-photo]");
   if (!pick) return;
   pick.onclick = () => file.click();
@@ -71,138 +78,18 @@ function wirePhotoRow(el, save, { tile = true } = {}) {
   };
   el.querySelector("[data-drop-photo]")?.addEventListener("click", async () => { try { await save(""); } catch (e) { oops(e.message); } });
 }
-function avatar(name, id, size) {
+export function avatar(name, id, size) {
   const pic = id && PHOTOS.has(id) ? `<img src="${esc(photoUrl(id))}" alt="" loading="lazy" onerror="this.remove()">` : "";
   return `<span class="avatar${size === true ? " big" : size ? ` ${size}` : ""}" style="background:${AV_COLORS[hash(id || name) % AV_COLORS.length]}" aria-hidden="true">${esc(initial(name))}${pic}</span>`;
 }
 // ---------- drawn icons ----------
-// Little colored drawings in place of emoji: an ink outline (currentColor) over a soft wash of color set a hair
-// off-register, like a marker doodle. The wash colors are --dc-* (light and dark versions in the CSS), so they
-// follow the theme. DI(name, size) draws one; unknown names fall back to the gift.
-const DOODLES = {
-  gift: ["pink", '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12h14v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M12 8v13M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'],
-  cake: ["pink", '<path d="M4 21v-8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8z"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3"/><path d="M7 4.5v.5M12 4.5v.5M17 4.5v.5" stroke-width="2.6"/>'],
-  party: ["gold", '<path d="M5.8 11.3 2 22l10.7-3.8z"/><path d="M11 13c1.9 1.9 2.8 4.2 2 5s-3.1-.1-5-2-2.8-4.2-2-5 3.1.1 5 2z"/><path d="m22 2-2.2.8a2.9 2.9 0 0 0-2 3.1c.1.9-.6 1.6-1.4 1.6H16c-.9 0-1.6.6-1.8 1.4L14 10M11 2l.3.8c.3.9-.2 1.8-1.1 2C9.5 4.9 9 5.5 9 6.2V7M22 13l-.8-.3c-.9-.3-1.8.2-2 1.1-.1.7-.7 1.2-1.4 1.2H17"/><path d="M4 3h.01M22 8h.01M15 2h.01M22 20h.01" stroke-width="2.6"/>'],
-  paw: ["gold", '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.8 1C6.5 17.5 6.5 17.5 4.5 16.8A3.5 3.5 0 0 1 5.5 10z"/>'],
-  dog: ["gold", '<path d="M4.4 11.2A13 13 0 0 0 4 14.6C4 18.7 7.6 21 12 21s8-2.3 8-6.4a11.7 11.7 0 0 0-.5-3.3"/><path d="M8.5 8.5c-.4 1-1.1 2-2.3 2.5-1.9.7-3.6-.3-3.7-1-.1-1 1.2-6.5 4-7 1.9-.3 3.7.8 3.7 2.2a7.5 7.5 0 0 1 3.8 0c0-1.4 1.8-2.5 3.8-2.2 2.8.5 4.1 6 4 7-.1.7-1.7 1.7-3.7 1-1.3-.5-1.9-1.5-2.3-2.5"/><path d="M8 14v.5M16 14v.5" stroke-width="2.4"/><path d="M11.2 16.2h1.6L12 17z"/>'],
-  cat: ["orange", '<path d="M12 5c.7 0 1.4.1 2 .3 1.8-2 5-2.8 6.4-2.3 1.4.6-.4 7-.4 7 .6 1.1 1 2.2 1 3.4C21 17.9 17 21 12 21s-9-3-9-7.6c0-1.2.5-2.4 1-3.4 0 0-1.9-6.4-.5-7 1.4-.6 4.7.2 6.5 2.2A9 9 0 0 1 12 5z"/><path d="M8 14v.5M16 14v.5" stroke-width="2.4"/><path d="M11.2 16.2h1.6L12 17z"/>'],
-  bird: ["teal", '<path d="M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.3-2.3L2 20"/><path d="m20 7 2 .5-2 .5M10 18v3M14 17.8V21M7 18a6 6 0 0 0 3.8-10.6"/><path d="M16 7h.01" stroke-width="2.6"/>'],
-  fish: ["blue", '<path d="M6.5 12c1-3.5 5-6 8.5-6s6 2.5 7 6c-1 3.5-3.4 6-7 6s-7.6-2.5-8.5-6z"/><path d="M7 10.7C7 8 5.6 6 2.7 5.5c-1 1.5-1 5 .3 6.5-1.3 1.5-1.3 5-.3 6.5C5.6 18 7 16 7 13.3M16 17.9a9.8 9.8 0 0 1 0-11.8"/><path d="M18.5 11.5v.5" stroke-width="2.4"/>'],
-  bunny: ["pink", '<path d="M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3"/><path d="M20 8.5V4a2 2 0 1 0-4 0v3M13 16a3 3 0 0 1 2.2 5M7.6 12.5a3 3 0 1 0-1.6 4.3"/><path d="M18 12h.01" stroke-width="2.6"/>'],
-  turtle: ["green", '<path d="m12 10 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a8 8 0 1 0-16 0v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3l2-4z"/><path d="M4.8 7.9 8 10M15.2 7.9 12 10M16.9 10H20a2 2 0 0 1 0 4H2"/>'],
-  horse: ["orange", '<path d="M7 21v-4.5c0-4 1.5-7.5 4.5-9.5L12 3l2.2 3c3.3.8 5.8 3.8 5.8 7.5l-2.2 1.3-2.8-2-2 1.5V21z"/><path d="M11.5 7c-2 .5-3.5 2-4.5 4M15.5 9.5h.01" stroke-width="2"/>'],
-  check: ["green", '<circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/>'],
-  warn: ["orange", '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01" stroke-width="2.8"/>'],
-  spark: ["gold", '<path d="M11 3l1.7 5.6L18 10l-5.3 1.5L11 17l-1.7-5.5L4 10l5.3-1.4z"/><path d="M18.5 14.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>'],
-  link: ["blue", '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>'],
-  thought: ["purple", '<path d="M7.5 16a4 4 0 0 1-.7-8A5.5 5.5 0 0 1 17 6.5a4.5 4.5 0 0 1 .5 9.5z"/><circle cx="7" cy="19.3" r="1.3"/><circle cx="4" cy="21.8" r=".7"/>'],
-  ticket: ["purple", '<path d="M3 9a3 3 0 0 0 0 6v2a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M13 5v2M13 11v2M13 17v2"/>'],
-  card: ["teal", '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>'],
-  book: ["blue", '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>'],
-  sock: ["pink", '<path d="M9 3h7v8.5l-3.8 6.3a3.6 3.6 0 0 1-6.2-3.7L9 10.3z"/><path d="M9 6.5h7"/>'],
-  pan: ["orange", '<path d="M2 11h14a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5zM16 11h6M6 8c0-1 1-1 1-2M10 8c0-1 1-1 1-2"/>'],
-  scarf: ["red", '<path d="M6 3h12v4c0 2-2.7 3-6 3S6 9 6 7z"/><path d="M8.5 9.6V20l3-1.5 3 1.5V9.6M8.5 13.5h6M8.5 16.5h6"/>'],
-  candle: ["gold", '<path d="M9 10h6v11H9z"/><path d="M12 10V7M12 2c1.5 1.5 1.5 3 0 4.5C10.5 5 10.5 3.5 12 2zM6 21h12"/>'],
-  tree: ["green", '<path d="M12 2l5 6h-2.5l4 5H16l4 5H4l4-5H5.5l4-5H7z"/><path d="M12 18v4"/>'],
-  chat: ["teal", '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/>'],
-  bag: ["pink", '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/>'],
-  hidden: ["purple", '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3.5 3.5l17 17"/>'],
-  swap: ["teal", '<path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/>'],
-  people: ["blue", '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6z"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.7 3.5 2.8 3.5 5.7"/>'],
-  list: ["blue", '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'],
-  tools: ["teal", '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>'],
-  letter: ["pink", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'],
-  yarn: ["purple", '<circle cx="12" cy="12" r="9"/><path d="M4.5 8.5c5 0 10 3 12.5 10M3.2 13c4 0 8 2 9.5 7.8M9 3.4c4 2.2 7.3 6.3 8.2 12.3"/>'],
-  laugh: ["gold", '<circle cx="12" cy="12" r="9.5"/><path d="M7.5 13h9a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 10 9.5 9 7.5 8M16.5 10l-2-1 2-1"/>'],
-  loveeyes: ["red", '<circle cx="12" cy="12" r="9.5"/><path d="M8 15s1.5 2 4 2 4-2 4-2"/><path d="M8.5 11.5S6.5 10.2 6.5 9a1 1 0 0 1 2-.3 1 1 0 0 1 2 .3c0 1.2-2 2.5-2 2.5zM15.5 11.5s-2-1.3-2-2.5a1 1 0 0 1 2-.3 1 1 0 0 1 2 .3c0 1.2-2 2.5-2 2.5z"/>'],
-  leaf: ["green", '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12"/>'],
-  mug: ["orange", '<path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M17 8h1a4 4 0 1 1 0 8h-1M6 2v2M10 2v2M14 2v2"/>'],
-  recycle: ["green", '<path d="M21 12a9 9 0 0 1-15 6.7L3 16M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>'],
-  cash: ["green", '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01" stroke-width="2.6"/>'],
-  heart: ["pink", '<path d="M12 20s-7.5-4.5-9.3-9.2C1.4 7.4 3.5 4.5 6.8 4.5c2.2 0 3.8 1.3 5.2 3.2 1.4-1.9 3-3.2 5.2-3.2 3.3 0 5.4 2.9 4.1 6.3C19.5 15.5 12 20 12 20z"/>'],
-  flame: ["orange", '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1-2.1-.2-4 2-6 .5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'],
-  star: ["gold", '<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z"/>'],
-  ball: ["green", '<circle cx="12" cy="12" r="9.5"/><path d="M5.6 5.4a9 9 0 0 1 0 13.2M18.4 5.4a9 9 0 0 0 0 13.2"/>'],
-  bone: ["gold", '<path d="M17 10c.7-.7 1.7 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .8.7 1.8 0 2.5l-7 7c-.7.7-1.7 0-2.5 0a2.5 2.5 0 0 0 0 5c.3 0 .5.2.5.5a2.5 2.5 0 1 0 5 0c0-.8-.7-1.8 0-2.5z"/>'],
-  teddy: ["orange", '<circle cx="6.5" cy="6" r="2.5"/><circle cx="17.5" cy="6" r="2.5"/><circle cx="12" cy="10.5" r="6"/><path d="M10 13c1.2 1 2.8 1 4 0"/><path d="M10 9.5h.01M14 9.5h.01" stroke-width="2.4"/><path d="M7.5 15.5C5 17 5 21 8 21h8c3 0 3-4 .5-5.5"/>'],
-  moon: ["blue", '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M15.5 3h3l-3 3.5h3"/>'],
-  box: ["orange", '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8M7.5 5.5l9 5"/>'],
-  feather: ["teal", '<path d="M12.7 19a2 2 0 0 0 1.4-.6l6.2-6.2a6 6 0 0 0-8.5-8.5L5.6 9.9A2 2 0 0 0 5 11.3V18a1 1 0 0 0 1 1z"/><path d="M16 8 2 22M17.5 15H9"/>'],
-  bolt: ["gold", '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'],
-  tea: ["green", '<path d="M4 9h13v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M3 21.5h16M9 2c-1 1.5 1 2.5 0 4.5M13 2c-1 1.5 1 2.5 0 4.5"/>'],
-  candy: ["pink", '<path d="M7.3 10.6 3 8v8l4.3-2.6zM16.7 10.6 21 8v8l-4.3-2.6z"/><ellipse cx="12" cy="12" rx="5" ry="4"/><path d="M10 9.5l1.5 5M12.8 9.2l1.4 5"/>'],
-  wine: ["purple", '<path d="M8 2h8l.5 6a4.5 4.5 0 0 1-9 0z"/><path d="M12 12.5V21M8 21h8M7.8 6.5h8.4"/>'],
-  beer: ["gold", '<path d="M6 8h10v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"/><path d="M16 11h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2M6 8a3 3 0 0 1 3-4 3 3 0 0 1 5 0 2.5 2.5 0 0 1 2 4M10 12v6M13 12v6"/>'],
-  cocktail: ["teal", '<path d="M4 3h16l-8 9z"/><path d="M12 12v9M8 21h8M7 6.5h10"/>'],
-  cheese: ["gold", '<path d="M3 19v-7.5L16 5l5 6.5V19z"/><path d="M3 11.5h18"/><circle cx="8" cy="15" r="1.2"/><circle cx="15" cy="15.5" r="1.6"/>'],
-  pizza: ["orange", '<path d="M12 22 3 6c5.5-3 12.5-3 18 0z"/><path d="M4.5 8.7c4.6-2.2 10.4-2.2 15 0"/><circle cx="10" cy="11.5" r="1.1"/><circle cx="14" cy="14" r="1.1"/>'],
-  bowl: ["orange", '<path d="M3 11h18a9 8 0 0 1-18 0z"/><path d="M8 21h8M14 2.5 10 9M20.5 3.5 13 9"/>'],
-  pepper: ["red", '<path d="M15 6c3 0 6 2.5 6 6 0 6-7 10-15 10-2 0-3-1-3-2s1-1.5 2.5-1.5C11 18.5 11 13 11 10a4 4 0 0 1 4-4z"/><path d="M15 6c0-2 1-3 3-4"/>'],
-  cupcake: ["pink", '<path d="M5 12h14l-2 9H7z"/><path d="M5 12a3 3 0 0 1 1-5 6 5 0 0 1 12 0 3 3 0 0 1 1 5M10 12l.5 9M14 12l-.5 9"/>'],
-  berry: ["red", '<path d="M12 7c4.5 0 8 2 8 5.5C20 17 15 22 12 22S4 17 4 12.5C4 9 7.5 7 12 7z"/><path d="M8 4l4 3 4-3M12 7V2"/><path d="M9 12h.01M15 12h.01M12 15h.01M9.5 18h.01M14.5 18h.01" stroke-width="2.4"/>'],
-  plant: ["green", '<path d="M7 14h10l-1.5 7h-7z"/><path d="M12 14V8M12 9C12 6 10 4 6 4c0 3 2 5 6 5zM12 11c0-3 2-5 6-5 0 3-2 5-6 5z"/>'],
-  flower: ["pink", '<circle cx="12" cy="4.8" r="2.6"/><circle cx="15.6" cy="7.4" r="2.6"/><circle cx="14.2" cy="11.6" r="2.6"/><circle cx="9.8" cy="11.6" r="2.6"/><circle cx="8.4" cy="7.4" r="2.6"/><circle cx="12" cy="8.6" r="1.6"/><path d="M12 14.2V22M12 19c-1.5-1.8-3.5-2.5-5-2.2.3 1.8 2.3 2.8 5 2.2z"/>'],
-  sun: ["gold", '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
-  sofa: ["blue", '<path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3"/><path d="M2 16a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-11a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M4 18v2M20 18v2"/>'],
-  shirt: ["blue", '<path d="M20.4 3.5 16 2a4 4 0 0 1-8 0L3.6 3.5a2 2 0 0 0-1.3 2.2l.6 3.5a1 1 0 0 0 1 .8H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.2a1 1 0 0 0 1-.8l.6-3.5a2 2 0 0 0-1.3-2.2z"/>'],
-  shoe: ["teal", '<path d="M3 17v-5l2-3h2v2h3l1.5-4H14l1 4 3.5 1a3 3 0 0 1 2.5 3v2z"/><path d="M3 17v1.5a.5.5 0 0 0 .5.5h17a.5.5 0 0 0 .5-.5V17M10 11l1 2M13 11l.5 2"/>'],
-  purse: ["pink", '<path d="M4 9h16l-1.5 11a1.5 1.5 0 0 1-1.5 1.3H7a1.5 1.5 0 0 1-1.5-1.3z"/><path d="M8 9V7a4 4 0 0 1 8 0v2M10 13h4"/>'],
-  gem: ["purple", '<path d="M6 3h12l4 6-10 13L2 9z"/><path d="M11 3 8 9l4 13 4-13-3-6M2 9h20"/>'],
-  bottle: ["pink", '<path d="M10 2h4v4h-4z"/><path d="M7 9a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path d="M7 13h10"/>'],
-  bath: ["teal", '<path d="M3 12h18v2a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6z"/><path d="M6 12V5a2 2 0 0 1 3.5-1.3M7 20l-1 2M17 20l1 2"/><circle cx="13" cy="6.5" r="1.4"/><circle cx="16.5" cy="9" r="1"/>'],
-  lipstick: ["red", '<path d="M8 13h8v8H8z"/><path d="M9.5 13V7l5-3v9M7 21h10"/>'],
-  puzzle: ["purple", '<path d="M15.4 4.4a1 1 0 0 0 1.7-.5 2.5 2.5 0 1 1 3 3 1 1 0 0 0-.5 1.7l1.7 1.7a2.4 2.4 0 0 1 0 3.4l-1.7 1.7a1 1 0 0 1-1.7-.5 2.5 2.5 0 1 0-3 3 1 1 0 0 1 .5 1.7l-1.7 1.7a2.4 2.4 0 0 1-3.4 0l-1.7-1.7a1 1 0 0 0-1.7.5 2.5 2.5 0 1 1-3-3 1 1 0 0 0 .5-1.7l-1.7-1.7a2.4 2.4 0 0 1 0-3.4l1.7-1.7a1 1 0 0 1 1.7.5 2.5 2.5 0 1 0 3-3 1 1 0 0 1-.5-1.7l1.7-1.7a2.4 2.4 0 0 1 3.4 0z"/>'],
-  bricks: ["red", '<rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="M6 9V6.5h4V9M14 9V6.5h4V9"/>'],
-  game: ["blue", '<path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 16h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.3A4 4 0 0 0 17.3 5z"/><path d="M6 11h4M8 9v4"/><path d="M15 12h.01M18 10h.01" stroke-width="2.6"/>'],
-  dice: ["red", '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" stroke-width="3"/>'],
-  music: ["purple", '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'],
-  palette: ["orange", '<path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 4-4.5 4H16a2 2 0 0 0-1.5 3.3A1.7 1.7 0 0 1 12 22z"/><path d="M13.5 6.5h.01M17.5 10.5h.01M8.5 7.5h.01M6.5 12.5h.01" stroke-width="3"/>'],
-  film: ["blue", '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>'],
-  camera: ["teal", '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>'],
-  plane: ["blue", '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'],
-  tent: ["green", '<path d="M3.5 21 12 4l8.5 17z"/><path d="M2 21h20M10 21l2-5 2 5M12 4l-1.5-2M12 4l1.5-2"/>'],
-  mountain: ["green", '<path d="m8 3 4 8 5-5 5 15H2z"/><path d="M6 7.5l2 1.5 2-1"/>'],
-  dumbbell: ["red", '<path d="M6.5 6.5l11 11M21 21l-1-1M3 3l1 1M18 22l4-4M2 6l4-4M3 10l7-7M14 21l7-7"/>'],
-  lotus: ["purple", '<path d="M12 20c-4 0-8-2-9-6 3-1 6 0 9 3 3-3 6-4 9-3-1 4-5 6-9 6z"/><path d="M12 17c-2-2-3-5-2-9 1 0 2 1 2 1s1-1 2-1c1 4 0 7-2 9z"/>'],
-  flag: ["green", '<path d="M8 3l9 4-9 4z"/><path d="M8 3v18M4 21c1.5-1.5 6.5-2 9-1.5"/>'],
-  medal: ["gold", '<circle cx="12" cy="15" r="6"/><circle cx="12" cy="15" r="2.5"/><path d="M8.5 10.2 5 3h4l3 6M15.5 10.2 19 3h-4l-1.6 3.2"/>'],
-  rocket: ["blue", '<path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"/><path d="m12 15-3-3a22 22 0 0 1 2-4A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/>'],
-  headphones: ["purple", '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM21 14h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"/><path d="M3 14v-2a9 9 0 0 1 18 0v2"/>'],
-  device: ["blue", '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>'],
-  hat: ["teal", '<path d="M4 16a8 8 0 0 1 16 0z"/><rect x="3" y="16" width="18" height="4" rx="1.5"/><circle cx="12" cy="5.5" r="2"/>'],
-  watch: ["blue", '<circle cx="12" cy="12" r="6"/><path d="M12 9.5V12l1.5 1.5M9 6.5 9.5 2h5l.5 4.5M9 17.5l.5 4.5h5l.5-4.5"/>'],
-  scissors: ["pink", '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>'],
-  notebook: ["gold", '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M9 2.5v19M3 7h4M3 12h4M3 17h4M12 7.5h4"/>'],
-  mask: ["purple", '<path d="M4 4h16v6a8 8 0 0 1-16 0z"/><path d="M9 14c1.5 1.5 4.5 1.5 6 0"/><path d="M8.5 9h.01M15.5 9h.01" stroke-width="3"/>'],
-  tv: ["blue", '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="m17 2-5 5-5-5"/>'],
-  bike: ["teal", '<circle cx="5.5" cy="17" r="3.5"/><circle cx="18.5" cy="17" r="3.5"/><path d="M5.5 17l3-7h7l-4 7z"/><path d="M15 6h2l1.5 11M7.5 8h3"/>'],
-  wave: ["blue", '<path d="M2 7c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M2 12c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0M2 17c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/>'],
-  car: ["red", '<path d="M3 13a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4H3z"/><path d="M5 11l1.8-4.5A2 2 0 0 1 8.7 5h6.6a2 2 0 0 1 1.9 1.5L19 11"/><circle cx="7.5" cy="17" r="2"/><circle cx="16.5" cy="17" r="2"/>'],
-  flask: ["teal", '<path d="M10 2v6.5L4.5 18.5a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 8.5V2"/><path d="M9 2h6M7 15h10"/>'],
-  search: ["blue", '<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.5-4.5"/>'],
-  trophy: ["gold", '<path d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4.5M17 5h3a3 3 0 0 1-3 4.5M12 14v4M8 21h8M9.5 18h5"/>'],
-  megaphone: ["orange", '<path d="M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1z"/><path d="M7 15l1.5 5H11l-1-4.5M19 9.5a3.5 3.5 0 0 1 0 5"/>'],
-  store: ["teal", '<path d="M4 11v9h16v-9"/><path d="M3 10 5 4h14l2 6c0 1.5-1.3 2.5-3 2.5S15 11.5 15 10c0 1.5-1.3 2.5-3 2.5S9 11.5 9 10c0 1.5-1.3 2.5-3 2.5S3 11.5 3 10z"/><path d="M10 20v-4h4v4"/>'],
-  popcorn: ["red", '<path d="M6 9h12l-1.8 12H7.8z"/><path d="M10 9l.5 12M14 9l-.5 12M6 9a2.5 2.5 0 0 1 2-4 3 3 0 0 1 5-1.5A3 3 0 0 1 17.5 5 2.5 2.5 0 0 1 18 9"/>'],
-  museum: ["gold", '<path d="M4 10h16L12 4z"/><path d="M3 21h18M6 10v8M10 10v8M14 10v8M18 10v8M4 18h16"/>'],
-  bread: ["orange", '<path d="M4 11a3.8 3.8 0 0 1 1.5-7C8 3.5 9.5 4 12 4s4-.5 6.5 0A3.8 3.8 0 0 1 20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8.5 8.5 7.5 11M12.5 8.5l-1 2.5M16.5 8.5l-1 2.5"/>'],
-  acorn: ["orange", '<path d="M4.5 9.5a7.5 4.5 0 0 1 15 0z"/><path d="M6 9.5c0 6 3 9.5 6 11.5 3-2 6-5.5 6-11.5M12 5V2.5"/>'],
-  hanger: ["purple", '<path d="M12 9.5 2.6 16.3a1.4 1.4 0 0 0 .8 2.7h17.2a1.4 1.4 0 0 0 .8-2.7L12 9.5V8c1-.6 2-1.3 2-2.8a2 2 0 1 0-4 0"/>'],
-  oil: ["green", '<path d="M10 2h4v3h-4z"/><path d="M10 5 8 9v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-2-4"/><path d="M8 14c1.3-1 2.7-1 4 0s2.7 1 4 0"/>'],
-  no: ["red", '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>'],
-  jar: ["orange", '<rect x="5" y="7" width="14" height="14" rx="3"/><path d="M6 3h12v4H6zM9 13h6"/>'],
-};
 // "How it works" in a header: a round question mark button.
-const HELP_Q = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.5-1.5 1.2-1.5 2.2v.4"/><path d="M12 18.5h.01" stroke-width="3.2"/></svg>';
+export const HELP_Q = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9a3 3 0 1 1 4.5 2.6c-.9.5-1.5 1.2-1.5 2.2v.4"/><path d="M12 18.5h.01" stroke-width="3.2"/></svg>';
 // The same ? in the same spot (top right of the header) on My list, Circles and Budget.
-const helpQ = (id) => `<button class="hero-gear hero-q" type="button" id="${id}" aria-label="How it works" title="How it works">${HELP_Q}</button>`;
-const DI = (name, size = 20, cls = "") => {
-  const [c, d] = DOODLES[name] || DOODLES.gift;
-  return `<svg class="di${cls ? ` ${cls}` : ""}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" style="--dc:var(--dc-${c})"><g class="di-w">${d}</g><g class="di-l">${d}</g></svg>`;
-};
+export const helpQ = (id) => `<button class="hero-gear hero-q" type="button" id="${id}" aria-label="How it works" title="How it works">${HELP_Q}</button>`;
 // A soft letter tile, like a label on a jar, until the item has a photo.
 // Item tiles: the product photo when the link gave us one, otherwise a little drawing picked from the name.
-const ICON_PATHS = {
+export const ICON_PATHS = {
   gift: "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z",
   card: "M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20M6 15h4",
   bottle: "M10 2h4v4h-4zM7 9a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM7 13h10",
@@ -239,16 +126,16 @@ const ICON_RULES = [
   [/wine|whiskey|bourbon|beer|chocolate|candy|cookie|snack/i, "treat"],
   [/ticket|concert|experience|\bspa\b|massage|lesson|class\b/i, "ticket"],
 ];
-const iconFor = (title) => (ICON_RULES.find(([re]) => re.test(title || "")) || [, "gift"])[1];
+export const iconFor = (title) => (ICON_RULES.find(([re]) => re.test(title || "")) || [, "gift"])[1];
 // Wish categories: [key, label, icon]. Must match CATEGORIES in src/lib/core.js. The owner can pick one;
 // otherwise it's guessed from the title (first match wins, so bags beat "Hat Company" and Kindle beats books).
-const CATS = [
+export const CATS = [
   ["beauty", "Beauty", "bottle"], ["tech", "Tech", "device"], ["clothing", "Clothing", "shirt"], ["shoes", "Shoes", "shoe"],
   ["accessories", "Bags & jewelry", "gem"], ["home", "Home", "candle"], ["kitchen", "Kitchen", "pan"], ["books", "Books", "book"],
   ["toys", "Games & hobbies", "toy"], ["outdoors", "Outdoors & fitness", "pack"], ["treats", "Food & drink", "treat"],
   ["experiences", "Experiences", "ticket"], ["other", "Other", "gift"],
 ];
-const CAT = Object.fromEntries(CATS.map(([k, label, icon]) => [k, { label, icon }]));
+export const CAT = Object.fromEntries(CATS.map(([k, label, icon]) => [k, { label, icon }]));
 // Fallback for wishes Gemini hasn't sorted yet (items.category_auto, filled right after a save): checked against the
 // name and brand. Order matters: first match wins.
 const CAT_RULES = [
@@ -265,14 +152,14 @@ const CAT_RULES = [
   [/wine|whiskey|whisky|bourbon|beer|vodka|tequila|\bgin\b|\brum\b|champagne|prosecco|cocktail|spirits|chocolate|candy|sweets|cookie|snack|gift basket|cheese|charcuterie|jerky|hot sauce|popcorn|nuts|gourmet|truffle|treats|godiva|harry (&|and) david/i, "treats"],
   [/tickets?|concert|experience|\bspa\b|massage|facial|manicure|lesson|class(es)?\b|workshop|course|membership|subscription|gift card|getaway|\btrip\b|museum|\bzoo\b|aquarium|theater|theatre|broadway|disney ?(world|land)/i, "experiences"],
 ];
-const ruleCat = (text) => (CAT_RULES.find(([re]) => re.test(text)) || [, "other"])[1];
+export const ruleCat = (text) => (CAT_RULES.find(([re]) => re.test(text)) || [, "other"])[1];
 // The owner's pick, then Gemini's guess, then the keyword rules on the name and brand.
-const catOf = (i) => (i.category && CAT[i.category] ? i.category
+export const catOf = (i) => (i.category && CAT[i.category] ? i.category
   : i.category_auto && CAT[i.category_auto] ? i.category_auto
   : ruleCat(`${i.title || ""} ${i.brand || ""}`));
-const catIcon = (k, size = 15) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[CAT[k].icon]}"/></svg>`;
+export const catIcon = (k, size = 15) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON_PATHS[CAT[k].icon]}"/></svg>`;
 // "Added today", "Added 3 days ago", "Added Oct 2".
-function addedOn(iso) {
+export function addedOn(iso) {
   if (!iso) return "";
   const d = new Date(iso), days = Math.floor((Date.now() - d) / 86400000);
   if (days < 1) return "Added today";
@@ -280,11 +167,11 @@ function addedOn(iso) {
   if (days < 7) return `Added ${days} days ago`;
   return `Added ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) })}`;
 }
-const iconTile = (title, id) => `<span class="tile t${hash(id || title) % 4}" data-tile-title="${esc(title)}" data-tile-id="${esc(id)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON_PATHS[iconFor(title)]}"/></svg></span>`;
-const photoTile = (src, title, id, fresh, own) => `<span class="tile photo${fresh ? " fresh" : ""}${own ? " own" : ""}" data-tile-title="${esc(title)}" data-tile-id="${esc(id)}" aria-hidden="true"><img class="thumb" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+export const iconTile = (title, id) => `<span class="tile t${hash(id || title) % 4}" data-tile-title="${esc(title)}" data-tile-id="${esc(id)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON_PATHS[iconFor(title)]}"/></svg></span>`;
+export const photoTile = (src, title, id, fresh, own) => `<span class="tile photo${fresh ? " fresh" : ""}${own ? " own" : ""}" data-tile-title="${esc(title)}" data-tile-id="${esc(id)}" aria-hidden="true"><img class="thumb" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
 // kind: "item" or "idea". A link we haven't looked at yet gets its photo fetched after the page draws.
 // Also looks up a missing price from the link, once (price_checked).
-function tile(i, kind) {
+export function tile(i, kind) {
   const src = i.image_url || (kind && imageFound.get(`${kind}:${i.id}`));
   const html = src ? photoTile(src, i.title, i.id, false, i.own_photo) : iconTile(i.title, i.id);
   const need = i.url && kind && (!i.image_checked || (i.price_cents == null && !i.price_checked));
@@ -292,15 +179,15 @@ function tile(i, kind) {
 }
 // Price under the photo: the real one, a "~$40" guess when the store's price can't be read, or an empty slot that
 // fills in when the store price or the guess comes back. cents: the price to show (your own price paid, say).
-const estFound = new Map(); // guesses that came back this session, so redrawn cards keep them
+export const estFound = new Map(); // guesses that came back this session, so redrawn cards keep them
 const estTag = (c, extra = "") => `<span class="side-price est"${extra} title="Estimated price">~${money(Math.max(100, Math.round(c / 100) * 100))}</span>`;
 // A saved price that's only an estimate (converted from another currency, or found by search, not on the page).
-const isGuess = (i, cents = i.price_cents) => !!i.price_guess && cents === i.price_cents;
-const GUESS_TITLE = "Estimated price. The store's exact price couldn't be read.";
+export const isGuess = (i, cents = i.price_cents) => !!i.price_guess && cents === i.price_cents;
+export const GUESS_TITLE = "Estimated price. The store's exact price couldn't be read.";
 // An estimated price explains itself when tapped (or hovered), instead of a warning line that makes the card taller.
 const GUESS_TIP = "Estimated price. The store's exact price couldn't be read, so open the wish to check it.";
-const guessTip = ` role="button" tabindex="0" aria-expanded="false" aria-label="${GUESS_TITLE}" data-tip="${GUESS_TIP}"`;
-function sidePrice(i, kind, cents = i.price_cents) {
+export const guessTip = ` role="button" tabindex="0" aria-expanded="false" aria-label="${GUESS_TITLE}" data-tip="${GUESS_TIP}"`;
+export function sidePrice(i, kind, cents = i.price_cents) {
   if (cents != null && isGuess(i, cents)) return `<span class="side-price est guess"${guessTip}>~${money(cents)}</span>`;
   if (cents != null) return `<span class="side-price">${money(cents)}</span>`;
   // A ballpark the owner picked beats any estimate.
@@ -323,7 +210,7 @@ document.addEventListener("error", (e) => {
 // Live prices on someone's list: what the linked store charges right now, and whether it's in stock.
 // The server checks each link at most every 12 hours; this remembers answers for the session so going back
 // and forth doesn't ask again.
-const liveSeen = new Map();
+export const liveSeen = new Map();
 function liveLine(r, listed, short = false) {
   const at = short ? "" : `at ${esc(r.site)}`;
   if (r.inStock === false) return ["out", `Out of stock ${at} right now`.replace("  ", " ")];
@@ -340,7 +227,7 @@ function liveLine(r, listed, short = false) {
   if (listed != null && Math.abs(cents - listed) >= 100) return cents < listed ? ["down", `↓ Now ${money(cents)} ${at}`.trim()] : ["up", `Now ${money(cents)} ${at}`.trim()];
   return ["ok", short ? "✓ Price checked just now" : `✓ ${money(cents)} right now ${at}`];
 }
-function paintLive(el, r) {
+export function paintLive(el, r) {
   const listed = el.dataset.listed === "" ? null : Number(el.dataset.listed);
   const line = r && liveLine(r, listed, "short" in el.dataset);
   if (!line) { el.hidden = true; return; }
@@ -371,10 +258,10 @@ async function fetchLive(root) {
 }
 // Fetch photos for items saved before photos existed, two at a time, once per session.
 const imageTried = new Set();
-const imageFound = new Map(); // photos found this session, so cards redrawn by filters keep them
+export const imageFound = new Map(); // photos found this session, so cards redrawn by filters keep them
 const imageQueue = [];
 let imageBusy = 0;
-function fetchImages(root) {
+export function fetchImages(root) {
   root.querySelectorAll("[data-fetch]").forEach((el) => {
     const key = el.dataset.fetch;
     if (imageTried.has(key)) return;
@@ -423,16 +310,16 @@ function pumpImages() {
     }, () => {}).finally(() => { imageBusy--; pumpImages(); });
   }
 }
-const GIFT_SM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>';
-const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "Link"; } };
-const CHEV = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
-const CHEV_D = '<svg class="chev-d" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-const BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-const PUBLISH_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+export const GIFT_SM = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>';
+export const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return "Link"; } };
+export const CHEV = '<svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+export const CHEV_D = '<svg class="chev-d" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+export const BACK = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+export const PUBLISH_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 // Help button: one line of guidance in a tooltip (hover or focus on desktop, tap on touch), instead of a paragraph under every heading.
-const tip = (text) => `<button class="tip" type="button" aria-label="More info" aria-expanded="false" data-tip="${esc(text)}">?</button>`;
+export const tip = (text) => `<button class="tip" type="button" aria-label="More info" aria-expanded="false" data-tip="${esc(text)}">?</button>`;
 // Same tooltip, but the lock icon is the trigger. Use for "only you see this" style notes.
-const lockTip = (text, hero) => `<button class="tip lock-tip${hero ? " on-hero" : ""}" type="button" aria-label="${esc(text)}" aria-expanded="false" data-tip="${esc(text)}">${LOCK}</button>`;
+export const lockTip = (text, hero) => `<button class="tip lock-tip${hero ? " on-hero" : ""}" type="button" aria-label="${esc(text)}" aria-expanded="false" data-tip="${esc(text)}">${LOCK}</button>`;
 let tipEl = null, tipFor = null;
 function hideTip() {
   tipEl?.remove();
@@ -482,37 +369,36 @@ document.addEventListener("click", (e) => {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tipFor) hideTip(); });
 addEventListener("scroll", () => tipFor && hideTip(), { passive: true, capture: true });
 addEventListener("resize", () => tipFor && hideTip());
-const LOCK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
-const CAMERA = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>';
-const OUT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
-const PENCIL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
-const CLEAR_I = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
-const PASTE_I = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>';
-const PLUS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-const CHECK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const STAR = '<svg width="18" height="18" viewBox="0 0 24 24" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.4 5.9.8-4.3 4.2 1.1 5.9L12 16.7l-5.3 2.8 1-5.9-4.2-4.2 5.9-.8z"/></svg>';
-const MSG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/></svg>';
-const DOWN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
-const DOODLE = '<svg class="doodle" viewBox="0 0 230 170" aria-hidden="true"><path d="M8 150 C 50 90, 96 170, 120 104 S 176 18, 150 52 S 108 112, 168 84 S 222 30, 226 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M150 52 c -14 -18 -40 -16 -34 -2 c 4 9 22 6 34 2 z M150 52 c 4 -22 28 -32 30 -16 c 1 10 -18 14 -30 16 z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
-const SQUIGGLE = '<svg class="squiggle" width="120" height="12" viewBox="0 0 120 12" aria-hidden="true"><path d="M2 7c10-6 18 4 28 0s18-6 28 0 18 4 28 0 18-5 32-1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
-const GIFTBOX = `<svg viewBox="0 0 120 112" aria-hidden="true">
+export const CAMERA = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+export const OUT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+export const PENCIL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+export const CLEAR_I = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+export const PASTE_I = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>';
+export const PLUS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+export const CHECK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+export const STAR = '<svg width="18" height="18" viewBox="0 0 24 24" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l2.7 5.4 5.9.8-4.3 4.2 1.1 5.9L12 16.7l-5.3 2.8 1-5.9-4.2-4.2 5.9-.8z"/></svg>';
+export const MSG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/></svg>';
+export const DOWN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+export const DOODLE = '<svg class="doodle" viewBox="0 0 230 170" aria-hidden="true"><path d="M8 150 C 50 90, 96 170, 120 104 S 176 18, 150 52 S 108 112, 168 84 S 222 30, 226 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M150 52 c -14 -18 -40 -16 -34 -2 c 4 9 22 6 34 2 z M150 52 c 4 -22 28 -32 30 -16 c 1 10 -18 14 -30 16 z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+export const SQUIGGLE = '<svg class="squiggle" width="120" height="12" viewBox="0 0 120 12" aria-hidden="true"><path d="M2 7c10-6 18 4 28 0s18-6 28 0 18 4 28 0 18-5 32-1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+export const GIFTBOX = `<svg viewBox="0 0 120 112" aria-hidden="true">
   <rect class="box" x="22" y="50" width="76" height="54" rx="8" stroke-width="3"/><rect class="ribbon" x="54" y="50" width="12" height="54"/>
   <g class="lid"><rect class="lidfill" x="16" y="36" width="88" height="18" rx="6" stroke-width="3"/><rect class="ribbon" x="54" y="36" width="12" height="18"/>
   <path class="bow" d="M60 36c-6-12-22-17-22-6 0 6 12 6 22 6zM60 36c6-12 22-17 22-6 0 6-12 6-22 6z" stroke-width="2.5" stroke-linejoin="round"/></g></svg>`;
-const CONFETTI = [["#7A1B36", -40, -46, -140], ["#D9A94A", -8, -62, 200], ["#2F6B4F", 30, -50, 120], ["#E8A5B5", 58, -24, -90], ["#D9A94A", 70, 6, 160],
+export const CONFETTI = [["#7A1B36", -40, -46, -140], ["#D9A94A", -8, -62, 200], ["#2F6B4F", 30, -50, 120], ["#E8A5B5", 58, -24, -90], ["#D9A94A", 70, 6, 160],
   ["#7A1B36", -60, -10, 90], ["#E8A5B5", -30, 18, -200], ["#2F6B4F", 16, -74, 60], ["#D9A94A", 44, -70, -60], ["#7A1B36", 92, -40, 220]]
   .map(([c, x, y, r]) => `<i class="bit" style="background:${c};--dx:${x}px;--dy:${y}px;--r:${r}deg"></i>`).join("");
-const SPARKS = '<i class="spark" style="left:16px;top:10px;--dx:-10px;--dy:-14px"></i><i class="spark" style="left:20px;top:12px;--dx:12px;--dy:-12px;background:#E8A5B5"></i><i class="spark" style="left:18px;top:26px;--dx:-12px;--dy:10px;width:4px;height:4px"></i>';
+export const SPARKS = '<i class="spark" style="left:16px;top:10px;--dx:-10px;--dy:-14px"></i><i class="spark" style="left:20px;top:12px;--dx:12px;--dy:-12px;background:#E8A5B5"></i><i class="spark" style="left:18px;top:26px;--dx:-12px;--dy:10px;width:4px;height:4px"></i>';
 
-function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
-function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} }
+export function getToken() { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } }
+export function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} }
 function readCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch { return {}; } }
 function writeCache(key, value) { try { const c = readCache(); c[key] = value; localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch {} }
 
 // Anything you tap that has to wait on the server shows it. The tapped button gets a small spinner and ignores more
 // taps until it's done (no double saves), and a thin bar slides along the top of the screen. Both wait a beat first,
 // so quick saves never flicker. Background work (photos, prices, chat checks, the refresh after coming back) stays quiet.
-const SPIN = '<span class="spin" aria-hidden="true"></span>';
+export const SPIN = '<span class="spin" aria-hidden="true"></span>';
 const QUIET_API = /^(prices|image|estimate|refresh)$|[?&]after=/;
 const waitFor = { el: null, at: -1e9, n: 0, endAt: -1e9, bar: 0 };
 const busyOn = (el) => {
@@ -576,7 +462,7 @@ window.addEventListener("submit", (e) => {
 }, true);
 window.addEventListener("change", () => { waitFor.at = performance.now(); }, true);
 
-async function api(path, data) {
+export async function api(path, data) {
   const w = waitStart(path);
   try { return await apiCall(path, data); } finally { waitEnd(w); }
 }
@@ -631,12 +517,12 @@ function turnstileToken(siteKey) {
 // ---------- passkeys ----------
 // Sign in with Face ID or a fingerprint (src/api/account.js "passkey/*"). The passkey syncs through iCloud Keychain or
 // Google Password Manager, so it's there on a new phone. WebAuthn wants bytes; the server speaks base64url.
-const passkeyOk = () => !!window.PublicKeyCredential && window.isSecureContext;
+export const passkeyOk = () => !!window.PublicKeyCredential && window.isSecureContext;
 const fromB64u = (str) => Uint8Array.from(atob(String(str).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)).buffer;
 const toB64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const credCancelled = (e) => e?.name === "NotAllowedError" || e?.name === "AbortError";
 // Makes a passkey for whoever is signed in. Returns the new list, or null if they cancelled.
-async function createPasskey() {
+export async function createPasskey() {
   const { options, id } = await api("passkey/new", {});
   let cred;
   try {
@@ -660,7 +546,7 @@ async function createPasskey() {
   return passkeys;
 }
 // Signed out: the phone offers its Hints passkey, then we're in.
-async function passkeySignIn() {
+export async function passkeySignIn() {
   try {
     const { options, id } = await api("passkey/start", {});
     const cred = await navigator.credentials.get({ publicKey: {
@@ -680,12 +566,12 @@ async function passkeySignIn() {
     oops(e.message || "That passkey didn't work. Try again.");
   }
 }
-const passkeyBtn = () => (passkeyOk() ? '<p style="text-align:center;margin:12px 0 0"><button class="btn quiet" type="button" id="passkeyIn">Sign in with a passkey</button></p>' : "");
+export const passkeyBtn = () => (passkeyOk() ? '<p style="text-align:center;margin:12px 0 0"><button class="btn quiet" type="button" id="passkeyIn">Sign in with a passkey</button></p>' : "");
 
 // New version check. The Worker stamps every response with its deploy id (x-app-version). The first API answer
 // sets the version this page is running; if a later one differs, a deploy happened while the app was open, so
 // show the "Refresh" pill. Checks ride along on normal API calls (including the refresh when you come back to the app).
-let appVersion = null;
+export let appVersion = null;
 function noteVersion(v) {
   if (!v) return;
   if (!appVersion) appVersion = v;
@@ -722,7 +608,7 @@ addEventListener("unhandledrejection", (e) => {
 });
 
 // Hard refresh: fetch the newest service worker, drop the offline copy of the app, then reload from the network.
-async function hardRefresh() {
+export async function hardRefresh() {
   $("#update button").disabled = true;
   try {
     await (await navigator.serviceWorker?.getRegistration())?.update();
@@ -733,7 +619,7 @@ async function hardRefresh() {
 }
 
 // Loads from the API, falling back to the last copy saved on this device when offline.
-async function load(path) {
+export async function load(path) {
   try {
     const data = await api(path);
     writeCache(path, data);
@@ -746,7 +632,7 @@ async function load(path) {
   }
 }
 // The private tracker feeds budget bars on other screens; those screens still work without it.
-const loadTracker = () => load("tracker").then((t) => (notePhotos(t?.people), t), () => null);
+export const loadTracker = () => load("tracker").then((t) => (notePhotos(t?.people), t), () => null);
 
 let toastTimer;
 const ALERT = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5.5"/><path d="M12 16.6v.1"/></svg>';
@@ -757,7 +643,7 @@ function showToastEl(el, on) {
   try { if (el.matches(":popover-open")) el.hidePopover(); if (on) el.showPopover(); } catch {}
 }
 // more: an optional second button, { label, fn } (Add another, after adding a wish or idea).
-function toast(msg, undo, label = "Undo", err = false, more = null) {
+export function toast(msg, undo, label = "Undo", err = false, more = null) {
   const el = $("#toast");
   msg = String(msg || (err ? "That didn't work. Try again." : ""));
   showToastEl(el, false);
@@ -821,22 +707,10 @@ function toastAway(el) {
   clearTimeout(el._out);
   el._out = setTimeout(() => { el.classList.remove("out"); showToastEl(el, false); }, 200);
 }
-const oops = (msg) => toast(msg, null, "Undo", true);
+export const oops = (msg) => toast(msg, null, "Undo", true);
 
-// Counts a big number up (or down) to its value, like an odometer.
-function countUp(el, fromCents, toCents) {
-  if (!el) return;
-  if (reduceMotion() || fromCents === toCents) { el.textContent = money(toCents); return; }
-  const t0 = performance.now(), d = 900;
-  const step = (t) => {
-    const p = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - p, 3);
-    el.textContent = money(Math.round((fromCents + (toCents - fromCents) * e) / 100) * 100);
-    if (p < 1) requestAnimationFrame(step); else el.textContent = money(toCents);
-  };
-  requestAnimationFrame(step);
-}
 
-function buzz() { try { navigator.vibrate?.(12); } catch {} }
+export function buzz() { try { navigator.vibrate?.(12); } catch {} }
 
 // ---------- header band ----------
 // cover: optional markup behind the header (someone's cover, see heroCover).
@@ -864,31 +738,29 @@ function snowHtml() {
   }
   return `<div class="snow ${season}" aria-hidden="true">${out}</div>`;
 }
-function setHero(html, cover = "", tint = "") {
+export function setHero(html, cover = "", tint = "") {
   const h = $("#hero");
   h.hidden = false; document.body.classList.remove("no-hero");
   h.innerHTML = DOODLE + cover + snowHtml() + `<div class="hero-in">${html}</div>`;
   h.style.background = tint ? `color-mix(in srgb, ${tint} 62%, #12060B)` : "";
 }
-// A screen with no header band; the page starts right under the status bar.
-function noHero() { const h = $("#hero"); h.innerHTML = ""; h.hidden = true; document.body.classList.add("no-hero"); }
-const heroTitle = (kicker, title) => `${kicker ? `<p class="kicker">${esc(kicker)}</p>` : ""}<h1>${esc(title)}</h1>${SQUIGGLE}`;
+export const heroTitle = (kicker, title) => `${kicker ? `<p class="kicker">${esc(kicker)}</p>` : ""}<h1>${esc(title)}</h1>${SQUIGGLE}`;
 
 // ---------- sheet (bottom drawer) ----------
-const sheet = $("#sheet");
-function openSheet(html, onReady) {
+export const sheet = $("#sheet");
+export function openSheet(html, onReady) {
   if (sheet.dataset.locked) return; // the "Pick a PIN" sheet stays until it's done
   $("#sheetBody").innerHTML = '<div class="grab"></div><button class="iconbtn sheet-close" type="button" aria-label="Close">&times;</button>' + html;
   $("#sheetBody .sheet-close").onclick = closeSheet;
   if (!sheet.open) sheet.showModal();
   onReady?.($("#sheetBody"));
 }
-function closeSheet() { if (sheet.open && !sheet.dataset.locked) sheet.close(); }
+export function closeSheet() { if (sheet.open && !sheet.dataset.locked) sheet.close(); }
 sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
 sheet.addEventListener("cancel", (e) => { if (sheet.dataset.locked) e.preventDefault(); });
 
 // A 4-digit PIN box. Everyone has a PIN: it's what stops someone with the circle link from signing in as you.
-const pinField = (label = "Pick a 4-digit PIN", hint = "You'll use it to sign in on a new phone. Nobody else ever sees it.") =>
+export const pinField = (label = "Pick a 4-digit PIN", hint = "You'll use it to sign in on a new phone. Nobody else ever sees it.") =>
   `<label class="field"><span>${esc(label)}</span><input class="input pin-in" name="pin" type="tel" inputmode="numeric" pattern="\\d{4}" maxlength="4" autocomplete="off" required></label>${hint ? `<p class="hint" style="margin-top:-4px">${esc(hint)}</p>` : ""}`;
 
 // ---------- confirm (in-app, replaces window.confirm) ----------
@@ -896,7 +768,7 @@ const pinField = (label = "Pick a 4-digit PIN", hint = "You'll use it to sign in
 // The first question becomes the heading and the rest the explanation.
 const askBox = $("#ask");
 // alt: an optional third button (trusted HTML label) that resolves "alt".
-function ask(msg, { yes = "OK", no = "Cancel", danger = false, alt = "" } = {}) {
+export function ask(msg, { yes = "OK", no = "Cancel", danger = false, alt = "" } = {}) {
   const cut = msg.indexOf("? ");
   const title = cut === -1 ? msg : msg.slice(0, cut + 1), body = cut === -1 ? "" : msg.slice(cut + 2);
   $("#askBody").innerHTML = `<h3 id="askTitle">${esc(title)}</h3>${body ? `<p>${esc(body)}</p>` : ""}`
@@ -916,7 +788,7 @@ function ask(msg, { yes = "OK", no = "Cancel", danger = false, alt = "" } = {}) 
 }
 
 // Wires a form: collects named fields, runs submit, shows errors inline.
-function wireForm(form, submit) {
+export function wireForm(form, submit) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btns = form.querySelectorAll('[type="submit"]');
@@ -940,10 +812,10 @@ function wireForm(form, submit) {
 
 // ---------- state + routing ----------
 // One-shot animation flags: the next render plays them once, then they're cleared.
-const state = { me: null, groups: [], households: {}, pets: {}, today: null, tab: "mine", person: null, household: null, view: null, openPeople: new Set(), flash: null, burst: null, pop: null, lastLeft: null };
+export const state = { me: null, groups: [], households: {}, pets: {}, today: null, tab: "mine", person: null, household: null, view: null, openPeople: new Set(), flash: null, burst: null, pop: null, lastLeft: null };
 
 const hashFor = (tab) => (tab === "notes" ? "budget" : tab);
-function setTab(tab, person = null) {
+export function setTab(tab, person = null) {
   if (tab === "mine" && (state.tab !== "mine" || state.person) && !state.mineViewPinned) state.mineView = "list";
   state.mineViewPinned = false;
   state.tab = tab;
@@ -958,7 +830,7 @@ function setTab(tab, person = null) {
   render();
 }
 window.addEventListener("popstate", () => { $(".coach")?._done?.(); readHash(); render(); });
-function readHash() {
+export function readHash() {
   const h = location.hash.slice(1);
   state.household = null;
   // #household/ID: a household's page (its people and pets).
@@ -1013,25 +885,25 @@ document.addEventListener("paste", (e) => {
   addThing(undefined, { carry: { url: raw }, fill: true });
 });
 
-const group = () => state.groups[0] || null;
+export const group = () => state.groups[0] || null;
 // You can be in several families. People are listed once even if they share more than one with you.
-const multi = () => state.groups.length > 1;
-function everyone() {
+export const multi = () => state.groups.length > 1;
+export function everyone() {
   const seen = new Map();
   for (const g of state.groups) for (const m of g.members) if (!seen.has(m.id)) seen.set(m.id, m);
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
-const others = () => everyone().filter((m) => m.id !== state.me.id);
+export const others = () => everyone().filter((m) => m.id !== state.me.id);
 // Someone who doesn't use the app, and you're one of the people who looks after their list.
-const canManageId = (id) => !!everyone().find((m) => m.id === id)?.canManage;
-const personName = (id) => (everyone().find((m) => m.id === id) || justMePeople().find((m) => m.id === id))?.name || "Someone";
+export const canManageId = (id) => !!everyone().find((m) => m.id === id)?.canManage;
+export const personName = (id) => (everyone().find((m) => m.id === id) || justMePeople().find((m) => m.id === id))?.name || "Someone";
 // People only you shop for (teacher, coworkers), plus ones your household shared with you. Budget only, never in a circle.
-const justMePeople = () => state.me?.justMe || [];
+export const justMePeople = () => state.me?.justMe || [];
 // Everyone you can plan a gift for: people in your circles, then people only you shop for.
-const buyFor = () => [...others(), ...justMePeople()];
+export const buyFor = () => [...others(), ...justMePeople()];
 // Two people you can see with the same first name (two Marias): a small tag saying which one. Their household
 // when the two are in different households, otherwise their last name. Empty when the name is unique.
-function dupeTag(m) {
+export function dupeTag(m) {
   if (!m) return "";
   const key = (x) => String(x.name || "").trim().toLowerCase();
   const twins = everyone().filter((x) => x.id !== m.id && key(x) === key(m));
@@ -1043,24 +915,24 @@ function dupeTag(m) {
   // already tells the two apart.
   return m.lastName || "";
 }
-const dupeHtml = (m) => { const t = dupeTag(m); return t ? `<span class="dupe-tag">${esc(t)}</span>` : ""; };
+export const dupeHtml = (m) => { const t = dupeTag(m); return t ? `<span class="dupe-tag">${esc(t)}</span>` : ""; };
 // People who don't use the app (someone looks after their list). Kids already get a Kid chip, so the tag is for adults.
-const offApp = (m) => !!(m && m.managedBy);
-const offAppTag = (m) => (offApp(m) && !m.kid ? `<span class="pchip off-chip">Not on Hints</span>` : "");
-const keeperName = (m) => (m.managedBy === state.me?.id ? "You" : everyone().some((x) => x.id === m.managedBy) ? personName(m.managedBy) : "Someone in your circle");
+export const offApp = (m) => !!(m && m.managedBy);
+export const offAppTag = (m) => (offApp(m) && !m.kid ? `<span class="pchip off-chip">Not on Hints</span>` : "");
+export const keeperName = (m) => (m.managedBy === state.me?.id ? "You" : everyone().some((x) => x.id === m.managedBy) ? personName(m.managedBy) : "Someone in your circle");
 // First and last name inputs side by side. The last name is optional; it's only needed when someone in the same
 // circle (and same household, or both in none) already has that first name. The server says so when it is.
-const nameFields = (label, first = "", last = "", firstName = "name", lastName = "lastName") => `<div class="two">
+export const nameFields = (label, first = "", last = "", firstName = "name", lastName = "lastName") => `<div class="two">
   <label class="field"><span>${label ? `${label} first name` : "First name"}</span><input class="input" name="${firstName}" maxlength="40" value="${esc(first)}" required autocomplete="off"></label>
   <label class="field"><span>Last name <em style="font-weight:600;color:var(--muted)">(optional)</em></span><input class="input" name="${lastName}" maxlength="40" value="${esc(last)}" autocomplete="off"></label></div>`;
-const groupName = (id) => state.groups.find((g) => g.id === id)?.name || "a circle";
+export const groupName = (id) => state.groups.find((g) => g.id === id)?.name || "a circle";
 
 // ---------- households ----------
 // Three layers: people, optional households (people who live or gift together), and circles (the
 // groups you share lists with). A circle can hold whole households and single people.
-const householdLabel = (id) => state.households?.[id]?.label || "Household";
+export const householdLabel = (id) => state.households?.[id]?.label || "Household";
 // The automatic name, same as householdLabel() in src/lib/households.js: "Alexis & Sam", "Jen, Mike & Ella", "Jen, Mike & 3 more".
-function householdAuto(names) {
+export function householdAuto(names) {
   const f = names.map((n) => String(n || "").trim().split(/\s+/)[0]).filter(Boolean);
   if (!f.length) return "Household";
   if (f.length === 1) return `${f[0]}'s household`;
@@ -1068,33 +940,32 @@ function householdAuto(names) {
   return `${f.slice(0, 2).join(", ")} & ${f.length - 2} more`;
 }
 // The household you're in (or null).
-const myHouseholdId = () => everyone().find((m) => m.id === state.me?.id)?.householdId || null;
+export const myHouseholdId = () => everyone().find((m) => m.id === state.me?.id)?.householdId || null;
 // ---------- occasions ----------
 // Marks and budgets belong to an occasion: Christmas for everyone, plus a person's birthday if they added
 // one. The server sends each person's upcoming occasions, soonest first (src/lib/occasions.js): { code: YYYYMMDD,
 // date, kind, kinds, name, christmas, birthday }. Things reset the day after an occasion.
 // Just Christmas (not a Dec 25 birthday, which is both).
-const xmasOnly = (o) => o.christmas && !o.birthday;
-const occParts = (o) => o.date.split("-").map(Number);
-const occDay = (o) => { const [, m, d] = occParts(o); return `${MONTHS[m - 1].slice(0, 3)} ${d}`; };
-const daysUntil = (o) => {
+export const xmasOnly = (o) => o.christmas && !o.birthday;
+export const occParts = (o) => o.date.split("-").map(Number);
+export const occDay = (o) => { const [, m, d] = occParts(o); return `${MONTHS[m - 1].slice(0, 3)} ${d}`; };
+export const daysUntil = (o) => {
   const t = state.today || 0, [y, m, d] = occParts(o);
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(Math.floor(t / 10000), Math.floor(t / 100) % 100 - 1, t % 100)) / 86400000);
 };
-const inDays = (o) => { const n = daysUntil(o); return n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; };
-const occasionsOf = (id) => everyone().find((m) => m.id === id)?.occasions || [];
+export const inDays = (o) => { const n = daysUntil(o); return n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; };
+export const occasionsOf = (id) => everyone().find((m) => m.id === id)?.occasions || [];
 // "Christmas", "birthday", or "birthday & Christmas", for "for ___" phrases.
-const occName = (o) => (o.christmas && o.birthday ? "birthday & Christmas" : o.christmas ? "Christmas" : "birthday");
-const occFor = (o, name) => (xmasOnly(o) ? "Christmas" : `${name ? `${name}'s` : "their"} ${occName(o)}`);
+export const occName = (o) => (o.christmas && o.birthday ? "birthday & Christmas" : o.christmas ? "Christmas" : "birthday");
 const occFind = (id, code) => occasionsOf(id).find((o) => o.code === code);
 // A short "for Christmas" / "for their birthday" tag, only when the person has more than one occasion.
-function occTag(personId, code) {
+export function occTag(personId, code) {
   if (occasionsOf(personId).length < 2 || !code) return "";
   const o = occFind(personId, code);
   return o ? ` for ${xmasOnly(o) ? "Christmas" : `their ${occName(o)}`}` : "";
 }
 // Two-button picker for which occasion a gift is for. Empty when the person has just one occasion.
-function occPicker(personId, current) {
+export function occPicker(personId, current) {
   const occ = occasionsOf(personId);
   if (occ.length < 2) return "";
   const pick = occ.some((o) => o.code === current) ? current : occ[0].code;
@@ -1102,17 +973,17 @@ function occPicker(personId, current) {
     <div class="seg two" role="radiogroup" aria-label="Which occasion" data-occ>${occ.map((o) =>
       `<button type="button" role="radio" data-v="${o.code}" aria-checked="${o.code === pick}">${esc(o.name)} · ${occDay(o)}</button>`).join("")}</div></div>`;
 }
-function wireOccPicker(root) {
+export function wireOccPicker(root) {
   const el = root.querySelector("[data-occ]");
   if (el) wireSeg(el, () => {});
   return () => el?.querySelector('[aria-checked="true"]')?.dataset.v;
 }
 
-let meAt = 0;
+export let meAt = 0;
 // Circles and My people reuse the main data when it's this fresh. Anything you change marks it stale right away, so
 // this only decides how soon other people's changes show up there.
-const ME_FRESH_MS = 30_000;
-async function refreshMe() {
+export const ME_FRESH_MS = 30_000;
+export async function refreshMe() {
   const data = await load("me");
   meAt = Date.now();
   state.me = data.me;
@@ -1139,7 +1010,7 @@ async function refreshMe() {
 // a few at a time, after sign-in. Quiet: nothing shows while it runs; the screen redraws if anything changed.
 let detailsRefreshing = false;
 // After saving a wish the lookup hadn't finished: fill in its photo, price and name shortly, then once more later.
-function refreshSoon() { setTimeout(refreshDetails, 5000); setTimeout(refreshDetails, 30000); }
+export function refreshSoon() { setTimeout(refreshDetails, 5000); setTimeout(refreshDetails, 30000); }
 async function refreshDetails() {
   if (detailsRefreshing || !getToken()) return;
   detailsRefreshing = true;
@@ -1159,8 +1030,8 @@ async function refreshDetails() {
 // Each render() gets a number. A screen that's still loading when a newer render starts (another tap, coming
 // back to the app, a background refresh) drops its result instead of drawing over the newer one.
 let renderSeq = 0, lastDrawAt = 0;
-const renderLive = () => { const n = renderSeq; return () => n === renderSeq; };
-async function render() {
+export const renderLive = () => { const n = renderSeq; return () => n === renderSeq; };
+export async function render() {
   const seq = ++renderSeq;
   const signedIn = !!getToken();
   $("#tabs").hidden = !signedIn;

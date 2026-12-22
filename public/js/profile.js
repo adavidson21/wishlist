@@ -1,15 +1,21 @@
-"use strict";
 // The Profile tab: birthday picker, sizes, loves and nopes, gift styles, your circles card.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- profile (birthday, sizes, please no) ----------
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+import { $, DI } from "./base.js";
+import { API, BACK, CAMERA, CHEV, CHEV_D, PENCIL, PHOTOS, PLUS, SQUIGGLE, api, avatar, buzz, closeSheet, esc, everyone, heroTitle, householdLabel, load, myHouseholdId, nameFields, oops, openSheet, picTap, plural, render, ruleCat, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm } from "./core.js";
+import { squarePhoto } from "./add.js";
+import { circleNewSheet, openInvite, pickCircle } from "./circles.js";
+import { PET_KIND, editManagedProfile, editPet, homeCard, openHousehold, petAvatar, petBdayPill, petFavs, petsCard, petsOf, wirePetsCard } from "./person.js";
+import { GIFT_LIST } from "./sharing.js";
+import { isAdmin, openCircleManage, seg, wireSeg } from "./settings.js";
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // A month and day picker in the app's own look (in place of two native dropdowns). One pill shows the date; tapping it
 // opens month chips and a grid of days right below. The picks go in hidden inputs named mName and dName, so forms
 // read them like before. Wired once for the whole app by the click handler below. clear: show a Clear link.
 const MON3 = MONTHS.map((m) => m.slice(0, 3));
 const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const bdLabel = (m, d) => (m && d ? `${MONTHS[m - 1]} ${d}` : m ? `${MONTHS[m - 1]}, pick a day` : d ? `Day ${d}, pick a month` : "");
-function bdayPick(mName, dName, m = 0, d = 0, { label = "Birthday", placeholder = "Pick a date", clear = true, icon = "cake" } = {}) {
+export function bdayPick(mName, dName, m = 0, d = 0, { label = "Birthday", placeholder = "Pick a date", clear = true, icon = "cake" } = {}) {
   m = +m || 0; d = +d || 0;
   const max = m ? MONTH_DAYS[m - 1] : 31;
   return `<div class="bd" data-bd>
@@ -23,7 +29,7 @@ function bdayPick(mName, dName, m = 0, d = 0, { label = "Birthday", placeholder 
   </div>`;
 }
 // Opens a picker (for a "Set your birthday" shortcut).
-const openBdPick = (root) => { const b = root?.querySelector(".bd-btn"); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); };
+export const openBdPick = (root) => { const b = root?.querySelector(".bd-btn"); if (b && b.getAttribute("aria-expanded") !== "true") b.click(); };
 document.addEventListener("click", (e) => {
   const box = e.target.closest?.("[data-bd]");
   if (!box) return;
@@ -60,21 +66,21 @@ document.addEventListener("click", (e) => {
 const SIZE_LABELS = [["shirt", "Shirt / top"], ["pants", "Pants"], ["shoe", "Shoe"], ["ring", "Ring"]];
 // Optional extra sizes, tucked under "More sizes" in the editors. Keys must match SIZE_KEYS in src/lib/members.js.
 const SIZE_MORE = [["tshirt", "T-shirt"], ["sweater", "Sweater"], ["jacket", "Jacket / coat"], ["dress", "Dress"], ["bra", "Bra"], ["hat", "Hat"], ["gloves", "Gloves"], ["socks", "Socks"]];
-const SIZE_ALL = [...SIZE_LABELS, ...SIZE_MORE];
+export const SIZE_ALL = [...SIZE_LABELS, ...SIZE_MORE];
 const SIZE_EG = { shirt: "Medium", pants: "32 x 30", shoe: "8.5", ring: "7", tshirt: "Large", sweater: "Medium", jacket: "Medium", dress: "8", bra: "34C", hat: "7 1/4", gloves: "Medium", socks: "Large" };
 // The size inputs for an editor: the basics, then the extras in a "More sizes" fold (open when any is filled).
-function sizeFieldsHtml(sizes = {}, labelStyle = "") {
+export function sizeFieldsHtml(sizes = {}, labelStyle = "") {
   const field = ([k, l]) => `<label class="field"><span${labelStyle ? ` style="${labelStyle}"` : ""}>${l}</span><input class="input" name="size_${k}" maxlength="30" value="${esc(sizes[k] || "")}" placeholder="${SIZE_EG[k]}"></label>`;
   const anyMore = SIZE_MORE.some(([k]) => sizes[k]);
   return `<div class="two">${SIZE_LABELS.map(field).join("")}</div>
     <details class="sz-more"${anyMore ? " open" : ""}><summary>More sizes <small>(optional)</small></summary><div class="two">${SIZE_MORE.map(field).join("")}</div></details>`;
 }
-function bdayText(b) {
+export function bdayText(b) {
   const [m, d] = b.split("-").map(Number);
   return `${MONTHS[m - 1]} ${d}`;
 }
 // Days until the next birthday (0 = today).
-function bdayIn(b) {
+export function bdayIn(b) {
   const [m, d] = b.split("-").map(Number);
   const t = new Date(); t.setHours(0, 0, 0, 0);
   let next = new Date(t.getFullYear(), m - 1, d);
@@ -95,20 +101,14 @@ const FAV_COLORS = [["red", "Red", "#C62E2E"], ["pink", "Pink", "#F08AB0"], ["or
 const METALS = [["gold", "Gold", "linear-gradient(135deg,#F6E27A,#C9A227 55%,#9C7A12)"], ["silver", "Silver", "linear-gradient(135deg,#F4F6F8,#BFC4C9 55%,#8E949A)"],
   ["rosegold", "Rose gold", "linear-gradient(135deg,#F7D3C4,#D99A85 55%,#B0705C)"], ["gunmetal", "Gunmetal", "linear-gradient(135deg,#7A7F86,#4A4F55 55%,#2B2E33)"]];
 const METAL_OF = Object.fromEntries(METALS.map(([k, l, c]) => [k, { l, c }]));
-const metalDots = (keys, mixed) => `<span class="cdots">${keys.filter((k) => METAL_OF[k]).map((k) => `<span class="cdot"><i style="--c:${METAL_OF[k].c}"></i>${METAL_OF[k].l}</span>`).join("")}${
-  mixed ? `<span class="cdot"><i style="--c:conic-gradient(#C9A227 0 33%,#BFC4C9 0 66%,#D99A85 0)"></i>${keys.length ? "Mixing is fine" : "Mixed metals are fine"}</span>` : ""}</span>`;
-// Line icons for the gift styles (24px grid, drawn with currentColor), so the card reads clean instead of emoji heavy.
-const LI = (d, size = 16) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const STYLE_ICON = { surprise: "gift", list: "list", experiences: "ticket", practical: "tools", homemade: "yarn", sentimental: "letter",
   funny: "laugh", consumable: "leaf", books: "book", together: "mug", thrifted: "recycle", giftcards: "card", cash: "cash" };
 const CAKE_I = DI("cake", 16);
-const SHIRT_I = DI("shirt", 16);
-const GIFT_I = DI("gift", 16);
+export const GIFT_I = DI("gift", 16);
 // A gift style's name, and a chip with its drawn icon.
 const styleName = (k) => STYLE_LABEL[k] || "";
 const styleChip = (k, cls = "gk") => `<span class="${cls}">${DI(STYLE_ICON[k] || "gift", 16)}${esc(styleName(k))}</span>`;
 const STYLE_LABEL = Object.fromEntries(GIFT_STYLES), COLOR_OF = Object.fromEntries(FAV_COLORS.map(([k, l, c]) => [k, { l, c }]));
-const colorDots = (keys, no) => `<span class="cdots">${keys.filter((k) => COLOR_OF[k]).map((k) => `<span class="cdot${no ? " no" : ""}"><i style="--c:${COLOR_OF[k].c}"></i>${COLOR_OF[k].l}</span>`).join("")}</span>`;
 // ---------- loves and nopes ----------
 // A little drawing for a love or nope, guessed from its words. No match shows a plain dot.
 const TAG_ICON = [
@@ -165,15 +165,15 @@ const TAG_IDEAS = ["Animals", "Cats", "Dogs", "Coffee", "Tea", "Chocolate", "Can
   "Classes", "Subscriptions", "Handmade", "Local shops", "Sustainable", "Donations", "Gift cards", "Surprises", "Clutter", "Knickknacks", "Strong scents",
   "Itchy fabrics", "Novelty gifts", "Loud toys"];
 const HEART_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.6-9.3C.9 8.3 3 4.5 6.7 4.5c2.1 0 3.6 1.2 4.3 2.4h2c.7-1.2 2.2-2.4 4.3-2.4 3.7 0 5.8 3.8 4.3 7.2C19.5 16.4 12 21 12 21z"/></svg>';
-const NOPE_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>';
+export const NOPE_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>';
 const CAREFUL_I = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg>';
-const CHECK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-const SPARK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
+export const CHECK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+export const SPARK_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
 const PEOPLE_I = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3c2.2.7 3.5 2.8 3.5 5.7"/></svg>';
 const tagChip = (t, kind, k, extra = "") => `<span class="tag ${kind}${extra}" style="--i:${k}"><i aria-hidden="true">${tagIcon(t, kind === "nope")}</i><span>${esc(t)}</span></span>`;
 // Read-only tag lists: tidy chips, shared ones first, the first 8 shown and the rest behind "+N more".
 const TAG_SHOW = 8;
-const tagList = (tags, kind, both = new Set()) => {
+export const tagList = (tags, kind, both = new Set()) => {
   const isBoth = t => both.has(t.toLowerCase());
   const sorted = [...tags.filter(isBoth), ...tags.filter(t => !isBoth(t))];
   const extra = sorted.length - TAG_SHOW > 1 ? sorted.length - TAG_SHOW : 0;
@@ -185,20 +185,20 @@ document.addEventListener("click", e => {
   const box = b.closest(".tags"), open = box.classList.toggle("all");
   b.setAttribute("aria-expanded", open); b.textContent = open ? "Show less" : `+${box.querySelectorAll(".more-hid").length} more`;
 });
-const andList = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
+export const andList = (a) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`);
 const hasHints = (p) => !!p && !!(p.bio || p.likes?.length || p.dislikes?.length || p.owns?.length);
 // Kids: under 18, from their birthday and birth year. "Baby" under 1.
 // Sizes older than this get an "Updated 5 months ago" note (kids outgrow them fast).
-const SIZES_STALE_DAYS = 90;
-const daysSince = (iso) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400000) : null);
-const monthsAgo = (iso) => { const d = daysSince(iso); const m = Math.floor(d / 30); return d < 30 ? "this month" : m === 1 ? "a month ago" : `${m} months ago`; };
+export const SIZES_STALE_DAYS = 90;
+export const daysSince = (iso) => (iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400000) : null);
+export const monthsAgo = (iso) => { const d = daysSince(iso); const m = Math.floor(d / 30); return d < 30 ? "this month" : m === 1 ? "a month ago" : `${m} months ago`; };
 const brandChips = (brands, edit) => `<span class="brand-chips${edit ? " edit" : ""}">${brands.map((b, k) => `<span class="brand-chip">${esc(b)}${edit
   ? `<button type="button" data-unbrand="${k}" aria-label="Remove ${esc(b)}">&times;</button>` : ""}</span>`).join("")}</span>`;
 const hasProfile = (p) => !!p && !!(p.birthday || p.avoid || p.brands?.length || p.giftStyle?.length || p.colors?.length || p.colorsNo?.length || p.metals?.length || p.mixedMetals || Object.values(p.sizes || {}).some(Boolean));
 
 // Someone else's bio, loves and nopes, at the top of their page. Loves you share are gold.
 // self: your own page (or someone you look after), so no "You both love".
-function hintsCard(p, self = false) {
+export function hintsCard(p, self = false) {
   if (!hasHints(p)) return "";
   const mine = new Set(self ? [] : (state.me?.profile?.likes || []).map((t) => t.toLowerCase()));
   const shared = (p.likes || []).filter((t) => mine.has(t.toLowerCase()));
@@ -219,7 +219,7 @@ function birthdayLine(b) {
   const soon = n === 0 ? "Today!" : n === 1 ? "Tomorrow" : n <= 45 ? `In ${n} days` : "";
   return `<p class="pf-bday">${CAKE_I}<span>Birthday <b>${esc(bdayText(b))}</b></span>${soon ? `<span class="soon">${soon}</span>` : ""}</p>`;
 }
-function birthdayPill(p) {
+export function birthdayPill(p) {
   if (!p.birthday) return "";
   const n = bdayIn(p.birthday);
   const soon = n === 0 ? "today!" : n === 1 ? "tomorrow" : n <= 45 ? `in ${n} days` : "";
@@ -246,7 +246,7 @@ function detailsHtml(p, { noSizes = false, noStyle = false } = {}) {
 const carefulHtml = (p) => (p.avoid ? `<div class="careful">${CAREFUL_I}<div><strong>Allergies and hard nos</strong><p>${esc(p.avoid)}</p></div></div>` : "");
 // "Good to know" on someone's page: birthday, sizes and style, then allergies.
 // noBirthday: someone's list, where the birthday is in the header.
-function knowCard(p, { noBirthday = false } = {}) {
+export function knowCard(p, { noBirthday = false } = {}) {
   if (!hasProfile(p)) return "";
   const details = detailsHtml(p);
   return `${(p.birthday && !noBirthday) || details.trim() ? `<section class="hcard">
@@ -267,7 +267,7 @@ function coverHtml(p, src, memberId = state.me?.id) {
   return `<div class="pf-cover" style="--c1:${c1};--c2:${c2};--c3:${c3}"></div>`;
 }
 // The header on someone's page: their cover photo, or their favorite colors. Nothing extra when they have neither.
-function heroCover(member) {
+export function heroCover(member) {
   const p = member?.profile;
   if (p?.cover) return `<div class="hero-cover has-img" aria-hidden="true"><img src="${esc(coverUrl(member.id, p.cover))}" alt="" onerror="this.parentNode.remove()"></div>`;
   const cols = (p?.colors || []).map((k) => COLOR_OF[k]?.c).filter(Boolean);
@@ -401,7 +401,7 @@ function profileTodo(p) {
 }
 const todoHidden = () => { try { return localStorage.getItem(PF_TODO_KEY) === state.me.id; } catch { return false; } };
 
-async function renderProfile() {
+export async function renderProfile() {
   if (state.profilePreview) return renderProfilePreview();
   const { looked, pets, petOwner } = profilePeople();
   let who = state.profileWho || "";
@@ -892,7 +892,7 @@ function openProfileSection(focus) {
 
 // Settings section icons (menu rows and the side list).
 const svgI = (d) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const SET_I = {
+export const SET_I = {
   look: svgI('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>'),
   notify: svgI('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>'),
   signin: svgI('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
@@ -905,4 +905,4 @@ const SET_I = {
   out: svgI('<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>'),
   looked: svgI('<circle cx="8" cy="7" r="3"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="10" r="2.3"/><path d="M14 19a3.8 3.8 0 0 1 7 0"/>'),
 };
-const CHEV_R = '<svg class="chev-r" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+export const CHEV_R = '<svg class="chev-r" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
