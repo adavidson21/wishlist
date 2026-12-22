@@ -5,7 +5,7 @@ import { FakeAccounts } from "./fake-accounts.js";
 
 const store = new FakeAccounts();
 
-export default class extends WorkerEntrypoint {
+class FakeAccountsDoor extends WorkerEntrypoint {
   async fetch() { return Response.json(store.calls.map((c) => c[0])); }
   open(...a) { return store.open(...a); }
   session(...a) { return store.session(...a); }
@@ -14,3 +14,6 @@ export default class extends WorkerEntrypoint {
   sync(...a) { return store.sync(...a); }
   removePerson(...a) { return store.removePerson(...a); }
 }
+export default FakeAccountsDoor;
+// Hints binds to its own door (wrangler.jsonc "entrypoint"); the stand-in has the same one.
+export class Hints extends FakeAccountsDoor {}

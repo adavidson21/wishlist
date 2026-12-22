@@ -72,6 +72,8 @@ function accountsWorkerOptions() {
   return { name: "accounts", modules: [{ type: "ESModule", path: join(FAKE_DIR, "worker.js") }], modulesRoot: FAKE_DIR, compatibilityDate: "2025-09-01" };
 }
 // Same compatibility flags as wrangler.jsonc (nodejs_als: the per-request scope in src/limits.js).
+// Hints' door into Accounts, as wrangler.jsonc binds it, so tests break if that door lacks a method Hints calls.
+const ENTRYPOINT = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").match(/"service":\s*"accounts",\s*"entrypoint":\s*"(\w+)"/)?.[1];
 const FLAGS = JSON.parse(readFileSync(join(ROOT, "wrangler.jsonc"), "utf8").match(/"compatibility_flags":\s*(\[[^\]]*\])/)?.[1] || "[]");
 
 // ---------- push decryption (the browser's side of RFC 8291) ----------
@@ -141,7 +143,7 @@ export async function world(vars = {}) {
     compatibilityFlags: FLAGS,
     d1Databases: { DB: "wishlist" },
     bindings: ACCOUNTS_OFF ? current : { ACCOUNTS_MODE: "on", ...current },
-    ...(ACCOUNTS_OFF ? {} : { serviceBindings: { ACCOUNTS: "accounts" } }),
+    ...(ACCOUNTS_OFF ? {} : { serviceBindings: { ACCOUNTS: ENTRYPOINT ? { name: "accounts", entrypoint: ENTRYPOINT } : "accounts" } }),
     outboundService: async (req) => {
       if (req.url.startsWith(SHOP)) return shopPage(req.url);
       if (!req.url.startsWith(PUSH)) return new Response("", { status: 404 });
