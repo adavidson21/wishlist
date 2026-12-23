@@ -299,10 +299,11 @@ function openFeedComposer(box, opts = {}) {
 
 function openFeedComments(box, c) {
   let comments = null;
-  openSheet(`<div class="chat-sheet">
+  // lit-html templates: names and comments are escaped by them.
+  openSheet(html`<div class="chat-sheet">
     <h3>Comments</h3>
-    <p class="chat-lock">Everyone who can see this post sees comments, including ${esc(c.actor.id === state.me.id ? "you" : c.actor.name)}.</p>
-    <div class="chat-list fc-clist" id="fcList"><p class="chat-empty">${SPIN}Loading...</p></div>
+    <p class="chat-lock">Everyone who can see this post sees comments, including ${c.actor.id === state.me.id ? "you" : c.actor.name}.</p>
+    <div class="chat-list fc-clist" id="fcList"><p class="chat-empty">${raw(SPIN)}Loading...</p></div>
     <div class="chat-compose"><form class="chat-form" id="fcCForm">
       <textarea id="fcCText" rows="1" maxlength="500" placeholder="Add a comment" aria-label="Comment"></textarea>
       <button class="btn primary" type="submit">Send</button></form><p class="err" id="fcCErr" hidden></p></div>
@@ -315,17 +316,17 @@ function openFeedComments(box, c) {
       feedReplace(box, c);
     };
     const paint = () => {
-      list.innerHTML = comments.length ? comments.map((m) => `<div class="msg${m.mine ? " mine" : ""}">${m.mine ? "" : feedAv(m.author)}
-        <div class="msg-b">${m.mine ? "" : `<span class="msg-who">${esc(m.author.name)}</span>`}<p>${esc(m.body)}</p>
-          <span class="msg-meta">${feedTime(m.at)}${m.canDelete ? ` · <button class="linkbtn fc-cdel" type="button" data-cdel="${esc(m.id)}">Remove</button>` : ""}</span></div></div>`).join("")
-        : `<div class="chat-empty"><strong>No comments yet</strong>Say something nice!</div>`;
+      show(list, comments.length ? comments.map((m) => html`<div class=${`msg${m.mine ? " mine" : ""}`}>${m.mine ? nothing : raw(feedAv(m.author))}
+        <div class="msg-b">${m.mine ? nothing : html`<span class="msg-who">${m.author.name}</span>`}<p>${m.body}</p>
+          <span class="msg-meta">${feedTime(m.at)}${m.canDelete ? html` · <button class="linkbtn fc-cdel" type="button" data-cdel=${m.id}>Remove</button>` : nothing}</span></div></div>`)
+        : html`<div class="chat-empty"><strong>No comments yet</strong>Say something nice!</div>`);
       list.scrollTop = list.scrollHeight;
       list.querySelectorAll("[data-cdel]").forEach((b) => (b.onclick = async () => {
         try { comments = (await api("feed/comment/delete", { id: b.dataset.cdel })).comments; paint(); sync(); }
         catch (e) { showErr(e.message); }
       }));
     };
-    api(`feed/comments?id=${encodeURIComponent(c.id)}`).then((r) => { comments = r.comments; paint(); }, (e) => { list.innerHTML = ""; showErr(e.message); });
+    api(`feed/comments?id=${encodeURIComponent(c.id)}`).then((r) => { comments = r.comments; paint(); }, (e) => { list.replaceChildren(); showErr(e.message); });
     const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; };
     ta.addEventListener("input", grow);
     ta.addEventListener("keydown", (e) => {
@@ -347,12 +348,12 @@ function openFeedComments(box, c) {
 }
 
 async function openFeedReactions(c) {
-  openSheet(`<h3>Reactions</h3><div id="fcRx"><p class="subtle">${SPIN}Loading...</p></div>`, async (el) => {
+  openSheet(html`<h3>Reactions</h3><div id="fcRx"><p class="subtle">${raw(SPIN)}Loading...</p></div>`, async (el) => {
     try {
       const { people } = await api(`feed/reactions?id=${encodeURIComponent(c.id)}`);
-      $("#fcRx", el).innerHTML = people.length ? `<div class="stack">${people.map((p) => `<div class="fc-rxrow">${feedAv(p)}<strong>${esc(p.name)}</strong><span class="fc-emo">${rxIcon(p.emoji, 22)}</span></div>`).join("")}</div>`
-        : `<p class="subtle">No reactions yet.</p>`;
-    } catch (e) { $("#fcRx", el).innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+      show($("#fcRx", el), people.length ? html`<div class="stack">${people.map((p) => html`<div class="fc-rxrow">${raw(feedAv(p))}<strong>${p.name}</strong><span class="fc-emo">${raw(rxIcon(p.emoji, 22))}</span></div>`)}</div>`
+        : html`<p class="subtle">No reactions yet.</p>`);
+    } catch (e) { show($("#fcRx", el), html`<p class="err">${e.message}</p>`); }
   });
 }
 

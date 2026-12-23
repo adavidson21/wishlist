@@ -636,11 +636,13 @@ function openChat(personId, opts = {}) {
     ? ["What size?", `Does ${name} still want this?`, "Is anyone already getting this?", "I'll get this. Can someone get something to go with it?"]
     : [`What size is ${name} these days?`, `Any ideas for ${name}?`, "Who's getting what?", "Want to go in on something together?"]);
 
-  openSheet(`<div class="chat-sheet">
-    <h3>Chat about ${esc(name)}</h3>
-    <p class="chat-lock">${LOCK} ${esc(name)} can't see this</p>
-    ${circles.length > 1 ? `<div class="chat-circles" role="group" aria-label="Which circle">${circles.map((g) => `<button class="chip" type="button" data-circle="${esc(g.id)}">${esc(g.name)}</button>`).join("")}</div>` : ""}
-    <div class="chat-list" id="chatList" aria-live="polite"><p class="chat-empty">${SPIN}Loading...</p></div>
+  // The sheet and its messages are lit-html templates: names, circle names and messages are escaped by them.
+  const loading = html`<p class="chat-empty">${raw(SPIN)}Loading...</p>`;
+  openSheet(html`<div class="chat-sheet">
+    <h3>Chat about ${name}</h3>
+    <p class="chat-lock">${raw(LOCK)} ${name} can't see this</p>
+    ${circles.length > 1 ? html`<div class="chat-circles" role="group" aria-label="Which circle">${circles.map((g) => html`<button class="chip" type="button" data-circle=${g.id}>${g.name}</button>`)}</div>` : nothing}
+    <div class="chat-list" id="chatList" aria-live="polite">${loading}</div>
     <div class="chat-compose">
       <div id="chatPending"></div>
       <div class="chat-starters" id="chatStarters"></div>
@@ -657,10 +659,10 @@ function openChat(personId, opts = {}) {
 
     const paintCircles = () => root.querySelectorAll("[data-circle]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.circle === gid));
     function paintCompose() {
-      $("#chatPending", root).innerHTML = editing ? `<div class="chat-pending">Editing your message <button class="linkbtn" type="button" data-cancel>Cancel</button></div>`
-        : tag ? `<div class="chat-pending"><span class="msg-tag">${GIFT_SM.replace(/18/g, "13")} ${esc(tagLabel(tag))}</span><button class="x" type="button" data-untag aria-label="Remove tag">&times;</button></div>` : "";
-      const show = !editing && !ta.value.trim() && (tag || !msgs.some((m) => !m.deleted));
-      $("#chatStarters", root).innerHTML = show ? starters(tag).map((t) => `<button class="chip" type="button" data-start="${esc(t)}">${esc(t)}</button>`).join("") : "";
+      show($("#chatPending", root), editing ? html`<div class="chat-pending">Editing your message <button class="linkbtn" type="button" data-cancel>Cancel</button></div>`
+        : tag ? html`<div class="chat-pending"><span class="msg-tag">${raw(GIFT_SM.replace(/18/g, "13"))} ${tagLabel(tag)}</span><button class="x" type="button" data-untag aria-label="Remove tag">&times;</button></div>` : nothing);
+      const startersOn = !editing && !ta.value.trim() && (tag || !msgs.some((m) => !m.deleted));
+      show($("#chatStarters", root), startersOn ? starters(tag).map((t) => html`<button class="chip" type="button" data-start=${t}>${t}</button>`) : nothing);
       $("#chatSend", root).textContent = editing ? "Save" : "Send";
       root.querySelector("[data-untag]")?.addEventListener("click", () => { tag = null; paintCompose(); ta.focus(); });
       root.querySelector("[data-cancel]")?.addEventListener("click", () => { editing = null; ta.value = ""; paintCompose(); });
@@ -671,23 +673,23 @@ function openChat(personId, opts = {}) {
     function paint(stick) {
       const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
       if (!msgs.length) {
-        list.innerHTML = `<div class="chat-empty"><strong>Nothing yet</strong>Start the back channel. Everyone in ${esc(circleName())} can see it, except ${esc(name)}.</div>`;
+        show(list, html`<div class="chat-empty"><strong>Nothing yet</strong>Start the back channel. Everyone in ${circleName()} can see it, except ${name}.</div>`);
       } else {
         let day = "";
-        list.innerHTML = msgs.map((m) => {
+        show(list, msgs.map((m) => {
           const d = chatDay(m.at);
-          const divider = d !== day ? `<div class="chat-day">${esc((day = d))}</div>` : "";
-          if (m.deleted) return `${divider}<div class="msg gone${m.mine ? " mine" : ""}"><div class="msg-b"><p>Message removed</p></div></div>`;
+          const divider = d !== day ? html`<div class="chat-day">${(day = d)}</div>` : nothing;
+          if (m.deleted) return html`${divider}<div class=${`msg gone${m.mine ? " mine" : ""}`}><div class="msg-b"><p>Message removed</p></div></div>`;
           const canAct = m.mine || admin;
-          const tagBtn = m.tag ? `<button class="msg-tag" type="button" data-goto="${esc(m.tag.kind)}:${esc(m.tag.id)}"${m.tag.title ? "" : " disabled"}>${esc(tagLabel(m.tag))}</button>` : "";
-          return `${divider}<div class="msg${m.mine ? " mine" : ""}">
-            ${m.mine ? "" : avatar(m.authorName, m.authorId)}
-            <div class="msg-b"${canAct ? ` role="button" tabindex="0" data-act="${esc(m.id)}" aria-label="Message options"` : ""}>
-              ${m.mine ? "" : `<span class="msg-who">${esc(m.authorName)}</span>`}${tagBtn}
-              <p>${esc(m.body)}</p><span class="msg-meta">${chatTime(m.at)}${m.edited ? " · edited" : ""}</span>
+          const tagBtn = m.tag ? html`<button class="msg-tag" type="button" data-goto=${`${m.tag.kind}:${m.tag.id}`} ?disabled=${!m.tag.title}>${tagLabel(m.tag)}</button>` : nothing;
+          return html`${divider}<div class=${`msg${m.mine ? " mine" : ""}`}>
+            ${m.mine ? nothing : raw(avatar(m.authorName, m.authorId))}
+            <div class="msg-b" role=${canAct ? "button" : nothing} tabindex=${canAct ? "0" : nothing} data-act=${canAct ? m.id : nothing} aria-label=${canAct ? "Message options" : nothing}>
+              ${m.mine ? nothing : html`<span class="msg-who">${m.authorName}</span>`}${tagBtn}
+              <p>${m.body}</p><span class="msg-meta">${chatTime(m.at)}${m.edited ? " · edited" : ""}</span>
             </div></div>
-            ${open === m.id ? `<div class="msg-acts${m.mine ? " mine" : ""}">${m.canEdit ? `<button class="btn small" type="button" data-edit="${esc(m.id)}">Edit</button>` : ""}<button class="btn small" type="button" data-del="${esc(m.id)}">Remove</button></div>` : ""}`;
-        }).join("");
+            ${open === m.id ? html`<div class=${`msg-acts${m.mine ? " mine" : ""}`}>${m.canEdit ? html`<button class="btn small" type="button" data-edit=${m.id}>Edit</button>` : nothing}<button class="btn small" type="button" data-del=${m.id}>Remove</button></div>` : nothing}`;
+        }));
       }
       if (stick || nearBottom) list.scrollTop = list.scrollHeight;
       list.querySelectorAll("[data-act]").forEach((b) => {
@@ -732,14 +734,14 @@ function openChat(personId, opts = {}) {
       showErr("");
       msgs = []; after = null; open = null; editing = null;
       paintCircles();
-      list.innerHTML = `<p class="chat-empty">${SPIN}Loading...</p>`;
+      show(list, loading);
       try {
         const r = await api(`chat?member=${encodeURIComponent(personId)}&group=${encodeURIComponent(gid)}`);
         msgs = r.messages; admin = r.admin; after = r.now;
         const me = circles.find((g) => g.id === gid)?.members.find((m) => m.id === personId);
         if (me?.chatUnread) { me.chatUnread = 0; changed = true; }
         paint(true); paintCompose();
-      } catch (e) { list.innerHTML = ""; showErr(e.message); }
+      } catch (e) { list.replaceChildren(); showErr(e.message); }
     }
 
     async function poll() {
