@@ -199,19 +199,19 @@ const hasProfile = (p) => !!p && !!(p.birthday || p.avoid || p.brands?.length ||
 
 // Someone else's bio, loves and nopes, at the top of their page. Loves you share are gold.
 // self: your own page (or someone you look after), so no "You both love".
+// tagList(), detailsHtml(), carefulHtml() and birthdayPill() return escaped strings, so they go in raw().
 export function hintsCard(p, self = false) {
-  if (!hasHints(p)) return "";
+  if (!hasHints(p)) return nothing;
   const mine = new Set(self ? [] : (state.me?.profile?.likes || []).map((t) => t.toLowerCase()));
   const shared = (p.likes || []).filter((t) => mine.has(t.toLowerCase()));
   const both = new Set(shared.map((t) => t.toLowerCase()));
-  const named = shared.slice(0, 3).map((t) => `<b>${esc(t)}</b>`);
-  if (shared.length > 3) named.push(`${shared.length - 3} more`);
-  return `<section class="hcard">
-    ${p.bio ? `<p class="hcard-bio">“${esc(p.bio)}”</p>` : ""}
-    ${shared.length ? `<p class="both-line">${SPARK_I}<span>You both love ${andList(named)}</span></p>` : ""}
-    ${p.likes?.length ? `<h3 class="hcard-h love"><span class="ico">${HEART_I}</span>Loves</h3>${tagList(p.likes, "love", both)}` : ""}
-    ${p.dislikes?.length ? `<h3 class="hcard-h nope"><span class="ico">${NOPE_I}</span>Nopes</h3>${tagList(p.dislikes, "nope")}` : ""}
-    ${p.owns?.length ? `<h3 class="hcard-h owns"><span class="ico">${CHECK_I}</span>Already has</h3>${tagList(p.owns, "owns")}` : ""}
+  const named = shared.slice(0, 3).map((t, k, a) => html`${k ? (k === a.length - 1 && shared.length <= 3 ? " and " : ", ") : ""}<b>${t}</b>`);
+  return html`<section class="hcard">
+    ${p.bio ? html`<p class="hcard-bio">“${p.bio}”</p>` : nothing}
+    ${shared.length ? html`<p class="both-line">${raw(SPARK_I)}<span>You both love ${named}${shared.length > 3 ? ` and ${shared.length - 3} more` : ""}</span></p>` : nothing}
+    ${p.likes?.length ? html`<h3 class="hcard-h love"><span class="ico">${raw(HEART_I)}</span>Loves</h3>${raw(tagList(p.likes, "love", both))}` : nothing}
+    ${p.dislikes?.length ? html`<h3 class="hcard-h nope"><span class="ico">${raw(NOPE_I)}</span>Nopes</h3>${raw(tagList(p.dislikes, "nope"))}` : nothing}
+    ${p.owns?.length ? html`<h3 class="hcard-h owns"><span class="ico">${raw(CHECK_I)}</span>Already has</h3>${raw(tagList(p.owns, "owns"))}` : nothing}
   </section>`;
 }
 // The profile card's birthday: plain words, gold when it's close.
@@ -248,12 +248,12 @@ const carefulHtml = (p) => (p.avoid ? `<div class="careful">${CAREFUL_I}<div><st
 // "Good to know" on someone's page: birthday, sizes and style, then allergies.
 // noBirthday: someone's list, where the birthday is in the header.
 export function knowCard(p, { noBirthday = false } = {}) {
-  if (!hasProfile(p)) return "";
+  if (!hasProfile(p)) return nothing;
   const details = detailsHtml(p);
-  return `${(p.birthday && !noBirthday) || details.trim() ? `<section class="hcard">
-      <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${SPARK_I}</span>Good to know</h3>
-      ${p.birthday && !noBirthday ? `<div class="pf-meta" style="justify-content:flex-start;margin:0 0 14px">${birthdayPill(p)}</div>` : ""}${details}</section>` : ""}
-    ${carefulHtml(p)}`;
+  return html`${(p.birthday && !noBirthday) || details.trim() ? html`<section class="hcard">
+      <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${raw(SPARK_I)}</span>Good to know</h3>
+      ${p.birthday && !noBirthday ? html`<div class="pf-meta" style="justify-content:flex-start;margin:0 0 14px">${raw(birthdayPill(p))}</div>` : nothing}${raw(details)}</section>` : nothing}
+    ${raw(carefulHtml(p))}`;
 }
 
 // ---------- profile ----------
@@ -524,12 +524,11 @@ function renderProfilePreview() {
   const me = everyone().find((m) => m.id === state.me.id) || { id: state.me.id, name: state.me.name };
   setHero(`<button class="back" type="button" id="backBtn">${BACK} Profile</button>${heroTitle("", state.me.name)}`, heroCover({ id: state.me.id, profile: p }));
   const home = me.householdId ? homeCard(me, false) : petsCard(petsOf(`m:${state.me.id}`), { title: `${state.me.name}'s pets` });
-  // hintsCard() and knowCard() still return escaped strings.
-  const cards = (hintsCard(p, true) + knowCard(p)).trim();
+  const hints = hintsCard(p, true), know = knowCard(p);
   const v = $("#view");
   show(v, html`<div class="pf-main">
     <div class="pv-note"><strong>This is how your people see you</strong>Everyone in ${raw(circlesSeeing())} sees the same page. They never see your circles, budget or gift ideas.</div>
-    ${home === nothing && !cards ? html`<div class="empty"><strong>Nothing here yet</strong><p>Add a birthday, sizes and a few loves so your people know what to get you.</p></div>` : html`${home}${raw(cards)}`}
+    ${home === nothing && hints === nothing && know === nothing ? html`<div class="empty"><strong>Nothing here yet</strong><p>Add a birthday, sizes and a few loves so your people know what to get you.</p></div>` : html`${home}${hints}${know}`}
     <button class="hh-link" type="button" id="pvList"><span class="mg-txt"><strong>Your wish list</strong><small>Shown right under this</small></span>${raw(CHEV)}</button>
   </div>`);
   const back = () => { state.profilePreview = false; window.scrollTo(0, 0); render(); };
@@ -551,25 +550,25 @@ async function renderLookedAfterProfile(m, strip) {
   const filled = hasHints(p) || hasProfile(p);
   // Someone in your household with their own account: their page, view only.
   const edit = canEditMember(m);
-  const bio = p.bio ? esc(p.bio) : edit ? `You look after ${esc(name)}'s list${m.kid ? "" : `. ${esc(name)} isn't on Hints`}.` : "";
-  v.innerHTML = `<div class="pf-layout">
+  const bio = p.bio || (edit ? `You look after ${name}'s list${m.kid ? "" : `. ${name} isn't on Hints`}.` : "");
+  show(v, html`<div class="pf-layout">
     <section class="pf">
-      ${coverHtml(p, "", m.id)}
-      ${edit ? `<div class="pf-acts"><button class="pf-ib" type="button" id="laEdit" aria-label="Edit ${esc(name)}'s profile" title="Edit ${esc(name)}'s profile">${PENCIL}</button></div>` : ""}
+      ${raw(coverHtml(p, "", m.id))}
+      ${edit ? html`<div class="pf-acts"><button class="pf-ib" type="button" id="laEdit" aria-label=${`Edit ${name}'s profile`} title=${`Edit ${name}'s profile`}>${raw(PENCIL)}</button></div>` : nothing}
       <div class="pf-body">
-        ${avatar(name, m.id).replace('class="avatar"', 'class="avatar huge"')}
-        <h2 class="pf-name">${esc(name)}</h2>
-        ${bio ? `<p class="pf-bio">${bio}</p>` : ""}
-        ${p.birthday ? `<div class="pf-meta">${birthdayPill(p)}</div>` : ""}
+        ${raw(avatar(name, m.id).replace('class="avatar"', 'class="avatar huge"'))}
+        <h2 class="pf-name">${name}</h2>
+        ${bio ? html`<p class="pf-bio">${bio}</p>` : nothing}
+        ${p.birthday ? html`<div class="pf-meta">${raw(birthdayPill(p))}</div>` : nothing}
       </div>
     </section>
     <div class="pf-main">
-      ${filled ? hintsCard(p, true) + knowCard(p) : edit ? `<section class="hcard"><div class="hcard-empty">Add ${esc(name)}'s birthday, sizes, loves and allergies so everyone knows what to get.
-        <br><button class="btn small" type="button" id="laEdit2">${PLUS} Add details</button></div></section>`
-        : `<section class="hcard"><div class="hcard-empty">${esc(name)} hasn't added a birthday, sizes or loves yet.</div></section>`}
-      <button class="hh-link" type="button" id="laList">${avatar(name, m.id)}<span class="mg-txt"><strong>${esc(name)}'s wish list</strong><small>${plural(n, "wish", "wishes")}${edit ? ". Add wishes, hand the list over" : ""}</small></span>${CHEV}</button>
+      ${filled ? html`${hintsCard(p, true)}${knowCard(p)}` : edit ? html`<section class="hcard"><div class="hcard-empty">Add ${name}'s birthday, sizes, loves and allergies so everyone knows what to get.
+        <br><button class="btn small" type="button" id="laEdit2">${raw(PLUS)} Add details</button></div></section>`
+        : html`<section class="hcard"><div class="hcard-empty">${name} hasn't added a birthday, sizes or loves yet.</div></section>`}
+      <button class="hh-link" type="button" id="laList">${raw(avatar(name, m.id))}<span class="mg-txt"><strong>${name}'s wish list</strong><small>${plural(n, "wish", "wishes")}${edit ? ". Add wishes, hand the list over" : ""}</small></span>${raw(CHEV)}</button>
     </div>
-  </div>`;
+  </div>`);
   wireGear();
   const editIt = () => editManagedProfile(member, name);
   $("#laEdit", v)?.addEventListener("click", editIt);
@@ -582,25 +581,25 @@ function renderPetProfile(pet, strip, owner) {
   profileHero(strip, `${pet.name}'s profile`);
   const favs = petFavs(pet);
   const v = $("#view");
-  v.innerHTML = `<div class="pf-layout">
+  show(v, html`<div class="pf-layout">
     <section class="pf">
-      ${coverHtml(null)}
-      <div class="pf-acts"><button class="pf-ib" type="button" id="petEdit" aria-label="Edit ${esc(pet.name)}" title="Edit ${esc(pet.name)}">${PENCIL}</button></div>
+      ${raw(coverHtml(null))}
+      <div class="pf-acts"><button class="pf-ib" type="button" id="petEdit" aria-label=${`Edit ${pet.name}`} title=${`Edit ${pet.name}`}>${raw(PENCIL)}</button></div>
       <div class="pf-body">
-        ${petAvatar(pet, "huge")}
-        <h2 class="pf-name">${esc(pet.name)}</h2>
-        <p class="pf-bio">${esc((PET_KIND[pet.kind] || PET_KIND.other).label)}</p>
-        ${pet.birthday ? `<div class="pf-meta">${petBdayPill(pet)}</div>` : ""}
+        ${raw(petAvatar(pet, "huge"))}
+        <h2 class="pf-name">${pet.name}</h2>
+        <p class="pf-bio">${(PET_KIND[pet.kind] || PET_KIND.other).label}</p>
+        ${pet.birthday ? html`<div class="pf-meta">${raw(petBdayPill(pet))}</div>` : nothing}
       </div>
     </section>
     <div class="pf-main">
-      ${favs.length || pet.notes ? `<section class="hcard">
-        ${favs.length ? `<h3 class="hcard-h love"><span class="ico">${HEART_I}</span>Favorite things</h3>${tagList(favs, "love")}` : ""}
-        ${pet.notes ? `<h3 class="hcard-h"${favs.length ? ' style="margin-top:14px"' : ""}><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${SPARK_I}</span>Good to know</h3><p class="pf-note">${esc(pet.notes)}</p>` : ""}
-      </section>` : `<section class="hcard"><div class="hcard-empty">Favorite toys and treats, harness size, things they chew up. Your people will spoil ${esc(pet.name)} better.
-        <br><button class="btn small" type="button" id="petEdit2">${PLUS} Add details</button></div></section>`}
+      ${favs.length || pet.notes ? html`<section class="hcard">
+        ${favs.length ? html`<h3 class="hcard-h love"><span class="ico">${raw(HEART_I)}</span>Favorite things</h3>${raw(tagList(favs, "love"))}` : nothing}
+        ${pet.notes ? html`<h3 class="hcard-h" style=${favs.length ? "margin-top:14px" : nothing}><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${raw(SPARK_I)}</span>Good to know</h3><p class="pf-note">${pet.notes}</p>` : nothing}
+      </section>` : html`<section class="hcard"><div class="hcard-empty">Favorite toys and treats, harness size, things they chew up. Your people will spoil ${pet.name} better.
+        <br><button class="btn small" type="button" id="petEdit2">${raw(PLUS)} Add details</button></div></section>`}
     </div>
-  </div>`;
+  </div>`);
   wireGear();
   const editIt = () => editPet(pet, owner);
   $("#petEdit", v).onclick = editIt;

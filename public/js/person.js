@@ -198,10 +198,10 @@ export async function renderPerson(id) {
   show(v, html`<div class="person-layout"><div class="person-side">
     ${manage ? raw(manageCard(list, name) + heldCard(list.held, id, name)) : nothing}
     ${offline ? html`<p class="offapp-note">${name} isn't on Hints. ${keeper} looks after ${name}'s list.${all.length && all.length < 3 ? html` <button class="linkbtn" type="button" data-ask-keeper>Ask for more wishes</button>` : nothing}</p>` : nothing}
-    ${raw(chatBar(id, name))}
+    ${chatBar(id, name)}
     ${who?.householdId ? nothing : homeCard(who, manage)}
-    ${raw(hintsCard(list.member.profile))}
-    ${raw(knowCard(list.member.profile, { noBirthday: true }))}</div><div class="person-main">
+    ${hintsCard(list.member.profile)}
+    ${knowCard(list.member.profile, { noBirthday: true })}</div><div class="person-main">
     ${pswitch}<div id="pPanel" role="tabpanel" aria-labelledby=${ptab === "ideas" ? "psIdeas" : "psList"}>
     ${ptab === "ideas" ? ideasPanel : listPanel}</div></div></div>`);
   $("#backBtn").onclick = () => setTab("family");
@@ -608,12 +608,12 @@ const chatCircles = (personId) => state.groups.filter((g) => g.members.some((m) 
 const chatUnreadFor = (personId) => chatCircles(personId).reduce((n, g) => n + (g.members.find((m) => m.id === personId)?.chatUnread || 0), 0);
 
 function chatBar(personId, name) {
-  if (!chatCircles(personId).length) return "";
+  if (!chatCircles(personId).length) return nothing;
   const n = chatUnreadFor(personId);
-  return `<button class="chat-bar" type="button" id="chatBar">
-    <span class="chat-ic">${MSG}</span>
-    <span class="who"><strong>Chat about ${esc(name)}${n ? `<span class="new-badge chat-badge">${n} new</span>` : ""}</strong>
-      <small>${LOCK} ${esc(name)} can't see this</small></span>${CHEV}
+  return html`<button class="chat-bar" type="button" id="chatBar">
+    <span class="chat-ic">${raw(MSG)}</span>
+    <span class="who"><strong>Chat about ${name}${n ? html`<span class="new-badge chat-badge">${n} new</span>` : nothing}</strong>
+      <small>${raw(LOCK)} ${name} can't see this</small></span>${raw(CHEV)}
   </button>`;
 }
 
