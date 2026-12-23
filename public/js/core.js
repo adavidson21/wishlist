@@ -9,6 +9,7 @@ import { renderHousehold, renderPerson } from "./person.js";
 import { renderTracker } from "./budget.js";
 import { MONTHS, renderProfile } from "./profile.js";
 import { dropBrowserPush, noteHouseholdChange, renderSettings, syncPush, wireSeg } from "./settings.js";
+import { draw } from "./view.js";
 export const API = "/api/";
 const TOKEN_KEY = "wishlist-token";
 export const CACHE_KEY = "wishlist-cache";
@@ -748,9 +749,17 @@ export const heroTitle = (kicker, title) => `${kicker ? `<p class="kicker">${esc
 
 // ---------- sheet (bottom drawer) ----------
 export const sheet = $("#sheet");
-export function openSheet(html, onReady) {
+// body: an HTML string (the app's own markup, esc() on typed values) or a lit-html template (see js/view.js).
+export function openSheet(body, onReady) {
   if (sheet.dataset.locked) return; // the "Pick a PIN" sheet stays until it's done
-  $("#sheetBody").innerHTML = '<div class="grab"></div><button class="iconbtn sheet-close" type="button" aria-label="Close">&times;</button>' + html;
+  const box = $("#sheetBody");
+  box.innerHTML = '<div class="grab"></div><button class="iconbtn sheet-close" type="button" aria-label="Close">&times;</button>' + (typeof body === "string" ? body : "");
+  if (typeof body !== "string") {
+    const host = document.createElement("div");
+    host.className = "lit-host";
+    box.append(host);
+    draw(body, host);
+  }
   $("#sheetBody .sheet-close").onclick = closeSheet;
   if (!sheet.open) sheet.showModal();
   onReady?.($("#sheetBody"));
