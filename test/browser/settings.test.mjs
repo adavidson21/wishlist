@@ -93,3 +93,54 @@ test("desktop: the side list marks the open section and switches in place", asyn
   await page.done();
   await app.close();
 });
+
+// Settings cards drawn on their own (sign-in link, passkeys, notifications, Add to Hints on iPhone): a passkey name
+// with markup shows as text, and each card's buttons still redraw it.
+test("Sign in: the link and passkey cards draw and redraw", async () => {
+  const app = await world();
+  app.w.run("INSERT INTO passkeys (id, member_id, public_key, label, created_at) VALUES (?, ?, ?, ?, ?)",
+    "pk1", app.w.alexis.id, "x", '<img src=x onerror="pwned=1">iPhone', "2026-12-01T00:00:00Z");
+  const page = await open(app, 390, "settings/signin");
+  const pk = page.locator("#passkeyCard .pk-row strong");
+  await pk.getByText('<img src=x onerror="pwned=1">iPhone', { exact: true }).waitFor();
+  assert.equal(await page.locator("#passkeyCard img").count(), 0, "a passkey name became markup");
+  await page.locator("#passkeyCard #pkAdd").getByText("Add a passkey on this device").waitFor();
+  const link = page.locator("#linkCard");
+  await link.locator("#myLinkNew").click();
+  await link.locator("#myLinkCopy").waitFor();
+  assert.match(await link.locator(".input").textContent(), /^https?:\/\/.+/);
+  await page.done();
+  await app.close();
+});
+
+test("Notifications: the card draws for this device", async () => {
+  const app = await world();
+  const page = await open(app, 1280, "settings/notify");
+  await page.locator("#pushCard .sub").filter({ hasNotText: "Checking" }).first().waitFor();
+  await page.done();
+  await app.close();
+});
+
+test("iPhone: Add to Hints sets up a key and shows it", async () => {
+  const app = await world();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 860 }, reducedMotion: "reduce",
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+  await ctx.addInitScript((token) => {
+    localStorage.setItem("wishlist-token", token);
+    for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro"]) localStorage.setItem(k, "1");
+  }, app.w.alexis.token);
+  ctx.setDefaultTimeout(10000);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${app.url}/#settings/list`);
+  const card = page.locator("#addKeyCard");
+  await card.locator("#addKeyNew").click();
+  await card.locator("#addKeyCopy").waitFor();
+  assert.ok((await card.locator(".input").textContent()).length > 10, "the key shows");
+  await card.locator("details.more summary").click();
+  await card.getByText("/api/quickadd").waitFor();
+  await ctx.close();
+  assert.deepEqual(errors, []);
+  await app.close();
+});
