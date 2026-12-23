@@ -66,7 +66,7 @@ Rules, checked by `npm run check` (`scripts/check-scripts.mjs`):
 
 ## Screens with lit-html
 
-Screens move from HTML strings (`innerHTML` with `esc()` on every value) to lit-html templates, one screen per PR (launch plan, C2). Done so far: Settings (the menu, side list and every section's frame; the household card, sign-in link, passkeys, notifications and inbox cards inside it are still strings).
+Screens move from HTML strings (`innerHTML` with `esc()` on every value) to lit-html templates, one screen per PR (launch plan, C2). Done so far: Settings (the menu, side list and every section's frame; the household card, sign-in link, passkeys, notifications and inbox cards inside it are still strings), and your own Profile page (the preview, looked-after and pet profiles, and the card helpers it uses, are still strings).
 
 - Import `html`, `nothing`, `raw` and `show` from `js/view.js`. `show(container, html`...`)` draws a screen into `#view` (inside a `.lit-host` wrapper with `display: contents`, so CSS like `#view > .label` also needs a `#view > .lit-host > .label` twin).
 - A template escapes every `${value}` by itself, so names and notes need no `esc()`. Attributes take values directly (`data-id=${g.id}`, `aria-current=${on ? "page" : nothing}`).

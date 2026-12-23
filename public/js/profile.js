@@ -8,6 +8,7 @@ import { circleNewSheet, openInvite, pickCircle } from "./circles.js";
 import { PET_KIND, editManagedProfile, editPet, homeCard, openHousehold, petAvatar, petBdayPill, petFavs, petsCard, petsOf, wirePetsCard } from "./person.js";
 import { GIFT_LIST } from "./sharing.js";
 import { isAdmin, openCircleManage, seg, wireSeg } from "./settings.js";
+import { html, nothing, raw, show } from "./view.js";
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // A month and day picker in the app's own look (in place of two native dropdowns). One pill shows the date; tapping it
 // opens month chips and a grid of days right below. The picks go in hidden inputs named mName and dName, so forms
@@ -419,7 +420,7 @@ export async function renderProfile() {
   const todo = profileTodo(p), left = todo.filter((t) => !t[3]);
   const showTodo = left.length > 0 && !todoHidden();
   const details = detailsHtml(p, { noSizes: true, noStyle: true });
-  const edit = (focus, label = "Edit") => `<button class="hc-ib" type="button" data-edit="${focus}" aria-label="${esc(label)}" title="${esc(label)}">${PENCIL}</button>`;
+  const edit = (focus, label = "Edit") => html`<button class="hc-ib" type="button" data-edit=${focus} aria-label=${label} title=${label}>${raw(PENCIL)}</button>`;
   const hh = myHouseholdId();
   // The card's quick facts: sizes in one line, up to 3 gift styles, and counts (wishes, loves, circles).
   const sizes = SIZE_ALL.filter(([k]) => p.sizes?.[k]);
@@ -427,62 +428,63 @@ export async function renderProfile() {
   const styles = (p.giftStyle || []).filter((k) => STYLE_LABEL[k]).sort((x, y) => styleName(x).localeCompare(styleName(y)));
   const wishN = everyone().find((m) => m.id === state.me.id)?.itemCount ?? null;
   const v = $("#view");
-  v.innerHTML = `<div class="pf-layout">
+  // Strings below wrapped in raw() come from helpers that still build markup, with esc() on every typed value.
+  show(v, html`<div class="pf-layout">
     <section class="pf">
-      ${coverHtml(p)}
-      <div class="pf-acts"><button class="pf-ib" type="button" data-edit="all" aria-label="Edit profile" title="Edit profile">${PENCIL}</button>
-        <button class="pf-ib" type="button" id="gearBtn" aria-label="Settings" title="Settings">${GEAR}</button></div>
+      ${raw(coverHtml(p))}
+      <div class="pf-acts"><button class="pf-ib" type="button" data-edit="all" aria-label="Edit profile" title="Edit profile">${raw(PENCIL)}</button>
+        <button class="pf-ib" type="button" id="gearBtn" aria-label="Settings" title="Settings">${raw(GEAR)}</button></div>
       <div class="pf-body">
-        ${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}
-        <h2 class="pf-name">${esc(state.me.name)}</h2>
-        ${p.bio ? `<p class="pf-bio">${esc(p.bio)}</p>` : `<p class="pf-bio"><button class="pf-addbio" type="button" data-edit="about">${PLUS}Add a line about you</button></p>`}
-        ${p.birthday ? birthdayLine(p.birthday) : ""}
+        ${raw(avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"'))}
+        <h2 class="pf-name">${state.me.name}</h2>
+        ${p.bio ? html`<p class="pf-bio">${p.bio}</p>` : html`<p class="pf-bio"><button class="pf-addbio" type="button" data-edit="about">${raw(PLUS)}Add a line about you</button></p>`}
+        ${p.birthday ? raw(birthdayLine(p.birthday)) : nothing}
         <div class="pf-counts">
           <button type="button" id="pfWishes"><b>${wishN ?? "–"}</b><span>${wishN === 1 ? "wish" : "wishes"}</span></button>
           <button type="button" data-edit="tags"><b>${likes.length}</b><span>${likes.length === 1 ? "love" : "loves"}</span></button>
           <button type="button" id="pfCirclesN"><b>${state.groups.length}</b><span>${state.groups.length === 1 ? "circle" : "circles"}</span></button>
         </div>
-        ${styles.length ? `<div class="pf-blk">
+        ${styles.length ? html`<div class="pf-blk">
           <span class="pf-blk-h">Gift style</span>
-          <div class="pf-tiles${styles.length > 3 ? " more" : ""}" id="pfTiles">${styles.map((k) => `<button class="pf-tile" type="button" data-edit="style" aria-label="${esc(styleName(k))}. Edit gift style"><span class="ic">${DI(STYLE_ICON[k] || "gift", 20)}</span>${esc(styleName(k))}</button>`).join("")}</div></div>` : ""}
-        ${sizes.length ? `<button class="pf-blk pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
+          <div class="pf-tiles${styles.length > 3 ? " more" : ""}" id="pfTiles">${styles.map((k) => html`<button class="pf-tile" type="button" data-edit="style" aria-label=${`${styleName(k)}. Edit gift style`}><span class="ic">${raw(DI(STYLE_ICON[k] || "gift", 20))}</span>${styleName(k)}</button>`)}</div></div>` : nothing}
+        ${sizes.length ? html`<button class="pf-blk pf-sizes-b" type="button" data-edit="sizes" aria-label="Your sizes. Edit">
           <span class="pf-blk-h">Sizes</span>
-          <span class="pf-sz">${sizes.map(([k, l]) => `<span><small>${l.replace(" / top", "")}</small><b>${esc(p.sizes[k])}</b></span>`).join("")}</span></button>` : ""}
+          <span class="pf-sz">${sizes.map(([k, l]) => html`<span><small>${l.replace(" / top", "")}</small><b>${p.sizes[k]}</b></span>`)}</span></button>` : nothing}
       </div>
     </section>
     <div class="pf-main">
-      ${showTodo ? `<section class="hcard pf-todo">
+      ${showTodo ? html`<section class="hcard pf-todo">
         <div class="pf-todo-h"><h3 class="hcard-h" style="margin:0">Finish your profile</h3><small>${todo.length - left.length} of ${todo.length}</small></div>
-        <div class="pf-bar" aria-hidden="true"><i style="width:${Math.round(((todo.length - left.length) / todo.length) * 100)}%"></i></div>
-        ${left.slice(0, 3).map(([k, label, why]) => `<button class="pf-todo-row" type="button" data-edit="${k}"><span class="ring" aria-hidden="true"></span>
-          <span class="txt">${esc(label)}<small>${esc(why)}</small></span>${CHEV}</button>`).join("")}
+        <div class="pf-bar" aria-hidden="true"><i style=${`width:${Math.round(((todo.length - left.length) / todo.length) * 100)}%`}></i></div>
+        ${left.slice(0, 3).map(([k, label, why]) => html`<button class="pf-todo-row" type="button" data-edit=${k}><span class="ring" aria-hidden="true"></span>
+          <span class="txt">${label}<small>${why}</small></span>${raw(CHEV)}</button>`)}
         <button class="linkbtn pf-todo-hide" type="button" id="todoHide">Not now</button>
-      </section>` : ""}
-      ${likes.length || !showTodo ? `<section class="hcard">
-        <h3 class="hcard-h love"><span class="ico">${HEART_I}</span>Loves ${likes.length ? `<small>${likes.length}</small>` : ""}${likes.length ? edit("tags", "Edit loves") : ""}</h3>
-        ${likes.length ? tagList(likes, "love") : `<div class="hcard-empty">What makes you happy? Cats, coffee, cozy stuff, a show you're into.
-          <br><button class="btn small" type="button" data-edit="tags">${PLUS} Add loves</button></div>`}
-      </section>` : ""}
-      ${nopes.length || !showTodo ? `<section class="hcard">
-        <h3 class="hcard-h nope"><span class="ico">${NOPE_I}</span>Nopes ${nopes.length ? `<small>${nopes.length}</small>` : ""}${nopes.length ? edit("tags-nope", "Edit nopes") : ""}</h3>
-        ${nopes.length ? tagList(nopes, "nope") : `<div class="hcard-empty">Anything you'd rather not get? Tea, fuzzy socks, more mugs.
-          <br><button class="btn small" type="button" data-edit="tags-nope">${PLUS} Add nopes</button></div>`}
-      </section>` : ""}
-      ${details.trim() || owns.length || !showTodo ? `<section class="hcard">
-        <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${SPARK_I}</span>Good to know${edit("know", "Edit sizes and style")}</h3>
-        ${details.trim() || owns.length ? details : `<div class="hcard-empty">Sizes, favorite brands and colors help your people shop for you.
-          <br><button class="btn small" type="button" data-edit="sizes">${PLUS} Add details</button></div>`}
-        ${owns.length ? `<div class="gk-rows gk-more"><div class="gk-row"><span class="gk-l">Already have</span><div class="gk-v">${owns.map((x) => `<span class="gk">${esc(x)}</span>`).join("")}</div></div></div>` : ""}
-      </section>` : ""}
-      ${p.avoid ? `<div class="careful">${CAREFUL_I}<div><strong>Allergies and hard nos</strong><p>${esc(p.avoid)}</p></div>${edit("careful", "Edit allergies")}</div>` : ""}
-      ${pets.length ? petsCard(pets, { edit: true, title: hh ? "Our pets" : "Pets" })
-        : `<button class="hh-link" type="button" id="pfPetAdd"><span class="pf-circ-ico" style="background:var(--gold-soft);color:var(--ink)" aria-hidden="true">${DI("paw", 22)}</span>
-          <span class="mg-txt"><strong>Got pets?</strong><small>Add them so your people can spoil them too</small></span>${PLUS}</button>`}
-      <button class="hh-link" type="button" id="pfCircles"><span class="pf-circ-ico" aria-hidden="true">${PEOPLE_I}</span>
-        <span class="mg-txt"><strong>${state.groups.length ? plural(state.groups.length, "circle", "circles") : "Start or join a circle"}${hh ? ` · ${esc(householdLabel(hh))}` : ""}</strong>${state.groups.length ? `<small>${esc(state.groups.map((g) => g.name).join(", "))}</small>` : ""}</span>${CHEV}</button>
-      ${state.groups.length ? `<p class="pf-seen">Everyone in ${circlesSeeing()} sees this page. <button class="linkbtn" type="button" id="pfPreview">Preview</button></p>` : ""}
+      </section>` : nothing}
+      ${likes.length || !showTodo ? html`<section class="hcard">
+        <h3 class="hcard-h love"><span class="ico">${raw(HEART_I)}</span>Loves ${likes.length ? html`<small>${likes.length}</small>` : nothing}${likes.length ? edit("tags", "Edit loves") : nothing}</h3>
+        ${likes.length ? raw(tagList(likes, "love")) : html`<div class="hcard-empty">What makes you happy? Cats, coffee, cozy stuff, a show you're into.
+          <br><button class="btn small" type="button" data-edit="tags">${raw(PLUS)} Add loves</button></div>`}
+      </section>` : nothing}
+      ${nopes.length || !showTodo ? html`<section class="hcard">
+        <h3 class="hcard-h nope"><span class="ico">${raw(NOPE_I)}</span>Nopes ${nopes.length ? html`<small>${nopes.length}</small>` : nothing}${nopes.length ? edit("tags-nope", "Edit nopes") : nothing}</h3>
+        ${nopes.length ? raw(tagList(nopes, "nope")) : html`<div class="hcard-empty">Anything you'd rather not get? Tea, fuzzy socks, more mugs.
+          <br><button class="btn small" type="button" data-edit="tags-nope">${raw(PLUS)} Add nopes</button></div>`}
+      </section>` : nothing}
+      ${details.trim() || owns.length || !showTodo ? html`<section class="hcard">
+        <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${raw(SPARK_I)}</span>Good to know${edit("know", "Edit sizes and style")}</h3>
+        ${details.trim() || owns.length ? raw(details) : html`<div class="hcard-empty">Sizes, favorite brands and colors help your people shop for you.
+          <br><button class="btn small" type="button" data-edit="sizes">${raw(PLUS)} Add details</button></div>`}
+        ${owns.length ? html`<div class="gk-rows gk-more"><div class="gk-row"><span class="gk-l">Already have</span><div class="gk-v">${owns.map((x) => html`<span class="gk">${x}</span>`)}</div></div></div>` : nothing}
+      </section>` : nothing}
+      ${p.avoid ? html`<div class="careful">${raw(CAREFUL_I)}<div><strong>Allergies and hard nos</strong><p>${p.avoid}</p></div>${edit("careful", "Edit allergies")}</div>` : nothing}
+      ${pets.length ? raw(petsCard(pets, { edit: true, title: hh ? "Our pets" : "Pets" }))
+        : html`<button class="hh-link" type="button" id="pfPetAdd"><span class="pf-circ-ico" style="background:var(--gold-soft);color:var(--ink)" aria-hidden="true">${raw(DI("paw", 22))}</span>
+          <span class="mg-txt"><strong>Got pets?</strong><small>Add them so your people can spoil them too</small></span>${raw(PLUS)}</button>`}
+      <button class="hh-link" type="button" id="pfCircles"><span class="pf-circ-ico" aria-hidden="true">${raw(PEOPLE_I)}</span>
+        <span class="mg-txt"><strong>${state.groups.length ? plural(state.groups.length, "circle", "circles") : "Start or join a circle"}${hh ? ` · ${householdLabel(hh)}` : ""}</strong>${state.groups.length ? html`<small>${state.groups.map((g) => g.name).join(", ")}</small>` : nothing}</span>${raw(CHEV)}</button>
+      ${state.groups.length ? html`<p class="pf-seen">Everyone in ${raw(circlesSeeing())} sees this page. <button class="linkbtn" type="button" id="pfPreview">Preview</button></p>` : nothing}
     </div>
-  </div>`;
+  </div>`);
   wirePetsCard(v, pets, petOwner);
   wireGear();
   v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => (b.dataset.edit === "know" ? pickKnowSection() : b.dataset.edit === "all" ? pickProfileSection() : openProfileSection(b.dataset.edit))));
