@@ -11,6 +11,7 @@ import { editIdea } from "./budget.js";
 import { pickGiftCards } from "./sharing.js";
 import { SPARK_I, andList } from "./profile.js";
 import { seg, wireSeg } from "./settings.js";
+import { html, nothing } from "./view.js";
 export function addThing(target, opts = {}) {
   const me = state.me?.id;
   if (target === undefined) target = me;
@@ -139,12 +140,12 @@ export function brandOf(i) {
   }
   return "";
 }
-// Name and brand for a card: the brand on its own line, and not repeated at the start of the name.
+// Name and brand for a card: the brand on its own line, and not repeated at the start of the name. A lit-html template.
 export function nameBlock(i) {
   const brand = brandOf(i);
   let title = i.title;
   if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
-  return `${brand ? `<span class="brand-line">${esc(brand)}</span>` : ""}<span class="row-title">${esc(title)}</span>`;
+  return html`${brand ? html`<span class="brand-line">${brand}</span>` : nothing}<span class="row-title">${title}</span>`;
 }
 // A color as a chip, with a dot of it when it's a color we can draw.
 function colorChip(c) {
