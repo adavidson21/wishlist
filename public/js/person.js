@@ -199,7 +199,7 @@ export async function renderPerson(id) {
     ${manage ? raw(manageCard(list, name) + heldCard(list.held, id, name)) : nothing}
     ${offline ? html`<p class="offapp-note">${name} isn't on Hints. ${keeper} looks after ${name}'s list.${all.length && all.length < 3 ? html` <button class="linkbtn" type="button" data-ask-keeper>Ask for more wishes</button>` : nothing}</p>` : nothing}
     ${raw(chatBar(id, name))}
-    ${who?.householdId ? nothing : raw(homeCard(who, manage))}
+    ${who?.householdId ? nothing : homeCard(who, manage)}
     ${raw(hintsCard(list.member.profile))}
     ${raw(knowCard(list.member.profile, { noBirthday: true }))}</div><div class="person-main">
     ${pswitch}<div id="pPanel" role="tabpanel" aria-labelledby=${ptab === "ideas" ? "psIdeas" : "psList"}>
@@ -334,18 +334,19 @@ export function openHousehold(id) {
 }
 
 // The Pets card. owner: what pet/save needs for a new pet ({ householdId } or { as }); edit: you can change them.
+// petAvatar, petBdayPill, petNames and tagList return escaped strings, so they go in raw().
 export function petsCard(pets, { edit, title = "Pets", empty = "" } = {}) {
-  if (!pets.length && !edit) return "";
-  return `<section class="hcard" data-pets>
-    <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${DI("paw", 20)}</span>${esc(title)}${pets.length ? ` <small>${pets.length}</small>` : ""}</h3>
-    ${pets.length ? `<div class="pets">${pets.map((p) => `<div class="pet">${petBdayIn(p) === 0
-          ? `<button class="pet-bday" type="button" data-pet-party aria-label="It's ${esc(p.name)}'s birthday!">${petAvatar(p)}<span class="pb-party">${DI("party", 22)}</span></button>` : petAvatar(p)}<div class="pet-txt"><strong>${esc(p.name)}</strong>
-        <small>${esc((PET_KIND[p.kind] || PET_KIND.other).label)}</small>${p.birthday ? `<div class="pet-meta">${petBdayPill(p)}</div>` : ""}
-        ${p.notes ? `<p>${esc(p.notes)}</p>` : ""}${petFavs(p).length ? `<div class="pet-favs">${tagList(petFavs(p), "love")}</div>` : ""}</div>
-        ${edit ? `<button class="btn small quiet" type="button" data-pet-edit="${esc(p.id)}">Edit</button>` : ""}</div>`).join("")}</div>
-      ${edit ? `<button class="btn small" type="button" data-pet-add style="margin-top:14px">${PLUS} Add a pet</button>` : ""}`
-    : `<div class="hcard-empty">${esc(empty || "Got pets? Add them so your people can spoil them too.")}
-      <br><button class="btn small" type="button" data-pet-add>${PLUS} Add a pet</button></div>`}
+  if (!pets.length && !edit) return nothing;
+  return html`<section class="hcard" data-pets>
+    <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${raw(DI("paw", 20))}</span>${title}${pets.length ? html` <small>${pets.length}</small>` : nothing}</h3>
+    ${pets.length ? html`<div class="pets">${pets.map((p) => html`<div class="pet">${petBdayIn(p) === 0
+          ? html`<button class="pet-bday" type="button" data-pet-party aria-label=${`It's ${p.name}'s birthday!`}>${raw(petAvatar(p))}<span class="pb-party">${raw(DI("party", 22))}</span></button>` : raw(petAvatar(p))}<div class="pet-txt"><strong>${p.name}</strong>
+        <small>${(PET_KIND[p.kind] || PET_KIND.other).label}</small>${p.birthday ? html`<div class="pet-meta">${raw(petBdayPill(p))}</div>` : nothing}
+        ${p.notes ? html`<p>${p.notes}</p>` : nothing}${petFavs(p).length ? html`<div class="pet-favs">${raw(tagList(petFavs(p), "love"))}</div>` : nothing}</div>
+        ${edit ? html`<button class="btn small quiet" type="button" data-pet-edit=${p.id}>Edit</button>` : nothing}</div>`)}</div>
+      ${edit ? html`<button class="btn small" type="button" data-pet-add style="margin-top:14px">${raw(PLUS)} Add a pet</button>` : nothing}`
+    : html`<div class="hcard-empty">${empty || "Got pets? Add them so your people can spoil them too."}
+      <br><button class="btn small" type="button" data-pet-add>${raw(PLUS)} Add a pet</button></div>`}
   </section>`;
 }
 export function wirePetsCard(root, pets, owner) {
@@ -367,24 +368,25 @@ export function editPet(pet, owner) {
   const preview = () => {
     const had = pet && PHOTOS.has(`p:${pet.id}`) && photo === undefined;
     const src = photo || (had ? photoUrl(`p:${pet.id}`) : "");
-    return picTap(`<span class="avatar huge pet-av" aria-hidden="true">${DI(PET_KIND[kind].icon, "1.05em")}${src ? `<img src="${esc(src)}" alt="">` : ""}</span>`, !!src, "data-pick-photo");
+    // picTap() takes and returns markup: the icon is the app's own and the photo address is escaped here.
+    return raw(picTap(`<span class="avatar huge pet-av" aria-hidden="true">${DI(PET_KIND[kind].icon, "1.05em")}${src ? `<img src="${esc(src)}" alt="">` : ""}</span>`, !!src, "data-pick-photo"));
   };
-  openSheet(`<h3>${pet ? esc(pet.name) : "Add a pet"}</h3>
+  openSheet(html`<h3>${pet ? pet.name : "Add a pet"}</h3>
     <form id="petForm" autocomplete="off"><div class="err" hidden></div>
-      <div class="photo-row" id="petPhoto">${preview()}</div>
+      <div class="photo-row" id="petPhoto"></div>
       <input type="file" accept="image/*" id="petFile" hidden>
-      <label class="field"><span>Name</span><input class="input" name="name" maxlength="40" required value="${esc(pet?.name || "")}" placeholder="Biscuit"></label>
+      <label class="field"><span>Name</span><input class="input" name="name" maxlength="40" required value=${pet?.name || ""} placeholder="Biscuit"></label>
       <div class="kind-field"><span>What kind?</span><div class="kind-pick" role="group" aria-label="What kind of pet">
-        ${PET_KINDS.map(([k, label, icon]) => `<button class="chip" type="button" data-kind="${k}" aria-pressed="${k === kind}">${DI(icon, 18)} ${label}</button>`).join("")}</div></div>
-      <div class="field pet-bday-field"><span>Birthday <em>(optional)</em></span>${bdayPick("bm", "bd", pbm, pbd)}</div>
-      <label class="field"><span>Favorite things <em>(optional)</em></span><input class="input" name="favorites" maxlength="120" value="${esc(pet?.favorites || "")}" placeholder="Squeaky ducks, peanut butter, belly rubs"></label>
-      <label class="field"><span>Good to know <em>(optional)</em></span><input class="input" name="notes" maxlength="200" value="${esc(pet?.notes || "")}" placeholder="Size L harness, destroys plush toys"></label>
+        ${PET_KINDS.map(([k, label, icon]) => html`<button class="chip" type="button" data-kind=${k} aria-pressed=${String(k === kind)}>${raw(DI(icon, 18))} ${label}</button>`)}</div></div>
+      <div class="field pet-bday-field"><span>Birthday <em>(optional)</em></span>${raw(bdayPick("bm", "bd", pbm, pbd))}</div>
+      <label class="field"><span>Favorite things <em>(optional)</em></span><input class="input" name="favorites" maxlength="120" value=${pet?.favorites || ""} placeholder="Squeaky ducks, peanut butter, belly rubs"></label>
+      <label class="field"><span>Good to know <em>(optional)</em></span><input class="input" name="notes" maxlength="200" value=${pet?.notes || ""} placeholder="Size L harness, destroys plush toys"></label>
       <button class="btn primary wide" type="submit">${pet ? "Save" : "Add pet"}</button>
-      ${pet ? '<button class="btn wide quiet danger" type="button" id="petDel" style="margin-top:8px">Remove pet</button>' : ""}
+      ${pet ? html`<button class="btn wide quiet danger" type="button" id="petDel" style="margin-top:8px">Remove pet</button>` : nothing}
     </form>`, (el) => {
     const row = $("#petPhoto", el), file = $("#petFile", el);
     const wireRow = () => {
-      row.innerHTML = preview();
+      show(row, preview());
       row.querySelector("[data-pick-photo]").onclick = () => file.click();
       row.querySelector("[data-drop-photo]")?.addEventListener("click", () => { photo = ""; wireRow(); });
     };
@@ -418,12 +420,12 @@ export function editPet(pet, owner) {
 
 // On someone's page: their household (tap for its page) and its pets. Someone not in a household: their own pets.
 export function homeCard(m, manage) {
-  if (!m) return "";
+  if (!m) return nothing;
   if (m.householdId) {
     const pets = petsOf(`h:${m.householdId}`);
     const label = householdLabel(m.householdId);
-    return `<button class="hh-link" type="button" data-open-hh="${esc(m.householdId)}">${tileAvatar(label, `h:${m.householdId}`)}
-      <span class="mg-txt">Household: <strong>${esc(label)}</strong>${pets.length ? `<small>Lives with ${petNames(pets)}</small>` : ""}</span>${CHEV}</button>`;
+    return html`<button class="hh-link" type="button" data-open-hh=${m.householdId}>${raw(tileAvatar(label, `h:${m.householdId}`))}
+      <span class="mg-txt">Household: <strong>${label}</strong>${pets.length ? html`<small>Lives with ${raw(petNames(pets))}</small>` : nothing}</span>${raw(CHEV)}</button>`;
   }
   return petsCard(petsOf(`m:${m.id}`), { edit: manage || m.id === state.me.id, title: `${m.name}'s pets` });
 }
@@ -512,8 +514,8 @@ export async function renderHousehold(id) {
     const datesHtml = dates.length || edit ? html`<div class="label hh-label">Key dates</div>
       ${dates.length ? html`<div class="hh-dates">${dates}</div>` : nothing}
       ${edit && !h.anniversary ? html`<div class="b-quiet hh-quiet"><button class="linkbtn" type="button" id="hhAnniv">${raw(PLUS)} Add an anniversary</button></div>` : nothing}` : nothing;
-    // No pets: just a quiet link (the full card comes once there's one). petsCard() is still a string.
-    const petsHtml = pets.length ? html`<div style="margin-top:22px">${raw(petsCard(pets, { edit }))}</div>`
+    // No pets: just a quiet link (the full card comes once there's one).
+    const petsHtml = pets.length ? html`<div style="margin-top:22px">${petsCard(pets, { edit })}</div>`
       : edit ? html`<div class="b-quiet hh-quiet hh-pets" data-pets><button class="linkbtn" type="button" data-pet-add>${raw(PLUS)} Add a pet</button></div>` : nothing;
     show(v, html`${budgetHtml}<div class="label hh-label">People</div>
       <div class="stack">${people.map((m) => html`<button class="member" type="button" data-open-person=${m.id}>${raw(avatar(m.name, m.id))}
