@@ -40,6 +40,7 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 | File | What's in it |
 | --- | --- |
 | `app.js` | The one script `index.html` loads: imports every file below |
+| `view.js` | lit-html for screens: `html`, `raw()`, `show()` (see below) |
 | `base.js` | The few things other files use while they load: `$`, drawn icons (`DI`), the lock icon. Imports nothing |
 | `core.js` | Helpers, drawn icons, `api()`, header, sheets and confirm dialogs, `state`, `render()` and `readHash()`, occasions, desktop sidebar |
 | `welcome.js` | Landing page, invites and joining, sign-in and PINs, welcome tour, install nudge |
@@ -55,13 +56,23 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 
 They are ES modules: each file imports what it uses from the others and exports what the others use, so there are no shared globals (ESLint catches a name that isn't imported).
 
-**Build:** `npm run build` (Vite, `vite.config.mjs`) turns `public/` into `dist/`, which is what gets deployed: `js/app.js` and everything it imports, plus `app.css` and the brand styles, become one script and one stylesheet in `dist/assets/` with a content hash in each name. The Worker tells browsers to keep `/assets/` files for a year, since a change always means a new name. Every other file is copied as it is, and the build rewrites `SHELL` and `CACHE` in `dist/sw.js` to match, so the offline copy updates with each release. Wrangler runs the build before every deploy, upload and `npm run dev` (`build` in `wrangler.jsonc`). The browser tests run against a build (`npm run test:browser` builds first, in test mode, which also exposes `globalThis.hintsTest` for tests that call app code). The API tests and the local demo scripts still serve `public/` as it is, which works because browsers run the modules directly. Tags with `vite-ignore` in `index.html` are left alone (the manifest, icons and the classic `theme.js` and `giftcards.js`).
+**Build:** `npm run build` (Vite, `vite.config.mjs`) turns `public/` into `dist/`, which is what gets deployed: `js/app.js` and everything it imports, plus `app.css` and the brand styles, become one script and one stylesheet in `dist/assets/` with a content hash in each name. The Worker tells browsers to keep `/assets/` files for a year, since a change always means a new name. Every other file is copied as it is, and the build rewrites `SHELL` and `CACHE` in `dist/sw.js` to match, so the offline copy updates with each release. Wrangler runs the build before every deploy, upload and `npm run dev` (`build` in `wrangler.jsonc`). The browser tests run against a build (`npm run test:browser` builds first, in test mode, which also exposes `globalThis.hintsTest` for tests that call app code). The API tests don't load the page. The local demo scripts (`scripts/dev-*.mjs`) serve `dist/`, so run `npm run build` first. Tags with `vite-ignore` in `index.html` are left alone (the manifest, icons and the classic `theme.js` and `giftcards.js`).
 
 Rules, checked by `npm run check` (`scripts/check-scripts.mjs`):
 - Files import each other in circles, which is fine inside functions. But code that runs while a file loads (anything outside a function, and the functions it calls right away) may only use a `const` or `let` from a file that has already run. The check works out the order the browser runs them in and names the problem. The fix is usually to move that constant to `base.js`, or use it inside a function.
 - Another file can't assign a name it imported. Export a small setter instead (`setDoneTap`, `markGuided`, `clearInvite`).
 - A new file is imported from `app.js` (before `start.js`) and listed in `SHELL` in `public/sw.js`. Bump `CACHE` in `sw.js` when that list changes.
 - Tests that call app code from the page use `globalThis.hintsTest` (add to it in `js/app.js`).
+
+## Screens with lit-html
+
+Screens move from HTML strings (`innerHTML` with `esc()` on every value) to lit-html templates, one screen per PR (launch plan, C2). Done so far: Settings (the menu, side list and every section's frame; the household card, sign-in link, passkeys, notifications and inbox cards inside it are still strings).
+
+- Import `html`, `nothing`, `raw` and `show` from `js/view.js`. `show(container, html`...`)` draws a screen into `#view` (inside a `.lit-host` wrapper with `display: contents`, so CSS like `#view > .label` also needs a `#view > .lit-host > .label` twin).
+- A template escapes every `${value}` by itself, so names and notes need no `esc()`. Attributes take values directly (`data-id=${g.id}`, `aria-current=${on ? "page" : nothing}`).
+- The app's own markup strings (icons like `CHEV_R`, and helpers that still return strings such as `tip()`, `seg()`, `swRow()`, `avatar()`) go in `raw()`. Never pass `raw()` anything a person typed, or a string that wasn't built with `esc()`.
+- Wiring can stay as it was (`$("#id", v).onclick = ...` after `show()`), or move to `@click=${...}` in the template.
+- Each converted screen gets a browser test that a typed name with markup in it shows as text (see `test/browser/settings.test.mjs`).
 
 ## The API
 

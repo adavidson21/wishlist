@@ -1,5 +1,5 @@
 // Local demo for trying the Budget tab without a real account: the real API (src/wishlist.js) on an in-memory
-// database (test/harness.mjs), seeded with a small family, plus the app from public/. Nothing touches live data.
+// database (test/harness.mjs), seeded with a small family, plus the built app from dist/ (npm run build first). Nothing touches live data.
 //   node --no-warnings scripts/dev-budget-demo.mjs   then open http://localhost:8790/#budget
 // The page signs in as Alexis automatically (?as=<name> picks someone else).
 import { createServer } from "node:http";
@@ -118,7 +118,7 @@ createServer(async (req, res) => {
   const who = people[url.searchParams.get("as")] || alexis;
   const path = url.pathname === "/" ? "/index.html" : url.pathname;
   try {
-    let data = await readFile(join(ROOT, "public", path));
+    let data = await readFile(join(ROOT, "dist", path));
     if (path === "/index.html") data = Buffer.from(String(data).replace("<head>", `<head><script>localStorage.setItem("wishlist-token", "${who.token}");localStorage.setItem("wishlist-budget-tour","1");</script>`));
     res.writeHead(200, { "content-type": TYPES[extname(path)] || "application/octet-stream" });
     res.end(data);

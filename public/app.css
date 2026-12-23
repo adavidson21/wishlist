@@ -66,6 +66,8 @@
   button { font: inherit; cursor: pointer; color: inherit; }
   input, textarea, select { font: inherit; color: var(--ink); }
   [hidden] { display: none !important; }
+  /* show() in js/view.js draws a screen into this wrapper; it stays out of the layout. */
+  .lit-host { display: contents; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   main { max-width: 560px; margin: 0 auto;
     padding-block: 20px calc(env(safe-area-inset-bottom, 0px) + 120px);
@@ -185,7 +187,7 @@
   .count-line { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
   .label { margin: 30px 0 4px; font-size: 18px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 8px; }
   .label + .subtle { margin-top: 0; }
-  #view > .label:first-child { margin-top: 4px; }
+  #view > .label:first-child, #view > .lit-host > .label:first-child { margin-top: 4px; }
   .subtle { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
   .footnote { text-align: center; color: var(--muted); font-size: 14px; margin: 24px 0 0; }
   .spacer { flex: 1; }
@@ -1115,7 +1117,7 @@
   .c-hpick:hover { color: var(--hero-ink); }
   .c-hpick:focus-visible { outline: 3px solid var(--gold); outline-offset: -2px; }
   .c-lbl { display: flex; align-items: center; justify-content: space-between; margin: 18px 2px 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-  #view > .c-lbl:first-child { margin-top: 0; }
+  #view > .c-lbl:first-child, #view > .lit-host > .c-lbl:first-child { margin-top: 0; }
   .c-evlbl + .c-toprow { margin-bottom: 10px; }
   .c-lbl-acts { display: flex; align-items: center; gap: 6px; }
   .c-lbl .c-stoggle { width: 36px; height: 36px; margin: -8px -8px -8px 0; display: grid; place-items: center; color: var(--brand); }

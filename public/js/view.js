@@ -1,0 +1,18 @@
+// Screens drawn with lit-html (see docs/DEVELOPERS.md, "Screens with lit-html"). A template escapes every value put
+// into it, so names and notes people typed can't turn into markup. The app's own icon and helper strings (CHEV_R,
+// tip(), seg() ...) are markup on purpose: wrap those in raw(). Never pass raw() anything a person typed.
+import { html, nothing, render } from "lit-html";
+import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
+
+export { html, nothing };
+export const raw = (s) => (s ? unsafeHTML(String(s)) : nothing);
+
+// Draws a template into a container that other screens still fill with innerHTML. Each call starts from a fresh
+// host element (display: contents, so the container's layout and CSS see its children directly).
+export function show(container, template) {
+  const host = document.createElement("div");
+  host.className = "lit-host";
+  container.replaceChildren(host);
+  render(template, host);
+  return host;
+}
