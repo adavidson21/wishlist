@@ -65,7 +65,17 @@ async function route(request, env, url, ctx) {
   if (isApi) return json({ error: "Not found." }, 404);
   if (join && (request.method === "GET" || request.method === "HEAD")) return invitePage(request, env, url, join[1]);
   if (share && (request.method === "GET" || request.method === "HEAD")) return sharePage(env, share[1], url);
-  return env.ASSETS.fetch(request);
+  return staticFile(request, env, url);
+}
+
+// Files the build names after their contents (dist/assets/, see vite.config.mjs) never change at the same address,
+// so browsers keep them for a year. Everything else (the page, sw.js, icons) is checked again each time as before.
+async function staticFile(request, env, url) {
+  const res = await env.ASSETS.fetch(request);
+  if (!url.pathname.startsWith("/assets/") || !res.ok) return res;
+  const out = new Response(res.body, res);
+  out.headers.set("cache-control", "public, max-age=31536000, immutable");
+  return out;
 }
 
 // The same single page as "/", with the title and Open Graph tags swapped so a pasted invite link

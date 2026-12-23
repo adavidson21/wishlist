@@ -20,7 +20,7 @@ src/push.js           Web Push: VAPID signing and payload encryption
 src/accounts.js       The shared Accounts service: one sign-in for every app (see accounts-move.md)
 src/stores.js         Stores photo search may link to, plus blocked marketplaces
 migrations/           D1 schema (wrangler d1 migrations)
-public/index.html     The app's page: markup only, loads app.css and public/js/app.js
+public/index.html     The app's page: markup only, loads app.css and public/js/app.js (built into dist/ for deploy)
 public/app.css        The app's styles
 public/js/            The app's code as ES modules, one file per area (base, core, welcome, my-list, add, circles, person, budget, sharing, profile, settings, start)
 public/admin.html     Owner dashboard (desktop, read only)
@@ -53,11 +53,15 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 | `settings.js` | Settings, notifications, passkeys card, iPhone Share button, households, circle invites |
 | `start.js` | Runs last: starts the app |
 
-They are ES modules: each file imports what it uses from the others and exports what the others use, so there are no shared globals (ESLint catches a name that isn't imported). No build step yet. Rules, checked by `npm run check` (`scripts/check-scripts.mjs`):
+They are ES modules: each file imports what it uses from the others and exports what the others use, so there are no shared globals (ESLint catches a name that isn't imported).
+
+**Build:** `npm run build` (Vite, `vite.config.mjs`) turns `public/` into `dist/`, which is what gets deployed: `js/app.js` and everything it imports, plus `app.css` and the brand styles, become one script and one stylesheet in `dist/assets/` with a content hash in each name. The Worker tells browsers to keep `/assets/` files for a year, since a change always means a new name. Every other file is copied as it is, and the build rewrites `SHELL` and `CACHE` in `dist/sw.js` to match, so the offline copy updates with each release. Wrangler runs the build before every deploy, upload and `npm run dev` (`build` in `wrangler.jsonc`). The browser tests run against a build (`npm run test:browser` builds first, in test mode, which also exposes `globalThis.hintsTest` for tests that call app code). The API tests and the local demo scripts still serve `public/` as it is, which works because browsers run the modules directly. Tags with `vite-ignore` in `index.html` are left alone (the manifest, icons and the classic `theme.js` and `giftcards.js`).
+
+Rules, checked by `npm run check` (`scripts/check-scripts.mjs`):
 - Files import each other in circles, which is fine inside functions. But code that runs while a file loads (anything outside a function, and the functions it calls right away) may only use a `const` or `let` from a file that has already run. The check works out the order the browser runs them in and names the problem. The fix is usually to move that constant to `base.js`, or use it inside a function.
 - Another file can't assign a name it imported. Export a small setter instead (`setDoneTap`, `markGuided`, `clearInvite`).
 - A new file is imported from `app.js` (before `start.js`) and listed in `SHELL` in `public/sw.js`. Bump `CACHE` in `sw.js` when that list changes.
-- Tests that call app code from the page use `await import("/js/core.js")`, which gives the same copy the page runs.
+- Tests that call app code from the page use `globalThis.hintsTest` (add to it in `js/app.js`).
 
 ## The API
 

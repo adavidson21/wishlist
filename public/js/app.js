@@ -13,3 +13,9 @@ import "./sharing.js";
 import "./profile.js";
 import "./settings.js";
 import "./start.js";
+
+import { api } from "./core.js";
+import { editIdea } from "./budget.js";
+
+// For the browser tests only (npm run test:browser builds with --mode test); the real build leaves this out.
+if (import.meta.env?.MODE === "test") globalThis.hintsTest = { api, editIdea };

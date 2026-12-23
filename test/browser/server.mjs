@@ -1,5 +1,5 @@
 // A local Hints for browser tests: the real API (src/wishlist.js) on the in-memory database from test/harness.mjs,
-// plus the files in public/, on a free port. Nothing touches live data and nothing leaves the machine.
+// plus the built app page (dist/, from npm run build: npm run test:browser builds first), on a free port. Nothing touches live data and nothing leaves the machine.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -7,10 +7,10 @@ import { fileURLToPath } from "node:url";
 import { routes } from "../../src/wishlist.js";
 import { world } from "../harness.mjs";
 
-const PUBLIC = fileURLToPath(new URL("../../public/", import.meta.url));
+const PUBLIC = fileURLToPath(new URL("../../dist/", import.meta.url));
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png",
-  ".webmanifest": "application/manifest+json", ".woff2": "font/woff2", ".json": "application/json",
+  ".webmanifest": "application/manifest+json", ".map": "application/json", ".woff2": "font/woff2", ".json": "application/json",
 };
 
 // Starts a server for a world built by `setup(w)`. Returns { url, w, close }.
