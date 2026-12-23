@@ -412,15 +412,14 @@ function wireBudgetRow(el, c, t, view, v) {
 // The money block at the top of someone's sheet: what's left (or spent), "$40 of $100 · Christmas 2026", a meter,
 // and one Edit button for the budget (a household's sheet has its Split per person switch in there too).
 // The budget's edit button: just a pencil (a plus when there's no budget yet), named for screen readers.
-// Budget sheets are lit-html templates: names and labels are escaped by them. ideaRow() still returns a string
-// (the household page uses it too), so it goes in raw().
+// Budget sheets are lit-html templates: names and labels are escaped by them.
 const budgetBtn = (has) => { const l = has ? "Edit budget" : "Add budget"; return html`<button class="iconbtn bs-edit" type="button" id="bsEdit" aria-label=${l} title=${l}>${raw(has ? PENCIL : PLUS)}</button>`; };
 // A sheet's Bought and Ideas sections, each with a quiet "+ Add" beside its heading. extra: a template or nothing.
 const sheetLists = (nBuys, ideas, extra = nothing, ideaFor = null) => html`
     <div class="label occ-label bs-label"><span>Bought${nBuys ? html`<span class="chip-n">${nBuys}</span>` : nothing}</span><button class="linkbtn" type="button" id="bsBought" aria-label="I bought a gift">${raw(PLUS)} Add</button></div>
     ${nBuys ? bsGifts : extra !== nothing ? nothing : html`<p class="subtle">Nothing yet.</p>`}${extra}
     <div class="label occ-label bs-label"><span>Ideas${ideas.length ? html`<span class="chip-n">${ideas.length}</span>` : nothing}</span><button class="linkbtn" type="button" id="bsIdea" aria-label="Add a gift idea">${raw(PLUS)} Add</button></div>
-    ${ideas.length ? html`<div class="stack">${ideas.map((i) => raw(ideaRow(i, ideaFor?.(i))))}</div>` : html`<p class="subtle">No ideas yet.</p>`}`;
+    ${ideas.length ? html`<div class="stack">${ideas.map((i) => ideaRow(i, ideaFor?.(i)))}</div>` : html`<p class="subtle">No ideas yet.</p>`}`;
 // A small "See full profile" link in a sheet's top right, next to the close button (one person), or avatar chips
 // for everyone in a household. Hidden when you're already on that person's page.
 const sheetPeople = (people, label) => {
@@ -1665,14 +1664,9 @@ export function ideaRow(i, forName = "") {
   const status = !bought ? (i.mine === false ? `Idea from ${i.author_name}` : see === "all" ? "Shared with others" : see === "household" ? "Your household sees this" : "Just for you")
     : i.claim.mine ? `You're getting this${occTag(i.subject_id, i.claim.occasion) || ""}` : `${i.claim.buyerName} is getting this${occTag(i.subject_id, i.claim.occasion)}`;
   // The same row as To do and People (tile, name, one line under it), with an Idea or Planned pill.
-  const sub = [
-    forName ? `<span class="td-for">For ${esc(forName)}</span>` : "",
-    bought && i.claim.mine ? stepPill("idea", i.id) : `<span class="stage plan">${isCardIdea(i) ? "Planned" : "Idea"}</span>`,
-    i.price_cents != null ? `<span class="td-cost${isGuess(i) ? " guess" : ""}"${isGuess(i) ? guessTip : ""}>${isGuess(i) ? "~" : ""}${money(i.price_cents)}</span>` : "",
-    `<span>${esc(status)}</span>`,
-  ].filter(Boolean).join("");
-  return `<div class="td-card idea-row${bought ? "" : " plan-card"}" role="button" tabindex="0" data-idea="${esc(i.id)}" aria-label="${bought && i.claim.mine ? "Open" : "Edit idea"} ${esc(i.title)}">
-    ${tile(i, "idea")}<span class="td-main"><span class="td-t">${esc(i.title)}</span><span class="td-s">${sub}</span>${i.note ? `<span class="td-note">${esc(i.note)}</span>` : ""}</span></div>`;
+  const guess = isGuess(i);
+  return html`<div class=${`td-card idea-row${bought ? "" : " plan-card"}`} role="button" tabindex="0" data-idea=${i.id} aria-label=${`${bought && i.claim.mine ? "Open" : "Edit idea"} ${i.title}`}>
+    ${raw(tile(i, "idea"))}<span class="td-main"><span class="td-t">${i.title}</span><span class="td-s">${forName ? html`<span class="td-for">For ${forName}</span>` : nothing}${bought && i.claim.mine ? raw(stepPill("idea", i.id)) : html`<span class="stage plan">${isCardIdea(i) ? "Planned" : "Idea"}</span>`}${i.price_cents != null ? (guess ? raw(`<span class="td-cost guess"${guessTip}>~${money(i.price_cents)}</span>`) : html`<span class="td-cost">${money(i.price_cents)}</span>`) : nothing}<span>${status}</span></span>${i.note ? html`<span class="td-note">${i.note}</span>` : nothing}</span></div>`;
 }
 
 export function wireIdeaRows(root, ideas) {
@@ -1695,26 +1689,27 @@ export function wireIdeaRows(root, ideas) {
 export function ideaCard(i, n = 0, from = null) {
   const c = i.claim;
   const price = c?.mine && c.price_cents != null ? c.price_cents : i.price_cents;
-  const tag = price != null ? `<span class="gprice${isGuess(i, price) ? " guess" : ""}"${isGuess(i, price) ? ` title="${GUESS_TITLE}"` : ""}>${isGuess(i, price) ? "~" : ""}${money(price)}</span>`
-    : i.price_range ? `<span class="gprice">${rangeLabel(i.price_range)}</span>` : "";
-  const band = !c ? "" : c.mine ? `<span class="iband">${CHECK}You're getting this</span>` : `<span class="iband other">${esc(c.buyerName)} is getting this</span>`;
+  const guess = price != null && isGuess(i, price);
+  const tag = price != null ? html`<span class=${`gprice${guess ? " guess" : ""}`} title=${guess ? GUESS_TITLE : nothing}>${guess ? "~" : ""}${money(price)}</span>`
+    : i.price_range ? html`<span class="gprice">${rangeLabel(i.price_range)}</span>` : nothing;
+  const band = !c ? nothing : c.mine ? html`<span class="iband">${raw(CHECK)}You're getting this</span>` : html`<span class="iband other">${c.buyerName} is getting this</span>`;
   // One quiet line under the name, like My list's cards: the store (opens it), size, color. Nothing of those: the note.
-  const shop = i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}">${esc(host(i.url))}${EXT_I}</a>` : "";
-  const sub = [shop, i.size ? esc(i.size) : "", i.color ? esc(i.color) : ""].filter(Boolean).join('<span class="gdot" aria-hidden="true"> · </span>') || (i.note ? esc(i.note) : "");
+  const parts = [i.url ? html`<a class="gshop" href=${i.url} target="_blank" rel="noopener" aria-label=${`Open at ${host(i.url)}`}>${host(i.url)}${raw(EXT_I)}</a>` : null, i.size || null, i.color || null].filter(Boolean);
+  const sub = parts.length ? parts.map((x, k) => html`${k ? html`<span class="gdot" aria-hidden="true"> · </span>` : nothing}${x}`) : i.note || null;
   const pic = i.image_url || imageFound.get(`idea:${i.id}`);
   const key = `idea:${i.id}`;
-  return `<div class="row gcard${band ? " has-band" : ""} slide" style="animation-delay:${Math.min(n, 12) * 0.03}s" role="button" tabindex="0" ${from ? `data-oidea="${esc(i.id)}"` : `data-idea-card="${esc(i.id)}"`}
-      aria-label="${esc(i.title)}${from ? `, from ${esc(from)}` : ""}${c ? `, ${c.mine ? "you're getting this" : `${esc(c.buyerName)} is getting this`}` : ""}. ${from ? "Details" : "Edit idea"}">
-    <div class="gimg">${tile(i, "idea")}${tag}
-      ${c ? band : from ? `<button class="iget" type="button" data-mark="${key}">${GIFT_SM}Get it</button>` : `<button class="iget" type="button" data-iget="${esc(i.id)}">${GIFT_SM}Get it</button>`}
-      ${!from && !pic && !c && ideaKind(i) !== "giftcard" ? `<button class="iphoto" type="button" data-iphoto="${esc(i.id)}">${CAMERA}Add a photo</button>` : ""}
+  const label = `${i.title}${from ? `, from ${from}` : ""}${c ? `, ${c.mine ? "you're getting this" : `${c.buyerName} is getting this`}` : ""}. ${from ? "Details" : "Edit idea"}`;
+  return html`<div class=${`row gcard${c ? " has-band" : ""} slide`} style=${`animation-delay:${Math.min(n, 12) * 0.03}s`} role="button" tabindex="0" data-oidea=${from ? i.id : nothing} data-idea-card=${from ? nothing : i.id} aria-label=${label}>
+    <div class="gimg">${raw(tile(i, "idea"))}${tag}
+      ${c ? band : from ? html`<button class="iget" type="button" data-mark=${key}>${raw(GIFT_SM)}Get it</button>` : html`<button class="iget" type="button" data-iget=${i.id}>${raw(GIFT_SM)}Get it</button>`}
+      ${!from && !pic && !c && ideaKind(i) !== "giftcard" ? html`<button class="iphoto" type="button" data-iphoto=${i.id}>${raw(CAMERA)}Add a photo</button>` : nothing}
     </div>
     <div class="gbody">
-      <span class="gtitle">${esc(i.title)}</span>
-      ${sub ? `<span class="gsub">${sub}</span>` : ""}
-      ${from ? `<span class="gfrom">From ${esc(from)}</span>` : ""}
+      <span class="gtitle">${i.title}</span>
+      ${sub ? html`<span class="gsub">${sub}</span>` : nothing}
+      ${from ? html`<span class="gfrom">From ${from}</span>` : nothing}
     </div>
-    ${from ? `<div class="row-foot" hidden>${c && !c.mine ? "" : `<button class="btn small${c?.mine ? " quiet" : " primary"}" type="button" data-mark="${key}">${c?.mine ? "Edit" : `${GIFT_SM} I'll get this`}</button>`}<button class="btn small quiet ask-btn" type="button" data-ask="${key}" aria-label="Ask the circle about this">${MSG}</button></div>` : ""}
+    ${from ? html`<div class="row-foot" hidden>${c && !c.mine ? nothing : html`<button class=${`btn small${c?.mine ? " quiet" : " primary"}`} type="button" data-mark=${key}>${c?.mine ? "Edit" : html`${raw(GIFT_SM)} I'll get this`}</button>`}<button class="btn small quiet ask-btn" type="button" data-ask=${key} aria-label="Ask the circle about this">${raw(MSG)}</button></div>` : nothing}
   </div>`;
 }
 export function wireIdeaCards(root, ideas, name, personId) {
