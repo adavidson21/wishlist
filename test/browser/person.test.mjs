@@ -87,3 +87,22 @@ test("the simple list shows names as typed, and I'll get this opens its sheet", 
   await page.done();
   await app.close();
 });
+
+test("the chat about someone shows messages as typed and sends one", async () => {
+  const app = await world();
+  const [group] = app.w.sql("SELECT id FROM groups LIMIT 1");
+  const r = await fetch(`${app.url}/api/chat/send`, { method: "POST", headers: { "content-type": "application/json", "x-wishlist-token": app.w.jo.token }, body: JSON.stringify({ group: group.id, member: app.w.sam.id, body: "<b>Size</b> M?" }) });
+  assert.ok(r.ok, await r.text());
+  const page = await open(app, 390);
+  await page.locator("#chatBar").click();
+  const list = page.locator("#chatList");
+  await list.locator(".msg-b p").getByText("<b>Size</b> M?", { exact: true }).waitFor();
+  await list.locator(".msg-who").getByText(BUYER, { exact: true }).waitFor();
+  assert.equal(await page.locator("#sheetBody h3").textContent(), "Chat about Sam <u>S</u>");
+  await page.locator("#chatText").fill("<i>Got</i> it");
+  await page.locator("#chatSend").click();
+  await list.locator(".msg.mine p").getByText("<i>Got</i> it", { exact: true }).waitFor();
+  assert.equal(await page.locator("#sheetBody .msg-b b, #sheetBody .msg-b i, #sheetBody h3 u, #sheetBody .msg-who i").count(), 0, "typed markup became elements");
+  await page.done();
+  await app.close();
+});

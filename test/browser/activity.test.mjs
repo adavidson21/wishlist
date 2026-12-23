@@ -94,3 +94,21 @@ test("removing your own post takes it off the feed", async () => {
   await page.done();
   await app.close();
 });
+
+test("the comments sheet shows comments as typed and adds one", async () => {
+  const app = await world();
+  const page = await open(app);
+  const card = page.locator(".fcard").filter({ hasText: "Tree is up!" });
+  await card.locator(".fc-bar [data-comments]").click();
+  const list = page.locator("#fcList");
+  await list.locator(".msg-b p").getByText(COMMENT, { exact: true }).waitFor();
+  await list.locator(".msg-who").getByText("Sam <u>S</u>", { exact: true }).waitFor();
+  await page.locator("#fcCText").fill("<i>Love</i> it");
+  await page.locator('#fcCForm [type="submit"]').click();
+  await list.locator(".msg.mine p").getByText("<i>Love</i> it", { exact: true }).waitFor();
+  assert.equal(await page.locator("#sheetBody .msg-b b, #sheetBody .msg-b i, #sheetBody .msg-who u").count(), 0, "typed markup became elements");
+  // The card behind it shows the new comment too.
+  await card.locator(".fc-cmts").getByText("<i>Love</i> it").waitFor();
+  await page.done();
+  await app.close();
+});
