@@ -3,3 +3,4 @@ node_modules/
 .wrangler/
 backups/
 test/browser/screens/
+dist/

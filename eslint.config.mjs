@@ -3,7 +3,7 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-  { ignores: ["node_modules/", ".wrangler/", "public/brand/", "backups/"] },
+  { ignores: ["node_modules/", ".wrangler/", "dist/", "public/brand/", "backups/"] },
   js.configs.recommended,
   {
     rules: {

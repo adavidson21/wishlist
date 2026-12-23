@@ -5,7 +5,9 @@
   // AsyncLocalStorage, so Gemini calls know which person a request is for (src/limits.js scope).
   "compatibility_flags": ["nodejs_als"],
   "keep_vars": true,
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  // The app page is built from public/ into dist/ (vite.config.mjs) before every deploy, upload and dev run.
+  "build": { "command": "npm run build" },
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
   // Attaches the domains on deploy (the domain's DNS is on Cloudflare). wishlist. is the retired name:
   // src/worker.js redirects it to hints. so old invite links still land somewhere.
   "routes": [
