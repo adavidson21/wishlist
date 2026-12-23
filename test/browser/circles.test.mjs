@@ -1,0 +1,82 @@
+// Circles home (public/js/circles.js renderFamily and My people, drawn with lit-html): names, household names and wish
+// titles show as typed in Fresh wishes, Still need a gift for and the people cards; search still filters, at phone and desktop.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { serve } from "./server.mjs";
+
+let browser;
+before(async () => {
+  try { browser = await chromium.launch(); }
+  catch { browser = await chromium.launch({ channel: "chrome" }); }
+});
+after(() => browser?.close());
+
+const SAM = "Sam <u>S</u>";
+const HOME = '<img src=x onerror="globalThis.pwned=1">Home';
+const WISH = "<b>Fancy</b> socks";
+
+async function world() {
+  return serve((w) => {
+    const crew = w.circle("Crew <i>C</i>");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person(SAM, { circle: crew });
+    w.kim = w.person("Kim", { circle: crew });
+    w.household([w.sam, w.kim], HOME);
+    for (const n of ["Pat", "Lee", "Max"]) w.person(n, { circle: crew });
+    w.item(w.sam, WISH);
+  });
+}
+async function open(app, width) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+  await ctx.addInitScript((token) => {
+    localStorage.setItem("wishlist-token", token);
+    for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1");
+  }, app.w.alexis.token);
+  ctx.setDefaultTimeout(10000);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${app.url}/#family`);
+  await page.locator("#view .member[data-id]").first().waitFor();
+  page.done = async () => {
+    assert.equal(await page.evaluate(() => globalThis.pwned), undefined, "typed text ran as markup");
+    assert.equal(await page.locator("#view img[src='x'], #view .who u, #view .fw b, #hero i").count(), 0, "typed markup became elements");
+    const wide = await page.evaluate(() => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth);
+    assert.ok(wide <= 1, `page scrolls sideways by ${wide}px`);
+    await ctx.close();
+    assert.deepEqual(errors, [], "errors on the page");
+  };
+  return page;
+}
+
+for (const width of [390, 1280]) {
+  test(`names, households and wish titles show as typed (${width}px)`, async () => {
+    const app = await world();
+    const page = await open(app, width);
+    await page.locator(`.member[data-id="${app.w.sam.id}"] .who strong`).getByText(SAM).waitFor();
+    await page.locator(".hh-card .hh-head strong").getByText(HOME, { exact: true }).waitFor();
+    await page.locator(".c-fresh .fw strong").getByText(WISH, { exact: true }).waitFor();
+    await page.locator(`.c-need [data-cu="${app.w.sam.id}"] strong`).getByText(SAM, { exact: true }).waitFor();
+    // Tapping a fresh wish opens that person's list.
+    await page.locator(".c-fresh .fw").first().click();
+    await page.locator("#view article.wish").first().waitFor();
+    await page.done();
+    await app.close();
+  });
+}
+
+test("search filters the people cards", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  await page.locator(".c-stoggle").click();
+  await page.locator(".c-search").fill("<u>");
+  await page.locator(`.member[data-id="${app.w.sam.id}"]`).waitFor();
+  assert.equal(await page.locator(".member[data-q]:not([hidden])").count(), 1);
+  await page.locator(".c-search").fill("zzz");
+  await page.locator(".c-nomatch").waitFor();
+  await page.locator(".c-stoggle").click();
+  assert.ok((await page.locator(".member[data-q]:not([hidden])").count()) > 1);
+  await page.done();
+  await app.close();
+});
