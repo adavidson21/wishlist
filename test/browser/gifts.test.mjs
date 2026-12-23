@@ -102,3 +102,42 @@ test("History shows past gifts as typed, searches, and opens a year's sheet", as
   await page.done();
   await app.close();
 });
+
+// A budget sheet: names, an idea and a bought gift show as typed, for one person (from their page) and a household.
+const IDEA = 'Puzzle <b>1000</b> <img src=x onerror="globalThis.pwned=1">';
+const HOME = "The <b>Ks</b>";
+async function sheetCheck(page) {
+  const sheet = page.locator("#sheet");
+  await sheet.locator(".bs-money").waitFor();
+  await sheet.locator(".idea-row .td-t").getByText(IDEA, { exact: true }).waitFor();
+  await sheet.locator("#bsGifts .td-t, #bsGifts .row-title").getByText(GIFT, { exact: true }).first().waitFor();
+  assert.equal(await sheet.locator("img[src='x'], .td-t b, h3 b, .bs-people u, .bs-split b").count(), 0, "typed markup became elements");
+  return sheet;
+}
+for (const width of [390, 1280]) {
+  test(`Budget sheets show names, gifts and ideas as typed (${width}px)`, async () => {
+    const app = await serve((w) => {
+      const crew = w.circle("Crew");
+      w.alexis = w.person("Alexis", { circle: crew });
+      w.sam = w.person(SAM, { circle: crew });
+      w.kim = w.person("Kim <i>K</i>", { circle: crew });
+      w.household([w.sam, w.kim], HOME);
+      // A household's shared Christmas budget needs your own household too.
+      w.household([w.alexis, w.person("Pat", { circle: crew })], "Us");
+      w.socks = w.item(w.sam, GIFT);
+      w.buy(w.alexis, w.socks);
+    });
+    const page = await open(app, width);
+    await page.evaluate(([t, id]) => globalThis.hintsTest.api("idea/save", { title: t, subjectId: id }), [IDEA, app.w.sam.id]);
+    // Sam's page opens the household's sheet picked to Sam; the picker switches to everyone.
+    await page.goto(`${app.url}/#person/${app.w.sam.id}`);
+    await page.locator("#heroBudget").click();
+    let sheet = await sheetCheck(page);
+    await sheet.locator(".hh-pick-t").getByText(SAM, { exact: true }).waitFor();
+    await sheet.locator("#hhPick").selectOption("all");
+    await sheet.locator(".bs-people .chip").filter({ hasText: SAM }).waitFor();
+    sheet = await sheetCheck(page);
+    await page.done();
+    await app.close();
+  });
+}
