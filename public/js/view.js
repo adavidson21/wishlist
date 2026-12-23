@@ -3,8 +3,11 @@
 // tip(), seg() ...) are markup on purpose: wrap those in raw(). Never pass raw() anything a person typed.
 import { html, nothing, render } from "lit-html";
 import { unsafeHTML } from "lit-html/directives/unsafe-html.js";
+import { repeat } from "lit-html/directives/repeat.js";
 
-export { html, nothing };
+// draw(template, el) (lit-html's render; core.js already has a render()) redraws in place, keeping what didn't change (use it on an element the screen owns);
+// repeat(list, key, template) keeps each item's element across redraws.
+export { html, nothing, render as draw, repeat };
 export const raw = (s) => (s ? unsafeHTML(String(s)) : nothing);
 
 // Draws a template into a container that other screens still fill with innerHTML. Each call starts from a fresh
