@@ -144,3 +144,50 @@ test("iPhone: Add to Hints sets up a key and shows it", async () => {
   assert.deepEqual(errors, []);
   await app.close();
 });
+
+test("Household: names show as typed, and Add someone lists who's free", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle(EVIL);
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person('<b id="bold">Sam</b>', { circle: crew });
+    w.jo = w.person("Jo <i>J</i>", { circle: crew });
+    w.household([w.alexis, w.sam], "The <u>Ds</u>");
+  });
+  const page = await open(app, 390, "settings/household");
+  const card = page.locator("#view .set-card").filter({ has: page.locator("#hhNameForm") });
+  await card.locator("h4").getByText("The <u>Ds</u>", { exact: true }).waitFor();
+  await card.locator(".hh-row strong").getByText('<b id="bold">Sam</b>', { exact: true }).waitFor();
+  assert.equal(await card.locator("[data-hh-out]").count(), 1, "Remove only beside others");
+  assert.equal(await card.locator("[name=name]").inputValue(), "The <u>Ds</u>");
+  assert.equal(await card.locator("#bold, u, .sw-row img").count(), 0, "typed markup became elements");
+  await card.locator(".sw-row strong").getByText(EVIL, { exact: true }).waitFor();
+  await card.locator("#hhAdd").click();
+  await page.locator("#sheet [data-hh-in] span").getByText("Jo <i>J</i>", { exact: true }).waitFor();
+  assert.equal(await page.locator("#sheet .pick-person i").count(), 0);
+  await page.done();
+  await app.close();
+});
+
+test("Inbox: notes and problems show as typed, Done moves a card, Find someone lists people", async () => {
+  const app = await world();
+  const t = "2026-12-20T10:00:00Z";
+  app.w.run("INSERT INTO reports (id, kind, member_id, body, detail, sig, count, created_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "r1", "note", app.w.sam.id, "<b>Love</b> the app", null, "s1", 1, t, t);
+  app.w.run("INSERT INTO reports (id, kind, member_id, body, detail, sig, count, created_at, last_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "r2", "error", null, '<img src=x onerror="pwned=1">Oops', "<i>stack</i>", "s2", 3, t, t);
+  const page = await open(app, 1280, "settings/inbox");
+  const box = page.locator("#inbox");
+  await box.locator(".report-body").getByText("<b>Love</b> the app", { exact: true }).waitFor();
+  await box.locator(".report-body").getByText('<img src=x onerror="pwned=1">Oops', { exact: true }).waitFor();
+  await box.locator(".report .who strong").getByText('<b id="bold">Sam</b>', { exact: true }).waitFor();
+  await box.locator(".report .who strong").getByText("Problem · 3 times").waitFor();
+  assert.equal(await box.locator(".report-body b, .report-body img, pre i, #bold").count(), 0, "typed markup became elements");
+  await box.locator('[data-rdone="r1"]').click();
+  await box.locator(".label").getByText("Done", { exact: true }).waitFor();
+  await box.locator('[data-rdone="r1"]').getByText("Reopen").waitFor();
+  await box.locator("#ownerFind [name=q]").fill("Sam");
+  await box.locator("#ownerFind button[type=submit]").click();
+  await box.locator("#ownerFound .pk-row strong").getByText('<b id="bold">Sam</b>', { exact: true }).waitFor();
+  await page.done();
+  await app.close();
+});
