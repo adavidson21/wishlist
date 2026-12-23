@@ -13,6 +13,7 @@ import { addManaged, markPurchased } from "./person.js";
 import { gcChips } from "./sharing.js";
 import { CHECK_I, CHEV_R, GIFT_I, NOPE_I, andList } from "./profile.js";
 import { hhAsks, seg, swRow, wireSeg } from "./settings.js";
+import { html, nothing, raw, show } from "./view.js";
 const BUDGET_VIEW_KEY = "wishlist-budget-view";
 const BUDGET_TAB_KEY = "wishlist-budget-tab";
 function budgetView() { try { return localStorage.getItem(BUDGET_VIEW_KEY) === "birthday" ? "birthday" : "christmas"; } catch { return "christmas"; } }
@@ -31,6 +32,10 @@ export const foldHead = (key, title, { n, small = "", extra = "", def = false, c
     <span class="fold-t">${title}</span>${n ? `<span class="chip-n">${n}</span>` : ""}${CHEV_D}</button>${small ? `<small>${small}</small>` : ""}${extra}</div>`;
 };
 export const foldBody = (key, html, def = false) => `<div class="fold-body" data-fold-body="${esc(key)}"${isFolded(key, def) ? " hidden" : ""}>${html}</div>`;
+// The same two as lit-html templates (title and extra are the app's own markup).
+const foldHeadTpl = (key, title, { n, extra = "", def = false, cls = "" } = {}) => html`<div class=${`label occ-label fold-head${cls ? ` ${cls}` : ""}`}><button class="fold-tog" type="button" data-fold=${key} data-fold-def=${def ? 1 : 0} aria-expanded=${String(!isFolded(key, def))}>
+    <span class="fold-t">${title}</span>${n ? html`<span class="chip-n">${n}</span>` : nothing}${raw(CHEV_D)}</button>${raw(extra)}</div>`;
+const foldBodyTpl = (key, content, def = false) => html`<div class="fold-body" data-fold-body=${key} ?hidden=${isFolded(key, def)}>${content}</div>`;
 // Toggles in place (no redraw), and remembers it.
 export function wireFolds(v) {
   v.querySelectorAll("[data-fold]").forEach((b) => (b.onclick = () => {
@@ -126,9 +131,9 @@ function renderBudgetTab(t) {
   // To do counts what still needs something from you (not wrapped or given yet).
   const tabs = [["people", "People", ""], ["bought", "To do", todoCount(t)], ["history", "History", ""]];
   const v = $("#view");
-  v.innerHTML = `<div class="btabs" role="tablist" aria-label="Gifts sections">${tabs.map(([k, l, n]) =>
-    `<button type="button" role="tab" data-btab="${k}" aria-selected="${k === tab}">${l}${n ? `<span class="chip-n">${n}</span>` : ""}</button>`).join("")}</div>
-    <div id="btabBody" role="tabpanel"></div>`;
+  show(v, html`<div class="btabs" role="tablist" aria-label="Gifts sections">${tabs.map(([k, l, n]) =>
+    html`<button type="button" role="tab" data-btab=${k} aria-selected=${String(k === tab)}>${l}${n ? html`<span class="chip-n">${n}</span>` : nothing}</button>`)}</div>
+    <div id="btabBody" role="tabpanel"></div>`);
   v.querySelectorAll("[data-btab]").forEach((b) => (b.onclick = () => {
     if (b.dataset.btab === tab) return;
     const was = v.querySelector('.btabs [aria-selected="true"]');
@@ -214,45 +219,47 @@ export function renderPeopleTab(t, v) {
   const money1 = hasBudget ? `${money(shown)} ${left < 0 ? "over" : "left"} of ${money(totalBudget)}` : totalSpent ? `${money(totalSpent)} spent` : "";
   const extra = [needN ? `${needN} still ${needN === 1 ? "needs" : "need"} a gift` : "", money1, totalPlanned ? `${money(totalPlanned)} planned` : "", guessed ? `~${money(guessed)} estimated` : ""].filter(Boolean).join(" · ");
   const cpct = rows.length ? Math.round((coveredN / rows.length) * 100) : 0;
-  const sumHtml = cards.length ? `<div class="b-sum b-cov">
+  // The tab is a lit-html template: names and gift titles are escaped by it. Strings in raw() are the app's own
+  // icons and helpers built with esc() (avatar, tile, tip, offAppTag).
+  const sumHtml = cards.length ? html`<div class="b-sum b-cov">
       <div class="b-sum-top"><span><b>${needN ? `${coveredN} of ${rows.length} covered` : "Everyone's covered"}</b></span>
-        <button class="iconbtn b-sum-edit" type="button" id="setBudgets" aria-label="Set budgets" title="Set budgets">${PENCIL}</button></div>
-      <span class="meter b-sum-meter cov-meter${needN ? "" : " all"}"><i style="width:${cpct}%"></i></span>
-      ${extra ? `<small${left < 0 ? ' class="over"' : ""}>${esc(extra)}</small>` : ""}</div>` : "";
+        <button class="iconbtn b-sum-edit" type="button" id="setBudgets" aria-label="Set budgets" title="Set budgets">${raw(PENCIL)}</button></div>
+      <span class=${`meter b-sum-meter cov-meter${needN ? "" : " all"}`}><i style=${`width:${cpct}%`}></i></span>
+      ${extra ? html`<small class=${left < 0 ? "over" : nothing}>${extra}</small>` : nothing}</div>` : nothing;
   const groups = [["need", "Still needs a gift"], ["covered", "Covered"], ["done", "Done"]].map(([k, l]) => ({ k, l,
     list: rows.filter((c) => (k === "done" ? !!c.o.done : !c.o.done && (k === "covered") === isCovered(c))) }));
   const doneKey = `p:${view}:done`;
   let n = 0;
   const groupHtml = (g) => {
-    if (!g.list.length) return "";
+    if (!g.list.length) return nothing;
     if (g.k !== "done") {
-      const head = `<div class="label occ-label b-group b-ghead"><span>${g.l}<span class="chip-n">${g.list.length}</span></span></div>`;
-      return `${head}<div class="blist b-flat">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>`;
+      const head = html`<div class="label occ-label b-group b-ghead"><span>${g.l}<span class="chip-n">${g.list.length}</span></span></div>`;
+      return html`${head}<div class="blist b-flat">${g.list.map((c) => budgetRow(c, view, n++))}</div>`;
     }
     // Folded by default, the same heading as every other foldable group on Budget.
-    return `${foldHead(doneKey, "Done", { n: g.list.length, cls: "b-group", def: true })}
-      ${foldBody(doneKey, `<div class="blist is-done">${g.list.map((c) => budgetRow(c, view, n++)).join("")}</div>
-        ${sharedNames().length ? `<button class="linkbtn done-share" type="button" id="doneShare">${t.doneShared ? "Your household sees your checks" : "Only you see your checks"}</button>` : ""}`, true)}`;
+    return html`${foldHeadTpl(doneKey, "Done", { n: g.list.length, cls: "b-group", def: true })}
+      ${foldBodyTpl(doneKey, html`<div class="blist is-done">${g.list.map((c) => budgetRow(c, view, n++))}</div>
+        ${sharedNames().length ? html`<button class="linkbtn done-share" type="button" id="doneShare">${t.doneShared ? "Your household sees your checks" : "Only you see your checks"}</button>` : nothing}`, true)}`;
   };
-  v.innerHTML = `<div class="b-people">
+  show(v, html`<div class="b-people">
     <div class="b-bar">
       <label class="occ-pick"><select id="occPick" aria-label="Which budget">
-        <option value="christmas"${view === "christmas" ? " selected" : ""}>Christmas ${esc(xmasYear(t))}</option>
-        <option value="birthday"${view === "birthday" ? " selected" : ""}>Birthdays</option></select>${CHEV_D}</label>
+        <option value="christmas" ?selected=${view === "christmas"}>Christmas ${xmasYear(t)}</option>
+        <option value="birthday" ?selected=${view === "birthday"}>Birthdays</option></select>${raw(CHEV_D)}</label>
       <button class="linkbtn who-link" type="button" id="whoIn">Buying for ${t.people.length - skippedN} of ${t.people.length}</button>
     </div>
     ${sumHtml}
-    ${partnerCardDue() ? `<div class="starter slide partner-card" id="partnerCard" style="margin:12px 0 0"><strong>Shop with a partner?</strong>
+    ${partnerCardDue() ? html`<div class="starter slide partner-card" id="partnerCard" style="margin:12px 0 0"><strong>Shop with a partner?</strong>
       <p>Add them to your household and you'll share one budget per family and see what each other bought.</p>
-      <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="partnerLater">Not now</button><button class="btn primary" type="button" id="partnerAdd">Add someone</button></div></div>` : ""}
-    ${cards.length ? groups.map(groupHtml).join("")
-      : `<div class="empty" style="margin-top:18px"><strong>${view === "birthday" ? "No birthdays yet" : "Nobody to shop for"}</strong><p>${view === "birthday" ? "They show up once people add them in Profile." : "Tap Buying for to turn people back on."}</p></div>`}
-    ${noBday.length ? `${foldHead("p:nobday", "No birthday added yet", { n: noBday.length, extra: tip("They can add it in Profile."), cls: "b-group" })}
-      ${foldBody("p:nobday", `<div class="blist">${noBday.map((p) => `<button class="brow" type="button" data-open="${esc(p.id)}"><span class="brow-check-sp"></span>${avatar(p.name, p.id)}<span class="brow-who"><strong>${esc(p.name)}</strong><small>See their list</small></span>${CHEV}</button>`).join("")}</div>`)}` : ""}
+      <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="partnerLater">Not now</button><button class="btn primary" type="button" id="partnerAdd">Add someone</button></div></div>` : nothing}
+    ${cards.length ? groups.map(groupHtml)
+      : html`<div class="empty" style="margin-top:18px"><strong>${view === "birthday" ? "No birthdays yet" : "Nobody to shop for"}</strong><p>${view === "birthday" ? "They show up once people add them in Profile." : "Tap Buying for to turn people back on."}</p></div>`}
+    ${noBday.length ? html`${foldHeadTpl("p:nobday", "No birthday added yet", { n: noBday.length, extra: tip("They can add it in Profile."), cls: "b-group" })}
+      ${foldBodyTpl("p:nobday", html`<div class="blist">${noBday.map((p) => html`<button class="brow" type="button" data-open=${p.id}><span class="brow-check-sp"></span>${raw(avatar(p.name, p.id))}<span class="brow-who"><strong>${p.name}</strong><small>See their list</small></span>${raw(CHEV)}</button>`)}</div>`)}` : nothing}
     <div class="b-actions">
-      <button class="add soft bought-bottom" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>
-      <div class="b-quiet"><button class="linkbtn" type="button" id="addIdea">${PLUS} Gift idea</button><button class="linkbtn" type="button" id="addJustMe">${PLUS} Someone who isn't on Hints</button></div>
-    </div></div>`;
+      <button class="add soft bought-bottom" type="button" id="addPurchase">${raw(GIFT_I)} I bought a gift</button>
+      <div class="b-quiet"><button class="linkbtn" type="button" id="addIdea">${raw(PLUS)} Gift idea</button><button class="linkbtn" type="button" id="addJustMe">${raw(PLUS)} Someone who isn't on Hints</button></div>
+    </div></div>`);
   $("#whoIn").addEventListener("click", () => openBudgetWho(t));
   $("#doneShare")?.addEventListener("click", () => openDoneShare(t));
   wireFolds(v);
@@ -315,48 +322,48 @@ function budgetRow(c, view, n = 0) {
   const covered = c.h || isCovered(c);
   // "~" when part of the spending is a guess (a price range with no price yet).
   const g = buys.some((x) => x.estimate) ? "~" : "";
-  const amount = budget != null ? (over ? `<span class="brow-amt over">${g}${money(used - budget)}<small>over</small></span>`
-    : `<span class="brow-amt">${g}${money(budget - used)}<small>left</small></span>`)
-    : o.spent_cents ? `<span class="brow-amt quiet">${g}${money(o.spent_cents)}<small>spent</small></span>` : "";
+  const amount = budget != null ? (over ? html`<span class="brow-amt over">${g}${money(used - budget)}<small>over</small></span>`
+    : html`<span class="brow-amt">${g}${money(budget - used)}<small>left</small></span>`)
+    : o.spent_cents ? html`<span class="brow-amt quiet">${g}${money(o.spent_cents)}<small>spent</small></span>` : nothing;
   const ideaList = c.h ? [...new Map(c.members.flatMap((m) => m.p.ideas).map((i) => [i.id, i])).values()] : c.p.ideas;
   const ideas = ideaList.length;
   const open = ideaList.filter((i) => !i.claim && !isCardIdea(i));
-  const thumbs = open.length && !covered ? `<span class="bthumbs" aria-hidden="true">${open.slice(0, 4).map((i) => tile(i, "idea")).join("")}${open.length > 4 ? `<span class="more">+${open.length - 4}</span>` : ""}</span>` : "";
-  const what = buys.length ? esc(buys.slice(0, 2).map((x) => x.title).join(", ") + (buys.length > 2 ? ` and ${buys.length - 2} more` : ""))
-    : planned ? esc(plannedCards(c.p, c.o).map((i) => i.title).join(", "))
+  const thumbs = open.length && !covered ? html`<span class="bthumbs" aria-hidden="true">${open.slice(0, 4).map((i) => raw(tile(i, "idea")))}${open.length > 4 ? html`<span class="more">+${open.length - 4}</span>` : nothing}</span>` : nothing;
+  const what = buys.length ? buys.slice(0, 2).map((x) => x.title).join(", ") + (buys.length > 2 ? ` and ${buys.length - 2} more` : "")
+    : planned ? plannedCards(c.p, c.o).map((i) => i.title).join(", ")
     : [budget != null ? `${money(budget)} to spend` : "", ideas ? plural(ideas, "idea", "ideas") : !budget ? "Nothing yet" : ""].filter(Boolean).join(" · ");
   const when = view === "birthday" && !c.h ? `${occDay(o)}, ${inDays(o)} · ` : "";
   const st = c.h ? null : rowStatus(c.p, c.o);
-  const chip = st && !done ? `<span class="stage b-st ${st[0]}">${esc(st[1])}</span>` : "";
-  const name = c.h ? esc(c.h.label) : `<span class="b-nm" data-list role="link" tabindex="0" aria-label="${esc(c.p.name)}'s list">${esc(c.p.name)}</span>${offAppTag(everyone().find((m) => m.id === c.p.id))}${c.p.justMe ? `<span class="jm-tag">${LOCK} ${c.p.justMeShared ? "Household" : "Just you"}</span>` : ""}`;
-  const face = c.h ? tileAvatar(c.h.label, `h:${c.h.id}`) : `<span class="b-face" data-list aria-hidden="true">${avatar(c.p.name, c.p.id)}</span>`;
-  const check = c.h ? `<span class="done-tog brow-check${done ? " on" : ""}" aria-hidden="true">${CHECK}</span>`
-    : `<span class="done-tog brow-check${done ? " on" : ""}" role="button" tabindex="0" data-done aria-pressed="${done}" aria-label="Done shopping for ${esc(c.p.name)}">${CHECK}</span>`;
+  const chip = st && !done ? html`<span class=${`stage b-st ${st[0]}`}>${st[1]}</span>` : nothing;
+  const name = c.h ? c.h.label : html`<span class="b-nm" data-list role="link" tabindex="0" aria-label=${`${c.p.name}'s list`}>${c.p.name}</span>${raw(offAppTag(everyone().find((m) => m.id === c.p.id)))}${c.p.justMe ? html`<span class="jm-tag">${raw(LOCK)} ${c.p.justMeShared ? "Household" : "Just you"}</span>` : nothing}`;
+  const face = c.h ? raw(tileAvatar(c.h.label, `h:${c.h.id}`)) : html`<span class="b-face" data-list aria-hidden="true">${raw(avatar(c.p.name, c.p.id))}</span>`;
+  const check = c.h ? html`<span class=${`done-tog brow-check${done ? " on" : ""}`} aria-hidden="true">${raw(CHECK)}</span>`
+    : html`<span class=${`done-tog brow-check${done ? " on" : ""}`} role="button" tabindex="0" data-done aria-pressed=${String(done)} aria-label=${`Done shopping for ${c.p.name}`}>${raw(CHECK)}</span>`;
   const per = c.h && o.split ? o.people || {} : null;
-  const kids = c.h ? `<span class="brow-kids">${c.members.map((m) => {
+  const kids = c.h ? html`<span class="brow-kids">${c.members.map((m) => {
     const pp = per?.[m.p.id];
     const sub = pp?.budget_cents != null ? `${money(pp.spent_cents || 0)} of ${money(pp.budget_cents)}` : m.o.purchases.length ? "Has a gift" : "";
-    return `<span class="kid${m.o.done ? " on" : ""}" role="button" tabindex="0" data-done-m="${esc(m.p.id)}" aria-pressed="${!!m.o.done}" aria-label="Done shopping for ${esc(m.p.name)}"><span class="kid-check">${CHECK_SM}</span><span class="kid-name">${esc(m.p.name)}</span>${sub ? `<small>${sub}</small>` : ""}</span>`;
-  }).join("")}</span>` : "";
+    return html`<span class=${`kid${m.o.done ? " on" : ""}`} role="button" tabindex="0" data-done-m=${m.p.id} aria-pressed=${String(!!m.o.done)} aria-label=${`Done shopping for ${m.p.name}`}><span class="kid-check">${raw(CHECK_SM)}</span><span class="kid-name">${m.p.name}</span>${sub ? html`<small>${sub}</small>` : nothing}</span>`;
+  })}</span>` : nothing;
   const key = cardKey(c);
   const isOpen = !c.h && openRowKey === key;
-  const meter = budget != null ? `<span class="meter brow-meter${over ? " over" : ""}${planned ? " plan-meter" : ""}"><i style="width:${over && !planned ? 100 : pct}%"></i>${ppct ? `<b style="width:${ppct}%"></b>` : ""}</span>` : "";
-  const right = !c.h && !covered ? `<button class="sbtn b-add" type="button" data-add aria-label="Add a gift for ${esc(c.p.name)}">${PLUS} Gift</button>` : amount;
-  return `<div class="brow${done ? " is-done" : ""}${isOpen ? " is-open" : ""} slide" style="animation-delay:${Math.min(n, 10) * 0.035}s" role="button" tabindex="0" data-card="${esc(key)}"${c.h ? "" : ` aria-expanded="${isOpen}"`} aria-label="${esc(c.h ? `${c.h.label}: budget` : `${c.p.name}: show gifts`)}">
+  const meter = budget != null ? html`<span class=${`meter brow-meter${over ? " over" : ""}${planned ? " plan-meter" : ""}`}><i style=${`width:${over && !planned ? 100 : pct}%`}></i>${ppct ? html`<b style=${`width:${ppct}%`}></b>` : nothing}</span>` : nothing;
+  const right = !c.h && !covered ? html`<button class="sbtn b-add" type="button" data-add aria-label=${`Add a gift for ${c.p.name}`}>${raw(PLUS)} Gift</button>` : amount;
+  return html`<div class=${`brow${done ? " is-done" : ""}${isOpen ? " is-open" : ""} slide`} style=${`animation-delay:${Math.min(n, 10) * 0.035}s`} role="button" tabindex="0" data-card=${key} aria-expanded=${c.h ? nothing : String(isOpen)} aria-label=${c.h ? `${c.h.label}: budget` : `${c.p.name}: show gifts`}>
     ${check}${face}
-    <span class="brow-who"><span class="b-line"><strong>${name}</strong>${chip}</span><small>${when}${done && !c.h ? `<span class="done-txt">${esc(doneLabel(o))}</span> · ` : ""}${what}</small>
-      ${done ? "" : thumbs}${kids}${meter}</span>
-    ${right}</div>${c.h ? "" : `<div class="brow-more" data-more="${esc(key)}"${isOpen ? "" : " hidden"}></div>`}`;
+    <span class="brow-who"><span class="b-line"><strong>${name}</strong>${chip}</span><small>${when}${done && !c.h ? html`<span class="done-txt">${doneLabel(o)}</span> · ` : nothing}${what}</small>
+      ${done ? nothing : thumbs}${kids}${meter}</span>
+    ${right}</div>${c.h ? nothing : html`<div class="brow-more" data-more=${key} ?hidden=${!isOpen}></div>`}`;
 }
 // Under an open row: the same gift rows as To do (without the name, it's their row), gift cards still to buy with
 // Bought, and links to add a gift or see their list. Returns { html, gifts, plans } for wireGiftCards.
 function rowGifts(c) {
   const { p, o } = c;
   const gifts = [], plans = [];
-  const g = o.purchases.map((x) => boughtRow(gifts, { x, p, o }, { forWho: false })).join("");
-  const pl = plannedCards(p, o).map((i) => planCard(plans, { i, p, o }, { forWho: false })).join("");
-  const empty = !g && !pl ? `<p class="subtle bm-empty">Nothing yet for ${esc(p.name)}${xmasOnly(o) ? " this Christmas" : ""}.</p>` : "";
-  return { gifts, plans, html: `${g}${pl}${empty}<div class="bm-foot"><button class="linkbtn" type="button" data-gadd>${PLUS} Add a gift</button><button class="linkbtn" type="button" data-glist>${esc(p.name)}'s list ›</button></div>` };
+  const g = o.purchases.map((x) => boughtRow(gifts, { x, p, o }, { forWho: false }));
+  const pl = plannedCards(p, o).map((i) => planCard(plans, { i, p, o }, { forWho: false }));
+  const empty = !g.length && !pl.length ? html`<p class="subtle bm-empty">Nothing yet for ${p.name}${xmasOnly(o) ? " this Christmas" : ""}.</p>` : nothing;
+  return { gifts, plans, tpl: html`${g}${pl}${empty}<div class="bm-foot"><button class="linkbtn" type="button" data-gadd>${raw(PLUS)} Add a gift</button><button class="linkbtn" type="button" data-glist>${p.name}'s list ›</button></div>` };
 }
 
 function wireBudgetRow(el, c, t, view, v) {
@@ -396,7 +403,7 @@ function wireBudgetRow(el, c, t, view, v) {
   if (!more) return;
   const redraw = () => { $("#view").classList.add("still"); renderPeopleTab(t, v); };
   const rg = rowGifts(c);
-  more.innerHTML = rg.html;
+  show(more, rg.tpl);
   wireGiftCards(more, rg.gifts, rg.plans, redraw);
   $("[data-gadd]", more).onclick = () => editIdea(null, c.p.id, { purchase: true, view });
   $("[data-glist]", more).onclick = toList;
@@ -439,7 +446,7 @@ function sheetGifts(el, rows) {
   const box = $("#bsGifts", el);
   if (!box) return;
   const gifts = [];
-  box.innerHTML = rows.map((r) => boughtRow(gifts, r, { forWho: !!r.forLine, forLine: r.forLine ? `<span class="td-for">${esc(r.forLine)}</span>` : "" })).join("");
+  show(box, rows.map((r) => boughtRow(gifts, r, { forWho: !!r.forLine, forLine: r.forLine ? html`<span class="td-for">${r.forLine}</span>` : "" })));
   wireGiftCards(box, gifts, [], () => sheetGifts(el, rows));
 }
 // Past gifts (History) sit in a stack like the Ideas section.
@@ -751,41 +758,42 @@ export function openBudgetWho(t, after = () => { state.lastLeft = null; renderTr
 // a Bought button; tapping it opens the idea.
 // b: { x, p, o }. opts: tick (wrapping checklist), forWho (show who it's for; off where the person is obvious),
 // occ (the occasion, when gifts for more than one are listed), by (who bought it, in a household), still (no slide).
+// A lit-html template: gift titles, names and where it's hidden are escaped by it.
 function boughtRow(list, b, { tick = false, forWho = true, occ = "", by = false, still = true, forLine = "" } = {}) {
   const k = list.push(b) - 1;
   const { x, p } = b;
   const n = stageAt(x.status), lateX = isLate(x);
   const dateBadge = n < 2 && x.arrivesOn && !lateX ? (() => { const [y, m, d] = x.arrivesOn.split("-").map(Number); const dt = new Date(y, m - 1, d);
-    return `<span class="td-date" aria-hidden="true"><small>${dt.toLocaleDateString(undefined, { weekday: "short" })}</small><b>${d}</b></span>`; })() : tile(x);
+    return html`<span class="td-date" aria-hidden="true"><small>${dt.toLocaleDateString(undefined, { weekday: "short" })}</small><b>${d}</b></span>`; })() : raw(tile(x));
   const cost = x.total_cents ?? x.spent_cents;
   const sub = [
-    forLine || (forWho ? `<span class="td-for">${avatar(p.name, p.id, "xs")}${esc(p.name)}</span>` : ""),
-    occ ? esc(occ) : "",
-    lateX ? `<span class="td-late">${esc(arriveLine(x))}</span>` : `<span class="stage s${n}">${stageName(x, n)}</span>`,
-    cost ? `<span class="td-cost">${estMoney(x, cost)}</span>` : "",
-    n >= 2 && x.stash ? `<span class="td-spot">${PIN} ${esc(x.stash)}</span>` : "",
-    by ? `<span class="td-by">by ${x.mine === false ? esc(x.buyerName) : "you"}</span>` : x.mine === false ? `<span class="td-by">${esc(x.buyerName)} got it</span>` : "",
-  ].filter(Boolean).join("");
+    forLine || (forWho ? html`<span class="td-for">${raw(avatar(p.name, p.id, "xs"))}${p.name}</span>` : ""),
+    occ || "",
+    lateX ? html`<span class="td-late">${arriveLine(x)}</span>` : html`<span class=${`stage s${n}`}>${stageName(x, n)}</span>`,
+    cost ? html`<span class="td-cost">${estMoney(x, cost)}</span>` : "",
+    n >= 2 && x.stash ? html`<span class="td-spot">${raw(PIN)} ${x.stash}</span>` : "",
+    by ? html`<span class="td-by">by ${x.mine === false ? x.buyerName : "you"}</span>` : x.mine === false ? html`<span class="td-by">${x.buyerName} got it</span>` : "",
+  ].filter(Boolean);
   const done = n >= 3;
-  const nb = tick ? `<button class="td-tick${done ? " on" : ""}" type="button" data-wrap="${k}" aria-pressed="${done}" aria-label="${esc(x.title)} ${isCardBuy(x) ? "in a card" : "wrapped"}">${CHECK}</button>`
-    : lateX && x.trackUrl ? `<a class="td-go" href="${esc(x.trackUrl)}" target="_blank" rel="noopener" data-stop>Track</a>`
-    : nextBtn(x, n) ? `<button class="td-go" type="button" data-next="${k}" aria-label="${esc(x.title)}: mark ${stageName(x, Math.max(n + 1, 2)).toLowerCase()}">${CHECK} ${nextBtn(x, n)}</button>` : "";
-  return `<div class="td-card${still ? "" : " slide"}${tick && done ? " is-wrapped" : ""}" role="button" tabindex="0" data-tcard="${k}" aria-label="${esc(x.title)} for ${esc(p.name)}, ${lateX ? "late" : stageName(x, n)}. Open">
-    ${dateBadge}<span class="td-main"><span class="td-t">${esc(x.title)}${x.qty > 1 ? ` <small>×${x.qty}</small>` : ""}</span><span class="td-s">${sub}</span></span>${nb}</div>`;
+  const nb = tick ? html`<button class=${`td-tick${done ? " on" : ""}`} type="button" data-wrap=${k} aria-pressed=${String(done)} aria-label=${`${x.title} ${isCardBuy(x) ? "in a card" : "wrapped"}`}>${raw(CHECK)}</button>`
+    : lateX && x.trackUrl ? html`<a class="td-go" href=${x.trackUrl} target="_blank" rel="noopener" data-stop>Track</a>`
+    : nextBtn(x, n) ? html`<button class="td-go" type="button" data-next=${k} aria-label=${`${x.title}: mark ${stageName(x, Math.max(n + 1, 2)).toLowerCase()}`}>${raw(CHECK)} ${nextBtn(x, n)}</button>` : nothing;
+  return html`<div class=${`td-card${still ? "" : " slide"}${tick && done ? " is-wrapped" : ""}`} role="button" tabindex="0" data-tcard=${k} aria-label=${`${x.title} for ${p.name}, ${lateX ? "late" : stageName(x, n)}. Open`}>
+    ${dateBadge}<span class="td-main"><span class="td-t">${x.title}${x.qty > 1 ? html` <small>×${x.qty}</small>` : nothing}</span><span class="td-s">${sub}</span></span>${nb}</div>`;
 }
 // A gift card you plan to buy, as the same row: Planned, its amount, and Bought.
 function planCard(list, pl, { forWho = true, by = false } = {}) {
   const k = list.push(pl) - 1;
   const { i, p } = pl;
   const sub = [
-    forWho ? `<span class="td-for">${avatar(p.name, p.id, "xs")}${esc(p.name)}</span>` : "",
-    `<span class="stage plan">Planned</span>`,
-    i.price_cents ? `<span class="td-cost">${money(i.price_cents)}</span>` : "",
-    by && !i.mine ? `<span class="td-by">${esc(i.author_name || "Your household")}'s plan</span>` : "",
-  ].filter(Boolean).join("");
-  return `<div class="td-card plan-card" role="button" tabindex="0" data-plan-open="${k}" aria-label="${esc(i.title)} for ${esc(p.name)}, planned. Edit">
-    ${tile(i, "idea")}<span class="td-main"><span class="td-t">${esc(i.title)}</span><span class="td-s">${sub}</span></span>
-    <button class="td-go" type="button" data-plan-buy="${k}" aria-label="Bought ${esc(i.title)} for ${esc(p.name)}">${CHECK} Bought</button></div>`;
+    forWho ? html`<span class="td-for">${raw(avatar(p.name, p.id, "xs"))}${p.name}</span>` : "",
+    html`<span class="stage plan">Planned</span>`,
+    i.price_cents ? html`<span class="td-cost">${money(i.price_cents)}</span>` : "",
+    by && !i.mine ? html`<span class="td-by">${i.author_name || "Your household"}'s plan</span>` : "",
+  ].filter(Boolean);
+  return html`<div class="td-card plan-card" role="button" tabindex="0" data-plan-open=${k} aria-label=${`${i.title} for ${p.name}, planned. Edit`}>
+    ${raw(tile(i, "idea"))}<span class="td-main"><span class="td-t">${i.title}</span><span class="td-s">${sub}</span></span>
+    <button class="td-go" type="button" data-plan-buy=${k} aria-label=${`Bought ${i.title} for ${p.name}`}>${raw(CHECK)} Bought</button></div>`;
 }
 // Wires the rows boughtRow and planCard drew into root: open, next step, wrapping tick, Bought, open the plan.
 function wireGiftCards(root, gifts, plans, redraw) {
@@ -916,18 +924,18 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const gifts = [], plans = [];
   const by = pair && !mineOnly;
   const card = (b, opts = {}) => boughtRow(gifts, b, { ...opts, occ: occOf(b), by, still });
-  const sec = (title, list, opts = {}) => list.length ? `<div class="label occ-label td-sec"><span>${title}<span class="chip-n">${list.length}</span></span>${opts.small ? `<small>${opts.small}</small>` : ""}</div>
-    ${list.map((b) => card(b, opts)).join("")}` : "";
-  const fold = (key, title, list, opts = {}) => list.length ? `${foldHead(`td:${key}`, title, { n: list.length, def: true })}${foldBody(`td:${key}`, list.map((b) => card(b, opts)).join(""), true)}` : "";
+  const sec = (title, list, opts = {}) => list.length ? html`<div class="label occ-label td-sec"><span>${title}<span class="chip-n">${list.length}</span></span>${opts.small ? html`<small>${opts.small}</small>` : nothing}</div>
+    ${list.map((b) => card(b, opts))}` : nothing;
+  const fold = (key, title, list, opts = {}) => list.length ? html`${foldHeadTpl(`td:${key}`, title, { n: list.length, def: true })}${foldBodyTpl(`td:${key}`, list.map((b) => card(b, opts)), true)}` : nothing;
   // Gift cards to buy: grouped by store (each with its total), the same rows as every gift, with Bought.
   const stores = new Map();
   for (const pl of planned) { const k = storeOf(pl.i.title); stores.set(k, [...(stores.get(k) || []), pl]); }
   const plannedTotal = planned.reduce((n, pl) => n + (pl.i.price_cents || 0), 0);
-  const toBuy = planned.length ? `<div class="label occ-label td-sec"><span>Gift cards to buy<span class="chip-n">${planned.length}</span></span>${plannedTotal ? `<small>${money(plannedTotal)} in all</small>` : ""}</div>
+  const toBuy = planned.length ? html`<div class="label occ-label td-sec"><span>Gift cards to buy<span class="chip-n">${planned.length}</span></span>${plannedTotal ? html`<small>${money(plannedTotal)} in all</small>` : nothing}</div>
     ${[...stores].map(([store, list]) => {
       const sum = list.reduce((n, pl) => n + (pl.i.price_cents || 0), 0);
-      return `<div class="gc-store"><b>${esc(store)}</b>${sum ? `<span>${money(sum)}</span>` : ""}</div>${list.map((pl) => planCard(plans, pl, { by })).join("")}`;
-    }).join("")}` : "";
+      return html`<div class="gc-store"><b>${store}</b>${sum ? html`<span>${money(sum)}</span>` : nothing}</div>${list.map((pl) => planCard(plans, pl, { by }))}`;
+    })}` : nothing;
   // Wrapped counts given too (a given gift was wrapped). Of everything you bought for what's coming up.
   const wrappedN = ready.length + given.length;
   const top = buys.length ? (() => {
@@ -937,25 +945,25 @@ function renderBoughtTab(t, v, allOf, still = false) {
     const pct = Math.round((wrappedN / buys.length) * 100);
     const all = wrappedN === buys.length;
     const rest = [planned.length ? `${plural(planned.length, "card", "cards")} to buy` : "", wrap.length ? `${wrap.length} to wrap` : "", late.length + coming.length ? `${late.length + coming.length} not here yet` : "", late.length ? `${late.length} late` : ""].filter(Boolean);
-    return `<div class="td-count${all ? " all" : ""}"><div class="td-count-top"><b>${all ? "All wrapped" : `${wrappedN} of ${buys.length} wrapped`}</b><span>${esc(when)}</span></div>
-      <span class="meter td-meter"><i style="width:${pct}%"></i></span>
-      ${rest.length ? `<small class="td-rest">${esc(rest.join(" · "))}</small>` : ""}</div>`;
-  })() : "";
-  const whose = pair ? `<div class="td-whose">${seg("Whose gifts", [["all", "Everyone"], ["mine", "Mine"]], mineOnly ? "mine" : "all", "two")}</div>` : "";
+    return html`<div class=${`td-count${all ? " all" : ""}`}><div class="td-count-top"><b>${all ? "All wrapped" : `${wrappedN} of ${buys.length} wrapped`}</b><span>${when}</span></div>
+      <span class="meter td-meter"><i style=${`width:${pct}%`}></i></span>
+      ${rest.length ? html`<small class="td-rest">${rest.join(" · ")}</small>` : nothing}</div>`;
+  })() : nothing;
+  const whose = pair ? html`<div class="td-whose">${raw(seg("Whose gifts", [["all", "Everyone"], ["mine", "Mine"]], mineOnly ? "mine" : "all", "two"))}</div>` : nothing;
   const body = !buys.length && !planned.length
-    ? `<p class="subtle g-empty">${mineOnly ? "Nothing of yours yet. Switch to Everyone to see your household's gifts." : "Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to wrapped. Gift cards you plan to buy show up here too."}</p>`
+    ? html`<p class="subtle g-empty">${mineOnly ? "Nothing of yours yet. Switch to Everyone to see your household's gifts." : "Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to wrapped. Gift cards you plan to buy show up here too."}</p>`
     : [
       toBuy,
       sec("To wrap", wrap, { tick: true, small: wrap.length ? "Tick it when it's wrapped" : "" }),
       sec("Not here yet", [...late, ...coming], { small: "Tap Here when it shows up" }),
       fold("wrapped", "Wrapped", ready, { tick: true }),
       fold("given", "Given", given),
-    ].join("");
-  v.innerHTML = `
+    ];
+  show(v, html`
     ${top}
     ${whose}
     ${body}
-    <button class="add soft bought-bottom" type="button" id="addPurchase">${GIFT_I} I bought a gift</button>`;
+    <button class="add soft bought-bottom" type="button" id="addPurchase">${raw(GIFT_I)} I bought a gift</button>`);
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
   wireFolds(v);
   const whoseSeg = $(".td-whose .seg", v);
