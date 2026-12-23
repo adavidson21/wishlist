@@ -11,7 +11,7 @@ import { editIdea } from "./budget.js";
 import { pickGiftCards } from "./sharing.js";
 import { SPARK_I, andList } from "./profile.js";
 import { seg, wireSeg } from "./settings.js";
-import { html, nothing } from "./view.js";
+import { html, nothing, raw } from "./view.js";
 export function addThing(target, opts = {}) {
   const me = state.me?.id;
   if (target === undefined) target = me;
@@ -447,110 +447,115 @@ export function editItem(item, opts = {}) {
   const startMaybe = maybeOk && (isNew ? !!opts.maybe || state.mineView === "maybe" : draft);
   // Price range and how picky: on every new wish of your own, and when editing a wish that has no exact price.
   const showRange = pick || (!fix && (item.price_range || item.price_cents == null));
-  const rangeField = !showRange ? "" : `<div class="field${pick ? " k-vague" : ""}"><span>About how much?</span><input type="hidden" name="priceRange" value="${esc(item.price_range || "")}">
-    <div class="chips wrap" data-range>${PRICE_RANGES.map(([k, l]) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${item.price_range === k}">${l}</button>`).join("")}</div></div>`;
+  // The sheet is a lit-html template: names, links, notes and brands are escaped by it. Strings in raw() are the app's
+  // own pieces (icons, seg(), linkField(), photoField(), sizeColorRow(), familySwitches(), lkCard()), built with esc().
+  const rangeField = !showRange ? nothing : html`<div class=${`field${pick ? " k-vague" : ""}`}><span>About how much?</span><input type="hidden" name="priceRange" value=${item.price_range || ""}>
+    <div class="chips wrap" data-range>${PRICE_RANGES.map(([k, l]) => html`<button class="chip" type="button" data-v=${k} aria-pressed=${String(item.price_range === k)}>${l}</button>`)}</div></div>`;
   // How picky is only ever what the person tapped: nothing is picked for them.
   const flexNow = item.flex || "";
-  const flexField = fix ? "" : `<div class="field${pick ? " k-any" : ""}" data-flex-field><span>How picky are you?</span><input type="hidden" name="flex" value="${esc(flexNow)}">
-    ${seg("How picky are you?", FLEX, flexNow, "flex-seg")}</div>`;
-  const catChips = !pick ? "" : `<div class="field k-idea"><span>What kind of thing?</span>
-    <div class="chips" data-cats>${IDEA_CATS.map((k) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${item.category === k}">${catIcon(k, 15)}${esc(CAT[k].label)}</button>`).join("")}</div></div>`;
+  const flexField = fix ? nothing : html`<div class=${`field${pick ? " k-any" : ""}`} data-flex-field><span>How picky are you?</span><input type="hidden" name="flex" value=${flexNow}>
+    ${raw(seg("How picky are you?", FLEX, flexNow, "flex-seg"))}</div>`;
+  const catChips = !pick ? nothing : html`<div class="field k-idea"><span>What kind of thing?</span>
+    <div class="chips" data-cats>${IDEA_CATS.map((k) => html`<button class="chip" type="button" data-v=${k} aria-pressed=${String(item.category === k)}>${raw(catIcon(k, 15))}${CAT[k].label}</button>`)}</div></div>`;
   // Your own published wish can go back to Maybe (Remove offers it too).
   const canMaybe = !asId && !isNew && !draft && !item.held && !item.received_at;
   // Price is in view on a specific thing, so only what's under More details counts here.
   const hasDetails = !!item.notes || !!item.category || !!item.brand || (item.quantity ?? 1) !== 1;
-  const priceField = `<label class="field"><span>Price</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(item.price_cents))}" placeholder="${isNew ? "Fills in from the link" : item.price_est ? `About ${money(item.price_est)} (a guess)` : "From the link"}" aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>`;
-  const catField = `<label class="field${pick ? " cat-line k-thing" : ""}"><span>Category</span>
-    <select class="input" name="category"><option value="">${isNew ? "Pick for me" : "Auto"}${item.title ? ` (${esc(CAT[catOf({ ...item, category: null })].label)})` : ""}</option>
-      ${CATS.map(([k, label]) => `<option value="${k}"${item.category === k ? " selected" : ""}>${esc(label)}</option>`).join("")}</select></label>`;
-  const brandField = `<label class="field"><span>Brand</span><input class="input" name="brand" maxlength="40" value="${esc(item.brand || "")}" placeholder="Store or brand" autocomplete="off"></label>`;
-  const notesField = `<label class="field"><span>Notes</span><textarea class="input" name="notes" maxlength="1000" placeholder="Where to buy, fit, anything else">${esc(item.notes)}</textarea></label>`;
+  const priceField = () => html`<label class="field"><span>Price</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value=${priceIn(item.price_cents)} placeholder=${isNew ? "Fills in from the link" : item.price_est ? `About ${money(item.price_est)} (a guess)` : "From the link"} aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>`;
+  const catField = () => html`<label class=${`field${pick ? " cat-line k-thing" : ""}`}><span>Category</span>
+    <select class="input" name="category"><option value="">${isNew ? "Pick for me" : "Auto"}${item.title ? ` (${CAT[catOf({ ...item, category: null })].label})` : ""}</option>
+      ${CATS.map(([k, label]) => html`<option value=${k} ?selected=${item.category === k}>${label}</option>`)}</select></label>`;
+  const brandField = () => html`<label class="field"><span>Brand</span><input class="input" name="brand" maxlength="40" value=${item.brand || ""} placeholder="Store or brand" autocomplete="off"></label>`;
+  const notesField = () => html`<label class="field"><span>Notes</span><textarea class="input" name="notes" maxlength="1000" placeholder="Where to buy, fit, anything else" .value=${item.notes || ""}></textarea></label>`;
   // How many: 1 to 10, or 0 for "as many as I like" (books from a series, LEGO minifigures).
   const qtyNow = item.quantity ?? 1;
-  const qtyField = `<label class="field"><span>How many?</span><select class="input" name="quantity">
-    ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<option value="${n}"${qtyNow === n ? " selected" : ""}>${n}</option>`).join("")}
-    ${qtyNow > 10 ? `<option value="${qtyNow}" selected>${qtyNow}</option>` : ""}
-    <option value="0"${qtyNow === 0 ? " selected" : ""}>As many as ${asId ? "they" : "I"} like</option></select></label>`;
+  const qtyField = () => html`<label class="field"><span>How many?</span><select class="input" name="quantity">
+    ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => html`<option value=${n} ?selected=${qtyNow === n}>${n}</option>`)}
+    ${qtyNow > 10 ? html`<option value=${qtyNow} selected>${qtyNow}</option>` : nothing}
+    <option value="0" ?selected=${qtyNow === 0}>As many as ${asId ? "they" : "I"} like</option></select></label>`;
   // Goes with: link this wish to another on the same list. One link per wish. New wishes have it under Add details.
   const sibs = fix ? [] : ((asId ? opts.list : state.myItems) || []).filter((o) => o.id !== item.id && !o.received_at && !o.removed);
   const linkNow = (item.goesWith || []).find((x) => x.kind !== "pairs" && !x.removed) || null;
   const pairsNow = (item.goesWith || []).filter((x) => x.kind === "pairs");
-  const goesSection = !sibs.length ? "" : `<section class="fsec" data-goes><h4 class="fsec-h">Goes with</h4>
-    <input type="hidden" name="goesWith" value="${esc(linkNow?.id || "")}"><input type="hidden" name="goesKind" value="${linkNow?.kind === "needs" ? "needs" : "together"}">
+  const goesSection = () => !sibs.length ? nothing : html`<section class="fsec" data-goes><h4 class="fsec-h">Goes with</h4>
+    <input type="hidden" name="goesWith" value=${linkNow?.id || ""}><input type="hidden" name="goesKind" value=${linkNow?.kind === "needs" ? "needs" : "together"}>
     <div data-goes-now></div>
     <div class="goes-pick" data-goes-pick hidden>
-      ${sibs.length > 6 ? `<input class="input" type="search" data-goes-q placeholder="Search your wishes" aria-label="Search your wishes">` : ""}
-      <div class="goes-list">${sibs.map((o) => lkCard(o, { sub: o.draft ? "In Maybe" : o.price_cents != null ? money(o.price_cents) : "", attrs: `data-pick="${esc(o.id)}" data-q="${esc(o.title.toLowerCase())}"`, extra: PLUS })).join("")}</div>
+      ${sibs.length > 6 ? html`<input class="input" type="search" data-goes-q placeholder="Search your wishes" aria-label="Search your wishes">` : nothing}
+      <div class="goes-list">${raw(sibs.map((o) => lkCard(o, { sub: o.draft ? "In Maybe" : o.price_cents != null ? money(o.price_cents) : "", attrs: `data-pick="${esc(o.id)}" data-q="${esc(o.title.toLowerCase())}"`, extra: PLUS })).join(""))}</div>
     </div>
-    <div class="goes-kind" data-goes-kind hidden>${seg("How they go together", [["together", "Both or neither"], ["needs", "Only with it"]], linkNow?.kind === "needs" ? "needs" : "together", "two")}<p class="hint" data-goes-why></p></div>
-    ${pairsNow.length ? `<p class="hint" style="margin:8px 0 0">${andList(pairsNow.map((x) => esc(x.title)))} ${pairsNow.length > 1 ? "are" : "is"} only wanted with this one.</p>` : ""}
+    <div class="goes-kind" data-goes-kind hidden>${raw(seg("How they go together", [["together", "Both or neither"], ["needs", "Only with it"]], linkNow?.kind === "needs" ? "needs" : "together", "two"))}<p class="hint" data-goes-why></p></div>
+    ${pairsNow.length ? html`<p class="hint" style="margin:8px 0 0">${andList(pairsNow.map((x) => x.title))} ${pairsNow.length > 1 ? "are" : "is"} only wanted with this one.</p>` : nothing}
   </section>`;
-  openSheet(`
-    <h3>${isNew ? (asId ? `What would ${esc(asName)} like?` : "What would you like?") : esc(item.title || "Wish")}</h3>
-    ${isNew && opts.chooser && !asId ? whoChips(state.me.id) : ""}
-    ${draft && !isNew ? MAYBE_NOTE : ""}
-    <form id="itemForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${quick ? " data-quick" : ""}${isNew ? "" : ' data-editing="1"'}${item.own_photo ? ' data-had-photo="1"' : ""}${item.price_auto ? ` data-price-auto="${esc(priceIn(item.price_cents))}"` : ""}${item.price_auto && item.price_guess ? ' data-price-guess="1"' : ""}>
+  const chev = raw(CHEV_D.replace('class="chev-d"', ""));
+  const photo = raw(photoField(true, item.own_photo ? item.image_url : ""));
+  const keepPrivate = html`<input type="checkbox" name="keepPrivate" hidden ?checked=${startMaybe}>`;
+  openSheet(html`
+    <h3>${isNew ? (asId ? `What would ${asName} like?` : "What would you like?") : item.title || "Wish"}</h3>
+    ${isNew && opts.chooser && !asId ? raw(whoChips(state.me.id)) : nothing}
+    ${draft && !isNew ? raw(MAYBE_NOTE) : nothing}
+    <form id="itemForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} ?data-quick=${quick} data-editing=${isNew ? nothing : "1"} data-had-photo=${item.own_photo ? "1" : nothing} data-price-auto=${item.price_auto ? priceIn(item.price_cents) : nothing} data-price-guess=${item.price_auto && item.price_guess ? "1" : nothing}>
       <div class="err" hidden></div>
-      ${quick ? `<div class="quick">
+      ${quick ? html`<div class="quick">
         <div class="linkrow"><div class="inwrap"><input class="input" data-quick-in type="text" enterkeyhint="next" placeholder="Paste a link or type what it is" aria-label="Paste a link or type what it is" autocomplete="off"></div>
-          <button class="btn small primary" type="button" data-quick-paste>${PASTE_I} Paste</button>
+          <button class="btn small primary" type="button" data-quick-paste>${raw(PASTE_I)} Paste</button>
           <button class="btn small primary" type="button" data-quick-go hidden>Next</button></div>
         <div class="quick-more" role="group" aria-label="Or add another way">
-          <button type="button" data-quick-photo="cam">${CAMERA} Camera</button><button type="button" data-quick-photo="lib">${GALLERY_I} Library</button>
-          ${WISH_KINDS.filter(([k]) => k === "experience" || k === "giftcard").map(([k, icon, label]) =>
-            `<button type="button" data-kind-pick="${k}">${DI(icon, "1.1em")} ${k === "giftcard" ? "Gift card" : "Experience"}</button>`).join("")}</div>
-      </div>` : ""}
-      ${pick ? `<div class="kinds${isNew && !asId ? "" : " three"}" role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => (isNew && !asId) || k !== "giftcard").map(([k, icon, label, sub]) =>
-        `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${DI(icon, "1.2em")}</i><b>${label}</b><small>${sub}</small></button>`).join("")}</div>` : ""}
-      ${isNew ? `<div class="k-thing">${linkField(item.url, true)}</div>` : ""}
-      <div class="name-row${pick ? " k-any" : ""}"><label class="field"><span${isNew ? ' class="vh"' : ""}>What is it?</span><input class="input" name="title" maxlength="200" value="${esc(item.title ?? opts.title ?? "")}" placeholder="${esc(opts.placeholder || (pick ? KIND_PLACEHOLDER[kind || "thing"] : isNew ? "Type what it is" : "What is it?"))}" required></label>
-        ${(draft && !pick) || fix ? "" : `<button class="star-btn name-star" type="button" data-must aria-pressed="${item.priority === "must"}" aria-label="Top pick" title="Top pick">${STAR}</button>
-        <input type="hidden" name="must" value="${item.priority === "must" ? "1" : ""}">`}</div>
-      ${isNew ? "" : pick ? `<div class="k-thing">${linkField(item.url)}</div>` : linkField(item.url)}
-      ${isNew || pick ? "" : brandField}
-      ${pick ? `<div class="${item.price_cents != null ? "k-any" : "k-thing"}">${priceField}</div>` : ""}
+          <button type="button" data-quick-photo="cam">${raw(CAMERA)} Camera</button><button type="button" data-quick-photo="lib">${raw(GALLERY_I)} Library</button>
+          ${WISH_KINDS.filter(([k]) => k === "experience" || k === "giftcard").map(([k, icon]) =>
+            html`<button type="button" data-kind-pick=${k}>${raw(DI(icon, "1.1em"))} ${k === "giftcard" ? "Gift card" : "Experience"}</button>`)}</div>
+      </div>` : nothing}
+      ${pick ? html`<div class=${`kinds${isNew && !asId ? "" : " three"}`} role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => (isNew && !asId) || k !== "giftcard").map(([k, icon, label, sub]) =>
+        html`<button type="button" class="kind" role="radio" data-kind-pick=${k} aria-checked=${String(k === kind)}><i aria-hidden="true">${raw(DI(icon, "1.2em"))}</i><b>${label}</b><small>${sub}</small></button>`)}</div>` : nothing}
+      ${isNew ? html`<div class="k-thing">${raw(linkField(item.url, true))}</div>` : nothing}
+      <div class=${`name-row${pick ? " k-any" : ""}`}><label class="field"><span class=${isNew ? "vh" : nothing}>What is it?</span><input class="input" name="title" maxlength="200" value=${item.title ?? opts.title ?? ""} placeholder=${opts.placeholder || (pick ? KIND_PLACEHOLDER[kind || "thing"] : isNew ? "Type what it is" : "What is it?")} required></label>
+        ${(draft && !pick) || fix ? nothing : html`<button class="star-btn name-star" type="button" data-must aria-pressed=${String(item.priority === "must")} aria-label="Top pick" title="Top pick">${raw(STAR)}</button>
+        <input type="hidden" name="must" value=${item.priority === "must" ? "1" : ""}>`}</div>
+      ${isNew ? nothing : pick ? html`<div class="k-thing">${raw(linkField(item.url))}</div>` : raw(linkField(item.url))}
+      ${isNew || pick ? nothing : brandField()}
+      ${pick ? html`<div class=${item.price_cents != null ? "k-any" : "k-thing"}>${priceField()}</div>` : nothing}
       ${catChips}
-      ${pick ? rangeField : ""}
-      ${pick ? `<div class="k-any">${sizeColorRow()}</div>` : sizeColorRow()}
-      ${pick && isNew ? `<div class="k-thing">${photoField(true, item.own_photo ? item.image_url : "")}</div>`
-        : pick ? `<div class="k-thing field photo-slim"><span>Photo <em>(optional)</em></span>${photoField(true, item.own_photo ? item.image_url : "")}</div>`
-        : photoField(true, item.own_photo ? item.image_url : "")}
-      ${pick ? flexField : ""}
-      ${pick ? `<details class="more k-any"${isNew && hasDetails ? " open" : ""}>
-        <summary>${CHEV_D.replace('class="chev-d"', "")} <span class="more-t">More details<span class="more-sum" data-more-sum></span></span></summary>
-        <div><div class="two pq">${brandField}${qtyField}</div>${catField}${notesField}${goesSection}</div>
-      </details>` : isNew ? `<details class="more"${hasDetails ? " open" : ""}>
-        <summary>${CHEV_D.replace('class="chev-d"', "")} Add details <span style="font-weight:500;color:var(--muted)">(brand, price, notes${sibs.length ? ", goes with" : ""})</span></summary>
-        <div>${brandField}<div class="two pq">${priceField}${qtyField}</div>${catField}${notesField}${goesSection}</div>
-      </details>` : `<section class="fsec"><h4 class="fsec-h">Details</h4>
-        ${fix ? priceField : `<div class="two pq">${priceField}${qtyField}</div>`}${rangeField}${flexField}${catField}${notesField}</section>`}
-      ${fix ? `<p class="hint">${esc(asName)} can change it back anytime.</p>` : ""}
-      ${draft || asId || pick || !multi() ? "" : `<section class="fsec"><h4 class="fsec-h">On your list</h4>${familySwitches(item.hiddenFrom)}</section>`}
-      ${isNew || pick ? "" : goesSection}
-      ${quick || (isNew && pick && !asId) ? `<input type="checkbox" name="keepPrivate" hidden${startMaybe ? " checked" : ""}>` : ""}
-      ${pick && !asId && maybeOk && !isNew ? `<div class="field k-any goes-to"><span>Where should it go?</span>
-        <input type="checkbox" name="keepPrivate" hidden${startMaybe ? " checked" : ""}>
+      ${pick ? rangeField : nothing}
+      ${pick ? html`<div class="k-any">${raw(sizeColorRow())}</div>` : raw(sizeColorRow())}
+      ${pick && isNew ? html`<div class="k-thing">${photo}</div>`
+        : pick ? html`<div class="k-thing field photo-slim"><span>Photo <em>(optional)</em></span>${photo}</div>`
+        : photo}
+      ${pick ? flexField : nothing}
+      ${pick ? html`<details class="more k-any" ?open=${isNew && hasDetails}>
+        <summary>${chev} <span class="more-t">More details<span class="more-sum" data-more-sum></span></span></summary>
+        <div><div class="two pq">${brandField()}${qtyField()}</div>${catField()}${notesField()}${goesSection()}</div>
+      </details>` : isNew ? html`<details class="more" ?open=${hasDetails}>
+        <summary>${chev} Add details <span style="font-weight:500;color:var(--muted)">(brand, price, notes${sibs.length ? ", goes with" : ""})</span></summary>
+        <div>${brandField()}<div class="two pq">${priceField()}${qtyField()}</div>${catField()}${notesField()}${goesSection()}</div>
+      </details>` : html`<section class="fsec"><h4 class="fsec-h">Details</h4>
+        ${fix ? priceField() : html`<div class="two pq">${priceField()}${qtyField()}</div>`}${rangeField}${flexField}${catField()}${notesField()}</section>`}
+      ${fix ? html`<p class="hint">${asName} can change it back anytime.</p>` : nothing}
+      ${draft || asId || pick || !multi() ? nothing : html`<section class="fsec"><h4 class="fsec-h">On your list</h4>${raw(familySwitches(item.hiddenFrom))}</section>`}
+      ${isNew || pick ? nothing : goesSection()}
+      ${quick || (isNew && pick && !asId) ? keepPrivate : nothing}
+      ${pick && !asId && maybeOk && !isNew ? html`<div class="field k-any goes-to"><span>Where should it go?</span>
+        ${keepPrivate}
         <div class="goto" role="radiogroup" aria-label="Where should it go?">
-          <button type="button" role="radio" data-goto="list" aria-checked="${!startMaybe}">${PUBLISH_ICON}<b>Wish list</b><small>${multi() || state.groups.length ? "Your people can see it" : "Ready to share"}</small></button>
-          <button type="button" role="radio" data-goto="maybe" aria-checked="${startMaybe}">${LOCK}<b>Maybe</b><small>Only you, until you're sure</small></button>
-        </div></div>` : ""}
-      ${pick ? `${asId ? "" : `<section class="see k-any">
+          <button type="button" role="radio" data-goto="list" aria-checked=${String(!startMaybe)}>${raw(PUBLISH_ICON)}<b>Wish list</b><small>${multi() || state.groups.length ? "Your people can see it" : "Ready to share"}</small></button>
+          <button type="button" role="radio" data-goto="maybe" aria-checked=${String(startMaybe)}>${raw(LOCK)}<b>Maybe</b><small>Only you, until you're sure</small></button>
+        </div></div>` : nothing}
+      ${pick ? html`${asId ? nothing : html`<section class="see k-any">
         <button type="button" class="see-row" aria-expanded="false" aria-controls="seePick"><span class="see-txt"><small>Who sees this</small><b data-see-sum></b></span><span class="see-chg">Change</span></button>
         <div class="see-pick" id="seePick" hidden>
-          ${familySwitches(item.hiddenFrom || [], false)}
+          ${raw(familySwitches(item.hiddenFrom || [], false))}
         </div>
       </section>`}
-      ${isNew && !asId && buyFor().length ? `<p class="hint bought-hint"><button class="linkbtn" type="button" id="toPurchase">${DI("gift", 16)} I bought a gift for someone</button></p>` : ""}` : ""}
-      ${draft && !isNew && !pick ? `<button class="btn quiet wide" type="button" id="publishItem">${PUBLISH_ICON} Publish to my wish list</button>` : ""}
-      ${canMaybe && !pick ? `<button class="btn quiet wide" type="button" id="toMaybe">${LOCK} Move to Maybe</button>` : ""}
+      ${isNew && !asId && buyFor().length ? html`<p class="hint bought-hint"><button class="linkbtn" type="button" id="toPurchase">${raw(DI("gift", 16))} I bought a gift for someone</button></p>` : nothing}` : nothing}
+      ${draft && !isNew && !pick ? html`<button class="btn quiet wide" type="button" id="publishItem">${raw(PUBLISH_ICON)} Publish to my wish list</button>` : nothing}
+      ${canMaybe && !pick ? html`<button class="btn quiet wide" type="button" id="toMaybe">${raw(LOCK)} Move to Maybe</button>` : nothing}
       <div class="actions sticky">
-        ${isNew || fix || pick ? "" : `<button class="btn danger" type="button" id="removeItem">Remove</button>`}
-        ${isNew && asId ? `<button class="btn primary wide k-any" type="submit" value="list">Add to ${esc(asName)}'s list</button>`
+        ${isNew || fix || pick ? nothing : html`<button class="btn danger" type="button" id="removeItem">Remove</button>`}
+        ${isNew && asId ? html`<button class="btn primary wide k-any" type="submit" value="list">Add to ${asName}'s list</button>`
           : isNew
-          ? `<button class="btn${startMaybe ? " primary" : ""} wide${pick ? " k-any" : ""}" type="submit" data-save="maybe">${LOCK} Save to Maybe</button>
-             <button class="btn${startMaybe ? "" : " primary"} wide${pick ? " k-any" : ""}" type="submit" id="addBtn" data-save="list">${PUBLISH_ICON} Add to wish list</button>`
-          : `<button class="btn primary${pick ? " wide" : ""}" type="submit" id="itemSave">Save</button>`}
-        ${!isNew && pick ? `<p class="end-link"><button class="linkbtn" type="button" id="removeItem">Remove this wish</button></p>` : ""}
+          ? html`<button class=${`btn${startMaybe ? " primary" : ""} wide${pick ? " k-any" : ""}`} type="submit" data-save="maybe">${raw(LOCK)} Save to Maybe</button>
+             <button class=${`btn${startMaybe ? "" : " primary"} wide${pick ? " k-any" : ""}`} type="submit" id="addBtn" data-save="list">${raw(PUBLISH_ICON)} Add to wish list</button>`
+          : html`<button class=${`btn primary${pick ? " wide" : ""}`} type="submit" id="itemSave">Save</button>`}
+        ${!isNew && pick ? html`<p class="end-link"><button class="linkbtn" type="button" id="removeItem">Remove this wish</button></p>` : nothing}
       </div>
     </form>`, (el) => {
       const form = $("#itemForm", el);
