@@ -476,10 +476,9 @@ export async function renderSettings() {
     inbox: html`<div id="inbox"><p class="sub">${raw(SPIN)}Loading...</p></div>`,
     looked: html`<p class="subtle set-intro">Kids, grandparents and anyone else who doesn't use Hints. You keep their lists fresh so everyone knows what to get.</p>
     <div id="lookedBox"><p class="sub">${raw(SPIN)}Loading...</p></div>`,
-    // householdCard() still builds a string (its own PR); every name in it goes through esc().
     household: html`
     <div class="label">Your household${raw(tip("People you live or gift with. Add them to a circle together in one tap."))}</div>
-    <div class="set-card">${raw(householdCard())}</div>`,
+    <div class="set-card">${householdCard()}</div>`,
   };
   const badge = (k) => (k === "inbox" && owner?.open ? html`<span class="new-badge" id="inboxCount">${owner.open}</span>` : nothing);
   if (sec === "menu") {
@@ -644,7 +643,7 @@ export async function renderSettings() {
 async function paintInbox(box) {
   let reports;
   try { ({ reports } = await api("reports")); }
-  catch (e) { box.innerHTML = `<div class="set-card"><p class="sub" style="margin:0">${esc(e.message)}</p></div>`; return; }
+  catch (e) { show(box, html`<div class="set-card"><p class="sub" style="margin:0">${e.message}</p></div>`); return; }
   const open = reports.filter((r) => !r.done), done = reports.filter((r) => r.done);
   if (state.me.owner) state.me.owner.open = open.length;
   const badge = $("#inboxCount");
@@ -653,26 +652,26 @@ async function paintInbox(box) {
   const card = (r) => {
     const note = r.kind === "note";
     const head = note
-      ? `${r.from ? avatar(r.from.name, r.from.id) : ""}<span class="who"><strong>${esc(r.from?.name || "Someone")}</strong><small>${esc(when(r.createdAt))}</small></span>`
-      : `<span class="report-ic" aria-hidden="true">${DI("warn", 24)}</span><span class="who"><strong>Problem${r.count > 1 ? ` · ${r.count} times` : ""}</strong>
-          <small>${r.count > 1 ? `Last ${esc(when(r.lastAt))}` : esc(when(r.lastAt))}${r.from ? ` · ${esc(r.from.name)}` : ""}</small></span>`;
-    return `<div class="set-card report${r.done ? " is-done" : ""}">
+      ? html`${r.from ? raw(avatar(r.from.name, r.from.id)) : nothing}<span class="who"><strong>${r.from?.name || "Someone"}</strong><small>${when(r.createdAt)}</small></span>`
+      : html`<span class="report-ic" aria-hidden="true">${raw(DI("warn", 24))}</span><span class="who"><strong>Problem${r.count > 1 ? ` · ${r.count} times` : ""}</strong>
+          <small>${r.count > 1 ? `Last ${when(r.lastAt)}` : when(r.lastAt)}${r.from ? ` · ${r.from.name}` : ""}</small></span>`;
+    return html`<div class=${`set-card report${r.done ? " is-done" : ""}`}>
       <div class="report-head">${head}</div>
-      <p class="report-body">${esc(r.body)}</p>
-      ${r.detail ? `<details><summary>Details</summary><pre>${esc(r.detail)}</pre></details>` : ""}
+      <p class="report-body">${r.body}</p>
+      ${r.detail ? html`<details><summary>Details</summary><pre>${r.detail}</pre></details>` : nothing}
       <div class="actions">
-        <button class="btn small quiet danger" type="button" data-rdel="${esc(r.id)}">Delete</button>
-        <button class="btn small${r.done ? " quiet" : " primary"}" type="button" data-rdone="${esc(r.id)}" data-on="${r.done ? "" : "1"}">${r.done ? "Reopen" : "Done"}</button>
+        <button class="btn small quiet danger" type="button" data-rdel=${r.id}>Delete</button>
+        <button class=${`btn small${r.done ? " quiet" : " primary"}`} type="button" data-rdone=${r.id} data-on=${r.done ? "" : "1"}>${r.done ? "Reopen" : "Done"}</button>
       </div></div>`;
   };
-  box.innerHTML = `<div class="set-card"><p class="sub" style="margin:0">On a computer, the <a href="/admin" target="_blank" rel="noopener">dashboard</a> shows everyone's lists in one place (asks for your PIN).</p></div><div class="label">Notes and problems${tip("Notes people send you from Settings, and errors the app ran into. Only you can see this.")}</div>
-    ${open.length ? open.map(card).join("") : `<div class="set-card"><p class="sub" style="margin:0">All clear. Nothing new.</p></div>`}
-    ${done.length ? `<div class="label">Done</div>${done.map(card).join("")}` : ""}
+  show(box, html`<div class="set-card"><p class="sub" style="margin:0">On a computer, the <a href="/admin" target="_blank" rel="noopener">dashboard</a> shows everyone's lists in one place (asks for your PIN).</p></div><div class="label">Notes and problems${raw(tip("Notes people send you from Settings, and errors the app ran into. Only you can see this."))}</div>
+    ${open.length ? open.map(card) : html`<div class="set-card"><p class="sub" style="margin:0">All clear. Nothing new.</p></div>`}
+    ${done.length ? html`<div class="label">Done</div>${done.map(card)}` : nothing}
     <p class="subtle" style="margin-top:14px">Done cards, and problems that stop happening, clear themselves after 90 days.</p>
-    <div class="label">Find someone${tip("Raise AI: only the app's daily cap applies to them, no per-person limits. Delete: for deletion requests by email from people who can't sign in, same as Delete my Hints.")}</div>
+    <div class="label">Find someone${raw(tip("Raise AI: only the app's daily cap applies to them, no per-person limits. Delete: for deletion requests by email from people who can't sign in, same as Delete my Hints."))}</div>
     <div class="set-card"><form id="ownerFind" autocomplete="off"><div class="err" hidden></div>
       <label class="field"><span>Their name</span><span class="land-code-row"><input class="input" name="q" maxlength="60" required>
-      <button class="btn" type="submit">Find</button></span></label></form><div id="ownerFound"></div></div>`;
+      <button class="btn" type="submit">Find</button></span></label></form><div id="ownerFound"></div></div>`);
   const act = async (b, path, data, msg) => {
     b.disabled = true;
     try { await api(path, data); toast(msg); paintInbox(box); }
@@ -686,11 +685,11 @@ async function paintInbox(box) {
   const found = $("#ownerFound", box);
   const showFound = (people) => {
     const day = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); } catch { return ""; } };
-    found.innerHTML = people.length ? people.map((p) => `<div class="pk-row"><span><strong>${esc(p.name)}</strong>
-        <small>Joined ${esc(day(p.since))} · ${plural(p.wishes, "wish", "wishes")}${p.circles ? ` · ${esc(p.circles)}` : " · no circle"}${p.lookedAfter ? " · looked after" : ""}</small></span>
-        <span class="actions" style="margin:0;flex-wrap:nowrap">${p.lookedAfter ? "" : `<button class="btn small${p.trusted ? " quiet" : ""}" type="button" data-otrust="${esc(p.id)}" style="white-space:nowrap">${p.trusted ? "AI raised" : "Raise AI"}</button>`}
-        <button class="btn small quiet danger" type="button" data-odel="${esc(p.id)}">Delete</button></span></div>`).join("")
-      : '<p class="sub" style="margin:10px 0 0">Nobody by that name.</p>';
+    show(found, people.length ? people.map((p) => html`<div class="pk-row"><span><strong>${p.name}</strong>
+        <small>Joined ${day(p.since)} · ${plural(p.wishes, "wish", "wishes")}${p.circles ? ` · ${p.circles}` : " · no circle"}${p.lookedAfter ? " · looked after" : ""}</small></span>
+        <span class="actions" style="margin:0;flex-wrap:nowrap">${p.lookedAfter ? nothing : html`<button class=${`btn small${p.trusted ? " quiet" : ""}`} type="button" data-otrust=${p.id} style="white-space:nowrap">${p.trusted ? "AI raised" : "Raise AI"}</button>`}
+        <button class="btn small quiet danger" type="button" data-odel=${p.id}>Delete</button></span></div>`)
+      : html`<p class="sub" style="margin:10px 0 0">Nobody by that name.</p>`);
     found.querySelectorAll("[data-otrust]").forEach((b) => (b.onclick = async () => {
       const p = people.find((x) => x.id === b.dataset.otrust);
       if (p.trusted && !(await ask(`Put ${p.name} back on the normal AI limits?`, { yes: "Lower it" }))) return;
@@ -1015,27 +1014,31 @@ function sharingSheet(names) {
 
 // Settings > Household. Optional: people who live or gift together. Turning a circle on puts the
 // whole household in it, including people added later.
+// hhInviteCards(), hhAskRows(), photoRowHtml(), swRow() and tip() return escaped strings, so they go in raw().
 function householdCard() {
   const hh = state.me.household;
-  if (!hh) return `${hhInviteCards()}${hhAskRows(null)}<button class="btn wide" type="button" id="hhAdd"${hhAsks(null).length ? ' style="margin-top:8px"' : ""}>${PLUS} Add someone to your household</button>`;
+  if (!hh) return html`${raw(hhInviteCards())}${raw(hhAskRows(null))}<button class="btn wide" type="button" id="hhAdd" style=${hhAsks(null).length ? "margin-top:8px" : nothing}>${raw(PLUS)} Add someone to your household</button>`;
   const auto = householdAuto(hh.members.map((m) => m.name));
-  return `<div id="hhPhoto">${photoRowHtml(hh.label, `h:${hh.id}`)}</div>
-    <h4 style="margin-top:14px">${esc(hh.label)}</h4>
-    <div style="margin-top:6px">${hh.members.map((m) => `<div class="hh-row">${avatar(m.name, m.id)}<strong>${esc(m.name)}${m.id === state.me.id ? " <small>(you)</small>" : ""}</strong>
-      ${hhActs(`${m.id !== state.me.id && m.hasPin ? `<button class="btn small quiet" type="button" data-clear-pin="${esc(m.id)}">Clear PIN</button>` : ""}
-      ${m.id === state.me.id ? "" : `<button class="btn small quiet danger" type="button" data-hh-out="${esc(m.id)}">Remove</button>`}`)}</div>`).join("")}${hhAskRows(hh.id)}</div>
-    <button class="btn wide" type="button" id="hhAdd" style="margin-top:8px">${PLUS} Add someone</button>
-    <button class="btn wide quiet" type="button" data-open-hh="${esc(hh.id)}" style="margin-top:8px">${DI("paw", 18)} Household page and pets</button>
+  return html`<div id="hhPhoto">${raw(photoRowHtml(hh.label, `h:${hh.id}`))}</div>
+    <h4 style="margin-top:14px">${hh.label}</h4>
+    <div style="margin-top:6px">${hh.members.map((m) => {
+      const me = m.id === state.me.id;
+      return html`<div class="hh-row">${raw(avatar(m.name, m.id))}<strong>${m.name}${me ? html` <small>(you)</small>` : nothing}</strong>
+      ${!me ? html`<span class="hh-acts">${m.hasPin ? html`<button class="btn small quiet" type="button" data-clear-pin=${m.id}>Clear PIN</button>` : nothing}
+      <button class="btn small quiet danger" type="button" data-hh-out=${m.id}>Remove</button></span>` : nothing}</div>`;
+    })}${raw(hhAskRows(hh.id))}</div>
+    <button class="btn wide" type="button" id="hhAdd" style="margin-top:8px">${raw(PLUS)} Add someone</button>
+    <button class="btn wide quiet" type="button" data-open-hh=${hh.id} style="margin-top:8px">${raw(DI("paw", 18))} Household page and pets</button>
     <hr class="set-div">
     <form id="hhNameForm" autocomplete="off">
       <div class="err" hidden></div>
       <label class="field"><span>Household name <em style="font-weight:600;color:var(--muted)">(optional)</em></span>
-        <input class="input" name="name" maxlength="40" value="${esc(hh.name || "")}" placeholder="${esc(auto)}"></label>
+        <input class="input" name="name" maxlength="40" value=${hh.name || ""} placeholder=${auto}></label>
       <button class="btn wide" type="submit">Save name</button>
     </form>
     <hr class="set-div">
-    <h4>Bring the whole household${tip("On: everyone in your household is in that circle, including people you add later.")}</h4>
-    ${state.groups.map((g, i) => swRow(`hhc${i}`, g.name, "", hh.circles.includes(g.id)).replace('type="button"', `type="button" data-hh-circle="${esc(g.id)}"`)).join("")}
+    <h4>Bring the whole household${raw(tip("On: everyone in your household is in that circle, including people you add later."))}</h4>
+    ${state.groups.map((g, i) => raw(swRow(`hhc${i}`, g.name, "", hh.circles.includes(g.id)).replace('type="button"', `type="button" data-hh-circle="${esc(g.id)}"`)))}
     <hr class="set-div">
     <button class="btn wide quiet danger" type="button" id="hhLeave">Leave household</button>`;
 }
@@ -1051,12 +1054,12 @@ function wireHousehold(v, reload) {
     const ppl = others().filter((m) => !mine.has(m.id));
     const free = ppl.filter((m) => !m.householdId);
     const taken = ppl.filter((m) => m.householdId);
-    openSheet(`<h3>Add to your household</h3>
+    openSheet(html`<h3>Add to your household</h3>
       <p class="subtle">${hh?.circles.length ? `They'll join ${hh.circles.map(groupName).join(", ")} with your household.` : ""}</p>
       <div class="err" hidden></div>
-      ${free.length ? free.map((m) => `<button class="pick-person" type="button" data-hh-in="${esc(m.id)}">${avatar(m.name, m.id)}<span>${esc(m.name)}</span></button>`).join("")
-        : `<p class="subtle">Nobody to add yet. Invite them to a circle first.</p>`}
-      ${taken.length ? `<p class="subtle" style="margin-top:16px">Already in a household</p>${taken.map((m) => `<button class="pick-person" type="button" disabled>${avatar(m.name, m.id)}<span>${esc(m.name)}<small>${esc(householdLabel(m.householdId))}</small></span></button>`).join("")}` : ""}`,
+      ${free.length ? free.map((m) => html`<button class="pick-person" type="button" data-hh-in=${m.id}>${raw(avatar(m.name, m.id))}<span>${m.name}</span></button>`)
+        : html`<p class="subtle">Nobody to add yet. Invite them to a circle first.</p>`}
+      ${taken.length ? html`<p class="subtle" style="margin-top:16px">Already in a household</p>${taken.map((m) => html`<button class="pick-person" type="button" disabled>${raw(avatar(m.name, m.id))}<span>${m.name}<small>${householdLabel(m.householdId)}</small></span></button>`)}` : nothing}`,
     (el) => el.querySelectorAll("[data-hh-in]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
       try { const r = await api("household/add", { memberId: b.dataset.hhIn }); buzz(); reload(askedMsg(r, personName(b.dataset.hhIn)) || `Added ${personName(b.dataset.hhIn)} to your household`); }
