@@ -53,6 +53,7 @@ function load(file) {
   const ast = acorn.parse(readFileSync(new URL(file, root), "utf8"), { ecmaVersion: "latest", sourceType: "module", locations: true });
   for (let s of ast.body) {
     if (s.type === "ImportDeclaration") {
+      if (!s.source.value.startsWith(".")) continue; // a package (lit-html), bundled by the build
       const dep = new URL(s.source.value, new URL(file, root)).href.slice(root.href.length);
       m.deps.push(dep);
       for (const sp of s.specifiers) m.imported.set(sp.local.name, { dep, name: sp.imported?.name ?? sp.local.name });

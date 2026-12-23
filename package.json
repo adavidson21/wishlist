@@ -30,6 +30,7 @@
     "wrangler": "^4"
   },
   "dependencies": {
-    "@simplewebauthn/server": "^13.3.3"
+    "@simplewebauthn/server": "^13.3.3",
+    "lit-html": "^3.3.3"
   }
 }

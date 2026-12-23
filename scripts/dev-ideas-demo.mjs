@@ -57,7 +57,7 @@ createServer(async (req, res) => {
   const who = people[url.searchParams.get("as")] || alexis;
   const path = url.pathname === "/" ? "/index.html" : url.pathname;
   try {
-    let data = IMG && path.startsWith("/demo-img/") ? await readFile(join(IMG, path.slice(10))) : await readFile(join(ROOT, "public", path));
+    let data = IMG && path.startsWith("/demo-img/") ? await readFile(join(IMG, path.slice(10))) : await readFile(join(ROOT, "dist", path));
     if (path === "/index.html") data = Buffer.from(String(data).replace("<head>", `<head><script>localStorage.setItem("wishlist-token", "${who.token}");localStorage.setItem("wishlist-budget-tour","1");localStorage.setItem("wishlist-person-tour","1");localStorage.setItem("wishlist-circles-intro","1");</script>`));
     res.writeHead(200, { "content-type": TYPES[extname(path)] || "application/octet-stream" });
     res.end(data);

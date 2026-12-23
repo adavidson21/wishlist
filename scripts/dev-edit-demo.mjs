@@ -44,7 +44,7 @@ createServer(async (req, res) => {
   }
   const path = url.pathname === "/" ? "/index.html" : url.pathname;
   try {
-    let data = await readFile(join(ROOT, "public", path));
+    let data = await readFile(join(ROOT, "dist", path));
     if (path === "/index.html") data = Buffer.from(String(data).replace("<head>", `<head><script>localStorage.setItem("wishlist-token", "${alexis.token}");</script>`));
     res.writeHead(200, { "content-type": TYPES[extname(path)] || "application/octet-stream" });
     res.end(data);

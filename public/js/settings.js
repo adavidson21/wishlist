@@ -11,6 +11,7 @@ import { COPY, hhActs, inviteBtn, notJoined, openHouseholds, openInvite, peopleN
 import { addManaged, chatDay, chatTime, openHousehold, renderLooked } from "./person.js";
 import { exportExcel } from "./sharing.js";
 import { CHEV_R, SET_I, andList } from "./profile.js";
+import { html, nothing, raw, show } from "./view.js";
 const MOTION_KEY = "wishlist-motion";
 const SUN_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const MOON_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
@@ -300,27 +301,27 @@ function paintAddKey(card, fresh = null) {
 // people you look after (or, with no household, what one is for); Circles lists each with Invite (and Manage for admins).
 function peopleCards() {
   const hh = state.me.household;
-  const faces = (list) => `<span class="pc-faces">${list.slice(0, 6).map((m) => avatar(m.name, m.id)).join("")}${list.length > 6 ? `<span class="pc-more">+${list.length - 6}</span>` : ""}</span>`;
+  const faces = (list) => html`<span class="pc-faces">${list.slice(0, 6).map((m) => raw(avatar(m.name, m.id)))}${list.length > 6 ? html`<span class="pc-more">+${list.length - 6}</span>` : nothing}</span>`;
   const hhBody = hh
-    ? `${faces(hh.members)}<span class="pc-sub">${esc(hh.members.map((m) => (m.id === state.me.id ? "You" : m.name)).join(", "))}</span>`
-    : `<span class="pc-sub">Add who you live or shop with. You'll share one budget and see what each other bought.</span>`;
+    ? html`${faces(hh.members)}<span class="pc-sub">${hh.members.map((m) => (m.id === state.me.id ? "You" : m.name)).join(", ")}</span>`
+    : html`<span class="pc-sub">Add who you live or shop with. You'll share one budget and see what each other bought.</span>`;
   // Everyone not on Hints whose list you can run, plus people only you (or your household) shop for.
   const looked = [...everyone().filter((m) => m.managedBy && m.canManage), ...justMePeople()];
-  const lookCard = `<button class="pc-card" type="button" data-sec="looked">
-      <span class="pc-head"><span class="set-ic" aria-hidden="true">${SET_I.looked}</span><strong>People you look after</strong><span class="pc-go">${looked.length ? "See all" : "Add"}${CHEV_R}</span></span>
-      ${looked.length ? `${faces(looked)}<span class="pc-sub">${esc(andList(looked.slice(0, 4).map((m) => m.name)))}${looked.length > 4 ? ` and ${looked.length - 4} more` : ""}</span>`
-        : `<span class="pc-sub">Kids, grandparents or anyone who doesn't use Hints. You add their wishes.</span>`}</button>`;
-  const hhCard = `<button class="pc-card" type="button" data-sec="household">
-      <span class="pc-head"><span class="set-ic" aria-hidden="true">${SET_I.household}</span><strong>${hh ? esc(hh.label) : "Your household"}</strong><span class="pc-go">${hh ? "Manage" : "Add someone"}${CHEV_R}</span></span>
+  const lookCard = html`<button class="pc-card" type="button" data-sec="looked">
+      <span class="pc-head"><span class="set-ic" aria-hidden="true">${raw(SET_I.looked)}</span><strong>People you look after</strong><span class="pc-go">${looked.length ? "See all" : "Add"}${raw(CHEV_R)}</span></span>
+      ${looked.length ? html`${faces(looked)}<span class="pc-sub">${andList(looked.slice(0, 4).map((m) => m.name))}${looked.length > 4 ? ` and ${looked.length - 4} more` : ""}</span>`
+        : html`<span class="pc-sub">Kids, grandparents or anyone who doesn't use Hints. You add their wishes.</span>`}</button>`;
+  const hhCard = html`<button class="pc-card" type="button" data-sec="household">
+      <span class="pc-head"><span class="set-ic" aria-hidden="true">${raw(SET_I.household)}</span><strong>${hh ? hh.label : "Your household"}</strong><span class="pc-go">${hh ? "Manage" : "Add someone"}${raw(CHEV_R)}</span></span>
       ${hhBody}</button>`;
-  const circles = state.groups.map((g) => `<div class="pc-circle">${tileAvatar(g.name, `g:${g.id}`)}
-      <span class="txt"><strong>${esc(g.name)}</strong><small>${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · Admin" : ""}</small></span>
-      ${isAdmin(g) ? `<button class="btn small quiet" type="button" data-pc-manage="${esc(g.id)}">Manage</button>` : ""}
-      <button class="btn small" type="button" data-pc-invite="${esc(g.id)}">Invite</button></div>`).join("");
-  const cCard = `<div class="pc-card pc-circles">
-      <button class="pc-head" type="button" data-sec="circles"><span class="set-ic" aria-hidden="true">${SET_I.circles}</span><strong>${state.groups.length > 1 ? "Your circles" : "Your circle"}</strong><span class="pc-go">Join or leave${CHEV_R}</span></button>
+  const circles = state.groups.map((g) => html`<div class="pc-circle">${raw(tileAvatar(g.name, `g:${g.id}`))}
+      <span class="txt"><strong>${g.name}</strong><small>${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · Admin" : ""}</small></span>
+      ${isAdmin(g) ? html`<button class="btn small quiet" type="button" data-pc-manage=${g.id}>Manage</button>` : nothing}
+      <button class="btn small" type="button" data-pc-invite=${g.id}>Invite</button></div>`);
+  const cCard = html`<div class="pc-card pc-circles">
+      <button class="pc-head" type="button" data-sec="circles"><span class="set-ic" aria-hidden="true">${raw(SET_I.circles)}</span><strong>${state.groups.length > 1 ? "Your circles" : "Your circle"}</strong><span class="pc-go">Join or leave${raw(CHEV_R)}</span></button>
       ${circles}</div>`;
-  return `<div class="set-menu-h">People</div>${hhCard}${lookCard}${cCard}`;
+  return html`<div class="set-menu-h">People</div>${hhCard}${lookCard}${cCard}`;
 }
 
 export async function renderSettings() {
@@ -361,31 +362,27 @@ export async function renderSettings() {
   setHero(sec === "menu" || wide
     ? `<button class="back" type="button" id="backBtn">${BACK} Profile</button>${heroTitle("", "Settings")}`
     : `<button class="back" type="button" id="backBtn">${BACK} Settings</button>${heroTitle("", cur[1])}`);
-  const html = {
-    look: `
+  const body = {
+    look: html`
     <div class="set-card">
       <h4 class="look-h">Light or dark</h4>
       <div class="seg modes" role="radiogroup" aria-label="Light or dark" id="modes">
         ${[["light", "Light", SUN_I], ["dark", "Dark", MOON_I], ["auto", "Match phone", ""]].map(([m, l, ic]) =>
-          `<button type="button" role="radio" data-mode="${m}" aria-checked="false">${ic}${l}</button>`).join("")}
+          html`<button type="button" role="radio" data-mode=${m} aria-checked="false">${raw(ic)}${l}</button>`)}
       </div>
-      <h4 class="look-h">Color <span id="accentName">${esc((ACCENTS.find(([k]) => k === (root.dataset.accent || "garnet")) || ACCENTS[0])[1])}</span></h4>
+      <h4 class="look-h">Color <span id="accentName">${(ACCENTS.find(([k]) => k === (root.dataset.accent || "garnet")) || ACCENTS[0])[1]}</span></h4>
       <div class="accents" role="radiogroup" aria-label="Color" id="accents">
-        ${ACCENTS.map(([k, l, c]) => `<button class="accent" type="button" role="radio" data-accent="${k}" aria-checked="${k === (root.dataset.accent || "garnet")}" aria-label="${esc(l)}" title="${esc(l)}"><i style="--a1:${c}" aria-hidden="true"></i></button>`).join("")}
+        ${ACCENTS.map(([k, l, c]) => html`<button class="accent" type="button" role="radio" data-accent=${k} aria-checked=${String(k === (root.dataset.accent || "garnet"))} aria-label=${l} title=${l}><i style=${`--a1:${c}`} aria-hidden="true"></i></button>`)}
       </div>
       <h4 class="look-h">Text size</h4>
-      <div id="textSeg">${seg("Text size", TEXT_SIZES.map(([k, l, px]) => [k, `<b style="font-size:${px}px">Aa</b><span class="vh">${esc(l)}</span>`]), root.dataset.text || "md", "four")}</div>
-      ${swRow("motionSw", "Animations", "", root.dataset.motion !== "off")}
-    </div>
-
-`,
-    notify: `
+      <div id="textSeg">${raw(seg("Text size", TEXT_SIZES.map(([k, l, px]) => [k, `<b style="font-size:${px}px">Aa</b><span class="vh">${esc(l)}</span>`]), root.dataset.text || "md", "four"))}</div>
+      ${raw(swRow("motionSw", "Animations", "", root.dataset.motion !== "off"))}
+    </div>`,
+    notify: html`
     <p class="subtle set-intro">Turned on separately on each phone or computer.</p>
-    <div class="set-card" id="pushCard"><p class="sub">${SPIN}Checking this device...</p></div>
-
-`,
-    signin: `
-    <div class="label">Sign-in PIN${tip("Stops anyone else signing in as you and seeing your notes.")}</div>
+    <div class="set-card" id="pushCard"><p class="sub">${raw(SPIN)}Checking this device...</p></div>`,
+    signin: html`
+    <div class="label">Sign-in PIN${raw(tip("Stops anyone else signing in as you and seeing your notes."))}</div>
     <div class="set-card">
       <p class="sub">You'll need it to sign in on a new phone or computer.</p>
       <form id="pinForm" autocomplete="off">
@@ -397,38 +394,35 @@ export async function renderSettings() {
       </form>
     </div>
 
-    <div class="label">Sign-in link${tip("A link that signs you in on a new phone or computer. Keep it to yourself.")}</div>
+    <div class="label">Sign-in link${raw(tip("A link that signs you in on a new phone or computer. Keep it to yourself."))}</div>
     <div class="set-card" id="linkCard"></div>
 
-    ${passkeyOk() ? `<div class="label">Passkeys${tip("Sign in with Face ID or your fingerprint. Saved in iCloud Keychain or Google Password Manager, so a new phone has it too.")}</div>
-    <div class="set-card" id="passkeyCard"></div>` : ""}
+    ${passkeyOk() ? html`<div class="label">Passkeys${raw(tip("Sign in with Face ID or your fingerprint. Saved in iCloud Keychain or Google Password Manager, so a new phone has it too."))}</div>
+    <div class="set-card" id="passkeyCard"></div>` : nothing}
 
     <div class="label">Signed-in devices</div>
     <div class="set-card">
       <button class="btn wide" type="button" id="signOutOthers">Sign out everywhere else</button>
       <p class="sub" style="margin:6px 0 12px">Lost a phone, or signed in on someone else's? This signs out every other phone and computer.</p>
       <button class="btn wide danger" type="button" id="signOut">Sign out on this device</button>
-    </div>
-`,
-    list: `
+    </div>`,
+    list: html`
     <div class="label">Ideas for you</div>
     <div class="set-card">
-      ${swRow("ideasSw", "Show ideas on My list", "Suggestions based on the wishes on your list", !state.me.ideasOff)}
+      ${raw(swRow("ideasSw", "Show ideas on My list", "Suggestions based on the wishes on your list", !state.me.ideasOff))}
     </div>
 
-    ${iOS ? `<div class="label">Add from the Share button${tip("Share a product from Safari, Amazon or any app straight to your Maybe list.")}</div>
-    <div class="set-card" id="addKeyCard"></div>` : ""}
-
-`,
-    help: `
+    ${iOS ? html`<div class="label">Add from the Share button${raw(tip("Share a product from Safari, Amazon or any app straight to your Maybe list."))}</div>
+    <div class="set-card" id="addKeyCard"></div>` : nothing}`,
+    help: html`
     <div class="label">The app</div>
     <div class="set-card">
-      ${standalone ? "" : `<h4>Add to home screen</h4>
+      ${standalone ? nothing : html`<h4>Add to home screen</h4>
       <button class="btn primary wide" type="button" id="installSettings" style="margin-bottom:10px">${iOS ? "Show me how" : installPrompt ? "Install" : "Show me how"}</button>`}
       <button class="btn wide" type="button" id="replayTour">Replay the welcome tour</button>
     </div>
 
-    ${owner && !owner.you ? `<div class="label">Questions or problems?</div>
+    ${owner && !owner.you ? html`<div class="label">Questions or problems?</div>
     <div class="set-card">
       <p class="sub">Something not working, or an idea for Hints? This goes straight to the Hints team.</p>
       <form id="noteForm" autocomplete="off">
@@ -436,15 +430,13 @@ export async function renderSettings() {
         <label class="field"><span>Your note</span><textarea class="input" name="body" maxlength="2000" required placeholder="What happened, or what would make Hints better?"></textarea></label>
         <button class="btn primary wide" type="submit">Send feedback</button>
       </form>
-    </div>` : ""}
-
-`,
-    account: `
-    <div class="label">Download your budget${tip("An Excel file with your budgets, purchases and gift ideas. Only you can see these.")}</div>
+    </div>` : nothing}`,
+    account: html`
+    <div class="label">Download your budget${raw(tip("An Excel file with your budgets, purchases and gift ideas. Only you can see these."))}</div>
     <div class="set-card">
       <div class="actions" style="margin-top:0">
-        <button class="btn" type="button" data-export="christmas">${DOWN} Christmas</button>
-        <button class="btn" type="button" data-export="birthday">${DOWN} Birthdays</button>
+        <button class="btn" type="button" data-export="christmas">${raw(DOWN)} Christmas</button>
+        <button class="btn" type="button" data-export="birthday">${raw(DOWN)} Birthdays</button>
       </div>
     </div>
 
@@ -457,18 +449,16 @@ export async function renderSettings() {
     <div class="set-card">
       <p class="sub">Deletes your list, ideas, budgets, chat messages and photos for good.</p>
       <button class="btn wide danger" type="button" id="deleteMe">Delete my Hints</button>
-    </div>
-`,
-
-    circles: `
-    <div class="label">${multi() ? "Your circles" : state.groups.length ? "Your circle" : "Circles"}${tip(multi() ? "Every circle sees the same list. To hide a wish from one, open it and turn that circle off." : "Do gifts with another group too? Join their circle and keep one list for all of them.")}</div>
+    </div>`,
+    circles: html`
+    <div class="label">${multi() ? "Your circles" : state.groups.length ? "Your circle" : "Circles"}${raw(tip(multi() ? "Every circle sees the same list. To hide a wish from one, open it and turn that circle off." : "Do gifts with another group too? Join their circle and keep one list for all of them."))}</div>
     <div class="set-card">
-      ${state.groups.map((g) => `<div class="fam">
-          ${tileAvatar(g.name, `g:${g.id}`)}
-          <span class="who"><strong>${esc(g.name)}</strong><small>Code <span class="code-sm">${esc(g.code)}</span> · ${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · You're the admin" : g.createdBy ? ` · Admin: ${esc(personName(g.createdBy))}` : ""}</small></span>
-          <button class="btn small" type="button" data-share="${esc(g.id)}">Invite</button>
-          <button class="btn small quiet danger" type="button" data-leave="${esc(g.id)}">Leave</button>
-        </div>`).join("")}
+      ${state.groups.map((g) => html`<div class="fam">
+          ${raw(tileAvatar(g.name, `g:${g.id}`))}
+          <span class="who"><strong>${g.name}</strong><small>Code <span class="code-sm">${g.code}</span> · ${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · You're the admin" : g.createdBy ? ` · Admin: ${personName(g.createdBy)}` : ""}</small></span>
+          <button class="btn small" type="button" data-share=${g.id}>Invite</button>
+          <button class="btn small quiet danger" type="button" data-leave=${g.id}>Leave</button>
+        </div>`)}
       <p class="sub" style="margin-top:8px">${!state.groups.length ? "You're not in a circle yet. Start one, or join with an invite code. Your list comes with you."
         : multi() ? "Every circle sees the same list. To hide a wish from one circle, open it and turn that circle off."
         : "Also do gifts with friends, coworkers or your partner's family? Join their circle here and keep one list for all of them."}</p>
@@ -481,37 +471,34 @@ export async function renderSettings() {
           <button class="btn primary" type="submit">Join</button>
         </div>
       </form>
-    </div>
-
-`,
-    inbox: `<div id="inbox"><p class="sub">${SPIN}Loading...</p></div>`,
-    looked: `<p class="subtle set-intro">Kids, grandparents and anyone else who doesn't use Hints. You keep their lists fresh so everyone knows what to get.</p>
-    <div id="lookedBox"><p class="sub">${SPIN}Loading...</p></div>`,
-    household: `
-    <div class="label">Your household${tip("People you live or gift with. Add them to a circle together in one tap.")}</div>
-    <div class="set-card">${householdCard()}</div>
-
-`,
+    </div>`,
+    inbox: html`<div id="inbox"><p class="sub">${raw(SPIN)}Loading...</p></div>`,
+    looked: html`<p class="subtle set-intro">Kids, grandparents and anyone else who doesn't use Hints. You keep their lists fresh so everyone knows what to get.</p>
+    <div id="lookedBox"><p class="sub">${raw(SPIN)}Loading...</p></div>`,
+    // householdCard() still builds a string (its own PR); every name in it goes through esc().
+    household: html`
+    <div class="label">Your household${raw(tip("People you live or gift with. Add them to a circle together in one tap."))}</div>
+    <div class="set-card">${raw(householdCard())}</div>`,
   };
-  const badge = (k) => (k === "inbox" && owner?.open ? `<span class="new-badge" id="inboxCount">${owner.open}</span>` : "");
+  const badge = (k) => (k === "inbox" && owner?.open ? html`<span class="new-badge" id="inboxCount">${owner.open}</span>` : nothing);
   if (sec === "menu") {
     state.setFromMenu = false;
     // Phone: the menu. Each row opens its section as its own page (a real history step, so Back returns here).
-    v.innerHTML = `<nav class="set-menu" aria-label="Settings">
+    show(v, html`<nav class="set-menu" aria-label="Settings">
       ${peopleCards()}
-      ${groups.filter(([h]) => h !== "People").map(([h, list]) => `<div class="set-menu-h">${esc(h)}</div><div class="set-menu-card">${list.map(([k, l, d, ic]) => `
-        <button class="set-row" type="button" data-sec="${k}"><span class="set-ic" aria-hidden="true">${ic}</span>
-          <span class="txt"><strong>${esc(l)}${badge(k)}</strong><small>${esc(d)}</small></span>${CHEV_R}</button>`).join("")}</div>`).join("")}
-      <div class="set-menu-card set-menu-out"><button class="set-row danger" type="button" id="menuSignOut"><span class="set-ic" aria-hidden="true">${SET_I.out}</span><span class="txt"><strong>Sign out</strong></span></button></div>
-    </nav>`;
+      ${groups.filter(([h]) => h !== "People").map(([h, list]) => html`<div class="set-menu-h">${h}</div><div class="set-menu-card">${list.map(([k, l, d, ic]) => html`
+        <button class="set-row" type="button" data-sec=${k}><span class="set-ic" aria-hidden="true">${raw(ic)}</span>
+          <span class="txt"><strong>${l}${badge(k)}</strong><small>${d}</small></span>${raw(CHEV_R)}</button>`)}</div>`)}
+      <div class="set-menu-card set-menu-out"><button class="set-row danger" type="button" id="menuSignOut"><span class="set-ic" aria-hidden="true">${raw(SET_I.out)}</span><span class="txt"><strong>Sign out</strong></span></button></div>
+    </nav>`);
   } else {
-    v.innerHTML = `<div class="set-layout">
-      ${wide ? `<nav class="set-nav" aria-label="Settings sections">
-        ${groups.map(([h, list]) => `<span class="set-nav-h">${esc(h)}</span>${list.map(([k, l, , ic]) =>
-          `<button type="button" data-sec="${k}"${k === sec ? ' aria-current="page"' : ""}><span class="set-ic" aria-hidden="true">${ic}</span>${esc(l)}${badge(k)}</button>`).join("")}`).join("")}
-      </nav>` : ""}
-      <div class="set-body">${wide ? `<h2 class="set-title">${esc(cur[1])}</h2>` : ""}${html[sec]}</div>
-    </div>`;
+    show(v, html`<div class="set-layout">
+      ${wide ? html`<nav class="set-nav" aria-label="Settings sections">
+        ${groups.map(([h, list]) => html`<span class="set-nav-h">${h}</span>${list.map(([k, l, , ic]) =>
+          html`<button type="button" data-sec=${k} aria-current=${k === sec ? "page" : nothing}><span class="set-ic" aria-hidden="true">${raw(ic)}</span>${l}${badge(k)}</button>`)}`)}
+      </nav>` : nothing}
+      <div class="set-body">${wide ? html`<h2 class="set-title">${cur[1]}</h2>` : nothing}${body[sec]}</div>
+    </div>`);
   }
   v.querySelectorAll("[data-pc-invite]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openInvite(state.groups.find((g) => g.id === b.dataset.pcInvite)); }));
   v.querySelectorAll("[data-pc-manage]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); openCircleManage(b.dataset.pcManage); }));
