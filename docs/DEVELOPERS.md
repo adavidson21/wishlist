@@ -66,12 +66,13 @@ Rules, checked by `npm run check` (`scripts/check-scripts.mjs`):
 
 ## Screens with lit-html
 
-Screens move from HTML strings (`innerHTML` with `esc()` on every value) to lit-html templates, one screen per PR (launch plan, C2). Done so far: Settings (the menu, side list and every section's frame; the household card, sign-in link, passkeys, notifications and inbox cards inside it are still strings), your own Profile page (the preview, looked-after and pet profiles, and the card helpers it uses, are still strings), and the Activity feed (cards, comments preview and the shared card in the composer; the comments and reactions sheets are still strings).
+Screens move from HTML strings (`innerHTML` with `esc()` on every value) to lit-html templates, one screen per PR (launch plan, C2). Done so far: Settings (the menu, side list and every section's frame; the household card, sign-in link, passkeys, notifications and inbox cards inside it are still strings), your own Profile page (the preview, looked-after and pet profiles, and the card helpers it uses, are still strings), the Activity feed (cards, comments preview and the shared card in the composer; the comments and reactions sheets are still strings), and My list (the page, toolbar and wish cards in every layout; the shared card helpers `tile()`, `nameBlock()`, `detailChips()` and `simpleText()`, the gift card and Ideas cards, and the Sort and view sheet are still strings).
 
 - Import `html`, `nothing`, `raw` and `show` from `js/view.js`. `show(container, html`...`)` draws a screen into `#view` (inside a `.lit-host` wrapper with `display: contents`, so CSS like `#view > .label` also needs a `#view > .lit-host > .label` twin).
 - A template escapes every `${value}` by itself, so names and notes need no `esc()`. Attributes take values directly (`data-id=${g.id}`, `aria-current=${on ? "page" : nothing}`).
 - The app's own markup strings (icons like `CHEV_R`, and helpers that still return strings such as `tip()`, `seg()`, `swRow()`, `avatar()`) go in `raw()`. Never pass `raw()` anything a person typed, or a string that wasn't built with `esc()`.
 - A list that redraws in place (the Activity feed after a reaction or edit) uses `draw(template, el)` (lit-html's `render`) on an element the screen owns, with `repeat(list, key, template)`, so cards that didn't change keep their elements.
+- To swap one part of a screen for a fresh copy (My list's toolbar after a filter), `el.replaceWith(frag(template))`.
 - Wiring can stay as it was (`$("#id", v).onclick = ...` after `show()`), or move to `@click=${...}` in the template.
 - Each converted screen gets a browser test that a typed name with markup in it shows as text (see `test/browser/settings.test.mjs`).
 

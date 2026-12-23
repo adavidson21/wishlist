@@ -12,6 +12,7 @@ import { PRICE_BUCKETS, inBucket } from "./person.js";
 import { wireFolds } from "./budget.js";
 import { GC, heldCard, myGiftCards, pickGiftCards, receivedSection, shareOutside, wireReceived } from "./sharing.js";
 import { circleInviteCards, hhInviteCards, paintPushNudge, seg, wireCircleInvites, wireHhInvites, wireSeg } from "./settings.js";
+import { frag, html, nothing, raw, show } from "./view.js";
 export const LINK_I = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
 export const MAYBE_NOTE = `<p class="maybe-note">${LOCK}<span><strong>Only you can see this.</strong></span></p>`;
 
@@ -28,7 +29,7 @@ const MINE_LAYOUTS = [
 // The small "Simple list" switch: one icon button that swaps pictures for plain text rows (name, store, price).
 // pressed: the simple list is showing. Used on My list and on other people's lists.
 // Share your list (the same sheet as before): an icon on My list's toolbar.
-const shareBtn = () => `<button class="iconbtn vtoggle" type="button" id="mShare" aria-label="Share your list" title="${state.me.shareToken ? "Your share link is on" : "Share your list"}">${SHARE_IC}</button>`;
+const shareBtn = () => html`<button class="iconbtn vtoggle" type="button" id="mShare" aria-label="Share your list" title=${state.me.shareToken ? "Your share link is on" : "Share your list"}>${raw(SHARE_IC)}</button>`;
 export const simpleBtn = (id, pressed) => `<button class="iconbtn vtoggle" type="button" id="${id}" aria-pressed="${pressed}" aria-label="Simple list" title="${pressed ? "Show pictures" : "Show as a simple list"}">${SIMPLE_I}</button>`;
 export const CLOSE_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 export const SEARCH_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
@@ -66,12 +67,12 @@ export const ownOrder = (a, b) => (a.pos != null) - (b.pos != null) || (a.pos ??
 // Reorder mode (the Reorder button on the Wish list): every wish, in your order, as slim rows with a grip, whatever
 // the layout, sort or filters are. Done goes back to the layout you had, sorted by My order.
 const mineCanReorder = (all) => !!state.mineReordering && all.length > 1 && !all[0].draft;
-const reorderBtn = () => `<button class="mfilter" type="button" id="mReorder" title="Drag your wishes into the order you like">${GRIP_I}<span>Reorder</span></button>`;
+const reorderBtn = () => html`<button class="mfilter" type="button" id="mReorder" title="Drag your wishes into the order you like">${raw(GRIP_I)}<span>Reorder</span></button>`;
 function reorderRow(i) {
-  return `<div class="row rorow" data-id="${esc(i.id)}">${tile(i, "item")}${simpleText(i)}${gripBtn(i)}</div>`;
+  return html`<div class="row rorow" data-id=${i.id}>${raw(tile(i, "item"))}${raw(simpleText(i))}${gripBtn(i)}</div>`;
 }
 const GRIP_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
-const gripBtn = (i) => state.mineReorder ? `<button class="grip" type="button" data-grip="${esc(i.id)}" aria-label="Move ${esc(i.title)}. Up and down arrows move it." title="Drag to reorder">${GRIP_I}</button>` : "";
+const gripBtn = (i) => state.mineReorder ? html`<button class="grip" type="button" data-grip=${i.id} aria-label=${`Move ${i.title}. Up and down arrows move it.`} title="Drag to reorder">${raw(GRIP_I)}</button>` : nothing;
 function mineVisible(items) {
   const f = mineFilter();
   const q = f.q.trim().toLowerCase();
@@ -111,45 +112,46 @@ function mineFacets(items, side) {
   if (!topN) f.top = false;
   return { catCount, cats, buckets, topN };
 }
+// A lit-html template (search text, counts and labels are escaped by it).
 function mineToolbar(items, side) {
   const f = mineFilter();
   // Short lists don't need search, sort or filters (and a leftover filter would hide wishes with no way to clear it).
   // They still get the Simple list switch, with how many.
-  if (side === "list" && mineCanReorder(items)) return `<div class="mtools"><div class="mtools-row ro-on"><span class="mcount">Drag to put your favorites first</span>
-    <button class="btn small primary" type="button" id="mRoDone">${CHECK_SM} Done</button></div></div>`;
-  const ro = side === "list" && items.length > 1 ? reorderBtn() : "";
+  if (side === "list" && mineCanReorder(items)) return html`<div class="mtools"><div class="mtools-row ro-on"><span class="mcount">Drag to put your favorites first</span>
+    <button class="btn small primary" type="button" id="mRoDone">${raw(CHECK_SM)} Done</button></div></div>`;
+  const ro = side === "list" && items.length > 1 ? reorderBtn() : nothing;
   if (items.length < MINE_TOOLS_AT) {
     Object.assign(f, { q: "", cat: "all", price: "all", top: false });
-    return `<div class="mtools"><div class="mtools-row"><span class="mcount" id="mCount">${plural(items.length, side === "maybe" ? "maybe" : "wish", side === "maybe" ? "maybes" : "wishes")}</span>${side === "list" ? shareBtn() : ""}${simpleBtn("mSimple", f.layout === "compact")}${ro}</div></div>`;
+    return html`<div class="mtools"><div class="mtools-row"><span class="mcount" id="mCount">${plural(items.length, side === "maybe" ? "maybe" : "wish", side === "maybe" ? "maybes" : "wishes")}</span>${side === "list" ? shareBtn() : nothing}${raw(simpleBtn("mSimple", f.layout === "compact"))}${ro}</div></div>`;
   }
-  const { catCount } = mineFacets(items, side);
   const what = side === "maybe" ? "maybes" : "wishes";
   const searching = !!f.q;
-  const { cats, topN } = mineFacets(items, side);
+  const { cats, topN, catCount } = mineFacets(items, side);
   const on = f.price !== "all" ? 1 : 0;
   const shown = mineVisible(items).length;
   const count = shown === items.length ? plural(items.length, side === "maybe" ? "maybe" : "wish", what) : `${shown} of ${items.length} ${what}`;
-  const x = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const x = raw('<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>');
   // One scrolling row of quick filters (All, Top picks, categories); a price picked in the sheet leads it, with an X.
   const chip = (attr, k, label, on, count, icon = "") =>
-    `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${icon}${esc(label)}${count != null ? `<span class="chip-n">${count}</span>` : ""}</button>`;
+    html`<button class="chip" type="button" data-mcat=${attr === "mcat" ? k : nothing} data-mtop=${attr === "mtop" ? k : nothing} aria-pressed=${String(on)}>${raw(icon)}${label}${count != null ? html`<span class="chip-n">${count}</span>` : nothing}</button>`;
+  const priceChip = f.price !== "all" ? html`<button class="chip on-chip" type="button" data-moff="price">${PRICE_BUCKETS.find(([k]) => k === f.price)[1]}${x}</button>` : nothing;
   const quick = topN || cats.length > 1 ? [
-    f.price !== "all" ? `<button class="chip on-chip" type="button" data-moff="price">${esc(PRICE_BUCKETS.find(([k]) => k === f.price)[1])}${x}</button>` : "",
+    priceChip,
     chip("mcat", "all", "All", f.cat === "all" && !f.top, items.length),
-    topN ? chip("mtop", "1", "Top picks", f.top, topN, STAR) : "",
+    topN ? chip("mtop", "1", "Top picks", f.top, topN, STAR) : nothing,
     ...(cats.length > 1 ? cats.map(([k, label]) => chip("mcat", k, label, f.cat === k, catCount[k], catIcon(k))) : []),
-  ].join("") : f.price !== "all" ? `<button class="chip on-chip" type="button" data-moff="price">${esc(PRICE_BUCKETS.find(([k]) => k === f.price)[1])}${x}</button>` : "";
-  return `<div class="mtools">
-    <div class="mtools-row${searching ? " searching" : ""}">
+  ] : f.price !== "all" ? priceChip : null;
+  return html`<div class="mtools">
+    <div class=${`mtools-row${searching ? " searching" : ""}`}>
       <span class="mcount" id="mCount">${count}</span>
-      <label class="msearch">${SEARCH_I}<span class="vh">Search your ${what}</span>
-        <input type="search" id="mSearch" placeholder="Search ${items.length} ${what}" value="${esc(f.q)}" autocomplete="off" enterkeyhint="search"></label>
-      ${side === "list" ? shareBtn() : ""}
-      <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label="${searching ? "Close search" : `Search your ${what}`}" aria-expanded="${searching}">${searching ? CLOSE_I : SEARCH_I}</button>
+      <label class="msearch">${raw(SEARCH_I)}<span class="vh">Search your ${what}</span>
+        <input type="search" id="mSearch" placeholder=${`Search ${items.length} ${what}`} value=${f.q} autocomplete="off" enterkeyhint="search"></label>
+      ${side === "list" ? shareBtn() : nothing}
+      <button class="iconbtn stoggle" type="button" id="mStoggle" aria-label=${searching ? "Close search" : `Search your ${what}`} aria-expanded=${String(searching)}>${raw(searching ? CLOSE_I : SEARCH_I)}</button>
       ${ro}
-      <button class="mfilter" type="button" id="mFilter" aria-haspopup="dialog" aria-label="Sort and view">${FILTER_I}${on ? `<span class="chip-n">${on}</span>` : ""}</button>
+      <button class="mfilter" type="button" id="mFilter" aria-haspopup="dialog" aria-label="Sort and view">${raw(FILTER_I)}${on ? html`<span class="chip-n">${on}</span>` : nothing}</button>
     </div>
-    ${quick ? `<div class="chips mchips" role="group" aria-label="Filter">${quick}</div>` : ""}
+    ${quick ? html`<div class="chips mchips" role="group" aria-label="Filter">${quick}</div>` : nothing}
   </div>`;
 }
 
@@ -176,13 +178,13 @@ function openMineFilter(items, side, apply) {
   openSheet(body(), wire);
 }
 
-// Draws the cards for one side in the chosen layout.
-function mineItemsHtml(items, all, anim) {
+// The cards for one side in the chosen layout (a lit-html template).
+function mineItems(items, all, anim) {
   const f = mineFilter();
   state.mineReorder = mineCanReorder(all);
-  if (state.mineReorder) return `<div class="stack mlist rolist">${[...all].sort(ownOrder).map(reorderRow).join("")}</div>`;
-  if (!items.length) return `<div class="nomatch"><strong>Nothing matches</strong><p>Try another filter or search.</p><button class="btn small" type="button" data-mclear>Show everything</button></div>`;
-  if (f.layout === "grid") return `<div class="mgrid">${items.map((i, k) => galleryCard(i, anim ? k : -1)).join("")}</div>`;
+  if (state.mineReorder) return html`<div class="stack mlist rolist">${[...all].sort(ownOrder).map(reorderRow)}</div>`;
+  if (!items.length) return html`<div class="nomatch"><strong>Nothing matches</strong><p>Try another filter or search.</p><button class="btn small" type="button" data-mclear>Show everything</button></div>`;
+  if (f.layout === "grid") return html`<div class="mgrid">${items.map((i, k) => galleryCard(i, anim ? k : -1))}</div>`;
   if (f.layout === "shelves") {
     const groups = new Map();
     for (const i of items) { const k = catOf(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); }
@@ -191,12 +193,12 @@ function mineItemsHtml(items, all, anim) {
     return order.map((k) => {
       const g = groups.get(k);
       const total = g.reduce((s, i) => s + (i.price_cents || 0), 0);
-      return `<section class="shelf"><h3 class="shelf-h">${catIcon(k, 17)}<span>${esc(CAT[k].label)}</span><small>${g.length}${total ? ` · ${money(total)}` : ""}</small></h3>
-        <div class="shelf-row">${g.map((i) => galleryCard(i, anim ? n++ : -1)).join("")}</div></section>`;
-    }).join("");
+      return html`<section class="shelf"><h3 class="shelf-h">${raw(catIcon(k, 17))}<span>${CAT[k].label}</span><small>${g.length}${total ? ` · ${money(total)}` : ""}</small></h3>
+        <div class="shelf-row">${g.map((i) => galleryCard(i, anim ? n++ : -1))}</div></section>`;
+    });
   }
-  if (f.layout === "compact") return `<div class="clist">${items.map((i, k) => simpleRow(i, anim ? k : -1)).join("")}</div>`;
-  return `<div class="stack mlist">${items.map((i, k) => itemRow(i, anim ? k : -1)).join("")}</div>`;
+  if (f.layout === "compact") return html`<div class="clist">${items.map((i, k) => simpleRow(i, anim ? k : -1))}</div>`;
+  return html`<div class="stack mlist">${items.map((i, k) => itemRow(i, anim ? k : -1))}</div>`;
 }
 
 export async function renderMine() {
@@ -217,77 +219,80 @@ export async function renderMine() {
   // reaching 3 celebrates and turns it off. Publishing counts as adding.
   const n = live.length;
   if (!n) writeStarter(true);
-  let starter = "", celebrate = false;
+  let starter = nothing, celebrate = false;
   const learning = n < 3 && readStarter();
   if (n && readStarter()) {
-    if (n < 3) starter = `<div class="starter slide"><strong>${n} of 3 on your wish list</strong><p>${n === 1 ? "Two more" : "One more"} and everyone has plenty of ideas.</p>
-      <div class="segs">${[0, 1, 2].map((k) => `<i class="${k < n ? "on" : ""}${k === n - 1 && state.flash ? " new" : ""}"></i>`).join("")}</div></div>`;
+    if (n < 3) starter = html`<div class="starter slide"><strong>${n} of 3 on your wish list</strong><p>${n === 1 ? "Two more" : "One more"} and everyone has plenty of ideas.</p>
+      <div class="segs">${[0, 1, 2].map((k) => html`<i class=${`${k < n ? "on" : ""}${k === n - 1 && state.flash ? " new" : ""}`}></i>`)}</div></div>`;
     else {
       writeStarter(false);
       if (state.flash) {
         celebrate = true;
-        starter = `<div class="starter done drop"><strong>Your list is off to a great start!</strong><p style="margin:4px 0 0">Add more anytime with the + button.</p></div>`;
+        starter = html`<div class="starter done drop"><strong>Your list is off to a great start!</strong><p style="margin:4px 0 0">Add more anytime with the + button.</p></div>`;
       }
     }
   }
   const bump = state.bumpCount;
   state.bumpCount = null;
-  const switcher = `<div class="mswitch" role="tablist" aria-label="My list" data-on="${view}"><span class="mind" aria-hidden="true"></span>
-    <button type="button" role="tab" id="msList" data-mview="list" aria-selected="${view === "list"}" aria-controls="mPanel">Wish list<span class="chip-n${bump === "list" ? " bump" : ""}">${n}</span></button>
-    <button type="button" role="tab" id="msMaybe" data-mview="maybe" aria-selected="${view === "maybe"}" aria-controls="mPanel">${LOCK} Maybe<span class="chip-n${bump === "maybe" ? " bump" : ""}">${drafts.length}</span></button>
+  const switcher = html`<div class="mswitch" role="tablist" aria-label="My list" data-on=${view}><span class="mind" aria-hidden="true"></span>
+    <button type="button" role="tab" id="msList" data-mview="list" aria-selected=${String(view === "list")} aria-controls="mPanel">Wish list<span class=${`chip-n${bump === "list" ? " bump" : ""}`}>${n}</span></button>
+    <button type="button" role="tab" id="msMaybe" data-mview="maybe" aria-selected=${String(view === "maybe")} aria-controls="mPanel">${raw(LOCK)} Maybe<span class=${`chip-n${bump === "maybe" ? " bump" : ""}`}>${drafts.length}</span></button>
   </div>`;
   state.lastMineView = view;
   const sideItems = view === "maybe" ? drafts : live;
   const anim = true;
-  const itemsBlock = `<div id="mItems">${mineItemsHtml(mineVisible(sideItems), sideItems, anim)}</div>`;
+  const itemsBlock = html`<div id="mItems">${mineItems(mineVisible(sideItems), sideItems, anim)}</div>`;
   // A quiet "Only you can see these" line, always there, so Maybe reads the same as the Wish list but private.
-  const maybeSection = `<div class="maybe-zone slide">
-    <div class="maybe-head"><span class="lockdot">${LOCK}</span><strong>Only you can see these</strong></div>
-    ${drafts.length ? mineToolbar(drafts, "maybe") + itemsBlock : `<div class="maybe-empty">
+  const maybeSection = html`<div class="maybe-zone slide">
+    <div class="maybe-head"><span class="lockdot">${raw(LOCK)}</span><strong>Only you can see these</strong></div>
+    ${drafts.length ? html`${mineToolbar(drafts, "maybe")}${itemsBlock}` : html`<div class="maybe-empty">
       <strong>No maybes right now</strong>
-      <button class="add" type="button" id="maybeAdd">${PLUS} Add a maybe</button></div>`}
+      <button class="add" type="button" id="maybeAdd">${raw(PLUS)} Add a maybe</button></div>`}
   </div>
-  ${ideasCard(data.items)}`;
+  ${raw(ideasCard(data.items))}`;
   // Gift cards sit below the wishes, so the list starts with what you'd love. With none yet, a quiet "Add gift cards" shows there instead.
+  // Strings in raw() are the app's own cards, built with esc() on every typed value.
   const hasGc = (data.giftCards || []).some((c) => GC[c.brand]);
-  const gcTop = hasGc ? myGiftCards(data.giftCards) : "";
-  const liveSection = n ? `
-    ${heldCard(held)}
+  const gcTop = hasGc ? raw(myGiftCards(data.giftCards)) : nothing;
+  const liveSection = n ? html`
+    ${raw(heldCard(held))}
     ${starter}
-    ${showStaleNudge(live) ? `<div class="starter slide" id="staleNudge" style="margin:0 0 14px"><strong>Your list hasn't changed since last year</strong>
+    ${showStaleNudge(live) ? html`<div class="starter slide" id="staleNudge" style="margin:0 0 14px"><strong>Your list hasn't changed since last year</strong>
       <p>Everyone's starting to shop. Tap a wish to update or remove it, and add anything new you'd love.</p>
-      <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="staleOk">Looks good</button><button class="btn primary" type="button" id="staleAdd">${PLUS} Drop a hint</button></div></div>` : ""}
+      <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="staleOk">Looks good</button><button class="btn primary" type="button" id="staleAdd">${raw(PLUS)} Drop a hint</button></div></div>` : nothing}
     ${mineToolbar(live, "list")}
     ${itemsBlock}
     ${gcTop}
-    ${showBdayNudge() ? `<div class="starter slide" id="bdayNudge" style="margin:18px 0 0"><strong>When's your birthday?</strong>
+    ${showBdayNudge() ? html`<div class="starter slide" id="bdayNudge" style="margin:18px 0 0"><strong>When's your birthday?</strong>
       <p>Add it so everyone can plan for it too, not just Christmas.</p>
-      <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="bdayLater">Not now</button><button class="btn primary" type="button" id="bdayAdd">Add birthday</button></div></div>` : ""}
-    ${learning ? '<p class="footnote">Surprises stay hidden from you.</p>' : ""}` : `
-    ${heldCard(held)}
+      <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="bdayLater">Not now</button><button class="btn primary" type="button" id="bdayAdd">Add birthday</button></div></div>` : nothing}
+    ${learning ? html`<p class="footnote">Surprises stay hidden from you.</p>` : nothing}` : html`
+    ${raw(heldCard(held))}
     <div class="maybe-empty slide">
-      ${giftBox("Drop a hint")}
+      ${raw(giftBox("Drop a hint"))}
       <strong>Nothing on your wish list yet</strong>
       <p>${drafts.length ? `You have ${plural(drafts.length, "maybe", "maybes")}. Publish one when you're ready ${state.groups.length ? "for your circles to see it" : "to share it"}.` : "Drop a hint about something you'd love."}</p>
-      ${drafts.length ? `<button class="add" type="button" data-mview="maybe">${LOCK} See my maybes</button>` : `<button class="add" type="button" id="listAdd">${PLUS} Drop a hint</button>`}
+      ${drafts.length ? html`<button class="add" type="button" data-mview="maybe">${raw(LOCK)} See my maybes</button>` : html`<button class="add" type="button" id="listAdd">${raw(PLUS)} Drop a hint</button>`}
     </div>
     ${gcTop}`;
   const nameTwin = !state.me.lastName && everyone().some((x) => x.id !== state.me.id && x.name.toLowerCase() === state.me.name.toLowerCase());
-  const lastNotice = !nameTwin ? "" : `<form class="starter slide" id="lastNotice" style="margin:0 0 14px" autocomplete="off"><strong>Add your last name</strong>
-      <p>So your people can tell you apart from anyone else named ${esc(state.me.name)}.</p><div class="err" hidden></div>
+  const lastNotice = !nameTwin ? nothing : html`<form class="starter slide" id="lastNotice" style="margin:0 0 14px" autocomplete="off"><strong>Add your last name</strong>
+      <p>So your people can tell you apart from anyone else named ${state.me.name}.</p><div class="err" hidden></div>
       <label class="field"><span>Last name</span><input class="input" name="lastName" maxlength="40" required></label>
       <div class="actions" style="margin:0"><button class="btn primary" type="submit">Save</button></div></form>`;
-  v.innerHTML = circleInviteCards() + hhInviteCards() + '<div id="installSlot"></div><div id="pushSlot"></div>' + lastNotice + (data.items.length ? switcher + `<div id="mPanel" role="tabpanel" aria-labelledby="${view === "maybe" ? "msMaybe" : "msList"}">` + (view === "maybe" ? maybeSection : liveSection + (hasGc ? "" : myGiftCards([])) + receivedSection(data.received) + shareRow()) + "</div>" : `
-    <div class="empty">
-      ${giftBox("Drop your first hint")}
+  show(v, html`${raw(circleInviteCards())}${raw(hhInviteCards())}<div id="installSlot"></div><div id="pushSlot"></div>${lastNotice}${data.items.length
+    ? html`${switcher}<div id="mPanel" role="tabpanel" aria-labelledby=${view === "maybe" ? "msMaybe" : "msList"}>${view === "maybe" ? maybeSection
+      : html`${liveSection}${hasGc ? nothing : raw(myGiftCards([]))}${raw(receivedSection(data.received))}${raw(shareRow())}`}</div>`
+    : html`<div class="empty">
+      ${raw(giftBox("Drop your first hint"))}
       <strong>Let's start your list</strong>
-      <p>A name is all you need.${tip("New wishes start in Maybe, where only you see them, until you publish.")}</p>
-      <div class="idea-chips">${STARTER_IDEAS.map(([e, l], k) => `<button class="chip" type="button" data-idea="${k}" style="animation-delay:${0.2 + k * 0.07}s">${DI(e, 18)} ${esc(l)}</button>`).join("")}</div>
-      <button class="add big shine" type="button" id="addFirst">${PLUS} Drop your first hint</button>
+      <p>A name is all you need.${raw(tip("New wishes start in Maybe, where only you see them, until you publish."))}</p>
+      <div class="idea-chips">${STARTER_IDEAS.map(([e, l], k) => html`<button class="chip" type="button" data-idea=${k} style=${`animation-delay:${0.2 + k * 0.07}s`}>${raw(DI(e, 18))} ${l}</button>`)}</div>
+      <button class="add big shine" type="button" id="addFirst">${raw(PLUS)} Drop your first hint</button>
       <p class="footnote">Surprises stay hidden from you.</p>
     </div>
-    ${data.giftCards?.length ? myGiftCards(data.giftCards) : ""}
-    ${receivedSection(data.received)}`);
+    ${data.giftCards?.length ? raw(myGiftCards(data.giftCards)) : nothing}
+    ${raw(receivedSection(data.received))}`}`);
   paintInstallCard();
   paintPushNudge();
   oneNudge();
@@ -744,7 +749,7 @@ function wireMineTools(v, sideItems, all) {
   const side = state.mineView === "maybe" ? "maybe" : "list";
   const what = side === "maybe" ? "maybes" : "wishes";
   const paintCards = () => {
-    box.innerHTML = mineItemsHtml(mineVisible(sideItems), sideItems, false);
+    show(box, mineItems(mineVisible(sideItems), sideItems, false));
     wireMineItems(box, all);
     fetchImages(box);
     $("[data-mclear]", box)?.addEventListener("click", clear);
@@ -753,7 +758,7 @@ function wireMineTools(v, sideItems, all) {
   const repaint = () => {
     paintCards();
     const bar = $(".mtools", v);
-    if (bar) { bar.outerHTML = mineToolbar(sideItems, side); wireBar(); }
+    if (bar) { bar.replaceWith(frag(mineToolbar(sideItems, side))); wireBar(); }
   };
   const clear = () => { Object.assign(f, { q: "", cat: "all", price: "all", top: false }); repaint(); };
   const wireBar = () => {
@@ -844,33 +849,35 @@ function flyToList(id) {
 
 // Compact card for My list: photo, name, one line of details, and a small action on the right.
 // n < 0 skips the entrance animation (repaints from filters).
+// Wish cards are lit-html templates: titles, notes and ids are escaped by it. Strings in raw() come from shared
+// helpers that build with esc() (tile, sidePrice, nameBlock, detailChips, simpleText, linkBadge).
+const publishBtn = (i) => html`<button class="publish-btn sm" type="button" data-publish=${i.id}>${raw(PUBLISH_ICON)}<span>Publish</span></button>`;
+// How a card comes in: drops in when it's the one you just added, else slides in, one after another.
+const cardAnim = (i, n) => state.flash === i.id ? " drop" : n < 0 ? "" : " slide";
+const cardDelay = (anim, n, step) => anim === " slide" ? `animation-delay:${Math.min(n, 12) * step}s` : "";
 function itemRow(i, n = 0) {
   const top = i.priority === "must";
-  const anim = state.flash === i.id ? " drop" : n < 0 ? "" : " slide";
-  const action = i.draft
-    ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>`
-    : starBtn(i);
-  return `<div class="row mrow${i.draft ? " draft" : ""}${top && !i.draft ? " is-top" : ""}${anim}" style="${anim === " slide" ? `animation-delay:${Math.min(n, 12) * 0.035}s` : ""}" role="button" tabindex="0" data-id="${esc(i.id)}" aria-label="Edit ${esc(i.title)}">
-    <div class="side">${tile(i, "item")}${sidePrice(i, "item")}</div>
+  const anim = cardAnim(i, n);
+  return html`<div class=${`row mrow${i.draft ? " draft" : ""}${top && !i.draft ? " is-top" : ""}${anim}`} style=${cardDelay(anim, n, 0.035)} role="button" tabindex="0" data-id=${i.id} aria-label=${`Edit ${i.title}`}>
+    <div class="side">${raw(tile(i, "item"))}${raw(sidePrice(i, "item"))}</div>
     <div class="row-main">
-      ${nameBlock(i)}
-      ${detailChips(i, { store: true })}
-      ${i.notes ? `<span class="row-notes clamp">${esc(i.notes)}</span>` : ""}
-      ${i.draft ? "" : hiddenTag(i)}
+      ${raw(nameBlock(i))}
+      ${raw(detailChips(i, { store: true }))}
+      ${i.notes ? html`<span class="row-notes clamp">${i.notes}</span>` : nothing}
+      ${i.draft ? nothing : hiddenTag(i)}
     </div>
-    <div class="mrow-act">${action}${moreBtn(i)}</div>
-    ${state.burst === "pub:" + i.id && !reduceMotion() ? `<span class="burst" aria-hidden="true">${CONFETTI}</span>` : ""}
+    <div class="mrow-act">${i.draft ? publishBtn(i) : starBtn(i)}${moreBtn(i)}</div>
+    ${state.burst === "pub:" + i.id && !reduceMotion() ? html`<span class="burst" aria-hidden="true">${raw(CONFETTI)}</span>` : nothing}
   </div>`;
 }
 // Simple list row for My list: no picture, just the name, store and details on one quiet line, the price, and the
 // same small action as the card (Top pick star, or Publish in Maybe). Tapping it edits, like a card.
 function simpleRow(i, n = 0) {
-  const anim = state.flash === i.id ? " drop" : n < 0 ? "" : " slide";
-  const action = i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : starBtn(i);
-  return `<div class="row crow${i.draft ? " draft" : ""}${anim}" style="${anim === " slide" ? `animation-delay:${Math.min(n, 12) * 0.02}s` : ""}" role="button" tabindex="0" data-id="${esc(i.id)}" aria-label="Edit ${esc(i.title)}">
-    ${simpleText(i)}
-    ${sidePrice(i, "item")}
-    <span class="crow-act">${action}${moreBtn(i)}</span>
+  const anim = cardAnim(i, n);
+  return html`<div class=${`row crow${i.draft ? " draft" : ""}${anim}`} style=${cardDelay(anim, n, 0.02)} role="button" tabindex="0" data-id=${i.id} aria-label=${`Edit ${i.title}`}>
+    ${raw(simpleText(i))}
+    ${raw(sidePrice(i, "item"))}
+    <span class="crow-act">${i.draft ? publishBtn(i) : starBtn(i)}${moreBtn(i)}</span>
   </div>`;
 }
 // Name (with the brand in front, once) and one line of store, size and color, plus any small badges.
@@ -884,10 +891,10 @@ export function simpleText(i, badges = []) {
 }
 const starBtn = (i) => {
   const top = i.priority === "must";
-  return `<button class="star-btn icon${state.pop === i.id ? " pop" : ""}" type="button" data-star="${esc(i.id)}" aria-pressed="${top}" aria-label="Top pick" title="Top pick">${STAR}${state.pop === i.id && top ? SPARKS : ""}</button>`;
+  return html`<button class=${`star-btn icon${state.pop === i.id ? " pop" : ""}`} type="button" data-star=${i.id} aria-pressed=${String(top)} aria-label="Top pick" title="Top pick">${raw(STAR)}${state.pop === i.id && top ? raw(SPARKS) : nothing}</button>`;
 };
 // ••• on every wish on My list: the things you'd otherwise open Edit and scroll for.
-const moreBtn = (i) => `<button class="iconbtn more-btn" type="button" data-more="${esc(i.id)}" aria-label="More for ${esc(i.title)}" title="More">${DOTS}</button>`;
+const moreBtn = (i) => html`<button class="iconbtn more-btn" type="button" data-more=${i.id} aria-label=${`More for ${i.title}`} title="More">${raw(DOTS)}</button>`;
 const TRASH_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 const TOP_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14M12 20V9M7 13l5-5 5 5"/></svg>';
 function wishMenu(item, all) {
@@ -948,26 +955,28 @@ function wishMenu(item, all) {
 // Gallery and shelf card: the photo leads, like a storefront.
 function galleryCard(i, n = 0) {
   const top = i.priority === "must";
-  const anim = state.flash === i.id ? " drop" : n < 0 ? "" : " slide";
+  const anim = cardAnim(i, n);
   const brand = brandOf(i);
   let title = i.title;
   if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
   // One quiet line under the name, like the Simple list: the store (a link that opens it without opening Edit), size, color.
-  const shop = i.url ? `<a class="gshop" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="Open at ${esc(host(i.url))}">${esc(host(i.url))}${EXT_I}</a>` : "";
-  const sub = [shop, i.size ? esc(i.size) : "", i.color ? esc(i.color) : ""].filter(Boolean).join('<span class="gdot" aria-hidden="true"> · </span>');
-  return `<div class="row gcard${i.draft ? " draft" : ""}${top && !i.draft ? " is-top" : ""}${anim}" style="${anim === " slide" ? `animation-delay:${Math.min(n, 12) * 0.03}s` : ""}" role="button" tabindex="0" data-id="${esc(i.id)}" aria-label="Edit ${esc(i.title)}">
-    <div class="gimg">${tile(i, "item")}
-      ${i.price_cents != null ? (isGuess(i) ? `<span class="gprice guess"${guessTip}>~${money(i.price_cents)}</span>` : `<span class="gprice">${money(i.price_cents)}</span>`)
-        : i.price_range ? `<span class="gprice">${rangeLabel(i.price_range)}</span>`
-        : i.price_est || estFound.get(`item:${i.id}`) ? `<span class="gprice est" title="Estimated price">~${money(Math.max(100, Math.round((i.price_est || estFound.get(`item:${i.id}`)) / 100) * 100))}</span>` : ""}
-      ${i.draft ? "" : starBtn(i)}
-      ${linkBadge(i)}
+  const dot = html`<span class="gdot" aria-hidden="true"> · </span>`;
+  const sub = [i.url ? html`<a class="gshop" href=${i.url} target="_blank" rel="noopener" aria-label=${`Open at ${host(i.url)}`}>${host(i.url)}${raw(EXT_I)}</a>` : "", i.size || "", i.color || ""]
+    .filter(Boolean).flatMap((x, k) => (k ? [dot, x] : [x]));
+  const est = i.price_est || estFound.get(`item:${i.id}`);
+  return html`<div class=${`row gcard${i.draft ? " draft" : ""}${top && !i.draft ? " is-top" : ""}${anim}`} style=${cardDelay(anim, n, 0.03)} role="button" tabindex="0" data-id=${i.id} aria-label=${`Edit ${i.title}`}>
+    <div class="gimg">${raw(tile(i, "item"))}
+      ${i.price_cents != null ? (isGuess(i) ? raw(`<span class="gprice guess"${guessTip}>~${money(i.price_cents)}</span>`) : html`<span class="gprice">${money(i.price_cents)}</span>`)
+        : i.price_range ? html`<span class="gprice">${rangeLabel(i.price_range)}</span>`
+        : est ? html`<span class="gprice est" title="Estimated price">~${money(Math.max(100, Math.round(est / 100) * 100))}</span>` : nothing}
+      ${i.draft ? nothing : starBtn(i)}
+      ${raw(linkBadge(i))}
     </div>
     <div class="gbody">
       ${moreBtn(i)}
-      <span class="gtitle">${brand ? `<b>${esc(brand)}</b> ` : ""}${esc(title)}</span>
-      ${sub ? `<span class="gsub">${sub}</span>` : ""}
-      ${i.draft ? `<button class="publish-btn sm" type="button" data-publish="${esc(i.id)}">${PUBLISH_ICON}<span>Publish</span></button>` : ""}
+      <span class="gtitle">${brand ? html`<b>${brand}</b> ` : nothing}${title}</span>
+      ${sub.length ? html`<span class="gsub">${sub}</span>` : nothing}
+      ${i.draft ? publishBtn(i) : nothing}
     </div>
   </div>`;
 }
@@ -994,9 +1003,9 @@ export async function confirmPublish(item) {
 // Only shown when you're in more than one family.
 function hiddenTag(i) {
   const ids = (i.hiddenFrom || []).filter((id) => state.groups.some((g) => g.id === id));
-  if (!multi() || !ids.length) return "";
+  if (!multi() || !ids.length) return nothing;
   const text = ids.length === state.groups.length ? "Hidden from everyone" : `Hidden from ${ids.map(groupName).join(", ")}`;
-  return `<span class="hid-tag">${LOCK} ${esc(text)}</span>`;
+  return html`<span class="hid-tag">${raw(LOCK)} ${text}</span>`;
 }
 
 // One switch per family: on = that family can see this wish. Everything else is the same for every family.
