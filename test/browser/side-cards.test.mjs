@@ -102,3 +102,22 @@ test("Profiles you look after and pets show as typed", async () => {
   await page.done();
   await app.close();
 });
+
+for (const width of [390, 1280]) {
+  test(`The card on a list you look after shows the name as typed (${width}px)`, async () => {
+    const app = await world();
+    app.w.item(app.w.kid, "Blocks");
+    const page = await open(app, width, `#person/${app.w.kid.id}`);
+    const card = page.locator("#view .manage-card");
+    await card.locator("h4").getByText(`You look after ${KID}'s list`, { exact: true }).waitFor();
+    await card.locator("#mgAdd").getByText(`Add a wish for ${KID}`).waitFor();
+    await card.locator("#mgInvite strong").getByText(`Invite ${KID} to Hints`, { exact: true }).waitFor();
+    assert.equal(await card.locator("b, h4 b, .sub b").count(), 0, "typed markup became elements");
+    await card.locator("#mgMore").click();
+    await page.locator("#sheet h3").getByText(`${KID}'s list`, { exact: true }).waitFor();
+    await page.locator("#sheet [data-m=remove]").getByText(`Remove ${KID}`).waitFor();
+    await page.locator("#sheet .sheet-close").click();
+    await page.done();
+    await app.close();
+  });
+}

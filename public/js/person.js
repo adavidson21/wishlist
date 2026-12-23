@@ -196,7 +196,7 @@ export async function renderPerson(id) {
       <button class="add soft" type="button" id="addIdea">${raw(PLUS)} Add your own idea for ${name}</button>
     </div>`;
   show(v, html`<div class="person-layout"><div class="person-side">
-    ${manage ? raw(manageCard(list, name) + heldCard(list.held, id, name)) : nothing}
+    ${manage ? html`${manageCard(list, name)}${raw(heldCard(list.held, id, name))}` : nothing}
     ${offline ? html`<p class="offapp-note">${name} isn't on Hints. ${keeper} looks after ${name}'s list.${all.length && all.length < 3 ? html` <button class="linkbtn" type="button" data-ask-keeper>Ask for more wishes</button>` : nothing}</p>` : nothing}
     ${chatBar(id, name)}
     ${who?.householdId ? nothing : homeCard(who, manage)}
@@ -807,24 +807,25 @@ function openChat(personId, opts = {}) {
 // ---------- someone you look after ----------
 // On a kid's "You look after" card: no sizes yet, or sizes a few months old (or from before we tracked it).
 function sizesNudge(member, name) {
-  if (!(everyone().find((m) => m.id === member.id)?.kid ?? member.profile?.kid)) return "";
+  if (!(everyone().find((m) => m.id === member.id)?.kid ?? member.profile?.kid)) return nothing;
   const p = member.profile || {};
   const has = Object.values(p.sizes || {}).some(Boolean);
-  const msg = !has ? `Add ${esc(name)}'s sizes so clothes fit.`
-    : !p.sizesAt ? `Are ${esc(name)}'s sizes still right?`
-    : daysSince(p.sizesAt) >= SIZES_STALE_DAYS ? `${esc(name)}'s sizes were updated ${monthsAgo(p.sizesAt)}. Kids grow fast.` : "";
-  return msg ? `<p class="mg-nudge">${msg}<button class="linkbtn" type="button" data-mg-sizes>${has ? "Update" : "Add sizes"}</button></p>` : "";
+  const msg = !has ? `Add ${name}'s sizes so clothes fit.`
+    : !p.sizesAt ? `Are ${name}'s sizes still right?`
+    : daysSince(p.sizesAt) >= SIZES_STALE_DAYS ? `${name}'s sizes were updated ${monthsAgo(p.sizesAt)}. Kids grow fast.` : "";
+  return msg ? html`<p class="mg-nudge">${msg}<button class="linkbtn" type="button" data-mg-sizes>${has ? "Update" : "Add sizes"}</button></p>` : nothing;
 }
 // Their page shows this card: add wishes (hidden while the list is empty, the big "Add the first wish" button covers it), edit their profile and gift cards, hand the list over, or remove them.
 function manageCard(list, name) {
+  const addBtn = list.items.length ? html`<button class="btn primary small" type="button" id="mgAdd">${raw(PLUS)} Add a wish for ${name}</button>` : nothing;
   // Someone only you (or your household) shop for: no circle, no invite. Who sees opens their sheet.
   const jm = justMePeople().find((x) => x.id === list.member.id);
-  if (jm) return `<section class="set-card manage-card">
-    <h4>${LOCK} ${jm.shared ? "Only your household sees" : "Only you see"} ${esc(name)}</h4>
-    <p class="sub">${esc(name)} isn't in a circle, so their wishes and ideas stay with ${jm.shared ? "your household" : "you"}.</p>
+  if (jm) return html`<section class="set-card manage-card">
+    <h4>${raw(LOCK)} ${jm.shared ? "Only your household sees" : "Only you see"} ${name}</h4>
+    <p class="sub">${name} isn't in a circle, so their wishes and ideas stay with ${jm.shared ? "your household" : "you"}.</p>
     <div class="mg-btns">
-      ${list.items.length ? `<button class="btn primary small" type="button" id="mgAdd">${PLUS} Add a wish for ${esc(name)}</button>` : ""}
-      <button class="btn small" type="button" id="mgProfile">${PENCIL} Profile</button>
+      ${addBtn}
+      <button class="btn small" type="button" id="mgProfile">${raw(PENCIL)} Profile</button>
       <button class="btn small" type="button" id="mgWho">Who sees</button>
     </div>
   </section>`;
@@ -832,33 +833,33 @@ function manageCard(list, name) {
   const by = m?.managedBy;
   // You added them, or you help: you share their household, or you run one of their circles (canManage).
   const mine = by === state.me.id;
-  const keeper = !by ? "Someone" : everyone().some((x) => x.id === by) ? esc(personName(by)) : "Someone in your circle";
+  const keeper = !by ? "Someone" : everyone().some((x) => x.id === by) ? personName(by) : "Someone in your circle";
   const sameHh = !!m?.householdId && m.householdId === state.me.household?.id;
   const why = sameHh ? "you share a household" : "you run their circle";
-  const title = mine ? `You look after ${esc(name)}'s list` : `You help with ${esc(name)}'s list`;
-  const sub = mine ? `You added ${esc(name)}, who isn't on Hints yet.`
-    : `${keeper} looks after ${esc(name)}, who isn't on Hints yet. You can edit it too since ${why}.`;
+  const title = mine ? `You look after ${name}'s list` : `You help with ${name}'s list`;
+  const sub = mine ? `You added ${name}, who isn't on Hints yet.`
+    : `${keeper} looks after ${name}, who isn't on Hints yet. You can edit it too since ${why}.`;
   // Two ways to pass the list on, up front: send them their own link, or give the list to someone else.
   const sent = !!m?.inviteSent;
-  const passRow = (id, ic, title, sub) => `<button class="mg-pass" type="button" id="${id}"><span class="mg-pass-ic" aria-hidden="true">${ic}</span>
-    <span class="mg-pass-txt"><strong>${title}</strong><small>${sub}</small></span>${CHEV}</button>`;
-  return `<section class="set-card manage-card">
+  const passRow = (id, ic, title, sub) => html`<button class="mg-pass" type="button" id=${id}><span class="mg-pass-ic" aria-hidden="true">${raw(ic)}</span>
+    <span class="mg-pass-txt"><strong>${title}</strong><small>${sub}</small></span>${raw(CHEV)}</button>`;
+  return html`<section class="set-card manage-card">
     <div class="mg-top"><div><h4>${title}</h4>
       <p class="sub">${sub}</p></div>
-      <button class="iconbtn mg-more" type="button" id="mgMore" aria-label="More options for ${esc(name)}" title="More">${DOTS}</button></div>
+      <button class="iconbtn mg-more" type="button" id="mgMore" aria-label=${`More options for ${name}`} title="More">${raw(DOTS)}</button></div>
     ${sizesNudge(list.member, name)}
     <div class="mg-btns">
-      ${list.items.length ? `<button class="btn primary small" type="button" id="mgAdd">${PLUS} Add a wish for ${esc(name)}</button>` : ""}
-      <button class="btn small" type="button" id="mgProfile">${PENCIL} Profile</button>
+      ${addBtn}
+      <button class="btn small" type="button" id="mgProfile">${raw(PENCIL)} Profile</button>
       <button class="btn small" type="button" id="mgCards">Gift cards</button>
     </div>
-    ${list.surprise ? `<div class="mg-peek">${swRow("mgPeek", "Show what's been bought",
-      list.surprise.show ? "You see what's taken, never who got it." : "Off, so it's a surprise for you too. You still see what you're getting.", list.surprise.show)}</div>` : ""}
-    <div class="mg-pass-list" role="group" aria-label="Pass ${esc(name)}'s list on">
+    ${list.surprise ? html`<div class="mg-peek">${raw(swRow("mgPeek", "Show what's been bought",
+      list.surprise.show ? "You see what's taken, never who got it." : "Off, so it's a surprise for you too. You still see what you're getting.", list.surprise.show))}</div>` : nothing}
+    <div class="mg-pass-list" role="group" aria-label=${`Pass ${name}'s list on`}>
       <p class="mg-pass-head">Ready to pass it on?</p>
-      ${passRow("mgInvite", SEND, sent ? `Resend ${esc(name)}'s invite` : `Invite ${esc(name)} to Hints`,
-        sent ? `Invite sent. ${esc(name)} hasn't opened it yet.` : `${esc(name)} gets a link that signs them in. The list becomes theirs, wishes and all.`)}
-      ${passRow("mgHandoff", HANDOFF_I, "Hand off to someone else", `Someone in ${esc(name)}'s circles looks after the list instead.`)}
+      ${passRow("mgInvite", SEND, sent ? `Resend ${name}'s invite` : `Invite ${name} to Hints`,
+        sent ? `Invite sent. ${name} hasn't opened it yet.` : `${name} gets a link that signs them in. The list becomes theirs, wishes and all.`)}
+      ${passRow("mgHandoff", HANDOFF_I, "Hand off to someone else", `Someone in ${name}'s circles looks after the list instead.`)}
     </div>
   </section>`;
 }
@@ -884,11 +885,11 @@ function wireManageCard(v, list, name, id) {
   if ($("#mgMore", v)) $("#mgMore", v).onclick = () => {
     const hhId = everyone().find((m) => m.id === id)?.householdId;
     const mineHh = hhId && hhId === state.me.household?.id;
-    openSheet(`<h3>${esc(name)}'s list</h3>
+    openSheet(html`<h3>${name}'s list</h3>
       <div class="more-list">
-        <button class="btn wide" type="button" data-m="share">Share ${esc(name)}'s list outside the circle</button>
-        ${mineHh ? `<button class="btn wide" type="button" data-m="out">Take ${esc(name)} out of our household</button>` : ""}
-        <button class="btn wide quiet danger" type="button" data-m="remove">Remove ${esc(name)}</button>
+        <button class="btn wide" type="button" data-m="share">Share ${name}'s list outside the circle</button>
+        ${mineHh ? html`<button class="btn wide" type="button" data-m="out">Take ${name} out of our household</button>` : nothing}
+        <button class="btn wide quiet danger" type="button" data-m="remove">Remove ${name}</button>
       </div>`, (el) => {
       const go = { share: () => shareOutside(list.shareToken || null, id, name, (t) => { list.shareToken = t; }), out, remove };
       el.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { closeSheet(); setTimeout(go[b.dataset.m], 250); }));
