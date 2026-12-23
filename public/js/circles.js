@@ -14,6 +14,7 @@ import { addJustMe, allBuys, openBudgetWho, renderPeopleTab, setBudgetTab, stage
 import { shareOutside } from "./sharing.js";
 import { CHEV_R, andList } from "./profile.js";
 import { addFromCandidates, adminsOf, askedMsg, hhAskRows, isAdmin, joinCircle, openAddFrom, openCircleManage, swRow, wireHhAsks } from "./settings.js";
+import { draw, html, nothing, raw, repeat } from "./view.js";
 const SEEN_KEY = "wishlist-seen";
 const SEEN_SYNC_KEY = "wishlist-seen-synced";
 function readLocalSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch { return {}; } }
@@ -131,63 +132,68 @@ const feedAv = (p, size) => avatar(p.id === state.me.id ? state.me.name : p.name
 function feedWhat(c) {
   if (c.kind === "wishes") return c.count === 1 ? "added a wish" : `added ${c.count} wishes`;
   if (c.kind === "profile") return c.actor.id === state.me.id ? "updated your profile" : "updated their profile";
-  return c.shared && !c.shared.gone ? `shared ${c.shared.actor.id === c.actor.id ? (c.actor.id === state.me.id ? "your own" : "their own") : `${esc(c.shared.actor.name)}'s`} ${c.shared.kind === "wishes" ? (c.shared.count === 1 ? "wish" : "wishes") : "profile update"}` : "";
+  return c.shared && !c.shared.gone ? `shared ${c.shared.actor.id === c.actor.id ? (c.actor.id === state.me.id ? "your own" : "their own") : `${c.shared.actor.name}'s`} ${c.shared.kind === "wishes" ? (c.shared.count === 1 ? "wish" : "wishes") : "profile update"}` : "";
 }
-// The part of a card that shows what happened (also used for a shared card inside a post).
+// The part of a card that shows what happened (also used for a shared card inside a post). A lit-html template:
+// titles and names are escaped by it. Strings in raw() are the app's own tiles and icons (esc() on typed values).
 function feedInner(c) {
   if (c.kind === "wishes") {
-    return `<div class="fc-wishes">${c.items.map((i) => `<button class="fc-wish" type="button" data-wish="${esc(c.actor.id)}:${esc(i.id)}" aria-label="${esc(i.title)}">
-      ${i.image_url ? photoTile(i.image_url, i.title, i.id) : iconTile(i.title, i.id)}<span>${esc(i.title)}</span>${i.price_cents != null ? `<small>${money(i.price_cents)}</small>` : ""}</button>`).join("")}
-      ${c.more ? `<button class="fc-more" type="button" data-person="${esc(c.actor.id)}">+${c.more} more</button>` : ""}</div>`;
+    return html`<div class="fc-wishes">${c.items.map((i) => html`<button class="fc-wish" type="button" data-wish=${`${c.actor.id}:${i.id}`} aria-label=${i.title}>
+      ${raw(i.image_url ? photoTile(i.image_url, i.title, i.id) : iconTile(i.title, i.id))}<span>${i.title}</span>${i.price_cents != null ? html`<small>${money(i.price_cents)}</small>` : nothing}</button>`)}
+      ${c.more ? html`<button class="fc-more" type="button" data-person=${c.actor.id}>+${c.more} more</button>` : nothing}</div>`;
   }
   if (c.kind === "profile") {
-    return `<button class="fc-fields" type="button" data-person="${esc(c.actor.id)}">${c.fields.map((f) => `<span class="pchip">${esc(FEED_FIELD_LABELS[f] || f)}</span>`).join("")}<span class="fc-see">See profile ${CHEV}</span></button>`;
+    return html`<button class="fc-fields" type="button" data-person=${c.actor.id}>${c.fields.map((f) => html`<span class="pchip">${FEED_FIELD_LABELS[f] || f}</span>`)}<span class="fc-see">See profile ${raw(CHEV)}</span></button>`;
   }
-  return "";
+  return nothing;
 }
-function feedCardHtml(c) {
-  const r = c.reactions, top = Object.entries(r.counts).sort((a, b) => b[1] - a[1]).map(([e]) => rxIcon(e, 16)).slice(0, 3).join("");
-  const shared = c.kind === "post" && c.shared ? (c.shared.gone
-    ? `<div class="fc-shared gone">This isn't available anymore.</div>`
-    : `<div class="fc-shared"><div class="fc-shead">${feedAv(c.shared.actor, "xs")}<span><strong>${esc(c.shared.actor.name)}</strong> ${feedWhat(c.shared)}</span></div>${feedInner(c.shared)}</div>`) : "";
-  const latest = c.comments.latest.map((m) => `<div class="fc-cmt">${feedAv(m.author, "xs")}<p><strong>${esc(m.author.name)}</strong> ${esc(m.body)}</p></div>`).join("");
-  return `<article class="fcard" data-fid="${esc(c.id)}">
+// A card someone shared, inside a post or the composer.
+const feedShared = (s) => html`<div class="fc-shared"><div class="fc-shead">${raw(feedAv(s.actor, "xs"))}<span><strong>${s.actor.name}</strong> ${feedWhat(s)}</span></div>${feedInner(s)}</div>`;
+function feedCard(c) {
+  const r = c.reactions, top = Object.entries(r.counts).sort((a, b) => b[1] - a[1]).map(([e]) => raw(rxIcon(e, 16))).slice(0, 3);
+  const shared = c.kind === "post" && c.shared ? (c.shared.gone ? html`<div class="fc-shared gone">This isn't available anymore.</div>` : feedShared(c.shared)) : nothing;
+  const latest = c.comments.latest.map((m) => html`<div class="fc-cmt">${raw(feedAv(m.author, "xs"))}<p><strong>${m.author.name}</strong> ${m.body}</p></div>`);
+  return html`<article class="fcard" data-fid=${c.id}>
     <header class="fc-head">
-      <button class="fc-who" type="button" data-person="${esc(c.actor.id)}">${feedAv(c.actor)}</button>
-      <div class="fc-txt"><p><strong>${esc(c.actor.name)}</strong> ${feedWhat(c)}</p><small>${feedTime(c.at)}${c.edited ? " · edited" : ""}${c.circle ? ` · ${esc(c.circle.name)} only` : ""}</small></div>
-      ${c.mine ? `<button class="iconbtn fc-menu" type="button" data-menu aria-label="Post options">${DOTS}</button>` : ""}
+      <button class="fc-who" type="button" data-person=${c.actor.id}>${raw(feedAv(c.actor))}</button>
+      <div class="fc-txt"><p><strong>${c.actor.name}</strong> ${feedWhat(c)}</p><small>${feedTime(c.at)}${c.edited ? " · edited" : ""}${c.circle ? ` · ${c.circle.name} only` : ""}</small></div>
+      ${c.mine ? html`<button class="iconbtn fc-menu" type="button" data-menu aria-label="Post options">${raw(DOTS)}</button>` : nothing}
     </header>
-    ${c.kind === "post" && c.body ? `<p class="fc-body">${esc(c.body)}</p>` : ""}
+    ${c.kind === "post" && c.body ? html`<p class="fc-body">${c.body}</p>` : nothing}
     ${c.kind === "post" ? shared : feedInner(c)}
-    ${r.total || c.comments.count ? `<div class="fc-stats">${r.total ? `<button class="fc-rx" type="button" data-who>${top} <span>${r.total}</span></button>` : "<span></span>"}${c.comments.count ? `<button class="linkbtn" type="button" data-comments>${plural(c.comments.count, "comment", "comments")}</button>` : ""}</div>` : ""}
+    ${r.total || c.comments.count ? html`<div class="fc-stats">${r.total ? html`<button class="fc-rx" type="button" data-who>${top} <span>${r.total}</span></button>` : html`<span></span>`}${c.comments.count ? html`<button class="linkbtn" type="button" data-comments>${plural(c.comments.count, "comment", "comments")}</button>` : nothing}</div>` : nothing}
     <div class="fc-bar">
-      <button type="button" data-react class="${r.mine ? "on" : ""}" aria-expanded="false">${r.mine ? `<span class="fc-emo">${rxIcon(r.mine)}</span>` : HEART} React</button>
-      <button type="button" data-comments>${MSG} Comment</button>
-      ${c.kind !== "post" ? `<button type="button" data-share>${SHARE_IC} Share</button>` : ""}
+      <button type="button" data-react class=${r.mine ? "on" : ""} aria-expanded="false">${r.mine ? html`<span class="fc-emo">${raw(rxIcon(r.mine))}</span>` : raw(HEART)} React</button>
+      <button type="button" data-comments>${raw(MSG)} Comment</button>
+      ${c.kind !== "post" ? html`<button type="button" data-share>${raw(SHARE_IC)} Share</button>` : nothing}
     </div>
-    <div class="fc-pick" hidden role="group" aria-label="Pick a reaction">${FEED_EMOJI.map((e) => `<button type="button" data-emoji="${e}" aria-pressed="${r.mine === e}">${rxIcon(e, 28)}</button>`).join("")}</div>
-    ${latest ? `<div class="fc-cmts">${latest}${c.comments.count > 2 ? `<button class="linkbtn" type="button" data-comments>View all ${c.comments.count} comments</button>` : ""}</div>` : ""}
+    <div class="fc-pick" hidden role="group" aria-label="Pick a reaction">${FEED_EMOJI.map((e) => html`<button type="button" data-emoji=${e} aria-pressed=${String(r.mine === e)}>${raw(rxIcon(e, 28))}</button>`)}</div>
+    ${latest.length ? html`<div class="fc-cmts">${latest}${c.comments.count > 2 ? html`<button class="linkbtn" type="button" data-comments>View all ${c.comments.count} comments</button>` : nothing}</div>` : nothing}
   </article>`;
 }
 
-// Draws the feed into box. Keeps the last answer on screen while the new one loads, so it doesn't flicker.
+// Draws the feed into box from state.feed (lit-html keeps the cards that didn't change). No feed yet = loading.
+function paintFeed(box) {
+  const f = state.feed;
+  const me = state.me;
+  draw(html`<button class="fc-compose" type="button" data-compose>${raw(avatar(me.name, me.id))}<span class="fc-ph">Share something with your circle...</span></button>
+    ${!f ? html`<p class="footnote" style="text-align:center">${raw(SPIN)}Loading...</p>`
+      : f.cards.length ? html`<div class="fc-list">${repeat(f.cards, (c) => c.id, feedCard)}</div>${f.next ? html`<button class="btn wide quiet" type="button" data-feed-more>Show more</button>` : nothing}`
+      : html`<div class="empty">${raw(giftBox("Nothing yet"))}<strong>Nothing here yet</strong><p>When your people add wishes or update their profiles, it shows up here. Or share something first!</p></div>`}`, box);
+  // A reaction picker someone opened closes on a redraw (lit-html leaves `hidden` alone on a card it keeps).
+  box.querySelectorAll(".fc-pick").forEach((p) => { p.hidden = true; });
+  box.querySelectorAll("[data-react]").forEach((b) => b.setAttribute("aria-expanded", "false"));
+  wireFeed(box);
+}
+// Fetches the feed. Keeps the last answer on screen while the new one loads, so it doesn't flicker.
 async function renderFeed(box) {
   const isLive = renderLive();
-  const paint = () => {
-    const f = state.feed;
-    const me = state.me;
-    box.innerHTML = `<button class="fc-compose" type="button" data-compose>${avatar(me.name, me.id)}<span class="fc-ph">Share something with your circle...</span></button>
-      ${!f ? `<p class="footnote" style="text-align:center">${SPIN}Loading...</p>`
-        : f.cards.length ? `<div class="fc-list">${f.cards.map(feedCardHtml).join("")}</div>${f.next ? `<button class="btn wide quiet" type="button" data-feed-more>Show more</button>` : ""}`
-        : `<div class="empty">${giftBox("Nothing yet")}<strong>Nothing here yet</strong><p>When your people add wishes or update their profiles, it shows up here. Or share something first!</p></div>`}`;
-    wireFeed(box);
-  };
-  paint();
+  paintFeed(box);
   try {
     const r = await api("feed");
     if (!isLive() || !document.body.contains(box)) return;
     state.feed = { cards: r.cards, next: r.next };
-    paint();
+    paintFeed(box);
   } catch (e) {
     if (!state.feed && isLive()) box.querySelector(".footnote")?.replaceWith(Object.assign(document.createElement("p"), { className: "footnote", textContent: e.message }));
   }
@@ -197,8 +203,7 @@ function feedReplace(box, card) {
   if (!f) return;
   const i = f.cards.findIndex((c) => c.id === card.id);
   if (i >= 0) f.cards[i] = card;
-  const el = box.querySelector(`[data-fid="${CSS.escape(card.id)}"]`);
-  if (el) { el.outerHTML = feedCardHtml(card); wireFeed(box); }
+  if (box.isConnected) paintFeed(box);
 }
 function wireFeed(box) {
   const cardOf = (el) => state.feed?.cards.find((c) => c.id === el.closest("[data-fid]")?.dataset.fid);
@@ -212,7 +217,7 @@ function wireFeed(box) {
       state.feed.cards.push(...r.cards.filter((c) => !have.has(c.id)));
       state.feed.next = r.next;
       const y = scrollY;
-      renderFeedPaintOnly(box);
+      paintFeed(box);
       scrollTo(0, y);
     } catch (e) { oops(e.message); more.disabled = false; }
   };
@@ -247,23 +252,12 @@ function wireFeed(box) {
         try {
           await api("feed/delete", { id: c.id });
           state.feed.cards = state.feed.cards.filter((x) => x.id !== c.id);
-          closeSheet(); renderFeedPaintOnly(box); toast("Removed");
+          closeSheet(); paintFeed(box); toast("Removed");
         } catch (e) { oops(e.message); }
       };
     });
   }));
 }
-// Redraws from what's already loaded (no fetch).
-function renderFeedPaintOnly(box) {
-  const list = state.feed;
-  box.querySelector(".fc-list")?.remove();
-  box.querySelector("[data-feed-more]")?.remove();
-  box.querySelector(".empty")?.remove();
-  box.insertAdjacentHTML("beforeend", list.cards.length ? `<div class="fc-list">${list.cards.map(feedCardHtml).join("")}</div>${list.next ? `<button class="btn wide quiet" type="button" data-feed-more>Show more</button>` : ""}`
-    : `<div class="empty"><strong>Nothing here yet</strong><p>When your people add wishes or update their profiles, it shows up here.</p></div>`);
-  wireFeed(box);
-}
-
 // New post, sharing a card (opts.share), or editing your post (opts.edit).
 function openFeedComposer(box, opts = {}) {
   const editing = opts.edit || null;
@@ -272,12 +266,13 @@ function openFeedComposer(box, opts = {}) {
   openSheet(`<h3>${editing ? "Edit your post" : share ? "Share with your circle" : "Share something"}</h3>
     <form id="fcForm" autocomplete="off"><div class="err" hidden></div>
       <textarea class="input fc-ta" name="body" maxlength="500" placeholder="${share ? "Say something about it (optional)" : "What's on your mind?"}">${esc(editing?.body || "")}</textarea>
-      ${share ? `<div class="fc-shared"><div class="fc-shead">${feedAv(share.actor, "xs")}<span><strong>${esc(share.actor.name)}</strong> ${feedWhat(share)}</span></div>${feedInner(share)}</div>` : ""}
+      ${share ? `<div id="fcShare"></div>` : ""}
       ${multi() && !editing ? `<div class="label" style="margin-top:14px;font-size:15px">Who sees it</div><div class="chips fc-circles" role="group" aria-label="Who sees it">
         <button class="chip" type="button" data-c="" aria-pressed="true">All my circles</button>${state.groups.map((g) => `<button class="chip" type="button" data-c="${esc(g.id)}" aria-pressed="false">${esc(g.name)}</button>`).join("")}</div>` : ""}
       <p class="hint">Everyone in the circle sees posts and comments, including anyone they're about. For surprises, use the chat on their page.</p>
       <div class="actions"><button class="btn" type="button" id="fcCancel">Cancel</button><button class="btn primary" type="submit">${editing ? "Save" : "Post"}</button></div>
     </form>`, (el) => {
+    if (share) draw(feedShared(share), $("#fcShare", el));
     el.querySelectorAll(".fc-wish, .fc-more, .fc-fields").forEach((b) => (b.disabled = true));
     const ta = $(".fc-ta", el);
     setTimeout(() => ta.focus(), 300);
@@ -295,7 +290,7 @@ function openFeedComposer(box, opts = {}) {
       else {
         state.feed = state.feed || { cards: [], next: null };
         state.feed.cards.unshift(r.card);
-        renderFeedPaintOnly(box);
+        paintFeed(box);
         toast("Posted");
       }
     });
