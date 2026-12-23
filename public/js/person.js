@@ -191,7 +191,7 @@ export async function renderPerson(id) {
     <div id="givenSlot"></div>`;
   const ideasPanel = html`<div class="maybe-head"><span class="lockdot">${raw(LOCK)}</span><strong>${name} never sees these</strong>${raw(tip(ideaMates().length ? "Your household sees yours unless you pick Just me." : "Only you see yours, unless you share one."))}</div>
     ${ideaChips}
-    ${shownIdeas.length ? html`<div class="mgrid igrid">${shownIdeas.map((i, n) => raw(ideaCard(i, n, i.mine ? null : i.author_name)))}</div>` : nothing}
+    ${shownIdeas.length ? html`<div class="mgrid igrid">${shownIdeas.map((i, n) => ideaCard(i, n, i.mine ? null : i.author_name))}</div>` : nothing}
     <div class="stack">
       <button class="add soft" type="button" id="addIdea">${raw(PLUS)} Add your own idea for ${name}</button>
     </div>`;
@@ -437,34 +437,34 @@ function wireHomeCard(root, m, manage) {
 // Each person's line under their name: wishes, then where you are with their gift (Christmas, else their next occasion).
 // p: their Budget entry (null: not someone you shop for). Not shopping for them (Budget's x / Who I'm buying for) says so.
 function hhStatus(p) {
-  if (!p) return "";
-  if (p.skipped) return `<span class="cbadge">Not shopping for</span>`;
+  if (!p) return nothing;
+  if (p.skipped) return html`<span class="cbadge">Not shopping for</span>`;
   const o = viewOcc(p, "christmas") || p.occasions[0];
-  if (!o) return "";
-  if (o.done) return `<span class="cbadge ok">${CHECK_SM} Done</span>`;
+  if (!o) return nothing;
+  if (o.done) return html`<span class="cbadge ok">${raw(CHECK_SM)} Done</span>`;
   if (o.purchases.length) {
     const { spent } = personBudget(p, o);
-    return `<span class="cbadge ok">Gift bought${spent ? ` · ${money(spent)}` : ""}</span>`;
+    return html`<span class="cbadge ok">Gift bought${spent ? ` · ${money(spent)}` : ""}</span>`;
   }
-  return `<span class="cbadge gold">Still need a gift</span>`;
+  return html`<span class="cbadge gold">Still need a gift</span>`;
 }
 // Key dates: everyone's birthday, the anniversary and the pets' birthdays, soonest first.
 function hhDates(h, people, pets) {
   const list = [
-    ...people.map((m) => ({ ...m, b: m.birthday || (m.occasions || []).find((o) => o.birthday)?.date?.slice(5) })).filter((m) => m.b).map((m) => ({ b: m.b, what: `${m.id === state.me.id ? "Your" : `${m.name}'s`} birthday`, face: avatar(m.name, m.id, "sm") })),
-    ...(h.anniversary ? [{ b: h.anniversary, what: "Anniversary", face: `<span class="hh-date-ico">${DI("heart", 18)}</span>` }] : []),
-    ...pets.filter((p) => p.birthday).map((p) => ({ b: p.birthday, what: `${p.name}'s birthday`, face: `<span class="hh-date-ico">${DI((PET_KIND[p.kind] || PET_KIND.other).icon, 18)}</span>` })),
+    ...people.map((m) => ({ ...m, b: m.birthday || (m.occasions || []).find((o) => o.birthday)?.date?.slice(5) })).filter((m) => m.b).map((m) => ({ b: m.b, what: `${m.id === state.me.id ? "Your" : `${m.name}'s`} birthday`, face: raw(avatar(m.name, m.id, "sm")) })),
+    ...(h.anniversary ? [{ b: h.anniversary, what: "Anniversary", face: html`<span class="hh-date-ico">${raw(DI("heart", 18))}</span>` }] : []),
+    ...pets.filter((p) => p.birthday).map((p) => ({ b: p.birthday, what: `${p.name}'s birthday`, face: html`<span class="hh-date-ico">${raw(DI((PET_KIND[p.kind] || PET_KIND.other).icon, 18))}</span>` })),
   ].map((d) => ({ ...d, n: bdayIn(d.b) })).sort((a, b) => a.n - b.n);
   return list.map((d) => {
     const soon = d.n === 0 ? "Today!" : d.n === 1 ? "Tomorrow" : `In ${d.n} days`;
-    return `<div class="hh-date">${d.face}<span class="hh-date-t"><strong>${esc(d.what)}</strong><small>${esc(bdayText(d.b))}</small></span><span class="hh-date-n${d.n <= 30 ? " soon" : ""}">${soon}</span></div>`;
-  }).join("");
+    return html`<div class="hh-date">${d.face}<span class="hh-date-t"><strong>${d.what}</strong><small>${bdayText(d.b)}</small></span><span class=${`hh-date-n${d.n <= 30 ? " soon" : ""}`}>${soon}</span></div>`;
+  });
 }
 export async function renderHousehold(id) {
   const h = state.households[id];
   if (!h) {
     setHero(`<button class="back" type="button" id="backBtn">${BACK} Circles</button>${heroTitle("", "Household not found")}`);
-    $("#view").innerHTML = `<div class="empty"><p>You can only see households you share a circle with.</p></div>`;
+    show($("#view"), html`<div class="empty"><p>You can only see households you share a circle with.</p></div>`);
     $("#backBtn").onclick = () => setTab("family");
     return;
   }
@@ -489,36 +489,36 @@ export async function renderHousehold(id) {
     const mc = hc ? [] : cards.filter((c) => !c.h && others.some((m) => m.id === c.p.id));
     const o = hc ? hc.o : mc.length ? { budget_cents: mc.some((c) => c.o.budget_cents != null) ? mc.reduce((n, c) => n + (c.o.budget_cents || 0), 0) : null, spent_cents: mc.reduce((n, c) => n + (c.o.spent_cents || 0), 0) } : null;
     const allOff = !mine && others.length && others.every((m) => plan.get(m.id)?.skipped);
-    let budgetHtml = "";
+    let budgetHtml = nothing;
     if (o) {
       const budget = o.budget_cents, spent = o.spent_cents || 0;
       const over = budget != null && spent > budget;
       const pct = budget ? Math.min(100, Math.round((spent / budget) * 100)) : 0;
       const big = budget == null ? `${money(spent)} spent` : over ? `${money(spent - budget)} over` : `${money(budget - spent)} left`;
       const small = budget == null ? `No budget yet · Christmas ${xmasYear(t)}` : `${money(spent)} of ${money(budget)} · Christmas ${xmasYear(t)}`;
-      budgetHtml = `<button class="b-sum hh-budget" type="button" id="hhBudget" aria-label="${esc(`Budget for ${label}: ${big}`)}">
-        <span class="b-sum-top"><span><b class="${over ? "over" : ""}">${big}</b> <small>${esc(small)}</small></span>${CHEV}</span>
-        ${budget != null ? `<span class="meter b-sum-meter${over ? " over" : ""}"><i style="width:${over ? 100 : pct}%"></i></span>` : ""}</button>`;
-    } else if (allOff) budgetHtml = `<p class="subtle hh-off">You're not shopping for ${esc(label)} this year. Add them back in Gifts.</p>`;
+      budgetHtml = html`<button class="b-sum hh-budget" type="button" id="hhBudget" aria-label=${`Budget for ${label}: ${big}`}>
+        <span class="b-sum-top"><span><b class=${over ? "over" : ""}>${big}</b> <small>${small}</small></span>${raw(CHEV)}</span>
+        ${budget != null ? html`<span class=${`meter b-sum-meter${over ? " over" : ""}`}><i style=${`width:${over ? 100 : pct}%`}></i></span>` : nothing}</button>`;
+    } else if (allOff) budgetHtml = html`<p class="subtle hh-off">You're not shopping for ${label} this year. Add them back in Gifts.</p>`;
     // Gift ideas for anyone here (one for several of them shows once, "For everyone"). Not on your own household's page.
     const ids = others.map((m) => m.id);
     const ideas = mine || !t ? [] : [...new Map(others.flatMap((m) => plan.get(m.id)?.ideas || []).map((i) => [i.id, i])).values()];
     const ideaFor = (i) => { const w = forWho(i, ids); return w === "everyone" ? "everyone" : w || personName(i.subject_id); };
-    const ideasHtml = mine || !t || !ids.some((pid) => plan.has(pid)) ? "" : `<div class="label occ-label bs-label hh-label"><span>Gift ideas${ideas.length ? `<span class="chip-n">${ideas.length}</span>` : ""}</span>
-        <button class="linkbtn" type="button" id="hhIdea" aria-label="Add a gift idea for ${esc(label)}">${PLUS} Add</button></div>
-      ${ideas.length ? `<div class="stack">${ideas.map((i) => ideaRow(i, others.length > 1 ? ideaFor(i) : "")).join("")}</div>`
-        : `<p class="subtle">${others.length > 1 ? "No ideas yet. Add one for one of them, or something for the whole house." : "No ideas yet."}</p>`}`;
+    const ideasHtml = mine || !t || !ids.some((pid) => plan.has(pid)) ? nothing : html`<div class="label occ-label bs-label hh-label"><span>Gift ideas${ideas.length ? html`<span class="chip-n">${ideas.length}</span>` : nothing}</span>
+        <button class="linkbtn" type="button" id="hhIdea" aria-label=${`Add a gift idea for ${label}`}>${raw(PLUS)} Add</button></div>
+      ${ideas.length ? html`<div class="stack">${ideas.map((i) => ideaRow(i, others.length > 1 ? ideaFor(i) : ""))}</div>`
+        : html`<p class="subtle">${others.length > 1 ? "No ideas yet. Add one for one of them, or something for the whole house." : "No ideas yet."}</p>`}`;
     const dates = hhDates(h, people, pets);
-    const datesHtml = dates || edit ? `<div class="label hh-label">Key dates</div>
-      ${dates ? `<div class="hh-dates">${dates}</div>` : ""}
-      ${edit && !h.anniversary ? `<div class="b-quiet hh-quiet"><button class="linkbtn" type="button" id="hhAnniv">${PLUS} Add an anniversary</button></div>` : ""}` : "";
-    // No pets: just a quiet link (the full card comes once there's one).
-    const petsHtml = pets.length ? `<div style="margin-top:22px">${petsCard(pets, { edit })}</div>`
-      : edit ? `<div class="b-quiet hh-quiet hh-pets" data-pets><button class="linkbtn" type="button" data-pet-add>${PLUS} Add a pet</button></div>` : "";
-    v.innerHTML = `${budgetHtml}<div class="label hh-label">People</div>
-      <div class="stack">${people.map((m) => `<button class="member" type="button" data-open-person="${esc(m.id)}">${avatar(m.name, m.id)}
-        <span class="who"><strong>${esc(m.id === state.me.id ? `${m.name} (you)` : m.name)}</strong>${m.itemCount != null || (m.id !== state.me.id && plan.get(m.id)) ? `<small class="hh-sub">${m.itemCount != null ? `<span>${plural(m.itemCount, "wish", "wishes")}</span>` : ""}${m.id !== state.me.id ? hhStatus(plan.get(m.id)) : ""}</small>` : ""}</span>${CHEV}</button>`).join("")}</div>
-      ${ideasHtml}${datesHtml}${petsHtml}`;
+    const datesHtml = dates.length || edit ? html`<div class="label hh-label">Key dates</div>
+      ${dates.length ? html`<div class="hh-dates">${dates}</div>` : nothing}
+      ${edit && !h.anniversary ? html`<div class="b-quiet hh-quiet"><button class="linkbtn" type="button" id="hhAnniv">${raw(PLUS)} Add an anniversary</button></div>` : nothing}` : nothing;
+    // No pets: just a quiet link (the full card comes once there's one). petsCard() is still a string.
+    const petsHtml = pets.length ? html`<div style="margin-top:22px">${raw(petsCard(pets, { edit }))}</div>`
+      : edit ? html`<div class="b-quiet hh-quiet hh-pets" data-pets><button class="linkbtn" type="button" data-pet-add>${raw(PLUS)} Add a pet</button></div>` : nothing;
+    show(v, html`${budgetHtml}<div class="label hh-label">People</div>
+      <div class="stack">${people.map((m) => html`<button class="member" type="button" data-open-person=${m.id}>${raw(avatar(m.name, m.id))}
+        <span class="who"><strong>${m.id === state.me.id ? `${m.name} (you)` : m.name}</strong>${m.itemCount != null || (m.id !== state.me.id && plan.get(m.id)) ? html`<small class="hh-sub">${m.itemCount != null ? html`<span>${plural(m.itemCount, "wish", "wishes")}</span>` : nothing}${m.id !== state.me.id ? hhStatus(plan.get(m.id)) : nothing}</small>` : nothing}</span>${raw(CHEV)}</button>`)}</div>
+      ${ideasHtml}${datesHtml}${petsHtml}`);
     v.querySelectorAll("[data-open-person]").forEach((b) => (b.onclick = () => (b.dataset.openPerson === state.me.id ? setTab("profile") : setTab("family", b.dataset.openPerson))));
     wirePetsCard(v, pets, { householdId: id });
     $("#hhBudget", v)?.addEventListener("click", () => {
