@@ -69,7 +69,7 @@ export const ownOrder = (a, b) => (a.pos != null) - (b.pos != null) || (a.pos ??
 const mineCanReorder = (all) => !!state.mineReordering && all.length > 1 && !all[0].draft;
 const reorderBtn = () => html`<button class="mfilter" type="button" id="mReorder" title="Drag your wishes into the order you like">${raw(GRIP_I)}<span>Reorder</span></button>`;
 function reorderRow(i) {
-  return html`<div class="row rorow" data-id=${i.id}>${raw(tile(i, "item"))}${raw(simpleText(i))}${gripBtn(i)}</div>`;
+  return html`<div class="row rorow" data-id=${i.id}>${raw(tile(i, "item"))}${simpleText(i)}${gripBtn(i)}</div>`;
 }
 const GRIP_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
 const gripBtn = (i) => state.mineReorder ? html`<button class="grip" type="button" data-grip=${i.id} aria-label=${`Move ${i.title}. Up and down arrows move it.`} title="Drag to reorder">${raw(GRIP_I)}</button>` : nothing;
@@ -850,7 +850,7 @@ function flyToList(id) {
 // Compact card for My list: photo, name, one line of details, and a small action on the right.
 // n < 0 skips the entrance animation (repaints from filters).
 // Wish cards are lit-html templates: titles, notes and ids are escaped by it. Strings in raw() come from shared
-// helpers that build with esc() (tile, sidePrice, nameBlock, detailChips, simpleText, linkBadge).
+// helpers that build with esc() (tile, sidePrice, detailChips, linkBadge).
 const publishBtn = (i) => html`<button class="publish-btn sm" type="button" data-publish=${i.id}>${raw(PUBLISH_ICON)}<span>Publish</span></button>`;
 // How a card comes in: drops in when it's the one you just added, else slides in, one after another.
 const cardAnim = (i, n) => state.flash === i.id ? " drop" : n < 0 ? "" : " slide";
@@ -861,7 +861,7 @@ function itemRow(i, n = 0) {
   return html`<div class=${`row mrow${i.draft ? " draft" : ""}${top && !i.draft ? " is-top" : ""}${anim}`} style=${cardDelay(anim, n, 0.035)} role="button" tabindex="0" data-id=${i.id} aria-label=${`Edit ${i.title}`}>
     <div class="side">${raw(tile(i, "item"))}${raw(sidePrice(i, "item"))}</div>
     <div class="row-main">
-      ${raw(nameBlock(i))}
+      ${nameBlock(i)}
       ${raw(detailChips(i, { store: true }))}
       ${i.notes ? html`<span class="row-notes clamp">${i.notes}</span>` : nothing}
       ${i.draft ? nothing : hiddenTag(i)}
@@ -875,19 +875,20 @@ function itemRow(i, n = 0) {
 function simpleRow(i, n = 0) {
   const anim = cardAnim(i, n);
   return html`<div class=${`row crow${i.draft ? " draft" : ""}${anim}`} style=${cardDelay(anim, n, 0.02)} role="button" tabindex="0" data-id=${i.id} aria-label=${`Edit ${i.title}`}>
-    ${raw(simpleText(i))}
+    ${simpleText(i)}
     ${raw(sidePrice(i, "item"))}
     <span class="crow-act">${i.draft ? publishBtn(i) : starBtn(i)}${moreBtn(i)}</span>
   </div>`;
 }
 // Name (with the brand in front, once) and one line of store, size and color, plus any small badges.
+// A lit-html template (badges are templates too).
 export function simpleText(i, badges = []) {
   const brand = brandOf(i);
   let title = i.title;
   if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
-  const sub = [i.url ? esc(host(i.url)) : "", i.size ? `Size ${esc(i.size)}` : "", i.color ? esc(i.color) : ""].filter(Boolean).join(" · ");
-  return `<span class="crow-main"><span class="crow-title">${brand ? `<b>${esc(brand)}</b> ` : ""}${esc(title)}</span>
-    ${badges.length || sub ? `<span class="crow-sub">${badges.join("")}${sub ? `<span class="crow-meta">${sub}</span>` : ""}</span>` : ""}</span>`;
+  const sub = [i.url ? host(i.url) : "", i.size ? `Size ${i.size}` : "", i.color || ""].filter(Boolean).join(" · ");
+  return html`<span class="crow-main"><span class="crow-title">${brand ? html`<b>${brand}</b> ` : nothing}${title}</span>
+    ${badges.length || sub ? html`<span class="crow-sub">${badges}${sub ? html`<span class="crow-meta">${sub}</span>` : nothing}</span>` : nothing}</span>`;
 }
 const starBtn = (i) => {
   const top = i.priority === "must";

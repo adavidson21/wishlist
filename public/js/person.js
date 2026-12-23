@@ -12,6 +12,7 @@ import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ide
 import { giveGiftCard, heldCard, pickGiftCards, receivedSection, shareOutside, theirGiftCards, wireReceived } from "./sharing.js";
 import { SIZES_STALE_DAYS, SIZE_ALL, andList, bdayIn, bdayPick, bdayText, birthdayPill, daysSince, heroCover, hintsCard, knowCard, monthsAgo, openBdPick, sizeFieldsHtml, tagList } from "./profile.js";
 import { swRow } from "./settings.js";
+import { html, nothing, raw, show } from "./view.js";
 export const PRICE_BUCKETS = [["u25", "Under $25", 0, 2500], ["25-50", "$25 to $50", 2500, 5000], ["50-100", "$50 to $100", 5000, 10000], ["100", "$100+", 10000, Infinity]];
 // Simple list on other people's lists, remembered on this device (separately from My list's layout).
 const PEOPLE_SIMPLE_KEY = "wishlist-people-simple";
@@ -136,22 +137,22 @@ export async function renderPerson(id) {
   // Top picks and categories. Sort and price live in the Filter sheet. Categories and the sheet show from 8 wishes.
   const tools = all.length >= MINE_TOOLS_AT;
   if (!tools) { view.cat = "all"; view.price = "all"; }
-  const xI = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const xI = raw('<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>');
   const qchip = (attr, k, label, on, count, icon = "") =>
-    `<button class="chip" type="button" data-${attr}="${k}" aria-pressed="${on}">${icon}${esc(label)}${count != null ? `<span class="chip-n">${count}</span>` : ""}</button>`;
+    html`<button class="chip" type="button" data-pq=${attr === "pq" ? k : nothing} data-cat=${attr === "cat" ? k : nothing} aria-pressed=${String(on)}>${raw(icon)}${label}${count != null ? html`<span class="chip-n">${count}</span>` : nothing}</button>`;
   const quick = [
-    view.price !== "all" ? `<button class="chip on-chip" type="button" data-poff="price">${esc(PRICE_BUCKETS.find(([k]) => k === view.price)[1])}${xI}</button>` : "",
+    view.price !== "all" ? html`<button class="chip on-chip" type="button" data-poff="price">${PRICE_BUCKETS.find(([k]) => k === view.price)[1]}${xI}</button>` : null,
     qchip("pq", "all", "All", !filtering || (view.price !== "all" && view.cat === "all" && !view.open && !view.mine && !view.top && !view.bought), all.length),
-    open.length && open.length < all.length ? qchip("pq", "open", "Still available", view.open, open.length) : "",
-    boughtN ? qchip("pq", "bought", "Already bought", view.bought, boughtN, CHECK) : "",
-    gettingN && gettingN < boughtN ? qchip("pq", "mine", "You're getting", view.mine, gettingN) : "",
-    topN ? qchip("pq", "top", "Top picks", view.top, topN, STAR) : "",
+    open.length && open.length < all.length ? qchip("pq", "open", "Still available", view.open, open.length) : null,
+    boughtN ? qchip("pq", "bought", "Already bought", view.bought, boughtN, CHECK) : null,
+    gettingN && gettingN < boughtN ? qchip("pq", "mine", "You're getting", view.mine, gettingN) : null,
+    topN ? qchip("pq", "top", "Top picks", view.top, topN, STAR) : null,
     ...(tools && cats.length > 1 ? cats.map(([k, label]) => qchip("cat", k, label, view.cat === k, catCount[k], catIcon(k))) : []),
   ].filter(Boolean);
   const countLine = filtering ? `${items.length} of ${plural(all.length, "wish", "wishes")}` : plural(all.length, "wish", "wishes");
-  const toolbar = `<div class="mtools"><div class="mtools-row"><span class="mcount">${countLine}</span>${simpleBtn("pSimple", peopleSimple())}
-      ${tools ? `<button class="mfilter" type="button" id="pFilter" aria-haspopup="dialog">${FILTER_I}<span>Filter</span>${view.price !== "all" ? '<span class="chip-n">1</span>' : ""}</button>` : ""}</div>
-    ${quick.length > 1 ? `<div class="chips mchips" role="group" aria-label="Filter">${quick.join("")}</div>` : ""}</div>`;
+  const toolbar = html`<div class="mtools"><div class="mtools-row"><span class="mcount">${countLine}</span>${raw(simpleBtn("pSimple", peopleSimple()))}
+      ${tools ? html`<button class="mfilter" type="button" id="pFilter" aria-haspopup="dialog">${raw(FILTER_I)}<span>Filter</span>${view.price !== "all" ? html`<span class="chip-n">1</span>` : nothing}</button>` : nothing}</div>
+    ${quick.length > 1 ? html`<div class="chips mchips" role="group" aria-label="Filter">${quick}</div>` : nothing}</div>`;
 
   const offline = !manage && offApp(everyone().find((m) => m.id === id));
   const simple = peopleSimple();
@@ -160,46 +161,49 @@ export async function renderPerson(id) {
   if (state.personTab?.id !== id) state.personTab = { id, tab: "list" };
   const ptab = state.personTab.tab;
   const ideaN = sugg.length + mine.length;
-  const pswitch = `<div class="mswitch pswitch" role="tablist" aria-label="${esc(name)}'s list" data-on="${ptab}"><span class="mind"></span>
-    <button type="button" role="tab" id="psList" data-ptab="list" aria-selected="${ptab === "list"}" aria-controls="pPanel">Wish list<span class="chip-n">${all.length}</span></button>
-    <button type="button" role="tab" id="psIdeas" data-ptab="ideas" aria-selected="${ptab === "ideas"}" aria-controls="pPanel">${LOCK} Ideas<span class="chip-n">${ideaN}</span></button></div>`;
+  const pswitch = html`<div class="mswitch pswitch" role="tablist" aria-label=${`${name}'s list`} data-on=${ptab}><span class="mind"></span>
+    <button type="button" role="tab" id="psList" data-ptab="list" aria-selected=${String(ptab === "list")} aria-controls="pPanel">Wish list<span class="chip-n">${all.length}</span></button>
+    <button type="button" role="tab" id="psIdeas" data-ptab="ideas" aria-selected=${String(ptab === "ideas")} aria-controls="pPanel">${raw(LOCK)} Ideas<span class="chip-n">${ideaN}</span></button></div>`;
   // Ideas: one photo grid, yours first. When others added some too, chips pick All, Added by me or Added by others.
   let iwho = state.personTab.who || "all";
   if (!sugg.length || !mine.length) iwho = "all";
   const shownIdeas = iwho === "me" ? mine : iwho === "others" ? sugg : [...mine, ...sugg];
-  const ideaChips = sugg.length && mine.length ? `<div class="chips mchips ichips" role="group" aria-label="Whose ideas">${[["all", "All", ideaN], ["me", "Added by me", mine.length], ["others", "Added by others", sugg.length]]
-    .map(([k, l, c]) => `<button class="chip" type="button" data-iwho="${k}" aria-pressed="${iwho === k}">${l}<span class="chip-n">${c}</span></button>`).join("")}</div>` : "";
+  const ideaChips = sugg.length && mine.length ? html`<div class="chips mchips ichips" role="group" aria-label="Whose ideas">${[["all", "All", ideaN], ["me", "Added by me", mine.length], ["others", "Added by others", sugg.length]]
+    .map(([k, l, c]) => html`<button class="chip" type="button" data-iwho=${k} aria-pressed=${String(iwho === k)}>${l}<span class="chip-n">${c}</span></button>`)}</div>` : nothing;
   const v = $("#view");
-  v.innerHTML = `<div class="person-layout"><div class="person-side">
-    ${manage ? manageCard(list, name) + heldCard(list.held, id, name) : ""}
-    ${offline ? `<p class="offapp-note">${esc(name)} isn't on Hints. ${esc(keeper)} looks after ${esc(name)}'s list.${all.length && all.length < 3 ? ` <button class="linkbtn" type="button" data-ask-keeper>Ask for more wishes</button>` : ""}</p>` : ""}
-    ${chatBar(id, name)}
-    ${who?.householdId ? "" : homeCard(who, manage)}
-    ${hintsCard(list.member.profile)}${((state.profileSizes ||= {})[id] = list.member.profile?.sizes || null, "")}
-    ${knowCard(list.member.profile, { noBirthday: true })}</div><div class="person-main">
-    ${pswitch}<div id="pPanel" role="tabpanel" aria-labelledby="${ptab === "ideas" ? "psIdeas" : "psList"}">
-    ${ptab === "ideas" ? "" : `${all.length ? `${toolbar}
-    <div class="${simple && items.length ? "clist" : "stack"}">${items.length ? items.map((i, n) => personRow(i, "item", n, simple)).join("")
-      : `<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : `
-      <div class="empty">
-        ${giftBox(`Add your own idea for ${name}`)}
-        <strong>${esc(name)} ${manage || offline ? "doesn't have any wishes yet" : "hasn't added any wishes yet"}</strong>
-        <p>${manage ? (justMePeople().some((x) => x.id === id) ? `Add what ${esc(name)} would love, so it's here when you shop.` : `Add what ${esc(name)} would love, so everyone can see it.`)
-          : offline ? `${esc(name)} isn't on Hints, so ${esc(keeper)} adds wishes for ${esc(name)}. Ask for a few, or jot down your own idea.`
-          : `Give ${esc(name)} a little nudge, or jot down your own idea. ${esc(name)} will never see your ideas.`}</p>
-        <div class="stack">${manage ? `<button class="add" type="button" id="firstWish">${PLUS} Add the first wish for ${esc(name)}</button>`
-          : offline ? `<button class="add" type="button" data-ask-keeper>${MSG} ${keeper.startsWith("Someone") ? "Ask for wishes" : `Ask ${esc(keeper)} for wishes`}</button>`
-          : `<button class="add" type="button" id="nudge">${MSG} Send ${esc(name)} a reminder</button>`}</div>
-      </div>`}
-    ${theirGiftCards(list.giftCards, name, id)}
-    ${manage ? receivedSection(list.received, id) : ""}
-    <div id="givenSlot"></div>`}
-    ${ptab !== "ideas" ? "" : `<div class="maybe-head"><span class="lockdot">${LOCK}</span><strong>${esc(name)} never sees these</strong>${tip(ideaMates().length ? "Your household sees yours unless you pick Just me." : "Only you see yours, unless you share one.")}</div>
+  (state.profileSizes ||= {})[id] = list.member.profile?.sizes || null;
+  // Strings in raw() are the app's own cards (manage, chat bar, home, hints, gift cards, ideas), built with esc().
+  const empty = html`<div class="empty">
+        ${raw(giftBox(`Add your own idea for ${name}`))}
+        <strong>${name} ${manage || offline ? "doesn't have any wishes yet" : "hasn't added any wishes yet"}</strong>
+        <p>${manage ? (justMePeople().some((x) => x.id === id) ? `Add what ${name} would love, so it's here when you shop.` : `Add what ${name} would love, so everyone can see it.`)
+          : offline ? `${name} isn't on Hints, so ${keeper} adds wishes for ${name}. Ask for a few, or jot down your own idea.`
+          : `Give ${name} a little nudge, or jot down your own idea. ${name} will never see your ideas.`}</p>
+        <div class="stack">${manage ? html`<button class="add" type="button" id="firstWish">${raw(PLUS)} Add the first wish for ${name}</button>`
+          : offline ? html`<button class="add" type="button" data-ask-keeper>${raw(MSG)} ${keeper.startsWith("Someone") ? "Ask for wishes" : `Ask ${keeper} for wishes`}</button>`
+          : html`<button class="add" type="button" id="nudge">${raw(MSG)} Send ${name} a reminder</button>`}</div>
+      </div>`;
+  const listPanel = html`${all.length ? html`${toolbar}
+    <div class=${simple && items.length ? "clist" : "stack"}>${items.length ? items.map((i, n) => personRow(i, "item", n, simple))
+      : html`<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : empty}
+    ${raw(theirGiftCards(list.giftCards, name, id))}
+    ${manage ? raw(receivedSection(list.received, id)) : nothing}
+    <div id="givenSlot"></div>`;
+  const ideasPanel = html`<div class="maybe-head"><span class="lockdot">${raw(LOCK)}</span><strong>${name} never sees these</strong>${raw(tip(ideaMates().length ? "Your household sees yours unless you pick Just me." : "Only you see yours, unless you share one."))}</div>
     ${ideaChips}
-    ${shownIdeas.length ? `<div class="mgrid igrid">${shownIdeas.map((i, n) => ideaCard(i, n, i.mine ? null : i.author_name)).join("")}</div>` : ""}
+    ${shownIdeas.length ? html`<div class="mgrid igrid">${shownIdeas.map((i, n) => raw(ideaCard(i, n, i.mine ? null : i.author_name)))}</div>` : nothing}
     <div class="stack">
-      <button class="add soft" type="button" id="addIdea">${PLUS} Add your own idea for ${esc(name)}</button>
-    </div>`}</div></div></div>`;
+      <button class="add soft" type="button" id="addIdea">${raw(PLUS)} Add your own idea for ${name}</button>
+    </div>`;
+  show(v, html`<div class="person-layout"><div class="person-side">
+    ${manage ? raw(manageCard(list, name) + heldCard(list.held, id, name)) : nothing}
+    ${offline ? html`<p class="offapp-note">${name} isn't on Hints. ${keeper} looks after ${name}'s list.${all.length && all.length < 3 ? html` <button class="linkbtn" type="button" data-ask-keeper>Ask for more wishes</button>` : nothing}</p>` : nothing}
+    ${raw(chatBar(id, name))}
+    ${who?.householdId ? nothing : raw(homeCard(who, manage))}
+    ${raw(hintsCard(list.member.profile))}
+    ${raw(knowCard(list.member.profile, { noBirthday: true }))}</div><div class="person-main">
+    ${pswitch}<div id="pPanel" role="tabpanel" aria-labelledby=${ptab === "ideas" ? "psIdeas" : "psList"}>
+    ${ptab === "ideas" ? ideasPanel : listPanel}</div></div></div>`);
   $("#backBtn").onclick = () => setTab("family");
   $("#editBtn").onclick = () => editPerson(list.member);
   $("#heroBudget")?.addEventListener("click", () => openBudgetFor(t, plan, next));
@@ -1163,97 +1167,101 @@ function editPerson(member) {
     });
 }
 
+// A wish or idea card on someone's list. A lit-html template: titles, notes and names are escaped by it.
+// Strings in raw() are the app's own icons and helpers built with esc() (tile, sidePrice, detailChips, stepPill).
 function personRow(i, kind, n = 0, simple = false) {
   const key = `${kind}:${i.id}`;
   const fresh = state.burst === key;
-  let foot = "", cls = "", sub = "";
-  const visit = i.url ? `<a class="open" href="${esc(i.url)}" target="_blank" rel="noopener" aria-label="View at ${esc(host(i.url))}"><span class="open-at">View at </span>${esc(host(i.url))} ${OUT}</a>` : "";
+  let foot = [], cls = "", sub = [];
+  const spacer = html`<span class="spacer"></span>`;
+  const visit = i.url ? html`<a class="open" href=${i.url} target="_blank" rel="noopener" aria-label=${`View at ${host(i.url)}`}><span class="open-at">View at </span>${host(i.url)} ${raw(OUT)}</a>` : nothing;
   // Wishes can want more than one, and can have a group gift (gift: see giftOut in src/lib/wishes.js). Ideas can't.
   const g = kind === "item" ? i.gift : null;
   const grp = g?.group;
   const groupLine = () => {
     const pct = i.price_cents ? Math.min(100, Math.round((grp.pledged_cents / i.price_cents) * 100)) : 0;
     const who = grp.people.filter((p) => !p.mine).map((p) => p.name);
-    const people = grp.people.some((p) => p.mine) ? (who.length ? `You and ${andList(who.map(esc))}` : "Just you so far") : andList(who.map(esc));
-    const buyer = grp.buyer ? (grp.buyer.mine ? (grp.bought ? "you bought it" : "you're buying") : `${esc(grp.buyer.name)} ${grp.bought ? "bought it" : "is buying"}`) : "";
-    return `<div class="group-line">${DI("people", 20)}<span><b>Group gift</b> · ${people}${buyer ? ` · ${buyer}` : ""}${grp.pledged_cents ? ` · ${money(grp.pledged_cents)}${i.price_cents ? ` of ${money(i.price_cents)}` : ""} so far` : ""}</span>
-      ${i.price_cents && grp.pledged_cents ? `<span class="gbar" aria-hidden="true"><i style="width:${pct}%"></i></span>` : ""}</div>`;
+    const people = grp.people.some((p) => p.mine) ? (who.length ? `You and ${andList(who)}` : "Just you so far") : andList(who);
+    const buyer = grp.buyer ? (grp.buyer.mine ? (grp.bought ? "you bought it" : "you're buying") : `${grp.buyer.name} ${grp.bought ? "bought it" : "is buying"}`) : "";
+    return html`<div class="group-line">${raw(DI("people", 20))}<span><b>Group gift</b> · ${people}${buyer ? ` · ${buyer}` : ""}${grp.pledged_cents ? ` · ${money(grp.pledged_cents)}${i.price_cents ? ` of ${money(i.price_cents)}` : ""} so far` : ""}</span>
+      ${i.price_cents && grp.pledged_cents ? html`<span class="gbar" aria-hidden="true"><i style=${`width:${pct}%`}></i></span>` : nothing}</div>`;
   };
-  const leftLine = () => !g || g.quantity === 1 || i.claim?.mine && !g.left ? ""
-    : g.quantity === 0 ? (g.taken ? `<span class="left-line">${g.taken} being given so far</span>` : "")
-    : `<span class="left-line">${g.left} of ${g.quantity} still needed</span>`;
+  const leftLine = () => !g || g.quantity === 1 || i.claim?.mine && !g.left ? nothing
+    : g.quantity === 0 ? (g.taken ? html`<span class="left-line">${g.taken} being given so far</span>` : nothing)
+    : html`<span class="left-line">${g.left} of ${g.quantity} still needed</span>`;
   if (i.claim?.mine) {
     cls = " mine";
     const what = i.claim.chipIn ? (grp?.buyer?.mine ? "You're buying the group gift" : "You're in on the group gift") : i.claim.qty > 1 ? `You're getting ${i.claim.qty}` : `You're getting this${occTag(state.person, i.claim.occasion) || " one"}`;
-    foot = `<span class="mine-line"><span class="chk${fresh ? " new" : ""}">${CHECK}</span><span>${what}${i.claim.chipIn ? "" : stepPill(kind, i.id)}</span></span><span class="spacer"></span>
-      <button class="btn small quiet" type="button" data-mark="${key}">${i.claim.chipIn && grp ? "Open" : "Edit"}</button>`;
-    sub = (grp ? groupLine() : "") + leftLine();
+    foot = [html`<span class="mine-line"><span class=${`chk${fresh ? " new" : ""}`}>${raw(CHECK)}</span><span>${what}${i.claim.chipIn ? nothing : raw(stepPill(kind, i.id))}</span></span>`, spacer,
+      html`<button class="btn small quiet" type="button" data-mark=${key}>${i.claim.chipIn && grp ? "Open" : "Edit"}</button>`];
+    sub = [grp ? groupLine() : nothing, leftLine()];
   } else if (i.claim) {
     cls = " taken";
     const these = g && g.quantity !== 1;
-    foot = `<span class="taken-line">${esc(i.claim.buyerName)} ${i.claim.many ? "are" : "is"} getting ${these ? "these" : "this"}${occTag(state.person, i.claim.occasion)}</span>`;
+    foot = [html`<span class="taken-line">${i.claim.buyerName} ${i.claim.many ? "are" : "is"} getting ${these ? "these" : "this"}${occTag(state.person, i.claim.occasion)}</span>`];
   } else if (grp) {
     // A group gift is open to anyone. Buying one on your own is only offered while more are left.
-    sub = groupLine() + leftLine();
-    foot = `${visit}<span class="spacer"></span>
-      ${g.left !== 0 ? `<button class="btn small" type="button" data-mark="${key}">${GIFT_SM} I'll get one</button>` : ""}
-      <button class="btn small primary" type="button" data-chip="${key}">Chip in</button>`;
+    sub = [groupLine(), leftLine()];
+    foot = [visit, spacer,
+      g.left !== 0 ? html`<button class="btn small" type="button" data-mark=${key}>${raw(GIFT_SM)} I'll get one</button>` : nothing,
+      html`<button class="btn small primary" type="button" data-chip=${key}>Chip in</button>`];
   } else {
     // Group gifts are for one bigger thing, so wishes that want several don't offer one.
-    sub = leftLine() + (kind === "item" && g?.quantity === 1 ? `<button class="linkbtn" type="button" data-chip="${key}">Go in on it together</button>` : "");
-    foot = `${visit}<span class="spacer"></span>
-      <button class="btn small primary" type="button" data-mark="${key}">${GIFT_SM} I'll get this</button>`;
+    sub = [leftLine(), kind === "item" && g?.quantity === 1 ? html`<button class="linkbtn" type="button" data-chip=${key}>Go in on it together</button>` : nothing];
+    foot = [visit, spacer, html`<button class="btn small primary" type="button" data-mark=${key}>${raw(GIFT_SM)} I'll get this</button>`];
   }
   // Ask the circle about this one (opens the hidden chat with it tagged).
   if (!i.removed) {
-    const n = state.chatCounts?.[key] || 0;
-    const ask = `<button class="btn small quiet ask-btn" type="button" data-ask="${key}" aria-label="${n ? `${n} ${n === 1 ? "message" : "messages"} about this. ` : ""}Ask the circle about this">${MSG}${n ? `<span>${n}</span>` : ""}</button>`;
-    foot += foot.includes('class="spacer"') ? ask : `<span class="spacer"></span>${ask}`;
+    const c = state.chatCounts?.[key] || 0;
+    if (!foot.includes(spacer)) foot.push(spacer);
+    foot.push(html`<button class="btn small quiet ask-btn" type="button" data-ask=${key} aria-label=${`${c ? `${c} ${c === 1 ? "message" : "messages"} about this. ` : ""}Ask the circle about this`}>${raw(MSG)}${c ? html`<span>${c}</span>` : nothing}</button>`);
   }
-  if (i.removed) foot = `<span class="taken-line">Removed by ${esc(personName(state.person))}</span><span class="spacer"></span>` + foot;
-  else if (kind === "item" && (state.manageList || state.fixList)) foot += `<button class="btn small quiet" type="button" data-edit-wish="${esc(i.id)}" aria-label="Edit this wish">${PENCIL}</button>`;
+  if (i.removed) foot = [html`<span class="taken-line">Removed by ${personName(state.person)}</span>`, spacer, ...foot];
+  else if (kind === "item" && (state.manageList || state.fixList)) foot.push(html`<button class="btn small quiet" type="button" data-edit-wish=${i.id} aria-label="Edit this wish">${raw(PENCIL)}</button>`);
+  const hasSub = sub.some((x) => x !== nothing);
   const top = kind === "item" && i.priority === "must" && !i.claim;
   const notes = kind === "idea" ? i.note : i.notes;
   // Your own price paid replaces the listed one, except a group gift share (the wish's price still matters there).
   const paid = i.claim?.mine && !i.claim.chipIn && i.claim.price_cents != null ? i.claim.price_cents : i.price_cents;
-  const whose = kind === "idea" ? `${esc(i.author_name)}'s note` : `${esc(personName(state.person))}'s note`;
+  const whose = kind === "idea" ? `${i.author_name}'s note` : `${personName(state.person)}'s note`;
   // A note takes the place of "Added" on the card, on one line, so cards with and without notes are the same size.
   // The whole note is in the wish's details.
   const meta = [
-    notes ? `<span class="meta-note"><b>${whose}:</b> ${esc(notes)}</span>`
-      : kind === "idea" ? `<span>Idea from ${esc(i.author_name)}</span>` : i.created_at ? `<span>${addedOn(i.created_at)}</span>` : "",
-    (i.claim || i.removed) && i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(host(i.url))}</a>` : "",
-  ].filter(Boolean).join('<span class="dot" aria-hidden="true"></span>');
+    notes ? html`<span class="meta-note"><b>${whose}:</b> ${notes}</span>`
+      : kind === "idea" ? html`<span>Idea from ${i.author_name}</span>` : i.created_at ? html`<span>${addedOn(i.created_at)}</span>` : "",
+    (i.claim || i.removed) && i.url ? html`<a href=${i.url} target="_blank" rel="noopener">${host(i.url)}</a>` : "",
+  ].filter(Boolean).flatMap((x, k) => (k ? [html`<span class="dot" aria-hidden="true"></span>`, x] : [x]));
+  const live = (short) => i.url && !i.claim && !i.removed ? html`<span class="live" data-live=${key} data-listed=${i.price_cents ?? ""} data-short=${short ? "" : nothing} hidden></span>` : nothing;
   // Simple list: one text row. Who's getting it (or Top pick) shows as a small badge; the card's buttons stay
   // in the row, hidden, so tapping it opens the details sheet with the same actions.
   if (simple) {
     const badges = [
-      i.removed ? `<span class="cbadge">Removed</span>`
-        : i.claim?.mine ? `<span class="cbadge ok">${CHECK}You're getting this</span>`
-        : i.claim ? `<span class="cbadge">${esc(i.claim.buyerName)} ${i.claim.many ? "are" : "is"} getting this</span>`
-        : grp ? `<span class="cbadge">Group gift</span>` : "",
-      top ? `<span class="cbadge gold">${STAR}Top pick</span>` : "",
-      i.url && !i.claim && !i.removed ? `<span class="live" data-live="${esc(key)}" data-listed="${i.price_cents ?? ""}" data-short hidden></span>` : "",
+      i.removed ? html`<span class="cbadge">Removed</span>`
+        : i.claim?.mine ? html`<span class="cbadge ok">${raw(CHECK)}You're getting this</span>`
+        : i.claim ? html`<span class="cbadge">${i.claim.buyerName} ${i.claim.many ? "are" : "is"} getting this</span>`
+        : grp ? html`<span class="cbadge">Group gift</span>` : null,
+      top ? html`<span class="cbadge gold">${raw(STAR)}Top pick</span>` : null,
+      i.url && !i.claim && !i.removed ? live(true) : null,
     ].filter(Boolean);
-    return `<article class="row wish crow${cls} ${fresh ? "" : "slide"}" data-key="${esc(key)}" tabindex="0" aria-label="Details for ${esc(i.title)}" style="animation-delay:${Math.min(n, 12) * 0.02}s">
+    return html`<article class=${`row wish crow${cls} ${fresh ? "" : "slide"}`} data-key=${key} tabindex="0" aria-label=${`Details for ${i.title}`} style=${`animation-delay:${Math.min(n, 12) * 0.02}s`}>
       ${simpleText(i, badges)}
-      ${sidePrice(i, kind, paid)}
+      ${raw(sidePrice(i, kind, paid))}
       <div class="row-foot" hidden>${foot}</div>
     </article>`;
   }
-  return `<article class="row wish${cls}${top ? " is-top" : ""} ${fresh ? "" : "slide"}" data-key="${esc(key)}" tabindex="0" aria-label="Details for ${esc(i.title)}" style="animation-delay:${n * 0.05}s">
-    ${top ? `<span class="top-ribbon">${STAR} Top pick</span>` : ""}
-    <div class="row-top"><div class="side">${tile(i, kind)}${sidePrice(i, kind, paid)}</div>
+  return html`<article class=${`row wish${cls}${top ? " is-top" : ""} ${fresh ? "" : "slide"}`} data-key=${key} tabindex="0" aria-label=${`Details for ${i.title}`} style=${`animation-delay:${n * 0.05}s`}>
+    ${top ? html`<span class="top-ribbon">${raw(STAR)} Top pick</span>` : nothing}
+    <div class="row-top"><div class="side">${raw(tile(i, kind))}${raw(sidePrice(i, kind, paid))}</div>
       <div class="row-main">
         ${nameBlock(i)}
-        ${detailChips(i, { who: kind === "item" ? personName(state.person) : "" })}
-        ${i.url && !i.claim && !i.removed ? `<span class="live" data-live="${esc(key)}" data-listed="${i.price_cents ?? ""}" hidden></span>` : ""}
-        <div class="wish-meta${notes ? " has-note" : ""}">${meta}</div>
+        ${raw(detailChips(i, { who: kind === "item" ? personName(state.person) : "" }))}
+        ${live(false)}
+        <div class=${`wish-meta${notes ? " has-note" : ""}`}>${meta}</div>
       </div>
     </div>
-    ${sub && !i.removed ? `<div class="row-sub">${sub}</div>` : ""}
+    ${hasSub && !i.removed ? html`<div class="row-sub">${sub}</div>` : nothing}
     <div class="row-foot">${foot}</div>
-    ${fresh && !reduceMotion() ? `<span class="burst" aria-hidden="true">${CONFETTI}</span>` : ""}
+    ${fresh && !reduceMotion() ? html`<span class="burst" aria-hidden="true">${raw(CONFETTI)}</span>` : nothing}
   </article>`;
 }
 
