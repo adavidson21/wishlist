@@ -477,7 +477,7 @@ export async function renderProfile() {
         ${owns.length ? html`<div class="gk-rows gk-more"><div class="gk-row"><span class="gk-l">Already have</span><div class="gk-v">${owns.map((x) => html`<span class="gk">${x}</span>`)}</div></div></div>` : nothing}
       </section>` : nothing}
       ${p.avoid ? html`<div class="careful">${raw(CAREFUL_I)}<div><strong>Allergies and hard nos</strong><p>${p.avoid}</p></div>${edit("careful", "Edit allergies")}</div>` : nothing}
-      ${pets.length ? raw(petsCard(pets, { edit: true, title: hh ? "Our pets" : "Pets" }))
+      ${pets.length ? petsCard(pets, { edit: true, title: hh ? "Our pets" : "Pets" })
         : html`<button class="hh-link" type="button" id="pfPetAdd"><span class="pf-circ-ico" style="background:var(--gold-soft);color:var(--ink)" aria-hidden="true">${raw(DI("paw", 22))}</span>
           <span class="mg-txt"><strong>Got pets?</strong><small>Add them so your people can spoil them too</small></span>${raw(PLUS)}</button>`}
       <button class="hh-link" type="button" id="pfCircles"><span class="pf-circ-ico" aria-hidden="true">${raw(PEOPLE_I)}</span>
@@ -524,13 +524,14 @@ function renderProfilePreview() {
   const me = everyone().find((m) => m.id === state.me.id) || { id: state.me.id, name: state.me.name };
   setHero(`<button class="back" type="button" id="backBtn">${BACK} Profile</button>${heroTitle("", state.me.name)}`, heroCover({ id: state.me.id, profile: p }));
   const home = me.householdId ? homeCard(me, false) : petsCard(petsOf(`m:${state.me.id}`), { title: `${state.me.name}'s pets` });
-  const body = home + hintsCard(p, true) + knowCard(p);
+  // hintsCard() and knowCard() still return escaped strings.
+  const cards = (hintsCard(p, true) + knowCard(p)).trim();
   const v = $("#view");
-  v.innerHTML = `<div class="pf-main">
-    <div class="pv-note"><strong>This is how your people see you</strong>Everyone in ${circlesSeeing()} sees the same page. They never see your circles, budget or gift ideas.</div>
-    ${body.trim() || `<div class="empty"><strong>Nothing here yet</strong><p>Add a birthday, sizes and a few loves so your people know what to get you.</p></div>`}
-    <button class="hh-link" type="button" id="pvList"><span class="mg-txt"><strong>Your wish list</strong><small>Shown right under this</small></span>${CHEV}</button>
-  </div>`;
+  show(v, html`<div class="pf-main">
+    <div class="pv-note"><strong>This is how your people see you</strong>Everyone in ${raw(circlesSeeing())} sees the same page. They never see your circles, budget or gift ideas.</div>
+    ${home === nothing && !cards ? html`<div class="empty"><strong>Nothing here yet</strong><p>Add a birthday, sizes and a few loves so your people know what to get you.</p></div>` : html`${home}${raw(cards)}`}
+    <button class="hh-link" type="button" id="pvList"><span class="mg-txt"><strong>Your wish list</strong><small>Shown right under this</small></span>${raw(CHEV)}</button>
+  </div>`);
   const back = () => { state.profilePreview = false; window.scrollTo(0, 0); render(); };
   $("#backBtn").onclick = back;
   v.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
