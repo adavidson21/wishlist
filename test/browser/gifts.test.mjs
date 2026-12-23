@@ -77,3 +77,28 @@ test("To do shows the gift as typed and moves it to its next step", async () => 
   await page.done();
   await app.close();
 });
+
+test("History shows past gifts as typed, searches, and opens a year's sheet", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person(SAM, { circle: crew });
+    // History is filled in after an occasion passes (src/lib/members.js); write last Christmas's row directly.
+    w.run("INSERT INTO gift_history (buyer_id, subject_id, season, kind, ref_id, title, spent_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      w.alexis.id, w.sam.id, 20251225, "item", "old1", GIFT, 2500, "2025-12-01T00:00:00Z");
+  });
+  const page = await open(app, 390);
+  await page.locator('[data-btab="history"]').click();
+  const row = page.locator(".buy-person").first();
+  await row.locator(".row-title").getByText(SAM, { exact: true }).waitFor();
+  await row.locator(".from").getByText(GIFT, { exact: true }).waitFor();
+  await page.locator("#histQ").fill("nothing like it");
+  await page.locator("#histList").getByText("No gifts match.").waitFor();
+  await page.locator("#histQ").fill("cozy");
+  await row.click();
+  await page.locator("#sheetBody h3").getByText(SAM, { exact: true }).waitFor();
+  await page.locator("#sheetBody .hist-card .td-t").getByText(GIFT, { exact: true }).waitFor();
+  assert.equal(await page.locator("#sheetBody img[src='x'], #sheetBody h3 u, #histList u").count(), 0, "typed markup became elements");
+  await page.done();
+  await app.close();
+});
