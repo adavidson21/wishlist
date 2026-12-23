@@ -1782,51 +1782,53 @@ export function editIdea(idea, subjectId, opts = {}) {
   const pick = true;
   const kind = !isNew ? ideaKind(idea) : opts.kind || c?.kind || (c?.url || opts.fill ? "thing" : c?.title ? "idea" : "");
   const name = subjectId ? personName(subjectId) : "";
-  const rangeField = `<div class="field${pick ? " k-vague" : ""}"><span>About how much?</span><input type="hidden" name="priceRange" value="${esc(idea.price_range || "")}">
-    <div class="chips wrap" data-range>${PRICE_RANGES.map(([k, l]) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${idea.price_range === k}">${l}</button>`).join("")}</div></div>`;
-  const catChips = !pick ? "" : `<div class="field k-idea"><span>What kind of thing?</span><input type="hidden" name="category" value="${esc(idea.category || "")}">
-    <div class="chips" data-cats>${IDEA_CATS.map((k) => `<button class="chip" type="button" data-v="${k}" aria-pressed="${idea.category === k}">${catIcon(k, 15)}${esc(CAT[k].label)}</button>`).join("")}</div></div>`;
-  openSheet(`
-    <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${esc(name)} like?` : "What would they like?") : "What did you get?") : esc(idea.title)}${isNew ? "" : lockTip(`${personName(idea.subject_id) || "They"} never sees this.`)}</h3>
-    ${chips}
-    ${isNew && subjectId && canManageId(subjectId) ? `<p class="hint" style="margin-top:0">You look after ${esc(name)}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : ""}
-    <form id="ideaForm" autocomplete="off"${pick ? ` data-pick data-kind="${kind}"` : ""}${idea.own_photo ? ' data-had-photo="1"' : ""}${getting ? " data-getting" : ""}${idea.price_auto ? ` data-price-auto="${esc(priceIn(idea.price_cents))}"` : ""}${idea.price_auto && idea.price_guess ? ' data-price-guess="1"' : ""}>
+  // The sheet is a lit-html template: names, links and notes are escaped by it. Strings in raw() are the app's own
+  // pieces (icons, seg(), linkField(), photoField(), sizeColorRow(), whoChips(), gcChips(), lockTip()), built with esc().
+  const rangeField = html`<div class=${`field${pick ? " k-vague" : ""}`}><span>About how much?</span><input type="hidden" name="priceRange" value=${idea.price_range || ""}>
+    <div class="chips wrap" data-range>${PRICE_RANGES.map(([k, l]) => html`<button class="chip" type="button" data-v=${k} aria-pressed=${String(idea.price_range === k)}>${l}</button>`)}</div></div>`;
+  const catChips = !pick ? nothing : html`<div class="field k-idea"><span>What kind of thing?</span><input type="hidden" name="category" value=${idea.category || ""}>
+    <div class="chips" data-cats>${IDEA_CATS.map((k) => html`<button class="chip" type="button" data-v=${k} aria-pressed=${String(idea.category === k)}>${raw(catIcon(k, 15))}${CAT[k].label}</button>`)}</div></div>`;
+  const seeNow = isNew ? (ideaMates().length ? "household" : "me") : ideaSee(idea);
+  openSheet(html`
+    <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${name} like?` : "What would they like?") : "What did you get?") : idea.title}${isNew ? nothing : raw(lockTip(`${personName(idea.subject_id) || "They"} never sees this.`))}</h3>
+    ${raw(chips)}
+    ${isNew && subjectId && canManageId(subjectId) ? html`<p class="hint" style="margin-top:0">You look after ${name}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : nothing}
+    <form id="ideaForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} data-had-photo=${idea.own_photo ? "1" : nothing} ?data-getting=${getting} data-price-auto=${idea.price_auto ? priceIn(idea.price_cents) : nothing} data-price-guess=${idea.price_auto && idea.price_guess ? "1" : nothing}>
       <div class="err" hidden></div>
-      ${chips ? "" : isNew && !subjectId ? `<label class="field"><span>Who's it for?</span><select class="input" name="subjectId" required>
-          <option value="">Choose someone</option>${people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>`
-        : `<p class="what">For ${esc(personName(idea.subject_id))}</p>`}
-      ${pick ? `<div class="kinds" role="radiogroup" aria-label="What kind of gift is it?">${WISH_KINDS.map(([k, icon, label, sub]) =>
-        `<button type="button" class="kind" role="radio" data-kind-pick="${k}" aria-checked="${k === kind}"><i aria-hidden="true">${DI(icon, "1.2em")}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`).join("")}</div>` : ""}
-      ${isNew ? `<div class="k-thing">${linkField(idea.url, true)}</div>` : ""}
-      <label class="field${pick ? " k-any" : ""}"><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value="${esc(idea.title)}" placeholder="${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"}" required></label>
-      ${pick ? `<div class="chips wrap gc-quick k-gc" data-gc aria-live="polite">${gcChips(kind === "giftcard" ? idea.title : "")}</div>` : ""}
+      ${chips ? nothing : isNew && !subjectId ? html`<label class="field"><span>Who's it for?</span><select class="input" name="subjectId" required>
+          <option value="">Choose someone</option>${people.map((p) => html`<option value=${p.id}>${p.name}</option>`)}</select></label>`
+        : html`<p class="what">For ${personName(idea.subject_id)}</p>`}
+      ${pick ? html`<div class="kinds" role="radiogroup" aria-label="What kind of gift is it?">${WISH_KINDS.map(([k, icon, label, sub]) =>
+        html`<button type="button" class="kind" role="radio" data-kind-pick=${k} aria-checked=${String(k === kind)}><i aria-hidden="true">${raw(DI(icon, "1.2em"))}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`)}</div>` : nothing}
+      ${isNew ? html`<div class="k-thing">${raw(linkField(idea.url, true))}</div>` : nothing}
+      <label class=${`field${pick ? " k-any" : ""}`}><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value=${idea.title || ""} placeholder=${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"} required></label>
+      ${pick ? html`<div class="chips wrap gc-quick k-gc" data-gc aria-live="polite">${raw(gcChips(kind === "giftcard" ? idea.title : ""))}</div>` : nothing}
       <div class="nope-warn" id="nopeWarn" role="status" hidden></div>
       ${catChips}
-      ${pick || idea.price_range || idea.price_cents == null ? rangeField : ""}
-      <div${pick ? ' class="k-any"' : ""} id="alsoFor"></div>
-      ${isNew ? "" : `<div class="k-thing">${linkField(idea.url)}</div>`}
-      <div class="k-photo">${photoField(true, idea.own_photo ? idea.image_url : "")}</div>
-      <label class="field${pick ? " k-any" : ""}"><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? "Price <em>(optional)</em>" : kind === "giftcard" ? "Amount" : "Price"}</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(idea.price_cents))}" placeholder="${kind === "thing" || !pick ? "Fills in from the link" : ""}" aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
-      <div class="k-any">${sizeColorRow()}</div>
-      <label class="field${pick ? " k-any" : ""}"><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Where to buy, anything else">${esc(idea.note)}</textarea></label>
-      ${boughtByOther ? `<p class="hint">${esc(idea.claim.buyerName)} is getting this.</p>` : `
-      ${/* Adding an idea is just an idea; "I bought a gift" and editing keep the Where are you at? choice. */ ""}
-      ${isNew && !purchase ? `<input type="hidden" name="bought" value="">` : `<div class="field${pick ? " k-any" : ""}"><span>Where are you at?</span><input type="hidden" name="bought" value="${gotVal}">
-        ${fresh ? seg("Where are you at?", [["", "Just an idea"], ["1", "Ordered it"], ["2", "Have it now"]], gotVal, "three status-seg")
-          : seg("Where are you at?", [["", "Just an idea"], ["1", "I'm getting it"]], gotVal, "two status-seg")}</div>`}
+      ${pick || idea.price_range || idea.price_cents == null ? rangeField : nothing}
+      <div class=${pick ? "k-any" : nothing} id="alsoFor"></div>
+      ${isNew ? nothing : html`<div class="k-thing">${raw(linkField(idea.url))}</div>`}
+      <div class="k-photo">${raw(photoField(true, idea.own_photo ? idea.image_url : ""))}</div>
+      <label class=${`field${pick ? " k-any" : ""}`}><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? html`Price <em>(optional)</em>` : kind === "giftcard" ? "Amount" : "Price"}</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value=${priceIn(idea.price_cents)} placeholder=${kind === "thing" || !pick ? "Fills in from the link" : ""} aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
+      <div class="k-any">${raw(sizeColorRow())}</div>
+      <label class=${`field${pick ? " k-any" : ""}`}><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Where to buy, anything else" .value=${idea.note || ""}></textarea></label>
+      ${boughtByOther ? html`<p class="hint">${idea.claim.buyerName} is getting this.</p>` : html`
+      ${isNew && !purchase ? html`<input type="hidden" name="bought" value="">` : html`<div class=${`field${pick ? " k-any" : ""}`}><span>Where are you at?</span><input type="hidden" name="bought" value=${gotVal}>
+        ${raw(fresh ? seg("Where are you at?", [["", "Just an idea"], ["1", "Ordered it"], ["2", "Have it now"]], gotVal, "three status-seg")
+          : seg("Where are you at?", [["", "Just an idea"], ["1", "I'm getting it"]], gotVal, "two status-seg"))}</div>`}
       <div id="occField" class="k-got"></div>
-      <label class="field k-got" id="paidField"><span>Price you paid</span><div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(idea.claim?.price_cents ?? idea.price_cents))}" aria-label="Price you paid"></div></label>`}
-      <section class="see${pick ? " k-any" : ""}">
+      <label class="field k-got" id="paidField"><span>Price you paid</span><div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value=${priceIn(idea.claim?.price_cents ?? idea.price_cents)} aria-label="Price you paid"></div></label>`}
+      <section class=${`see${pick ? " k-any" : ""}`}>
         <button type="button" class="see-row" aria-expanded="false" aria-controls="ideaSee"><span class="see-txt"><small>Who sees this</small><b data-see-sum></b></span><span class="see-chg">Change</span></button>
         <div class="see-pick" id="ideaSee" hidden>
-          <input type="hidden" name="see" value="${isNew ? (ideaMates().length ? "household" : "me") : ideaSee(idea)}">
-          ${seg("Who sees this", [["me", "Just me"], ...(ideaMates().length ? [["household", "My household"]] : []), ["all", "Everyone"]], isNew ? (ideaMates().length ? "household" : "me") : ideaSee(idea), "see-seg")}
+          <input type="hidden" name="see" value=${seeNow}>
+          ${raw(seg("Who sees this", [["me", "Just me"], ...(ideaMates().length ? [["household", "My household"]] : []), ["all", "Everyone"]], seeNow, "see-seg"))}
           <small class="hint" id="shareHint" style="display:block;margin-top:8px"></small>
         </div>
       </section>
-      <div class="actions sticky${pick ? " k-any" : ""}">
+      <div class=${`actions sticky${pick ? " k-any" : ""}`}>
         <button class="btn primary wide" type="submit" id="ideaSave">Save</button>
-        ${isNew ? "" : `<p class="end-link"><button class="linkbtn" type="button" id="removeIdea">Delete this ${getting ? "gift" : "idea"}</button></p>`}
+        ${isNew ? nothing : html`<p class="end-link"><button class="linkbtn" type="button" id="removeIdea">Delete this ${getting ? "gift" : "idea"}</button></p>`}
       </div>
     </form>`, (el) => {
       const form = $("#ideaForm", el);
