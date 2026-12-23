@@ -1,9 +1,18 @@
-"use strict";
 // Someone else's list, pet and household pages, the chat about a person, and people you look after.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- someone else's list ----------
 // Filters and sort for someone's list. Reset when you open a different person.
-const PRICE_BUCKETS = [["u25", "Under $25", 0, 2500], ["25-50", "$25 to $50", 2500, 5000], ["50-100", "$50 to $100", 5000, 10000], ["100", "$100+", 10000, Infinity]];
+import { $, DI, LOCK } from "./base.js";
+import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, SPIN, STAR, addedOn, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, refreshMe, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
+import { DOTS, giftBox, guidedThisVisit, party, tourEl, wireGiftBox } from "./welcome.js";
+import { CHECK_SM, FILTER_I, LINK_I, MINE_TOOLS_AT, ownOrder, simpleBtn, simpleText } from "./my-list.js";
+import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, detailChips, editItem, lkCard, lkStatus, nameBlock, rangeLabel, squarePhoto } from "./add.js";
+import { HANDOFF_I, MY_PEOPLE, SEND, forWho, markSeen, personBudget, pickedCircle, sendPersonalInvite, shareInvite } from "./circles.js";
+import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ideaRow, openBudgetFor, openHhSheet, openJustMe, openPurchase, paintGivenCard, stepPill, viewOcc, wireIdeaCards, wireIdeaRows, xmasYear } from "./budget.js";
+import { giveGiftCard, heldCard, pickGiftCards, receivedSection, shareOutside, theirGiftCards, wireReceived } from "./sharing.js";
+import { SIZES_STALE_DAYS, SIZE_ALL, andList, bdayIn, bdayPick, bdayText, birthdayPill, daysSince, heroCover, hintsCard, knowCard, monthsAgo, openBdPick, sizeFieldsHtml, tagList } from "./profile.js";
+import { swRow } from "./settings.js";
+export const PRICE_BUCKETS = [["u25", "Under $25", 0, 2500], ["25-50", "$25 to $50", 2500, 5000], ["50-100", "$50 to $100", 5000, 10000], ["100", "$100+", 10000, Infinity]];
 // Simple list on other people's lists, remembered on this device (separately from My list's layout).
 const PEOPLE_SIMPLE_KEY = "wishlist-people-simple";
 function peopleSimple(set) {
@@ -13,7 +22,7 @@ function peopleSimple(set) {
 }
 const SORTS = [["top", "Their order"], ["must", "Top picks first"], ["low", "Lowest price"], ["high", "Highest price"], ["new", "Newest"]];
 const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, top: false, bought: false });
-const inBucket = (c, k) => { const b = PRICE_BUCKETS.find((x) => x[0] === k); return c != null && c >= b[2] && c < b[3]; };
+export const inBucket = (c, k) => { const b = PRICE_BUCKETS.find((x) => x[0] === k); return c != null && c >= b[2] && c < b[3]; };
 
 // "Holiday Crew · Fam Squad", one short line under their name, when you're in 2+ circles.
 function sharedLine(id) {
@@ -40,7 +49,7 @@ function openPersonFilter(view, buckets, apply) {
   openSheet(body(), wire);
 }
 
-async function renderPerson(id) {
+export async function renderPerson(id) {
   const isLive = renderLive();
   const [list, t] = await Promise.all([load(`list?member=${encodeURIComponent(id)}`), loadTracker()]);
   if (!isLive()) return;
@@ -285,12 +294,10 @@ async function renderPerson(id) {
 // know about them. They live on a household, or on someone who isn't in one (src/lib/households.js and src/api/households.js, migration 0037).
 // state.pets: { "h:<householdId>": [...], "m:<memberId>": [...] }.
 const PET_KINDS = [["dog", "Dog", "dog"], ["cat", "Cat", "cat"], ["bird", "Bird", "bird"], ["fish", "Fish", "fish"], ["bunny", "Bunny", "bunny"], ["reptile", "Reptile", "turtle"], ["horse", "Horse", "horse"], ["other", "Other", "paw"]];
-const PET_KIND = Object.fromEntries(PET_KINDS.map(([k, label, icon]) => [k, { label, icon }]));
+export const PET_KIND = Object.fromEntries(PET_KINDS.map(([k, label, icon]) => [k, { label, icon }]));
 const petIcon = (pet, size = 16) => DI((PET_KIND[pet.kind] || PET_KIND.other).icon, size);
-const petsOf = (key) => state.pets?.[key] || [];
-// Where someone's pets live: their household's, or their own when they aren't in one.
-const petsKeyFor = (m) => (m?.householdId ? `h:${m.householdId}` : `m:${m?.id}`);
-function petAvatar(pet, size) {
+export const petsOf = (key) => state.pets?.[key] || [];
+export function petAvatar(pet, size) {
   const key = `p:${pet.id}`;
   const pic = PHOTOS.has(key) ? `<img src="${esc(photoUrl(key))}" alt="" loading="lazy" onerror="this.remove()">` : "";
   return `<span class="avatar pet-av${size ? ` ${size}` : ""}" aria-hidden="true">${petIcon(pet, "1.05em")}${pic}</span>`;
@@ -298,14 +305,14 @@ function petAvatar(pet, size) {
 // Days until a pet's birthday, or null when it has none. Just for fun: never an occasion, budget or reminder.
 const petBdayIn = (pet) => (pet?.birthday ? bdayIn(pet.birthday) : null);
 // A pet's favorite things, one line split on commas: "squeaky ducks, peanut butter" -> two chips.
-const petFavs = (pet) => String(pet?.favorites || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
+export const petFavs = (pet) => String(pet?.favorites || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 8);
 // "(dog) Biscuit · (cat) Max", with a cake in the week before a birthday and a party popper on the day.
 const petBday = (p) => { const n = petBdayIn(p); return n === 0 ? ` ${DI("party", 15)}` : n != null && n <= 7 ? ` ${DI("cake", 15)}` : ""; };
 const petNames = (pets) => pets.map((p) => `${petIcon(p, 15)} ${esc(p.name)}${petBday(p)}`).join(" · ");
 // Short form for busy lists: a paw and "3 pets" (the name when there's just one), plus any birthday mark.
-const petCount = (pets) => `<span class="pet-count">${pets.length === 1 ? petIcon(pets[0], 15) : DI("paw", 15)} ${pets.length === 1 ? esc(pets[0].name) : `${pets.length} pets`}${pets.map(petBday).find(Boolean) || ""}</span>`;
+export const petCount = (pets) => `<span class="pet-count">${pets.length === 1 ? petIcon(pets[0], 15) : DI("paw", 15)} ${pets.length === 1 ? esc(pets[0].name) : `${pets.length} pets`}${pets.map(petBday).find(Boolean) || ""}</span>`;
 // "(cake) March 14 · in 5 days", gold in the month before.
-function petBdayPill(pet) {
+export function petBdayPill(pet) {
   if (!pet.birthday) return "";
   const n = bdayIn(pet.birthday);
   const soon = n === 0 ? "today!" : n === 1 ? "tomorrow" : n <= 30 ? `in ${n} days` : "";
@@ -314,7 +321,7 @@ function petBdayPill(pet) {
 // Who can change a household: the people in it, and the admin of a circle someone in it is in (the API checks too).
 const canEditHousehold = (id) => !!id && (id === myHouseholdId()
   || state.groups.some((g) => g.createdBy === state.me.id && g.members.some((m) => m.householdId === id)));
-function openHousehold(id) {
+export function openHousehold(id) {
   state.tab = "family"; state.person = null; state.household = id; state.view = null;
   const h = `#household/${id}`;
   if (location.hash !== h) history.pushState(null, "", h);
@@ -323,7 +330,7 @@ function openHousehold(id) {
 }
 
 // The Pets card. owner: what pet/save needs for a new pet ({ householdId } or { as }); edit: you can change them.
-function petsCard(pets, { edit, title = "Pets", empty = "" } = {}) {
+export function petsCard(pets, { edit, title = "Pets", empty = "" } = {}) {
   if (!pets.length && !edit) return "";
   return `<section class="hcard" data-pets>
     <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${DI("paw", 20)}</span>${esc(title)}${pets.length ? ` <small>${pets.length}</small>` : ""}</h3>
@@ -337,7 +344,7 @@ function petsCard(pets, { edit, title = "Pets", empty = "" } = {}) {
       <br><button class="btn small" type="button" data-pet-add>${PLUS} Add a pet</button></div>`}
   </section>`;
 }
-function wirePetsCard(root, pets, owner) {
+export function wirePetsCard(root, pets, owner) {
   const card = root.querySelector("[data-pets]");
   if (!card) return;
   card.querySelectorAll("[data-pet-add]").forEach((b) => (b.onclick = () => editPet(null, owner)));
@@ -349,7 +356,7 @@ function wirePetsCard(root, pets, owner) {
 }
 
 // Add or change a pet. The photo is kept until Save, so a new pet can have one from the start.
-function editPet(pet, owner) {
+export function editPet(pet, owner) {
   let kind = pet?.kind || "dog";
   const [pbm, pbd] = pet?.birthday ? pet.birthday.split("-").map(Number) : [0, 0];
   let photo; // undefined: unchanged, "": remove, data URL: new
@@ -406,7 +413,7 @@ function editPet(pet, owner) {
 }
 
 // On someone's page: their household (tap for its page) and its pets. Someone not in a household: their own pets.
-function homeCard(m, manage) {
+export function homeCard(m, manage) {
   if (!m) return "";
   if (m.householdId) {
     const pets = petsOf(`h:${m.householdId}`);
@@ -449,7 +456,7 @@ function hhDates(h, people, pets) {
     return `<div class="hh-date">${d.face}<span class="hh-date-t"><strong>${esc(d.what)}</strong><small>${esc(bdayText(d.b))}</small></span><span class="hh-date-n${d.n <= 30 ? " soon" : ""}">${soon}</span></div>`;
   }).join("");
 }
-async function renderHousehold(id) {
+export async function renderHousehold(id) {
   const h = state.households[id];
   if (!h) {
     setHero(`<button class="back" type="button" id="backBtn">${BACK} Circles</button>${heroTitle("", "Household not found")}`);
@@ -604,8 +611,8 @@ function chatBar(personId, name) {
   </button>`;
 }
 
-const chatTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-function chatDay(iso) {
+export const chatTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+export function chatDay(iso) {
   const d = new Date(iso), t = new Date();
   const y = new Date(t); y.setDate(t.getDate() - 1);
   if (d.toDateString() === t.toDateString()) return "Today";
@@ -935,7 +942,7 @@ const baby = everyone().find((m) => m.id === id);
 // Settings > People you look after: everyone not on Hints whose list you run or help with, and people only you (or
 // your household) shop for. Each row says what the list needs (no wishes, not touched this year, invite out) and
 // has Add a wish plus a menu (open, invite, hand off, who sees). Tapping the row opens their page.
-async function renderLooked(box) {
+export async function renderLooked(box) {
   if (!box) return;
   let people;
   try { ({ people } = await api("looked")); } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
@@ -1000,7 +1007,7 @@ async function renderLooked(box) {
 // circles, none is ticked, so nobody lands in a circle you didn't choose. see: "circle" | "household" | "me".
 // householdId: add them to that household (a circle admin's Manage > Households): they join its circles, so there's
 // no Who can see. after(name): what happens once they're added (default: open their page).
-function addManaged(only = "", { see, householdId, after } = {}) {
+export function addManaged(only = "", { see, householdId, after } = {}) {
   const hh = state.me.household;
   const inCircles = state.groups.length > 0;
   let mode = householdId ? "circle" : see || (inCircles ? "circle" : "me");
@@ -1084,7 +1091,7 @@ function addManaged(only = "", { see, householdId, after } = {}) {
 // others hidden) so a save sends the whole profile, as before.
 const MG_SECTIONS = { about: ["About", "Photo, name, birthday and kid"], tags: ["Loves and nopes", "What they're into and what to skip"],
   sizes: ["Sizes", "Clothes, shoes, rings and things they already have"], careful: ["Allergies and hard nos", "So nobody misses them"] };
-function editManagedProfile(member, name, sec = "") {
+export function editManagedProfile(member, name, sec = "") {
   const p = member.profile || {};
   const [bm, bd] = p.birthday ? p.birthday.split("-").map(Number) : [0, 0];
   const real = member.fullName || member.name;
@@ -1414,7 +1421,7 @@ function groupSheet(x, name, personId) {
 // "I'll get this" (or edit what you paid / take it back) for a list item or a shared idea.
 // opts.chip: start or join the wish's group gift instead of buying it yourself. Wishes that want more than one
 // ask how many you're getting.
-function markPurchased(kind, x, name, personId, opts = {}) {
+export function markPurchased(kind, x, name, personId, opts = {}) {
   const path = kind === "item" ? "claim" : "idea/claim";
   const key = kind === "item" ? "itemId" : "ideaId";
   const editing = !!x.claim?.mine;

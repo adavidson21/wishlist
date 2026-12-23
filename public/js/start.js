@@ -1,7 +1,9 @@
-"use strict";
 // Runs last: global key and visibility listeners, then signs in and draws the first screen. Everything above is loaded by now.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // Keyboard: Enter/Space on role=button rows.
+import { $ } from "./base.js";
+import { api, getToken, hardRefresh, meAt, readHash, render, setToken, sheet, state } from "./core.js";
+import { clearInvite, invite, offerJoin } from "./welcome.js";
 document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches('.row[role="button"]')) { e.preventDefault(); e.target.click(); }
 });
@@ -30,7 +32,7 @@ async function sharedSignIn() {
 let signedInInvite = null;
 sharedSignIn().finally(() => {
   signedInInvite = getToken() ? invite : null;
-  if (signedInInvite) { invite = null; history.replaceState(null, "", "/" + location.hash); }
+  if (signedInInvite) { clearInvite(); history.replaceState(null, "", "/" + location.hash); }
   render().then(() => { if (signedInInvite && state.me) offerJoin(signedInInvite); });
 });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

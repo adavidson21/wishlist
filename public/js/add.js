@@ -1,11 +1,17 @@
-"use strict";
 // The Add sheet (wishes and gift ideas), the Which one? size and color section, and autofill from a store link.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- add: one button for your own wishes and gift ideas for family ----------
 // Every new add starts with "Who's it for?". You (the default): a wish for your list. Anyone else: a private
 // gift idea for them. Switching swaps in the other form and keeps what you've typed.
 // target: a member id, null for "not picked yet", or leave it out for you.
-function addThing(target, opts = {}) {
+import { $, DI, LOCK } from "./base.js";
+import { CAMERA, CAT, CATS, CHECK, CHEV, CHEV_D, CLEAR_I, PASTE_I, PLUS, PUBLISH_ICON, SPIN, STAR, api, ask, avatar, buyFor, buzz, catIcon, catOf, closeSheet, esc, guessTip, host, iconTile, imageFound, isGuess, money, multi, oops, openSheet, others, personName, photoTile, priceIn, reduceMotion, refreshSoon, render, setTab, state, tile, toast, wireForm } from "./core.js";
+import { CLOSE_I, LINK_I, MAYBE_NOTE, confirmPublish, familySwitches, hiddenFromForm, poofOut } from "./my-list.js";
+import { editIdea } from "./budget.js";
+import { pickGiftCards } from "./sharing.js";
+import { SPARK_I, andList } from "./profile.js";
+import { seg, wireSeg } from "./settings.js";
+export function addThing(target, opts = {}) {
   const me = state.me?.id;
   if (target === undefined) target = me;
   return target && target === me ? editItem(null, { ...opts, chooser: true }) : editIdea(null, target, { ...opts, chooser: true });
@@ -21,7 +27,7 @@ function forPeople() {
   const home = hh ? all.filter((p) => p.householdId === hh) : [];
   return { home, rest: all.filter((p) => !home.includes(p)), all };
 }
-function whoChips(selected, { self = true } = {}) {
+export function whoChips(selected, { self = true } = {}) {
   const { home, rest, all } = forPeople();
   if (!all.length) return "";
   const me = state.me;
@@ -48,9 +54,9 @@ function whoChips(selected, { self = true } = {}) {
     </div>
   </fieldset>`;
 }
-const toCents = (v) => { const n = parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : null; };
+export const toCents = (v) => { const n = parseFloat(String(v ?? "").replace(/[^0-9.]/g, "")); return Number.isFinite(n) ? Math.round(n * 100) : null; };
 // Switching reopens the sheet as the right form, carrying over the name, link, price, notes and photo.
-function wireWhoChips(root) {
+export function wireWhoChips(root) {
   const fs = root.querySelector("fieldset.for");
   if (!fs) return;
   const go = (id) => {
@@ -86,7 +92,7 @@ function wireWhoChips(root) {
     go(b.dataset.who);
   }));
 }
-function restoreImage(form, carry) {
+export function restoreImage(form, carry) {
   if (carry?.image) { form.dataset.image = carry.image; form.dataset.imageFor = carry.imageFor || ""; }
 }
 
@@ -120,9 +126,9 @@ function swatchOf(name) {
   return "";
 }
 const OPEN_I = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
-const EXT_I = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+export const EXT_I = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
 // The brand: what was saved, or the store's name when the title starts with it ("Zara Puffer" from zara.com).
-function brandOf(i) {
+export function brandOf(i) {
   if (i.brand) return i.brand;
   if (!i.url || !i.title) return "";
   const label = host(i.url).replace(/^www\./, "").split(".")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -134,7 +140,7 @@ function brandOf(i) {
   return "";
 }
 // Name and brand for a card: the brand on its own line, and not repeated at the start of the name.
-function nameBlock(i) {
+export function nameBlock(i) {
   const brand = brandOf(i);
   let title = i.title;
   if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
@@ -146,7 +152,7 @@ function colorChip(c) {
   return `<span class="dchip var">${sw ? `<i class="sw" style="background:${esc(sw)}"></i>` : ""}${esc(c)}</span>`;
 }
 // Size, color, other details, category and (optionally) the store as small chips under a wish's name.
-function detailChips(i, { store = false, price = false, links = true, who = "" } = {}) {
+export function detailChips(i, { store = false, price = false, links = true, who = "" } = {}) {
   const out = [];
   if (price && i.price_cents != null) out.push(isGuess(i) ? `<span class="dchip price guess"${guessTip}>~${money(i.price_cents)}</span>` : `<span class="dchip price">${money(i.price_cents)}</span>`);
   else if (price && i.price_range) out.push(`<span class="dchip price">${rangeLabel(i.price_range)}</span>`);
@@ -163,18 +169,18 @@ function detailChips(i, { store = false, price = false, links = true, who = "" }
 // Linked wishes ("Goes with", from the API): together = both or neither, needs = only wanted with that one,
 // pairs = that one is only wanted with this. On your own list, a partner in Maybe keeps a published wish hidden.
 const LINK_WORDS = { together: "Together with", needs: "Only with", pairs: "Goes with" };
-const LINK_TAGS = { together: "Both or neither", needs: "Needed for this one", pairs: "Only wanted with this" };
+export const LINK_TAGS = { together: "Both or neither", needs: "Needed for this one", pairs: "Only wanted with this" };
 // A linked wish as a small card: photo, name, and how it's doing. tag: small label on top. extra: buttons on the right.
-function lkCard(p, { tag = "", sub = "", attrs = "", extra = "", on = false } = {}) {
+export function lkCard(p, { tag = "", sub = "", attrs = "", extra = "", on = false } = {}) {
   return `<div class="lk-card${on ? " on" : ""}" role="button" tabindex="0" ${attrs}>${tile(p, "item")}
     <span class="lk-txt">${tag ? `<span class="lk-tag">${tag}</span>` : ""}<strong>${esc(p.title)}</strong>${sub ? `<small>${sub}</small>` : ""}</span>${extra || CHEV}</div>`;
 }
 // How a linked wish on someone's list is doing, for whoever's looking.
-const lkStatus = (p) => p.claim?.mine ? `<span class="lk-ok">You're getting it</span>`
+export const lkStatus = (p) => p.claim?.mine ? `<span class="lk-ok">You're getting it</span>`
   : p.claim ? `${esc(p.claim.buyerName)} ${p.claim.many ? "are" : "is"} getting it`
   : p.price_cents != null ? `${money(p.price_cents)} · Still available` : "Still available";
 // Tap a linked wish on a card: scroll to its card and flash it.
-function gotoLinked(id) {
+export function gotoLinked(id) {
   const q = CSS.escape(id);
   const card = document.querySelector(`#view [data-key="item:${q}"], #view .row[data-id="${q}"]`);
   if (!card) {
@@ -217,7 +223,7 @@ function linkLine(i, who = "") {
   return `<div class="links">${out}</div>`;
 }
 // Gallery cards have no room for the strip, so the photo gets a gold "Set with X" badge instead.
-function linkBadge(i) {
+export function linkBadge(i) {
   const l = (i.goesWith || []);
   if (!l.length) return "";
   const x = l.find((o) => !o.removed) || l[0];
@@ -228,7 +234,7 @@ function linkBadge(i) {
 // "Which one?": color and size, plus any other detail that makes it this exact one (Storage, Scent, Style...).
 // On a specific thing it's always there; for ideas and experiences only when it's something you wear or the link had
 // choices. Wishes (extras: true) can add more details with the chips under it; the store's other choices fill those in.
-function sizeColorRow() {
+export function sizeColorRow() {
   return `<div class="sc-row" id="scRow" hidden>
     <span class="flabel sc-h">Which one? <em>(optional)</em></span>
     <div class="sc-grid">
@@ -248,7 +254,7 @@ const EXTRAS_MAX = 6;
 // Wires the Which one? block on a wish or idea form. Returns values() for the save.
 // mine: whose saved sizes to offer as one-tap buttons ({ sizes, who }); your own by default, the person's for a gift idea.
 // extras: the form can add more details (wishes only).
-function wireSizeColor(form, item, mine = () => ({ sizes: state.me?.profile?.sizes, who: "My" }), { extras = false } = {}) {
+export function wireSizeColor(form, item, mine = () => ({ sizes: state.me?.profile?.sizes, who: "My" }), { extras = false } = {}) {
   const row = form.querySelector("#scRow");
   const grid = row.querySelector(".sc-grid"), addBox = row.querySelector(".sc-add");
   const lists = { size: [], color: [] };
@@ -372,20 +378,20 @@ function wireSizeColor(form, item, mine = () => ({ sizes: state.me?.profile?.siz
 }
 
 // A ballpark price and how picky someone is about a wish (items.price_range and items.flex, migration 0055).
-const PRICE_RANGES = [["u25", "Under $25"], ["25-50", "$25-50"], ["50-100", "$50-100"], ["100+", "$100+"]];
-const rangeLabel = (r) => PRICE_RANGES.find(([k]) => k === r)?.[1] || "";
+export const PRICE_RANGES = [["u25", "Under $25"], ["25-50", "$25-50"], ["50-100", "$50-100"], ["100+", "$100+"]];
+export const rangeLabel = (r) => PRICE_RANGES.find(([k]) => k === r)?.[1] || "";
 const FLEX = [["exact", "Exactly this"], ["similar", "Similar is OK"], ["surprise", "Surprise me"]];
 // How it reads on a card, for the people shopping.
-const FLEX_SAY = { exact: "Exactly this one", similar: "Something like it is fine", surprise: "Surprise me" };
+export const FLEX_SAY = { exact: "Exactly this one", similar: "Something like it is fine", surprise: "Surprise me" };
 // The four kinds of wish on a new wish's first screen. Gift cards open the gift card picker.
-const WISH_KINDS = [
+export const WISH_KINDS = [
   ["thing", "link", "A specific thing", "I have a link or photo"],
   ["idea", "thought", "An idea", "Something like... or a type of gift"],
   ["experience", "ticket", "An experience", "A class, tickets, a day out"],
   ["giftcard", "card", "Gift card", "A store or any amount"],
 ];
 // The kind of an existing gift idea, for its edit sheet.
-function ideaKind(i) {
+export function ideaKind(i) {
   if (/gift ?card/i.test(i.title || "")) return "giftcard";
   if (i.url) return "thing";
   if (i.category === "experiences") return "experience";
@@ -393,11 +399,11 @@ function ideaKind(i) {
   return "thing";
 }
 // Gift ideas for someone: the name box's label and example, per kind.
-const IDEA_TITLE = { thing: ["What is it?", "Type what it is"], idea: ["Idea", "Cozy socks, a good book, anything"],
+export const IDEA_TITLE = { thing: ["What is it?", "Type what it is"], idea: ["Idea", "Cozy socks, a good book, anything"],
   experience: ["Experience", "A spa day, concert tickets, a class"], giftcard: ["Which store?", "Target, Amazon, a local cafe"] };
 const KIND_PLACEHOLDER = { thing: "Type what it is", idea: "Cozy socks, a good book, anything", experience: "Concert tickets, a cooking class, a spa day" };
 // The categories worth a chip on an idea (the rest stay in the Category list under More details).
-const IDEA_CATS = ["clothing", "home", "beauty", "kitchen", "books", "tech", "toys", "outdoors", "treats", "accessories", "shoes"];
+export const IDEA_CATS = ["clothing", "home", "beauty", "kitchen", "books", "tech", "toys", "outdoors", "treats", "accessories", "shoes"];
 // The kind of an existing wish, for its edit sheet: a link or your own photo is a specific thing, the Experiences
 // category an experience, anything else (a price range, or just a name) an idea.
 function wishKind(i) {
@@ -419,7 +425,7 @@ function seeSummary(form) {
 }
 // item: a wish to edit, or nothing for a new one. opts.title / opts.placeholder start a new one off (starter ideas).
 // opts.as: someone you look after. Their wishes skip Maybe and go straight on their list.
-function editItem(item, opts = {}) {
+export function editItem(item, opts = {}) {
   const isNew = !item?.id;
   const c = opts.carry;
   const asId = opts.as || null, asName = asId ? personName(asId) : "";
@@ -833,7 +839,7 @@ function editItem(item, opts = {}) {
 }
 // ---------- autofill from a link ----------
 // first: the new-wish layout, where the link box leads and fills in everything else.
-function linkField(value, first) {
+export function linkField(value, first) {
   return `<label class="field"><span${first ? ' class="vh"' : ""}>Link <em>(optional)</em></span>
     <div class="linkrow"><div class="inwrap"><input class="input" name="url" type="url" inputmode="url" value="${esc(value)}" placeholder="${first ? "Store link (optional)" : "Paste a link to fill in the rest"}">
     <button class="clearx" type="button" data-clear aria-label="Clear link"${value ? "" : " hidden"}>${CLEAR_I}</button></div>
@@ -844,7 +850,7 @@ function linkField(value, first) {
 // The photo button. Ideas: "Snap a photo" (we guess what it is and find it in stores; the photo isn't kept).
 // Wishes (own): "Add a photo". It becomes the wish's picture, over the store's, and when the wish has no name yet we
 // guess what it is too. ownSrc: the wish's own photo, already saved.
-function photoField(own, ownSrc) {
+export function photoField(own, ownSrc) {
   // Two inputs: capture opens the camera straight away (Android's photo picker has no camera option); the other is the library.
   return `<div class="photo-box"${own ? " data-own" : ""}>
       <input type="file" accept="image/*" capture="environment" data-photo-cam hidden>
@@ -886,7 +892,7 @@ function shrinkPhoto(file, maxSide = 1024, quality = 0.8) {
 // Profile photo: opens the cropper so the person can move and zoom the photo in the frame, then saves a small
 // square JPEG (about 10 to 20 KB). Resolves null if they cancel. tile: true for circles and households (rounded square).
 // aspect: width / height of the frame (3 for a profile cover); side is then the output width.
-function squarePhoto(file, { tile = false, side = 256, aspect = 1 } = {}) {
+export function squarePhoto(file, { tile = false, side = 256, aspect = 1 } = {}) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -993,7 +999,7 @@ function cropPhoto(img, { tile, side, aspect = 1 }) {
   });
 }
 
-const range = (lo, hi) => (lo && hi && lo !== hi ? `Usually $${lo} to $${hi}` : lo || hi ? `Usually about $${lo || hi}` : "");
+export const range = (lo, hi) => (lo && hi && lo !== hi ? `Usually $${lo} to $${hi}` : lo || hi ? `Usually about $${lo || hi}` : "");
 const where = (x) => (x.link === "product" ? `At ${x.store}${x.price ? ` for ${money(Math.round(x.price * 100))}` : ""}` : `Search ${x.store}`);
 
 // Photo: Gemini suggests what it might be; tapping a suggestion fills the name, a store link, and the price when known.
@@ -1132,13 +1138,13 @@ function linkKey(raw) {
 }
 
 // The photo autofill found, if the link box still holds that link.
-const imageFor = (form) => (form.dataset.image && form.dataset.imageFor === form.elements.url.value.trim() ? form.dataset.image : undefined);
+export const imageFor = (form) => (form.dataset.image && form.dataset.imageFor === form.elements.url.value.trim() ? form.dataset.image : undefined);
 
 // A price filled in from the link stays in sync with the store (the server updates it on live checks) until
 // you type over it. form.dataset.priceAuto holds the price the link gave us.
 // form.dataset.priceGuess marks that price as an estimate (another currency, or not read from the page); autoPrice
 // then returns "guess" and the form asks you to check it.
-const autoPrice = (form) => {
+export const autoPrice = (form) => {
   const v = form.elements.price?.value.trim();
   return !!v && form.dataset.priceAuto === v ? (form.dataset.priceGuess ? "guess" : true) : false;
 };
@@ -1193,7 +1199,7 @@ function storeFromLink(raw) {
     return w && w.length >= 4 ? w.charAt(0).toUpperCase() + w.slice(1) : "the store";
   } catch { return "the store"; }
 }
-function wireAutofill(form) {
+export function wireAutofill(form) {
   wirePhoto(form);
   wirePriceSync(form);
   const url = form.elements.url, paste = form.querySelector("[data-paste]"), clear = form.querySelector("[data-clear]"), msg = form.querySelector(".fillmsg");
@@ -1451,7 +1457,7 @@ function wireName(form, onRename = () => {}) {
   return { sync, set };
 }
 
-const confirmRemove = () => ask("Remove this from your list?", { yes: "Remove", danger: true });
+export const confirmRemove = () => ask("Remove this from your list?", { yes: "Remove", danger: true });
 // A published wish of your own: Remove, or keep it in Maybe instead. Resolves true (remove), "alt" (Maybe) or false.
 const confirmRemoveOrMaybe = () => ask("Remove this from your list? Or move it back to Maybe, where only you can see it.", { yes: "Remove", danger: true, alt: `${LOCK} Move to Maybe` });
 

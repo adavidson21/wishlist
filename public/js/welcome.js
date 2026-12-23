@@ -1,9 +1,14 @@
-"use strict";
 // Signed-out screens: the landing page, invite and join flow, sign-in and PINs, the welcome tour and the install nudge.
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- welcome / join ----------
 // Invite links: /join/CODE?from=memberId (older links: /?code=CODE). The path stays until you've joined,
 // so a refresh keeps the invite. Personal invites add &hi=TOKEN: that link signs one person in as themselves.
+import { $, DI, LOCK } from "./base.js";
+import { AV_COLORS, BACK, CACHE_KEY, CHECK, CHEV, CONFETTI, GIFTBOX, PLUS, STAR, api, ask, avatar, buzz, closeSheet, createPasskey, esc, everyone, group, hash, heroTitle, initial, nameFields, notePhotos, oops, openSheet, passkeyBtn, passkeyOk, passkeySignIn, pinField, plural, reduceMotion, render, setHero, setTab, setToken, sheet, state, tile, tip, toast, wireForm } from "./core.js";
+import { LINK_I } from "./my-list.js";
+import { COPY, inviteCard, wireInviteCard } from "./circles.js";
+import { bdayPick } from "./profile.js";
+import { enablePush, joinCircle, pushSupported } from "./settings.js";
 function readInvite() {
   const m = location.pathname.match(/^\/join\/([A-Za-z0-9]+)/);
   const q = new URLSearchParams(location.search);
@@ -11,11 +16,11 @@ function readInvite() {
   const hi = (q.get("hi") || "").replace(/[^A-Za-z0-9]/g, "");
   return code || hi ? { code, from: q.get("from") || "", hi } : null;
 }
-let invite = readInvite();
+export let invite = readInvite();
 // Your own sign-in link. No circle code in it, so it works for people who aren't in a circle yet.
-const myLinkUrl = (token) => `${location.origin}/?hi=${encodeURIComponent(token)}`;
+export const myLinkUrl = (token) => `${location.origin}/?hi=${encodeURIComponent(token)}`;
 // What someone pasted into "Already on Hints?": a sign-in link, an invite link, or a bare code.
-function readPasted(value) {
+export function readPasted(value) {
   const v = String(value || "").trim();
   const hi = v.match(/[?&]hi=([A-Za-z0-9]+)/)?.[1] || "";
   const code = (v.match(/\/join\/([A-Za-z0-9]+)/)?.[1] || (/^[A-Za-z0-9 -]{3,12}$/.test(v) ? v : "")).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -69,7 +74,7 @@ const perks = () => `<div class="perks">
   <div class="perk slide" style="animation-delay:1.5s"><span class="pi" style="background:var(--t1);color:var(--t1-ink)">${LOCK.replace(/width="14" height="14"/, 'width="22" height="22"')}</span><span>Gifts stay a surprise<small>You never see what's been bought for you</small></span></div>
 </div>`;
 
-async function renderWelcome(step = "code", info = {}) {
+export async function renderWelcome(step = "code", info = {}) {
   const v = $("#view");
   $("#hero").classList.toggle("tall", step === "invite" || step === "badInvite");
   const backBtn = `<button class="back" type="button" id="backBtn">${BACK} Back</button>`;
@@ -373,7 +378,6 @@ async function renderWelcome(step = "code", info = {}) {
 // The front door for someone with no invite: what Hints is, why it's nicer than the group text, and how to start.
 // Invite links skip this and open straight to their circle.
 const L_ICON = (d) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const L_LINK = L_ICON('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>');
 const L_CHECK = L_ICON('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>');
 const L_CHAT = L_ICON('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>');
 const L_BELL = L_ICON('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>');
@@ -451,7 +455,7 @@ function renderLanding() {
 // Everyone needs a PIN. People from before PINs were required (or whose PIN someone cleared) get this sheet, which
 // can't be closed until they pick one.
 let pinAsked = false;
-function requirePin() {
+export function requirePin() {
   if (pinAsked || state.me.hasPin || tourEl.open) return;
   pinAsked = true;
   guidedThisVisit = true;
@@ -479,7 +483,7 @@ function requirePin() {
 }
 
 // Waiting for a circle's admin to let you in (Ask to join).
-function renderWaiting() {
+export function renderWaiting() {
   $("#tabs").hidden = true;
   $("#navMe") && ($("#navMe").hidden = true);
   const p = state.pending[0];
@@ -503,7 +507,7 @@ function renderWaiting() {
 }
 
 // Forget this device's sign-in and go back to the start.
-function signOutHere() {
+export function signOutHere() {
   setToken(null);
   try { localStorage.removeItem(CACHE_KEY); } catch {}
   state.me = null;
@@ -513,7 +517,7 @@ function signOutHere() {
 }
 
 // Signed in: clean up the URL, then the welcome tour (for new people) plays over My list.
-function finishJoin({ token }, how = {}) {
+export function finishJoin({ token }, how = {}) {
   setToken(token);
   try { localStorage.removeItem(CACHE_KEY); } catch {}
   invite = null;
@@ -528,7 +532,7 @@ function finishJoin({ token }, how = {}) {
 
 // Confetti from a point on screen (default: the middle). Skipped with Reduce Motion.
 // spread < 1 keeps it small (the little puff on a Done check).
-function party(x = innerWidth / 2, y = innerHeight / 2.6, count = 34, spread = 1) {
+export function party(x = innerWidth / 2, y = innerHeight / 2.6, count = 34, spread = 1) {
   if (reduceMotion()) return;
   const colors = ["#7A1B36", "#D9A94A", "#2F6B4F", "#E8A5B5", "#33407A"];
   const el = document.createElement("div");
@@ -545,7 +549,7 @@ function party(x = innerWidth / 2, y = innerHeight / 2.6, count = 34, spread = 1
 }
 
 // ---------- invite link opened while signed in ----------
-async function offerJoin(inv) {
+export async function offerJoin(inv) {
   if (inv.hi) {
     // Someone's personal invite opened on a phone that's already signed in (often your own, testing it).
     let res;
@@ -593,8 +597,8 @@ async function offerJoin(inv) {
 
 // ---------- welcome tour ----------
 // Shown once per person after they join (the server remembers), and from Settings any time.
-const tourEl = $("#tour");
-let installPrompt = null;
+export const tourEl = $("#tour");
+export let installPrompt = null;
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; paintInstallCard(); });
 addEventListener("appinstalled", () => {
   installPrompt = null;
@@ -614,8 +618,8 @@ addEventListener("appinstalled", () => {
 const INSTALL_KEY = "wishlist-install";
 function readInstall() { try { return JSON.parse(localStorage.getItem(INSTALL_KEY)) || {}; } catch { return {}; } }
 function saveInstall(v) { try { localStorage.setItem(INSTALL_KEY, JSON.stringify(v)); } catch {} }
-const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const isAppleMobile = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+export const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+export const isAppleMobile = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 function installWay() {
   const ua = navigator.userAgent;
   if (isStandalone()) return null;
@@ -624,24 +628,24 @@ function installWay() {
   if (isAppleMobile()) return /CriOS|EdgiOS|FxiOS/.test(ua) ? "ios-other" : "ios";
   return null;
 }
-function installDue() {
+export function installDue() {
   const st = readInstall();
   return !!installWay() && !st.done && !st.off && Date.now() > (st.until || 0) && !!state.me?.onboarded && !state.toured;
 }
 
 const SHARE_IOS = '<svg class="ico-in" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
 const ADD_HOME = '<svg class="ico-in" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-label="Add to Home Screen"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
-const DOTS = '<svg class="ico-in" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-label="More"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+export const DOTS = '<svg class="ico-in" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-label="More"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 const KEBAB = '<svg class="ico-in" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-label="Menu"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>';
 
 // My list shows one nudge card at a time, most useful first. The rest wait their turn (a later visit, or once this
 // one is answered). Called after each card paints.
-function oneNudge() {
+export function oneNudge() {
   const cards = ["#lastNotice", "#staleNudge", "#installCard", "#pushNudge", "#bdayNudge"].map((sel) => $(sel)).filter(Boolean);
   cards.forEach((el, n) => { el.style.display = n ? "none" : ""; });
 }
 
-function paintInstallCard() {
+export function paintInstallCard() {
   const slot = $("#installSlot");
   if (!slot) return;
   if (!installDue()) { slot.innerHTML = ""; return; }
@@ -668,7 +672,7 @@ function paintInstallCard() {
   };
 }
 
-async function startInstall() {
+export async function startInstall() {
   const way = installWay();
   if (way === "prompt") {
     try {
@@ -747,7 +751,7 @@ function installHowTo(way) {
       });
     });
 }
-const LOCK_BIG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+export const LOCK_BIG = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path class="shackle" d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 const GIFT_W = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>';
 
 function ringScene() {
@@ -793,8 +797,11 @@ const installScene = () => `<div class="scene"><span class="blob"></span><div cl
 
 // One walkthrough per visit: once the welcome tour, the PIN sheet or a page tour has shown, page tours wait for
 // another visit. Page tours that start on their own show one tip, with "Show me around" for the rest.
-let guidedThisVisit = false;
-function openTour() {
+export let guidedThisVisit = false;
+// Other files can't assign an imported name, so they call these.
+export const markGuided = () => { guidedThisVisit = true; };
+export const clearInvite = () => { invite = null; };
+export function openTour() {
   guidedThisVisit = true;
   state.toured = true;
   const w = state.welcome || {};
@@ -918,7 +925,7 @@ function openTour() {
 }
 tourEl.addEventListener("cancel", (e) => { e.preventDefault(); finishTour(); });
 
-function finishTour() {
+export function finishTour() {
   if (!tourEl.open) return;
   tourEl.close();
   if (tourEl.dataset.kind === "budget") { delete tourEl.dataset.kind; return; } // the Budget guide: nothing else to do
@@ -935,12 +942,12 @@ function finishTour() {
 // "Add 3 things" on My list, after the tour. Remembered on this device until you reach 3.
 const STARTER_KEY = "wishlist-starter";
 // A one-time "add your birthday" card on My list, until you add one or tap Not now.
-const BDAY_NUDGE_KEY = "wishlist-bday-nudge";
+export const BDAY_NUDGE_KEY = "wishlist-bday-nudge";
 // In November, a "Your list hasn't changed since last year" card on My list when no published wish was added
 // or edited this year. "Looks good" hides it until next November on every device (members.stale_ok_year), and also
 // skips that year's Nov 15 reminder notification.
-const STALE_NUDGE_KEY = "wishlist-stale-nudge";
-function showStaleNudge(live) {
+export const STALE_NUDGE_KEY = "wishlist-stale-nudge";
+export function showStaleNudge(live) {
   const t = state.today || 0, year = Math.floor(t / 10000);
   if (Math.floor(t / 100) % 100 !== 11 || !live.length) return false;
   const latest = live.reduce((a, i) => [a, i.created_at || "", i.updated_at || ""].sort().pop(), "");
@@ -948,15 +955,15 @@ function showStaleNudge(live) {
   if (state.me.staleOk === year) return false;
   try { return localStorage.getItem(STALE_NUDGE_KEY) !== `${state.me.id}:${year}`; } catch { return false; }
 }
-const showBdayNudge = () => { if (state.me?.profile?.birthday) return false; try { return localStorage.getItem(BDAY_NUDGE_KEY) !== state.me.id; } catch { return false; } };
-function readStarter() { try { return localStorage.getItem(STARTER_KEY) === state.me?.id; } catch { return false; } }
-function writeStarter(on) { try { on ? localStorage.setItem(STARTER_KEY, state.me.id) : localStorage.removeItem(STARTER_KEY); } catch {} }
-const STARTER_IDEAS = [["book", "A book", { kind: "idea", placeholder: "A book you'd like to read" }], ["sock", "Something cozy", { kind: "idea", placeholder: "Something comfy to wear or wrap up in" }],
+export const showBdayNudge = () => { if (state.me?.profile?.birthday) return false; try { return localStorage.getItem(BDAY_NUDGE_KEY) !== state.me.id; } catch { return false; } };
+export function readStarter() { try { return localStorage.getItem(STARTER_KEY) === state.me?.id; } catch { return false; } }
+export function writeStarter(on) { try { on ? localStorage.setItem(STARTER_KEY, state.me.id) : localStorage.removeItem(STARTER_KEY); } catch {} }
+export const STARTER_IDEAS = [["book", "A book", { kind: "idea", placeholder: "A book you'd like to read" }], ["sock", "Something cozy", { kind: "idea", placeholder: "Something comfy to wear or wrap up in" }],
   ["pan", "For the kitchen", { kind: "idea", placeholder: "A tool or treat for the kitchen" }], ["ticket", "An experience", { kind: "experience", placeholder: "Tickets, a class, a day out" }],
   ["card", "Gift cards", { giftCards: true }]];
 
 // The birthday nudge's sheet: just month and day, saved right here (the year and the rest live in Profile).
-function quickBirthday() {
+export function quickBirthday() {
   openSheet(`
     <h3>When's your birthday?</h3>
     <p class="subtle">No year needed.</p>
@@ -979,10 +986,10 @@ function quickBirthday() {
 }
 
 // ---------- empty state: a bobbing gift box that pops open ----------
-function giftBox(label) {
+export function giftBox(label) {
   return `<button class="giftbox" type="button" data-giftbox aria-label="${esc(label)}">${GIFTBOX}<span class="shadow"></span></button>`;
 }
-function wireGiftBox(root, action) {
+export function wireGiftBox(root, action) {
   const box = root.querySelector("[data-giftbox]");
   if (!box) return;
   box.onclick = () => {

@@ -1,11 +1,19 @@
-"use strict";
 // The My list tab: your wishes (cards, list and simple views, reorder, filters) and "Ideas for you".
-// One of the app's classic scripts, loaded in order by index.html (see docs/DEVELOPERS.md, "The app page").
+// An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- my list ----------
 // Two sides behind a switch: Wish list (published, what your circles see; opens by default) and Maybe
 // (drafts only you can see; new wishes start here). A published wish can go back with Move to Maybe.
-const LINK_I = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
-const MAYBE_NOTE = `<p class="maybe-note">${LOCK}<span><strong>Only you can see this.</strong></span></p>`;
+import { $, DI, LOCK } from "./base.js";
+import { CAT, CATS, CONFETTI, GIFTBOX, ICON_PATHS, PENCIL, PLUS, PUBLISH_ICON, SPARKS, STAR, api, buzz, catIcon, catOf, closeSheet, createPasskey, esc, estFound, everyone, fetchImages, groupName, guessTip, hash, helpQ, heroTitle, host, iconFor, isGuess, load, money, multi, oops, openSheet, passkeyOk, photoTile, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sidePrice, state, tile, tip, toast, wireForm } from "./core.js";
+import { BDAY_NUDGE_KEY, DOTS, STALE_NUDGE_KEY, STARTER_IDEAS, giftBox, oneNudge, openTour, paintInstallCard, party, quickBirthday, readStarter, showBdayNudge, showStaleNudge, wireGiftBox, writeStarter } from "./welcome.js";
+import { EXT_I, addThing, brandOf, confirmRemove, detailChips, editItem, linkBadge, lkCard, nameBlock, range, rangeLabel } from "./add.js";
+import { SHARE_IC, startCircleSheet } from "./circles.js";
+import { PRICE_BUCKETS, inBucket } from "./person.js";
+import { wireFolds } from "./budget.js";
+import { GC, heldCard, myGiftCards, pickGiftCards, receivedSection, shareOutside, wireReceived } from "./sharing.js";
+import { circleInviteCards, hhInviteCards, paintPushNudge, seg, wireCircleInvites, wireHhInvites, wireSeg } from "./settings.js";
+export const LINK_I = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+export const MAYBE_NOTE = `<p class="maybe-note">${LOCK}<span><strong>Only you can see this.</strong></span></p>`;
 
 // Filters, sort and layout for My list. Shared by both sides; layout and sort are remembered per device.
 const SIMPLE_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
@@ -21,9 +29,9 @@ const MINE_LAYOUTS = [
 // pressed: the simple list is showing. Used on My list and on other people's lists.
 // Share your list (the same sheet as before): an icon on My list's toolbar.
 const shareBtn = () => `<button class="iconbtn vtoggle" type="button" id="mShare" aria-label="Share your list" title="${state.me.shareToken ? "Your share link is on" : "Share your list"}">${SHARE_IC}</button>`;
-const simpleBtn = (id, pressed) => `<button class="iconbtn vtoggle" type="button" id="${id}" aria-pressed="${pressed}" aria-label="Simple list" title="${pressed ? "Show pictures" : "Show as a simple list"}">${SIMPLE_I}</button>`;
-const CLOSE_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-const SEARCH_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
+export const simpleBtn = (id, pressed) => `<button class="iconbtn vtoggle" type="button" id="${id}" aria-pressed="${pressed}" aria-label="Simple list" title="${pressed ? "Show pictures" : "Show as a simple list"}">${SIMPLE_I}</button>`;
+export const CLOSE_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+export const SEARCH_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
 function mineFilter() {
   if (!state.mineF) {
     let saved = {};
@@ -42,7 +50,7 @@ function mineFilter() {
 }
 // Phones and tablets start on Gallery, computers on List. Each remembers its own choice; phones use a new key
 // so everyone's phone starts on Gallery once, whatever it was set to before.
-const onPhone = () => !matchMedia("(min-width: 1024px)").matches;
+export const onPhone = () => !matchMedia("(min-width: 1024px)").matches;
 const layoutPref = () => (onPhone() ? "layoutPhone" : "layout");
 const picDefault = () => (onPhone() ? "grid" : "list");
 function saveMinePrefs() {
@@ -53,7 +61,7 @@ function saveMinePrefs() {
 }
 // The owner's own order (drag to reorder). Wishes not placed yet come first: top picks, then newest.
 // Others see the same order by default (Their order).
-const ownOrder = (a, b) => (a.pos != null) - (b.pos != null) || (a.pos ?? 0) - (b.pos ?? 0)
+export const ownOrder = (a, b) => (a.pos != null) - (b.pos != null) || (a.pos ?? 0) - (b.pos ?? 0)
   || (b.priority === "must") - (a.priority === "must") || String(b.created_at).localeCompare(String(a.created_at));
 // Reorder mode (the Reorder button on the Wish list): every wish, in your order, as slim rows with a grip, whatever
 // the layout, sort or filters are. Done goes back to the layout you had, sorted by My order.
@@ -88,8 +96,8 @@ function mineVisible(items) {
 
 // Toolbar: one quiet row (how many, search behind an icon, and a Filter button). Sort, layout, Top picks, categories
 // and price all live in the Filter sheet; filters that are on show as small chips under the row, each with an X.
-const MINE_TOOLS_AT = 8;
-const FILTER_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
+export const MINE_TOOLS_AT = 8;
+export const FILTER_I = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
 // What this side offers to filter by (only what's on it).
 function mineFacets(items, side) {
   const f = mineFilter();
@@ -191,7 +199,7 @@ function mineItemsHtml(items, all, anim) {
   return `<div class="stack mlist">${items.map((i, k) => itemRow(i, anim ? k : -1)).join("")}</div>`;
 }
 
-async function renderMine() {
+export async function renderMine() {
   const isLive = renderLive();
   const data = await load("list");
   if (!isLive()) return;
@@ -393,7 +401,7 @@ function ideasInner(items) {
 // ideas pop out, a line of chatter changes every couple of seconds, and a bar creeps along.
 // The small picture on an idea: its photo (falls back to the drawing if it won't load, like wishes), or the drawing
 // for its name, or for the category Gemini picked when the name doesn't say.
-function ideaTile(x) {
+export function ideaTile(x) {
   if (x.image) return photoTile(x.image, x.title, x.title);
   const byName = iconFor(x.title);
   const icon = byName !== "gift" ? byName : CAT[x.category]?.icon || "gift";
@@ -402,7 +410,7 @@ function ideaTile(x) {
 const IDEAS_POPS = ["toy", "book", "headphones", "shirt", "candle", "mug", "gem", "treat"]; // drawings from ICON_PATHS
 const IDEAS_SAYS = ["Peeking at your list...", "Figuring out your vibe...", "Asking the elves for ideas...", "Skipping anything you already have...",
   "Checking store shelves...", "Comparing prices...", "Finding the photos...", "Wrapping them up...", "Almost there, tying the bows..."];
-const CHECK_SM = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+export const CHECK_SM = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function wireIdeas(v, items) {
   const card = $("#ideasCard", v);
   if (!card) return;
@@ -805,7 +813,7 @@ function setMineView(view) {
 }
 
 // A removed wish shrinks and fades where it sat before the list closes the gap (skipped with Reduce Motion).
-function poofOut(id) {
+export function poofOut(id) {
   const card = document.querySelector(`#view .row[data-id="${CSS.escape(id)}"]`);
   if (!card || reduceMotion()) return Promise.resolve();
   card.classList.add("poof");
@@ -866,7 +874,7 @@ function simpleRow(i, n = 0) {
   </div>`;
 }
 // Name (with the brand in front, once) and one line of store, size and color, plus any small badges.
-function simpleText(i, badges = []) {
+export function simpleText(i, badges = []) {
   const brand = brandOf(i);
   let title = i.title;
   if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
@@ -965,7 +973,7 @@ function galleryCard(i, n = 0) {
 }
 
 // Publish a Maybe wish right away, with Undo in the toast (the same as Save and publish in its edit sheet).
-async function confirmPublish(item) {
+export async function confirmPublish(item) {
   if (!item) return;
   try {
     await api("item/publish", { id: item.id });
@@ -992,12 +1000,12 @@ function hiddenTag(i) {
 }
 
 // One switch per family: on = that family can see this wish. Everything else is the same for every family.
-function familySwitches(hiddenFrom = [], heading = true) {
+export function familySwitches(hiddenFrom = [], heading = true) {
   if (!multi()) return "";
   return `${heading ? '<p style="font-weight:700;color:var(--ink);margin:4px 0 8px">Who can see this</p>' : ""}
     ${state.groups.map((g) => `<label class="check"><span>${esc(g.name)}</span><input type="checkbox" data-fam="${esc(g.id)}" ${hiddenFrom.includes(g.id) ? "" : "checked"}></label>`).join("")}`;
 }
-const hiddenFromForm = (form) => [...form.querySelectorAll("[data-fam]")].filter((x) => !x.checked).map((x) => x.dataset.fam);
+export const hiddenFromForm = (form) => [...form.querySelectorAll("[data-fam]")].filter((x) => !x.checked).map((x) => x.dataset.fam);
 
 // Top pick is the old "must have": one tap on the card, saved right away.
 async function toggleTopPick(item, btn) {

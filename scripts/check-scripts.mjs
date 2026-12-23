@@ -1,22 +1,21 @@
-// The app page loads its code as plain (classic) scripts, in order: public/index.html lists them, all sharing one
-// global scope, so a function in core.js can call one in budget.js. That only works once every file has loaded.
-// Code that runs WHILE a file loads (top-level statements, and the functions they call) may only use names from
-// that file or earlier ones. This check fails when it reaches for a later file, and when the service worker's
-// offline list (SHELL in public/sw.js) is missing a file the page needs.
+// The app page's code is ES modules in public/js/: index.html loads app.js, which imports every area, and each file
+// imports what it uses from the others. Files import each other in circles (core calls screens, screens call core),
+// which is fine for code inside functions, but code that runs WHILE a file loads (top-level statements, and the
+// functions they call) may only use a const or let from a file that has already run. This check works out the order
+// the browser runs the files in, and fails when load-time code reaches a name that isn't ready yet. Function
+// declarations are ready from the start, so it follows their bodies instead. It also fails when a file isn't
+// loaded at all, or when the service worker's offline list (SHELL in public/sw.js) is missing one.
 import { readFileSync, readdirSync } from "node:fs";
 import * as acorn from "acorn";
 
 const root = new URL("../public/", import.meta.url);
 const html = readFileSync(new URL("index.html", root), "utf8");
-const files = [...html.matchAll(/<script src="\/(js\/[^"]+)"><\/script>/g)].map((m) => m[1]);
 let bad = 0;
 const fail = (msg) => { console.error(msg); bad++; };
 
-const onDisk = readdirSync(new URL("js/", root)).filter((f) => f.endsWith(".js")).map((f) => `js/${f}`);
-for (const f of onDisk) if (!files.includes(f)) fail(`public/${f} isn't loaded by public/index.html`);
-
-const sw = readFileSync(new URL("sw.js", root), "utf8");
-for (const f of [...files, "app.css"]) if (!sw.includes(`"/${f}"`)) fail(`SHELL in public/sw.js is missing "/${f}"`);
+const entries = [...html.matchAll(/<script type="module" src="\/(js\/[^"]+)"><\/script>/g)].map((m) => m[1]);
+if (entries.length !== 1) fail(`public/index.html should load exactly one module (js/app.js), found ${entries.length}`);
+if (/<script src="\/js\//.test(html)) fail("public/index.html loads a file in js/ as a classic script; it's a module now (import it from js/app.js)");
 
 const isFn = (n) => /Function/.test(n.type);
 const names = (p, out = []) => {
@@ -45,43 +44,73 @@ function used(node, isBody = false) {
   return out;
 }
 
-const where = new Map(); // name -> index of the file that declares it
-const fns = new Map(); // function name -> its node
-const asts = files.map((f, i) => {
-  const ast = acorn.parse(readFileSync(new URL(f, root), "utf8"), { ecmaVersion: "latest", sourceType: "script", locations: true });
-  for (const s of ast.body) {
-    if (s.type === "FunctionDeclaration" || s.type === "ClassDeclaration") {
-      if (where.has(s.id.name)) fail(`${s.id.name} is declared in both public/${files[where.get(s.id.name)]} and public/${f}`);
-      where.set(s.id.name, i);
-      if (s.type === "FunctionDeclaration") fns.set(s.id.name, s);
+// Each file: its imports (in order), what it declares, and its load-time statements.
+const mods = new Map();
+function load(file) {
+  if (mods.has(file)) return mods.get(file);
+  const m = { file, deps: [], imported: new Map(), decl: new Map(), hoisted: new Set(), fns: new Map(), top: [] };
+  mods.set(file, m);
+  const ast = acorn.parse(readFileSync(new URL(file, root), "utf8"), { ecmaVersion: "latest", sourceType: "module", locations: true });
+  for (let s of ast.body) {
+    if (s.type === "ImportDeclaration") {
+      const dep = new URL(s.source.value, new URL(file, root)).href.slice(root.href.length);
+      m.deps.push(dep);
+      for (const sp of s.specifiers) m.imported.set(sp.local.name, { dep, name: sp.imported?.name ?? sp.local.name });
+      continue;
     }
-    if (s.type === "VariableDeclaration") for (const d of s.declarations) {
-      for (const n of names(d.id)) {
-        if (where.has(n)) fail(`${n} is declared in both public/${files[where.get(n)]} and public/${f}`);
-        where.set(n, i);
+    if (s.type === "ExportNamedDeclaration") { if (!s.declaration) continue; s = s.declaration; }
+    if (s.type === "FunctionDeclaration") { m.decl.set(s.id.name, true); m.hoisted.add(s.id.name); m.fns.set(s.id.name, s); continue; }
+    if (s.type === "ClassDeclaration") { m.decl.set(s.id.name, true); m.top.push(s); continue; }
+    if (s.type === "VariableDeclaration") {
+      for (const d of s.declarations) {
+        for (const n of names(d.id)) m.decl.set(n, true);
+        if (d.id.type === "Identifier" && d.init && isFn(d.init)) m.fns.set(d.id.name, d.init);
       }
-      if (d.id.type === "Identifier" && d.init && isFn(d.init)) fns.set(d.id.name, d.init);
+      if (s.declarations.every((d) => !d.init || isFn(d.init))) continue;
     }
+    m.top.push(s);
   }
-  return ast;
-});
+  for (const d of m.deps) load(d);
+  return m;
+}
+for (const e of entries) load(e);
 
-asts.forEach((ast, i) => {
-  for (const s of ast.body) {
-    if (s.type === "FunctionDeclaration") continue;
-    if (s.type === "VariableDeclaration" && s.declarations.every((d) => !d.init || isFn(d.init))) continue;
+const onDisk = readdirSync(new URL("js/", root)).filter((f) => f.endsWith(".js")).map((f) => `js/${f}`);
+for (const f of onDisk) if (!mods.has(f)) fail(`public/${f} isn't imported by anything js/app.js loads`);
+const sw = readFileSync(new URL("sw.js", root), "utf8");
+for (const f of [...mods.keys(), "app.css"]) if (!sw.includes(`"/${f}"`)) fail(`SHELL in public/sw.js is missing "/${f}"`);
+
+// The order the browser runs them: depth first through each file's imports, a file after everything it imports
+// (a file already on the way is skipped, which is how circles are broken).
+const ran = new Map(); // file -> position it ran in
+const onTheWay = new Set();
+function run(file) {
+  if (ran.has(file) || onTheWay.has(file)) return;
+  onTheWay.add(file);
+  for (const d of mods.get(file).deps) run(d);
+  onTheWay.delete(file);
+  // Everything this file's load-time code touches must be ready by now.
+  const m = mods.get(file);
+  for (const s of m.top) {
     const seen = new Set();
-    const queue = [...used(s)];
+    const queue = [...used(s)].map((name) => ({ file, name }));
     while (queue.length) {
-      const n = queue.pop();
-      if (seen.has(n)) continue;
-      seen.add(n);
-      const at = where.get(n);
-      if (at > i) fail(`public/${files[i]}:${s.loc.start.line} runs while the page loads and needs ${n}, which public/${files[at]} declares later. Move one of them.`);
-      else if (fns.has(n)) queue.push(...used(fns.get(n), true));
+      let { file: f, name } = queue.pop();
+      // Follow imports to the file that declares the name.
+      for (let hop = 0; hop < 20 && !mods.get(f).decl.has(name) && mods.get(f).imported.has(name); hop++) ({ dep: f, name } = mods.get(f).imported.get(name));
+      const key = `${f}:${name}`;
+      const owner = mods.get(f);
+      if (seen.has(key) || !owner.decl.has(name)) continue; // a global (document, GIFT_CARDS) or a local
+      seen.add(key);
+      if (f !== file && !owner.hoisted.has(name) && !ran.has(f)) {
+        fail(`public/${file}:${s.loc.start.line} runs while the page loads and needs ${name} from public/${f}, which hasn't run yet. Move ${name} to a file that runs earlier (js/base.js imports nothing, so it always runs first), or use it inside a function.`);
+      }
+      if (owner.fns.has(name)) queue.push(...[...used(owner.fns.get(name), true)].map((n) => ({ file: f, name: n })));
     }
   }
-});
+  ran.set(file, ran.size);
+}
+for (const e of entries) run(e);
 
 if (bad) process.exit(1);
-console.log(`App scripts OK (${files.length} files)`);
+console.log(`App modules OK (${mods.size} files, run order: ${[...ran.keys()].map((f) => f.slice(3, -3)).join(", ")})`);
