@@ -1,0 +1,79 @@
+// Gifts (public/js/budget.js, People and To do tabs drawn with lit-html): names and gift titles show as typed in the
+// rows, an open row and the To do cards; a gift moves to its next step; at phone and desktop.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { serve } from "./server.mjs";
+
+let browser;
+before(async () => {
+  try { browser = await chromium.launch(); }
+  catch { browser = await chromium.launch({ channel: "chrome" }); }
+});
+after(() => browser?.close());
+
+const SAM = "Sam <u>S</u>";
+const GIFT = '<img src=x onerror="globalThis.pwned=1">Cozy socks';
+
+async function world() {
+  return serve((w) => {
+    const crew = w.circle("Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person(SAM, { circle: crew });
+    w.kim = w.person("Kim <i>K</i>", { circle: crew });
+    w.socks = w.item(w.sam, GIFT);
+    w.buy(w.alexis, w.socks);
+  });
+}
+async function open(app, width, hash = "#budget") {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+  await ctx.addInitScript((token) => {
+    localStorage.setItem("wishlist-token", token);
+    for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1");
+  }, app.w.alexis.token);
+  ctx.setDefaultTimeout(10000);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${app.url}/${hash}`);
+  await page.locator("#view .btabs").waitFor();
+  page.done = async () => {
+    assert.equal(await page.evaluate(() => globalThis.pwned), undefined, "typed text ran as markup");
+    assert.equal(await page.locator("#view img[src='x'], #view .brow-who u, #view .brow-who i:not(.meter i), #view .td-for u").count(), 0, "typed markup became elements");
+    const wide = await page.evaluate(() => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth);
+    assert.ok(wide <= 1, `page scrolls sideways by ${wide}px`);
+    await ctx.close();
+    assert.deepEqual(errors, [], "errors on the page");
+  };
+  return page;
+}
+
+for (const width of [390, 1280]) {
+  test(`People rows show names and gifts as typed (${width}px)`, async () => {
+    const app = await world();
+    const page = await open(app, width);
+    const sam = page.locator(`.brow[data-card="${app.w.sam.id}"]`);
+    await sam.locator(".b-nm").getByText(SAM, { exact: true }).waitFor();
+    await sam.locator(".brow-who small").getByText(GIFT).waitFor();
+    await page.locator(`.brow[data-card="${app.w.kim.id}"] .b-nm`).getByText("Kim <i>K</i>", { exact: true }).waitFor();
+    // Tapping the row opens its gifts underneath.
+    await sam.locator(".brow-who small").click();
+    await page.locator(`.brow-more[data-more="${app.w.sam.id}"] .td-t`).getByText(GIFT, { exact: true }).waitFor();
+    await page.done();
+    await app.close();
+  });
+}
+
+test("To do shows the gift as typed and moves it to its next step", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  await page.locator('[data-btab="bought"]').click();
+  const card = page.locator(".td-card").filter({ hasText: "Cozy socks" });
+  await card.locator(".td-t").getByText(GIFT, { exact: true }).waitFor();
+  await card.locator(".td-for").getByText(SAM).waitFor();
+  const before = await card.locator(".stage").textContent();
+  await card.locator("[data-next]").click();
+  await page.waitForFunction((was) => [...globalThis.document.querySelectorAll(".td-card .stage")].some((s) => s.textContent !== was), before);
+  await page.done();
+  await app.close();
+});
