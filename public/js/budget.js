@@ -450,7 +450,6 @@ function sheetGifts(el, rows) {
   wireGiftCards(box, gifts, [], () => sheetGifts(el, rows));
 }
 // Past gifts (History) sit in a stack like the Ideas section.
-const buyList = (html) => `<div class="stack buy-stack">${html}</div>`;
 const bsGifts = '<div class="bs-gifts" id="bsGifts"></div>';
 
 // Someone's details from Budget: what you got them, your ideas, and the budget.
@@ -1244,57 +1243,59 @@ function histPeople(entries) {
   return [...by.values()];
 }
 const histOccName = (season) => (season % 10000 === 1225 ? `Christmas ${histYear(season)}` : `Birthday ${histYear(season)}`);
+// History is drawn with lit-html templates: names, gift titles and notes are escaped by them.
 function histPersonRow(r, n) {
   const id = r.gifts.find((g) => g.subjectId)?.subjectId || r.key;
   const titles = r.gifts.map((g) => g.title);
-  return `<button type="button" class="row buy-person" data-hperson="${n}" aria-label="${esc(r.name)}: ${plural(r.gifts.length, "gift", "gifts")}. Open">
-    <span class="row-top">${avatar(r.name, id)}
+  return html`<button type="button" class="row buy-person" data-hperson=${n} aria-label=${`${r.name}: ${plural(r.gifts.length, "gift", "gifts")}. Open`}>
+    <span class="row-top">${raw(avatar(r.name, id))}
       <span class="row-main">
-        <span class="row-head"><span class="row-title">${esc(r.name)}</span>${r.spent ? `<span class="row-price">${money(r.spent)}</span>` : ""}</span>
-        <span class="from">${esc(titles.slice(0, 2).join(", ") + (titles.length > 2 ? ` and ${titles.length - 2} more` : "") || "No gifts listed")}</span>
-        ${r.budget ? `<span class="from">${r.spent > r.budget ? `${money(r.spent - r.budget)} over` : `${money(r.spent)} of ${money(r.budget)}`} budget</span>` : ""}
-      </span>${CHEV_R}</span></button>`;
+        <span class="row-head"><span class="row-title">${r.name}</span>${r.spent ? html`<span class="row-price">${money(r.spent)}</span>` : nothing}</span>
+        <span class="from">${titles.slice(0, 2).join(", ") + (titles.length > 2 ? ` and ${titles.length - 2} more` : "") || "No gifts listed"}</span>
+        ${r.budget ? html`<span class="from">${r.spent > r.budget ? `${money(r.spent - r.budget)} over` : `${money(r.spent)} of ${money(r.budget)}`} budget</span>` : nothing}
+      </span>${raw(CHEV_R)}</span></button>`;
 }
 // A past gift as a card like Bought's: photo or drawing, name (a link when there is one), price, who gave it.
 // lead: "For Sofia" where gifts for several people are listed together.
 function histCard(g, lead = "") {
-  const sub = [lead, g.by ? `From ${g.by}` : "", g.note || "", g.chipIn ? "Group gift share" : ""].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join("");
-  return `<div class="td-card hist-card">${tile({ ...g, id: g.id || g.title })}
-    <span class="td-main"><span class="td-t">${g.url ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.title)}</a>` : esc(g.title)}${g.qty > 1 ? ` <small>×${g.qty}</small>` : ""}</span>
-      <span class="td-s">${g.spent_cents ? `<span class="td-cost">${estMoney(g, g.spent_cents)}</span>` : ""}${sub}</span></span></div>`;
+  const sub = [lead, g.by ? `From ${g.by}` : "", g.note || "", g.chipIn ? "Group gift share" : ""].filter(Boolean).map((t) => html`<span>${t}</span>`);
+  return html`<div class="td-card hist-card">${raw(tile({ ...g, id: g.id || g.title }))}
+    <span class="td-main"><span class="td-t">${g.url ? html`<a href=${g.url} target="_blank" rel="noopener">${g.title}</a>` : g.title}${g.qty > 1 ? html` <small>×${g.qty}</small>` : nothing}</span>
+      <span class="td-s">${g.spent_cents ? html`<span class="td-cost">${estMoney(g, g.spent_cents)}</span>` : nothing}${sub}</span></span></div>`;
 }
+const histList = (cards) => html`<div class="stack buy-stack">${cards}</div>`;
 // What you gave someone for one past occasion: the same sheet as Budget's, with gift cards and no editing.
 function openHistorySheet(r) {
   const id = r.gifts.find((g) => g.subjectId)?.subjectId;
   const who = id && everyone().find((m) => m.id === id);
   const over = r.budget != null && r.spent > r.budget;
-  openSheet(`<h3>${esc(r.name)}</h3>
-    ${who ? sheetPeople([who]) : ""}
-    <div class="bs-money"><div class="bs-money-top"><span class="bs-money-t"><b class="${over ? "over" : ""}">${money(r.spent)} given</b>
-      <small>${r.budget != null ? `${over ? `${money(r.spent - r.budget)} over` : `${money(r.budget - r.spent)} under`} a ${money(r.budget)} budget · ` : ""}${esc(histOccName(r.season))}</small></span></div></div>
+  openSheet(html`<h3>${r.name}</h3>
+    ${who ? raw(sheetPeople([who])) : nothing}
+    <div class="bs-money"><div class="bs-money-top"><span class="bs-money-t"><b class=${over ? "over" : ""}>${money(r.spent)} given</b>
+      <small>${r.budget != null ? `${over ? `${money(r.spent - r.budget)} over` : `${money(r.budget - r.spent)} under`} a ${money(r.budget)} budget · ` : ""}${histOccName(r.season)}</small></span></div></div>
     <div class="label occ-label bs-label"><span>Gave<span class="chip-n">${r.gifts.length}</span></span></div>
-    ${r.gifts.length ? buyList(r.gifts.map((g) => histCard(g)).join("")) : '<p class="subtle">No gifts listed.</p>'}`, (el) => {
+    ${r.gifts.length ? histList(r.gifts.map((g) => histCard(g))) : html`<p class="subtle">No gifts listed.</p>`}`, (el) => {
     el.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { closeSheet(); setTab("family", b.dataset.open); }));
   });
 }
 async function renderHistoryTab(v) {
   setHero(budgetTitle());
-  v.innerHTML = `<p class="subtle" style="margin:0 0 10px">${SPIN}Loading...</p>`;
+  show(v, html`<p class="subtle" style="margin:0 0 10px">${raw(SPIN)}Loading...</p>`);
   let gifts, totals;
-  try { ({ gifts, totals } = await api("history")); } catch (e) { v.innerHTML = `<p class="subtle">${esc(e.message)}</p>`; return; }
+  try { ({ gifts, totals } = await api("history")); } catch (e) { show(v, html`<p class="subtle">${e.message}</p>`); return; }
   if (budgetTab() !== "history" || !v.isConnected) return;
   const all = histEntries(gifts, totals);
   const years = [...new Set(all.map((e) => histYear(e.season)))];
   const total = all.reduce((n, e) => n + (e.spent || 0), 0);
   if (!all.length) {
-    v.innerHTML = `<div class="empty"><strong>Nothing here yet</strong><p>After each Christmas and birthday, what you gave shows up here, so you never repeat a gift.</p></div>`;
+    show(v, html`<div class="empty"><strong>Nothing here yet</strong><p>After each Christmas and birthday, what you gave shows up here, so you never repeat a gift.</p></div>`);
     return;
   }
   if (!years.includes(state.histYear)) state.histYear = null;
-  v.innerHTML = `${histSumLine(gifts.length, total, years.length)}
-    ${years.length > 1 ? `<div class="chips mchips" role="group" aria-label="Year"><button type="button" class="chip" data-hyear="" aria-pressed="${!state.histYear}">All years</button>${years.map((y) =>
-      `<button type="button" class="chip" data-hyear="${y}" aria-pressed="${state.histYear === y}">${y}</button>`).join("")}</div>` : ""}
-    <input class="input" type="search" id="histQ" placeholder="Search by name or gift" aria-label="Search gift history" value="${esc(state.histQ || "")}" style="margin-bottom:4px"><div id="histList"></div>`;
+  show(v, html`${raw(histSumLine(gifts.length, total, years.length))}
+    ${years.length > 1 ? html`<div class="chips mchips" role="group" aria-label="Year"><button type="button" class="chip" data-hyear="" aria-pressed=${String(!state.histYear)}>All years</button>${years.map((y) =>
+      html`<button type="button" class="chip" data-hyear=${y} aria-pressed=${String(state.histYear === y)}>${y}</button>`)}</div>` : nothing}
+    <input class="input" type="search" id="histQ" placeholder="Search by name or gift" aria-label="Search gift history" value=${state.histQ || ""} style="margin-bottom:4px"><div id="histList"></div>`);
   let rows = [];
   const paint = () => {
     const q = (state.histQ || "").trim().toLowerCase();
@@ -1305,18 +1306,18 @@ async function renderHistoryTab(v) {
       return g.length ? { ...r, gifts: g } : null;
     }).filter(Boolean);
     rows = [];
-    let html = "";
+    const out = [];
     for (const y of [...new Set(shown.map((r) => histYear(r.season)))]) {
       const inYear = shown.filter((r) => histYear(r.season) === y);
       const yt = inYear.reduce((n, r) => n + (r.spent || 0), 0);
       const yb = inYear.reduce((n, r) => n + (r.budget || 0), 0);
-      html += `<div class="hist-year"><h3>${y}</h3><span>${yt ? money(yt) : ""}${yb ? `<small> of ${money(yb)}</small>` : ""}</span></div>`;
+      out.push(html`<div class="hist-year"><h3>${y}</h3><span>${yt ? money(yt) : ""}${yb ? html`<small> of ${money(yb)}</small>` : nothing}</span></div>`);
       for (const [label, list] of [["Christmas", inYear.filter((r) => r.season % 10000 === 1225)], ["Birthdays", inYear.filter((r) => r.season % 10000 !== 1225)]]) {
         if (!list.length) continue;
-        html += `<div class="hist-occ">${label}</div><div class="stack">${list.map((r) => histPersonRow(r, rows.push(r) - 1)).join("")}</div>`;
+        out.push(html`<div class="hist-occ">${label}</div><div class="stack">${list.map((r) => histPersonRow(r, rows.push(r) - 1))}</div>`);
       }
     }
-    $("#histList", v).innerHTML = html || `<p class="subtle" style="margin-top:14px">No gifts match.</p>`;
+    show($("#histList", v), out.length ? out : html`<p class="subtle" style="margin-top:14px">No gifts match.</p>`);
     v.querySelectorAll("[data-hperson]").forEach((b) => (b.onclick = () => openHistorySheet(rows[+b.dataset.hperson])));
   };
   paint();
@@ -1334,9 +1335,9 @@ export async function paintGivenCard(slot, id, name) {
   try { ({ gifts } = await api(`history?member=${encodeURIComponent(id)}`)); } catch { return; }
   if (!gifts.length || !slot.isConnected) return;
   const recent = gifts.slice(0, 5);
-  slot.innerHTML = `<div class="label">You've given ${esc(name)}${tip("Gifts for past Christmases and birthdays. Only you (and your household) see this.")}</div>
-    ${buyList(recent.map((g) => histCard(g, g.season % 10000 === 1225 ? `Christmas ${histYear(g.season)}` : `Birthday ${histYear(g.season)}`)).join(""))}
-    ${gifts.length > recent.length ? `<button class="linkbtn given-all" type="button" id="givenAll">See all ${gifts.length}</button>` : ""}`;
+  show(slot, html`<div class="label">You've given ${name}${raw(tip("Gifts for past Christmases and birthdays. Only you (and your household) see this."))}</div>
+    ${histList(recent.map((g) => histCard(g, g.season % 10000 === 1225 ? `Christmas ${histYear(g.season)}` : `Birthday ${histYear(g.season)}`)))}
+    ${gifts.length > recent.length ? html`<button class="linkbtn given-all" type="button" id="givenAll">See all ${gifts.length}</button>` : nothing}`);
   $("#givenAll", slot)?.addEventListener("click", () => { state.histQ = name; setBudgetTab("history"); setTab("notes"); });
 }
 
@@ -1361,16 +1362,16 @@ async function paintSheetHistory(slot, people) {
   const total = gifts.reduce((n, g) => n + (g.spent_cents || 0), 0);
   const MAX = 8;
   const shown = gifts.slice(0, MAX);
-  let html = "", last = null;
+  // Grouped under a label per occasion, in the order they came.
+  const groups = [];
   for (const g of shown) {
     const o = occ(g);
-    if (o !== last) { if (last) html += "</div>"; last = o; html += `<div class="hist-occ">${esc(o)}</div><div class="stack">`; }
-    html += histCard(g, many ? `For ${peopleNames(g.names)}` : "");
+    if (groups.at(-1)?.o !== o) groups.push({ o, list: [] });
+    groups.at(-1).list.push(g);
   }
-  if (last) html += "</div>";
-  slot.innerHTML = `<div class="label occ-label bs-label"><span>Past years<span class="chip-n">${gifts.length}</span></span>${total ? `<small class="bs-hist-t">${money(total)} given</small>` : ""}</div>
-    <div class="bs-hist-list">${html}</div>
-    ${gifts.length > MAX ? `<button class="linkbtn bs-hist-all" type="button" id="bsHistAll">See all ${gifts.length} in History</button>` : ""}`;
+  show(slot, html`<div class="label occ-label bs-label"><span>Past years<span class="chip-n">${gifts.length}</span></span>${total ? html`<small class="bs-hist-t">${money(total)} given</small>` : nothing}</div>
+    <div class="bs-hist-list">${groups.map(({ o, list }) => html`<div class="hist-occ">${o}</div><div class="stack">${list.map((g) => histCard(g, many ? `For ${peopleNames(g.names)}` : ""))}</div>`)}</div>
+    ${gifts.length > MAX ? html`<button class="linkbtn bs-hist-all" type="button" id="bsHistAll">See all ${gifts.length} in History</button>` : nothing}`);
   $("#bsHistAll", slot)?.addEventListener("click", () => {
     state.histQ = many ? "" : people[0].name;
     closeSheet(); setBudgetTab("history"); setTab("notes");
