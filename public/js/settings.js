@@ -129,9 +129,9 @@ export function paintPushNudge() {
   const slot = $("#pushSlot");
   if (!slot) return;
   if (!pushNudgeDue()) { slot.innerHTML = ""; return; }
-  slot.innerHTML = `<div class="starter slide" id="pushNudge" style="margin:0 0 14px"><strong>Want a heads up when your people add wishes?</strong>
+  show(slot, html`<div class="starter slide" id="pushNudge" style="margin:0 0 14px"><strong>Want a heads up when your people add wishes?</strong>
     <p>Hints can tell you when someone adds to their list or a birthday is coming up. Never between 9 pm and 8 am.</p>
-    <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="pushLater">Not now</button><button class="btn primary" type="button" id="pushYes">Turn on</button></div></div>`;
+    <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="pushLater">Not now</button><button class="btn primary" type="button" id="pushYes">Turn on</button></div></div>`);
   oneNudge();
   $("#pushYes", slot).onclick = async (e) => {
     const btn = e.currentTarget;
@@ -157,22 +157,22 @@ async function paintPush(card) {
   if (!card) return;
   const iOS = isAppleMobile();
   if (!pushSupported()) {
-    card.innerHTML = iOS && !isStandalone()
-      ? `<p class="sub">On iPhone and iPad, notifications work from the Hints app on your home screen. Add it there, open it, and turn them on here.</p>
+    show(card, iOS && !isStandalone()
+      ? html`<p class="sub">On iPhone and iPad, notifications work from the Hints app on your home screen. Add it there, open it, and turn them on here.</p>
         <button class="btn wide" type="button" id="pushInstall">Show me how</button>`
-      : `<p class="sub">This browser can't show notifications. Try Chrome, or Safari on a newer iPhone.</p>`;
+      : html`<p class="sub">This browser can't show notifications. Try Chrome, or Safari on a newer iPhone.</p>`);
     $("#pushInstall", card)?.addEventListener("click", () => startInstall());
     return;
   }
   if (Notification.permission === "denied") {
-    card.innerHTML = `<p class="sub">Notifications are blocked for Hints on this device. Turn them on in your ${iOS ? "iPhone's Settings > Notifications > Hints" : "browser or phone settings"}, then come back.</p>`;
+    show(card, html`<p class="sub">Notifications are blocked for Hints on this device. Turn them on in your ${iOS ? "iPhone's Settings > Notifications > Hints" : "browser or phone settings"}, then come back.</p>`);
     return;
   }
   let sub = null;
   try { ({ sub } = await pushSub()); } catch {}
   if (!sub) {
-    card.innerHTML = `<p class="sub">Get a heads up when someone adds wishes, a birthday is coming, or a group gift starts. Nothing between 9 pm and 8 am.</p>
-      <button class="btn primary wide" type="button" id="pushOn">Turn on notifications</button>`;
+    show(card, html`<p class="sub">Get a heads up when someone adds wishes, a birthday is coming, or a group gift starts. Nothing between 9 pm and 8 am.</p>
+      <button class="btn primary wide" type="button" id="pushOn">Turn on notifications</button>`);
     $("#pushOn", card).onclick = async (e) => {
       const b = e.currentTarget;
       b.disabled = true;
@@ -186,9 +186,10 @@ async function paintPush(card) {
   // Keep the server's copy current (it drops ones the push service says are gone).
   api("push/subscribe", { subscription: sub.toJSON() }).catch(() => {});
   const prefs = state.me.notify || {};
-  card.innerHTML = `<p class="sub">On for this device. Nothing comes between 9 pm and 8 am; anything that came up overnight arrives in the morning.</p>
-    ${PUSH_KINDS.map(([k, t, d]) => swRow(`push_${k}`, t, d, k === "chatText" ? prefs[k] === true : prefs[k] !== false).replace('type="button"', `type="button" data-push-kind="${k}"`)).join("")}
-    <div class="actions"><button class="btn" type="button" id="pushTest">Send a test</button><button class="btn quiet danger" type="button" id="pushOff">Turn off here</button></div>`;
+  // swRow() builds a string from the app's own labels.
+  show(card, html`<p class="sub">On for this device. Nothing comes between 9 pm and 8 am; anything that came up overnight arrives in the morning.</p>
+    ${PUSH_KINDS.map(([k, t, d]) => raw(swRow(`push_${k}`, t, d, k === "chatText" ? prefs[k] === true : prefs[k] !== false).replace('type="button"', `type="button" data-push-kind="${k}"`)))}
+    <div class="actions"><button class="btn" type="button" id="pushTest">Send a test</button><button class="btn quiet danger" type="button" id="pushOff">Turn off here</button></div>`);
   card.querySelectorAll("[data-push-kind]").forEach((b) => (b.onclick = async () => {
     const on = b.getAttribute("aria-checked") !== "true";
     b.setAttribute("aria-checked", String(on));
@@ -214,13 +215,13 @@ async function paintPush(card) {
 function paintMyLink(card, fresh = null) {
   if (!card) return;
   const link = fresh ? myLinkUrl(fresh) : "";
-  card.innerHTML = fresh ? `<p class="sub">Save this somewhere safe, like a note or an email to yourself. It won't be shown again.</p>
-      <div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all">${esc(link)}</div>
-      <div class="actions" style="margin-top:12px"><button class="btn primary" type="button" id="myLinkCopy">${COPY} Copy</button></div>`
-    : state.me.hasLink ? `<p class="sub">You have a sign-in link. Lost it? Make a new one and the old one stops working.</p>
+  show(card, fresh ? html`<p class="sub">Save this somewhere safe, like a note or an email to yourself. It won't be shown again.</p>
+      <div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all">${link}</div>
+      <div class="actions" style="margin-top:12px"><button class="btn primary" type="button" id="myLinkCopy">${raw(COPY)} Copy</button></div>`
+    : state.me.hasLink ? html`<p class="sub">You have a sign-in link. Lost it? Make a new one and the old one stops working.</p>
       <div class="actions"><button class="btn quiet danger" type="button" id="myLinkOff">Turn off</button><button class="btn" type="button" id="myLinkNew">Make a new link</button></div>`
-    : `<p class="sub">Get a link that signs you in on a new phone or computer, no code needed.${state.me.hasPin ? " It still asks for your PIN." : ""}</p>
-      <button class="btn wide" type="button" id="myLinkNew">Make my sign-in link</button>`;
+    : html`<p class="sub">Get a link that signs you in on a new phone or computer, no code needed.${state.me.hasPin ? " It still asks for your PIN." : ""}</p>
+      <button class="btn wide" type="button" id="myLinkNew">Make my sign-in link</button>`);
   const set = async (on) => {
     try {
       const { token } = await api("me/link", { on });
@@ -241,10 +242,10 @@ function paintPasskeys(card) {
   if (!card) return;
   const list = state.me.passkeys || [];
   const when = (iso) => { try { return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); } catch { return ""; } };
-  card.innerHTML = `<p class="sub">Get back in with Face ID or your fingerprint, even on a new phone.</p>
-    ${list.map((p) => `<div class="pk-row"><span><strong>${esc(p.label || "Passkey")}</strong><small>Added ${esc(when(p.createdAt))}</small></span>
-      <button class="btn small quiet danger" type="button" data-pk="${esc(p.id)}">Remove</button></div>`).join("")}
-    <button class="btn wide" type="button" id="pkAdd" style="margin-top:${list.length ? 12 : 0}px">${list.length ? "Add a passkey on this device" : "Save a passkey"}</button>`;
+  show(card, html`<p class="sub">Get back in with Face ID or your fingerprint, even on a new phone.</p>
+    ${list.map((p) => html`<div class="pk-row"><span><strong>${p.label || "Passkey"}</strong><small>Added ${when(p.createdAt)}</small></span>
+      <button class="btn small quiet danger" type="button" data-pk=${p.id}>Remove</button></div>`)}
+    <button class="btn wide" type="button" id="pkAdd" style=${`margin-top:${list.length ? 12 : 0}px`}>${list.length ? "Add a passkey on this device" : "Save a passkey"}</button>`);
   $("#pkAdd", card).onclick = async () => {
     try { if (await createPasskey()) { toast("Passkey saved"); paintPasskeys(card); } } catch (e) { toast(e.message); }
   };
@@ -263,25 +264,25 @@ function paintPasskeys(card) {
 const SHORTCUT_URL = "";
 function paintAddKey(card, fresh = null) {
   if (!card) return;
-  const build = `<details class="more" style="margin-top:10px"><summary>Build the Shortcut yourself</summary>
+  const build = html`<details class="more" style="margin-top:10px"><summary>Build the Shortcut yourself</summary>
       <ol class="steps-mini">
         <li><b>1</b><span>Open the Shortcuts app, tap +, and name it <strong>Add to Hints</strong>.</span></li>
         <li><b>2</b><span>Tap the (i) button and turn on <strong>Show in Share Sheet</strong>.</span></li>
-        <li><b>3</b><span>Add <strong>Get Contents of URL</strong>: <span style="user-select:all;overflow-wrap:anywhere">${esc(location.origin)}/api/quickadd</span>, Method POST, Header <strong>x-hints-key</strong> = your key, Request Body JSON with <strong>text</strong> = Shortcut Input.</span></li>
+        <li><b>3</b><span>Add <strong>Get Contents of URL</strong>: <span style="user-select:all;overflow-wrap:anywhere">${location.origin}/api/quickadd</span>, Method POST, Header <strong>x-hints-key</strong> = your key, Request Body JSON with <strong>text</strong> = Shortcut Input.</span></li>
         <li><b>4</b><span>Add <strong>Show Notification</strong> with <strong>Contents of URL</strong>.</span></li>
       </ol></details>`;
-  card.innerHTML = fresh ? `<ol class="steps-mini" style="margin-top:0">
+  show(card, fresh ? html`<ol class="steps-mini" style="margin-top:0">
         <li><b>1</b><span>Copy your add key. It won't be shown again.</span></li>
         <li><b>2</b><span>${SHORTCUT_URL ? "Get the Shortcut and paste the key when it asks." : "Make the Shortcut (below) and paste the key into it."}</span></li>
         <li><b>3</b><span>Share any product and pick <strong>Add to Hints</strong>. It lands in Maybe.</span></li>
       </ol>
-      <div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all;margin-top:12px">${esc(fresh)}</div>
-      <div class="actions" style="margin-top:12px"><button class="btn${SHORTCUT_URL ? "" : " primary"}" type="button" id="addKeyCopy">${COPY} Copy key</button>${SHORTCUT_URL ? `<a class="btn primary" href="${esc(SHORTCUT_URL)}" target="_blank" rel="noopener">Get the Shortcut</a>` : ""}</div>
-      ${SHORTCUT_URL ? "" : build}`
-    : state.me.hasAddKey ? `<p class="sub">Add to Hints is set up. New phone or lost the key? Make a new one and the old one stops working.</p>
+      <div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all;margin-top:12px">${fresh}</div>
+      <div class="actions" style="margin-top:12px"><button class=${`btn${SHORTCUT_URL ? "" : " primary"}`} type="button" id="addKeyCopy">${raw(COPY)} Copy key</button>${SHORTCUT_URL ? html`<a class="btn primary" href=${SHORTCUT_URL} target="_blank" rel="noopener">Get the Shortcut</a>` : nothing}</div>
+      ${SHORTCUT_URL ? nothing : build}`
+    : state.me.hasAddKey ? html`<p class="sub">Add to Hints is set up. New phone or lost the key? Make a new one and the old one stops working.</p>
       <div class="actions"><button class="btn quiet danger" type="button" id="addKeyOff">Turn off</button><button class="btn" type="button" id="addKeyNew">Make a new key</button></div>`
-    : `<p class="sub">Share a product from Safari, Amazon or any app and it lands in your Maybe list. Takes a minute to set up.</p>
-      <button class="btn wide" type="button" id="addKeyNew">Set it up</button>`;
+    : html`<p class="sub">Share a product from Safari, Amazon or any app and it lands in your Maybe list. Takes a minute to set up.</p>
+      <button class="btn wide" type="button" id="addKeyNew">Set it up</button>`);
   const set = async (on) => {
     try {
       const { key } = await api("addkey", { on });
