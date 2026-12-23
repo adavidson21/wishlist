@@ -1,0 +1,120 @@
+// My list (public/js/my-list.js, drawn with lit-html): wish names, notes and search text show as typed in every
+// layout, search and the category chips filter the cards, Top pick saves, and Reorder moves a wish, at phone and desktop.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { serve } from "./server.mjs";
+
+let browser;
+before(async () => {
+  try { browser = await chromium.launch(); }
+  catch { browser = await chromium.launch({ channel: "chrome" }); }
+});
+after(() => browser?.close());
+
+const TITLE = '<img src=x onerror="globalThis.pwned=1">Cozy socks';
+const NOTE = "<b>Size</b> 9 please";
+// 9 wishes: enough for search, sort and the filter chips (8 or more).
+const OTHERS = ["Lamp", "Mug", "Scarf", "Book", "Candle", "Gloves", "Puzzle", "Tea"];
+
+async function world() {
+  return serve((w) => {
+    const crew = w.circle("Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.person("Sam", { circle: crew });
+    w.ids = OTHERS.map((t) => w.item(w.alexis, t));
+    w.socks = w.item(w.alexis, TITLE);
+    w.run("UPDATE items SET notes = ? WHERE id = ?", NOTE, w.socks);
+  });
+}
+async function open(app, width) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+  await ctx.addInitScript((token) => {
+    localStorage.setItem("wishlist-token", token);
+    for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1");
+    localStorage.setItem("wishlist-mine-view", JSON.stringify({ sortV3: "az" }));
+  }, app.w.alexis.token);
+  ctx.setDefaultTimeout(10000);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${app.url}/#mine`);
+  await page.locator("#mItems .row[data-id]").first().waitFor();
+  page.done = async () => {
+    assert.equal(await page.evaluate(() => globalThis.pwned), undefined, "typed text ran as markup");
+    assert.equal(await page.locator("#mItems img[src='x'], #mItems .row-notes b").count(), 0, "typed markup became elements");
+    const wide = await page.evaluate(() => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth);
+    assert.ok(wide <= 1, `page scrolls sideways by ${wide}px`);
+    await ctx.close();
+    assert.deepEqual(errors, [], "errors on the page");
+  };
+  return page;
+}
+// Picks a layout in the Sort and view sheet.
+async function layout(page, name) {
+  await page.locator("#mFilter").click();
+  await page.locator(`[data-flayout] >> text=${name}`).click();
+  await page.locator("#mfDone").click();
+  await page.locator(".sheet.open, #sheet.open").waitFor({ state: "detached" }).catch(() => {});
+}
+
+for (const width of [390, 1280]) {
+  test(`names and notes show as typed in every layout (${width}px)`, async () => {
+    const app = await world();
+    const page = await open(app, width);
+    if (width < 600) await layout(page, "List"); // phones open in Gallery
+    const card = page.locator(`#mItems .row[data-id="${app.w.socks}"]`);
+    await card.locator(".row-title").getByText(TITLE, { exact: true }).waitFor();
+    await card.locator(".row-notes").getByText(NOTE, { exact: true }).waitFor();
+    assert.equal(await card.getAttribute("aria-label"), `Edit ${TITLE}`);
+    await layout(page, "Gallery");
+    await page.locator(`#mItems .gcard[data-id="${app.w.socks}"] .gtitle`).getByText(TITLE, { exact: true }).waitFor();
+    await layout(page, "Simple");
+    await page.locator(`#mItems .crow[data-id="${app.w.socks}"] .crow-title`).getByText(TITLE, { exact: true }).waitFor();
+    await page.done();
+    await app.close();
+  });
+}
+
+test("search with markup in it filters the cards and stays as typed", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  await page.locator("#mStoggle").click();
+  await page.locator("#mSearch").fill("<b>lamp");
+  await page.locator("#mItems .nomatch").waitFor();
+  await page.locator("#mSearch").fill("lamp");
+  // (The count hides behind the search box on a phone.)
+  await page.locator("#mCount").getByText("1 of 9 wishes").waitFor({ state: "attached" });
+  assert.equal(await page.locator("#mItems .row[data-id]").count(), 1);
+  await page.locator("#mSearch").fill("");
+  await page.locator("#mCount").getByText("9 wishes").waitFor({ state: "attached" });
+  assert.equal(await page.locator("#mItems .row[data-id]").count(), 9);
+  await page.done();
+  await app.close();
+});
+
+test("Top pick saves and Reorder moves a wish", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  const star = page.locator(`#mItems [data-star="${app.w.ids[0]}"]`);
+  await star.click();
+  await page.locator(`#mItems [data-star="${app.w.ids[0]}"][aria-pressed="true"]`).waitFor();
+  const got = () => app.w.sql("SELECT id, priority FROM items WHERE owner_id = ?", app.w.alexis.id);
+  for (let k = 0; k < 50 && !(await got()).some((r) => r.priority === "must"); k++) await page.waitForTimeout(100);
+  assert.equal((await got()).find((r) => r.id === app.w.ids[0]).priority, "must");
+
+  await page.locator("#mReorder").click();
+  const rows = page.locator("#mItems .rorow");
+  await rows.first().waitFor();
+  const last = await rows.last().getAttribute("data-id");
+  await page.locator(`[data-grip="${last}"]`).focus();
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await rows.nth((await rows.count()) - 2).getAttribute("data-id"), last);
+  const order = () => app.w.sql("SELECT id FROM items WHERE owner_id = ? ORDER BY sort_pos", app.w.alexis.id).map((r) => r.id);
+  for (let k = 0; k < 50 && (await order()).at(-2) !== last; k++) await page.waitForTimeout(100);
+  assert.equal((await order()).at(-2), last, "new order saved");
+  await page.locator("#mRoDone").click();
+  await page.locator("#mItems .rorow").first().waitFor({ state: "detached" });
+  await page.done();
+  await app.close();
+});

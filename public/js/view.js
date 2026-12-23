@@ -19,3 +19,12 @@ export function show(container, template) {
   render(template, host);
   return host;
 }
+
+// A template drawn once, as loose nodes, to put in place of an element (el.replaceWith(frag(template))).
+export function frag(template) {
+  const box = document.createElement("div");
+  render(template, box);
+  const out = document.createDocumentFragment();
+  out.append(...box.childNodes);
+  return out;
+}
