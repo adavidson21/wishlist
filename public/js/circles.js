@@ -747,18 +747,18 @@ export async function renderFamily() {
   // underneath. On All circles (more than one), pick the circle first.
   const openCircleMenu = (fam) => {
     if (!fam) {
-      openSheet(`<h3>Invite to which circle?</h3>
-        <div class="cp-list">${state.groups.map((x) => `<button class="cp-row" type="button" data-ci="${esc(x.id)}">${tileAvatar(x.name, `g:${x.id}`)}<span class="cp-txt"><strong>${esc(x.name)}</strong><small>${plural(x.members.length, "person", "people")}${isAdmin(x) ? " · You're an admin" : ""}</small></span>${CHEV_R}</button>`).join("")}</div>`, (el) => {
+      openSheet(html`<h3>Invite to which circle?</h3>
+        <div class="cp-list">${state.groups.map((x) => html`<button class="cp-row" type="button" data-ci=${x.id}>${raw(tileAvatar(x.name, `g:${x.id}`))}<span class="cp-txt"><strong>${x.name}</strong><small>${plural(x.members.length, "person", "people")}${isAdmin(x) ? " · You're an admin" : ""}</small></span>${raw(CHEV_R)}</button>`)}</div>`, (el) => {
         el.querySelectorAll("[data-ci]").forEach((b) => (b.onclick = () => { closeSheet(); setTimeout(() => openCircleMenu(state.groups.find((x) => x.id === b.dataset.ci)), 200); }));
       });
       return;
     }
     const ad = adminsOf(fam).map((id) => (id === state.me.id ? "you" : personName(id)));
     const hh = hhIn(fam.members.filter((m) => m.id !== state.me.id)).size;
-    openSheet(`<h3>Invite to ${esc(fam.name)}</h3>
-      <p class="subtle c-menu-sub">Run by ${esc(andList(ad)) || "nobody yet"} · ${plural(fam.members.length, "person", "people")}${hh ? ` · ${plural(hh, "household", "households")}` : ""}</p>
+    openSheet(html`<h3>Invite to ${fam.name}</h3>
+      <p class="subtle c-menu-sub">Run by ${andList(ad) || "nobody yet"} · ${plural(fam.members.length, "person", "people")}${hh ? ` · ${plural(hh, "household", "households")}` : ""}</p>
       ${inviteCard(fam)}
-      ${isAdmin(fam) ? `<div class="c-inv-foot"><button class="btn quiet small" type="button" data-cm-manage>Manage circle</button></div>` : ""}`, (el) => {
+      ${isAdmin(fam) ? html`<div class="c-inv-foot"><button class="btn quiet small" type="button" data-cm-manage>Manage circle</button></div>` : nothing}`, (el) => {
       wireInviteCard(el, fam);
       $("[data-cm-manage]", el)?.addEventListener("click", () => { closeSheet(); setTimeout(() => openCircleManage(fam.id), 200); });
     });
@@ -792,7 +792,7 @@ export async function renderFamily() {
     show(v, html`${requestsHtml}
       ${people.length ? html`${catchUpHtml}${peopleLbl}<div class="csection">${groupsHtml(people)}</div>${myHtml}<p class="footnote c-nomatch" hidden>No one by that name.</p>` : html`
         <div class="empty">${raw(giftBox("Invite your people"))}<strong>Just you so far</strong><p>Their lists show up here once they join.</p></div>
-        <div style="margin-top:12px">${g ? raw(inviteCard(g)) : nothing}</div>`}
+        <div style="margin-top:12px">${g ? inviteCard(g) : nothing}</div>`}
       ${addRow}
       <p class="footnote">In another circle too, like friends or your partner's family? <button class="linkbtn" type="button" data-circle-new>Start or join one</button> and keep one list for both.</p>`);
   }
@@ -1156,18 +1156,18 @@ const QR_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" str
 export function inviteCard(g) {
   const link = inviteLink(g);
   const canSend = !!navigator.share;
-  return `<div class="ticket" data-ticket>
-    <div class="ticket-top">${DOODLE}<p>${esc(g.name)}</p>
-      <div class="code-big" role="img" aria-label="Invite code ${esc([...g.code].join(" "))}">${[...g.code].map((c, i) => `<span style="animation-delay:${0.1 + i * 0.07}s">${esc(c)}</span>`).join("")}</div>
-      <small>${esc(link.replace(/^https?:\/\//, "").replace(/\?.*$/, ""))}</small></div>
+  return html`<div class="ticket" data-ticket>
+    <div class="ticket-top">${raw(DOODLE)}<p>${g.name}</p>
+      <div class="code-big" role="img" aria-label=${`Invite code ${[...g.code].join(" ")}`}>${[...g.code].map((c, i) => html`<span style=${`animation-delay:${0.1 + i * 0.07}s`}>${c}</span>`)}</div>
+      <small>${link.replace(/^https?:\/\//, "").replace(/\?.*$/, "")}</small></div>
     <div class="ticket-mid"></div>
     <div class="ticket-body">
       <div class="ticket-actions">
-        <button class="btn${canSend ? "" : " primary"}" type="button" data-copy>${COPY} Copy invite</button>
-        ${canSend ? `<button class="btn primary" type="button" data-send>${SEND} Send</button>` : ""}
+        <button class=${`btn${canSend ? "" : " primary"}`} type="button" data-copy>${raw(COPY)} Copy invite</button>
+        ${canSend ? html`<button class="btn primary" type="button" data-send>${raw(SEND)} Send</button>` : nothing}
       </div>
       <div class="qr" hidden></div>
-      <button class="btn quiet qr-btn" type="button" data-qr>${QR_ICON} Show QR code</button>
+      <button class="btn quiet qr-btn" type="button" data-qr>${raw(QR_ICON)} Show QR code</button>
     </div></div>`;
 }
 
@@ -1215,7 +1215,7 @@ export function wireInviteCard(root, g) {
 }
 
 export function openInvite(g) {
-  openSheet(`<h3>Invite to ${esc(g.name)}</h3>${inviteCard(g)}`, (el) => wireInviteCard(el, g));
+  openSheet(html`<h3>Invite to ${g.name}</h3>${inviteCard(g)}`, (el) => wireInviteCard(el, g));
 }
 
 // Personal invite for someone who isn't on Hints yet (you set up their list). Opening the link signs them in
@@ -1255,12 +1255,12 @@ export function sendPersonalInvite(id) {
     state.stale = true;
     const link = `${location.origin}/join/${encodeURIComponent(g.code)}?from=${encodeURIComponent(state.me.id)}&hi=${encodeURIComponent(res.token)}`;
     const msg = `Hi ${m.fullName || name}! I set up your wish list on Hints 🎁 Tap this link and it signs you right in as you. Keep it: it works again on a new phone too.`;
-    $("#hiBody", el).innerHTML = `
-      <div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all">${esc(link)}</div>
+    show($("#hiBody", el), html`
+      <div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all">${link}</div>
       <div class="actions" style="margin-top:12px">
-        <button class="btn" type="button" id="hiCopy">${COPY} Copy</button>
-        ${navigator.share ? `<button class="btn primary" type="button" id="hiShare">Send to ${esc(name)}</button>` : ""}
-      </div>`;
+        <button class="btn" type="button" id="hiCopy">${raw(COPY)} Copy</button>
+        ${navigator.share ? html`<button class="btn primary" type="button" id="hiShare">Send to ${name}</button>` : nothing}
+      </div>`);
     $("#hiCopy", el).onclick = async () => {
       try { await navigator.clipboard.writeText(`${msg}\n${link}`); buzz(); toast("Invite copied"); } catch { toast("Press and hold the link to copy it"); }
     };
@@ -1268,12 +1268,12 @@ export function sendPersonalInvite(id) {
       try { await navigator.share({ title: "Hints", text: msg, url: link }); } catch (e) { if (e?.name !== "AbortError") $("#hiCopy", el).click(); }
     });
   };
-  openSheet(`<h3>Invite ${esc(name)}</h3>
-    <p class="subtle">This link is just for ${esc(name)}. It signs them in as themselves, with everything already on their list, and they can add a PIN after. It keeps working, so they can use it again on a new phone.</p>
+  openSheet(html`<h3>Invite ${name}</h3>
+    <p class="subtle">This link is just for ${name}. It signs them in as themselves, with everything already on their list, and they can add a PIN after. It keeps working, so they can use it again on a new phone.</p>
     <div class="err" hidden></div>
-    <div id="hiBody">${m.inviteSent ? `<p>You already sent ${esc(name)} a link. A new one turns the old one off.</p>
+    <div id="hiBody">${m.inviteSent ? html`<p>You already sent ${name} a link. A new one turns the old one off.</p>
       <div class="actions"><button class="btn" type="button" id="hiOff">Turn off link</button><button class="btn primary" type="button" id="hiNew">Make a new link</button></div>`
-      : '<div class="loading">Making their link...</div>'}</div>`, (el) => {
+      : html`<div class="loading">Making their link...</div>`}</div>`, (el) => {
     if (!m.inviteSent) return make(el);
     $("#hiNew", el).onclick = () => make(el);
     $("#hiOff", el).onclick = async () => {

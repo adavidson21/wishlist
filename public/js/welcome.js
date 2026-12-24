@@ -4,6 +4,7 @@
 // Invite links: /join/CODE?from=memberId (older links: /?code=CODE). The path stays until you've joined,
 // so a refresh keeps the invite. Personal invites add &hi=TOKEN: that link signs one person in as themselves.
 import { $, DI, LOCK } from "./base.js";
+import { show as showTpl } from "./view.js";
 import { AV_COLORS, BACK, CACHE_KEY, CHECK, CHEV, CONFETTI, GIFTBOX, PLUS, STAR, api, ask, avatar, buzz, closeSheet, createPasskey, esc, everyone, group, hash, heroTitle, initial, nameFields, notePhotos, oops, openSheet, passkeyBtn, passkeyOk, passkeySignIn, pinField, plural, reduceMotion, render, setHero, setTab, setToken, sheet, state, tile, tip, toast, wireForm } from "./core.js";
 import { LINK_I } from "./my-list.js";
 import { COPY, inviteCard, wireInviteCard } from "./circles.js";
@@ -835,7 +836,7 @@ export function openTour() {
       text: "Get a heads up when someone adds to their list or a birthday is coming up. Never between 9 pm and 8 am. You can change this in Settings.",
       extra: '<button class="btn primary" type="button" id="tourPush" style="margin-top:18px">Turn on notifications</button>' },
     w.started && group() && { id: "invite", scene: "", title: "Now invite your people", text: "Send them this link. It opens right to your circle.",
-      extra: `<div class="tour-invite">${inviteCard(group())}</div>` },
+      extra: '<div class="tour-invite" id="tourInvite"></div>' },
   ].filter(Boolean);
 
   tourEl.innerHTML = `
@@ -878,7 +879,8 @@ export function openTour() {
   $("#installBtn", tourEl)?.addEventListener("click", async () => {
     try { installPrompt.prompt(); const r = await installPrompt.userChoice; installPrompt = null; if (r.outcome === "accepted") { party(); go(idx + 1 < slides.length ? idx + 1 : idx); } } catch {}
   });
-  if (w.started && group()) wireInviteCard(tourEl, group());
+  // The invite ticket is a lit-html template, drawn into its slide once the tour's markup is in.
+  if (w.started && group()) { showTpl($("#tourInvite", tourEl), inviteCard(group())); wireInviteCard(tourEl, group()); }
   $("#tourLinkCopy", tourEl)?.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(myLinkUrl(w.link)); buzz(); toast("Link copied"); } catch { toast("Press and hold the link to copy it"); }
   });

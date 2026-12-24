@@ -80,3 +80,41 @@ test("search filters the people cards", async () => {
   await page.done();
   await app.close();
 });
+
+// The invite sheets (circles.js inviteCard, openCircleMenu, sendPersonalInvite, drawn with lit-html).
+test("Invite: the circle's ticket shows its name as typed, copies, and shows a QR code", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.locator("#hero [data-circle-menu]").click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator("h3").getByText("Invite to Crew <i>C</i>", { exact: true }).waitFor();
+  await sheet.locator(".ticket-top p").getByText("Crew <i>C</i>", { exact: true }).waitFor();
+  assert.equal(await sheet.locator(".code-big span").count() > 3, true, "the code shows letter by letter");
+  assert.equal(await sheet.locator("h3 i, .ticket i").count(), 0, "typed markup became elements");
+  await sheet.locator("[data-copy]").click();
+  await sheet.locator("[data-copy]").getByText("Copied!").waitFor();
+  await sheet.locator("[data-qr]").click();
+  await sheet.locator(".qr svg").waitFor();
+  await page.locator("#sheet .sheet-close").click();
+  await page.done();
+  await app.close();
+});
+
+test("Invite: a personal link for someone you look after", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.kid = w.person("Kid <b>K</b>", { circle: crew, managedBy: w.alexis });
+  });
+  const page = await open(app, 1280);
+  await page.goto(`${app.url}/#person/${app.w.kid.id}`);
+  await page.locator("#mgInvite").click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator("h3").getByText("Invite Kid <b>K</b>", { exact: true }).waitFor();
+  await sheet.locator("#hiBody .input").getByText("/join/").waitFor();
+  assert.equal(await sheet.locator("b").count(), 0, "typed markup became elements");
+  await page.locator("#sheet .sheet-close").click();
+  await page.done();
+  await app.close();
+});
