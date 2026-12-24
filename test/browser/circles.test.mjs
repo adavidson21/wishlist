@@ -156,3 +156,53 @@ test("Manage: the circle and households sheets show names as typed and still swi
   await page.done();
   await app.close();
 });
+
+test("Show: the circle picker and How circles work show circle names as typed", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Crew <i>C</i>");
+    const club = w.circle('<img src=x onerror="pwned=1">Club');
+    w.alexis = w.person("Alexis", { circle: [crew, club] });
+    w.person(SAM, { circle: crew });
+    w.person("Kim", { circle: club });
+  });
+  const page = await open(app, 390);
+  await page.locator("#hero [data-circle-pick]").click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator(".cp-row strong").getByText("Crew <i>C</i>", { exact: true }).waitFor();
+  await sheet.locator(".cp-row strong").getByText('<img src=x onerror="pwned=1">Club', { exact: true }).waitFor();
+  await sheet.locator("#cpHow").click();
+  await sheet.locator("h3").getByText("You're in 2 circles").waitFor();
+  await sheet.locator(".subtle strong").getByText("Crew <i>C</i>", { exact: true }).waitFor();
+  assert.equal(await sheet.locator("img[src='x'], strong i").count(), 0, "typed markup became elements");
+  await sheet.locator("#ciDone").click();
+  await page.locator("#hero [data-circle-pick]").click();
+  await sheet.locator("#cpNew").click();
+  await sheet.locator("h3").getByText("Another circle").waitFor();
+  await sheet.locator("#cnStart").click();
+  await page.locator("#startForm [name=groupName]").fill("New <b>one</b>");
+  await page.locator("#startForm [type=submit]").click();
+  await sheet.locator("h3").getByText("Invite to New <b>one</b>", { exact: true }).waitFor();
+  await page.locator("#sheet .sheet-close").click();
+  await page.done();
+  await app.close();
+});
+
+test("No circle yet: the Circles tab explains circles and starts one", async () => {
+  const app = await serve((w) => { w.alexis = w.person("Alexis"); });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+  await ctx.addInitScript((token) => {
+    localStorage.setItem("wishlist-token", token);
+    for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1");
+  }, app.w.alexis.token);
+  ctx.setDefaultTimeout(10000);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${app.url}/#family`);
+  await page.locator("#ncJoin").waitFor();
+  await page.locator("#ncStart").click();
+  await page.locator("#startForm").waitFor();
+  await ctx.close();
+  assert.deepEqual(errors, []);
+  await app.close();
+});
