@@ -4,7 +4,7 @@
 // Invite links: /join/CODE?from=memberId (older links: /?code=CODE). The path stays until you've joined,
 // so a refresh keeps the invite. Personal invites add &hi=TOKEN: that link signs one person in as themselves.
 import { $, DI, LOCK } from "./base.js";
-import { show as showTpl } from "./view.js";
+import { html, nothing, raw, show as showTpl } from "./view.js";
 import { AV_COLORS, BACK, CACHE_KEY, CHECK, CHEV, CONFETTI, GIFTBOX, PLUS, STAR, api, ask, avatar, buzz, closeSheet, createPasskey, esc, everyone, group, hash, heroTitle, initial, nameFields, notePhotos, oops, openSheet, passkeyBtn, passkeyOk, passkeySignIn, pinField, plural, reduceMotion, render, setHero, setTab, setToken, sheet, state, tile, tip, toast, wireForm } from "./core.js";
 import { LINK_I } from "./my-list.js";
 import { COPY, inviteCard, wireInviteCard } from "./circles.js";
@@ -55,16 +55,16 @@ function avatarStack(members, you) {
   notePhotos(members);
   const shown = members.slice(0, 5);
   const extra = members.length - shown.length;
-  const delayed = (html, s) => html.replace('style="', `style="animation-delay:${s}s;`);
+  const delayed = (h, s) => h.replace('style="', `style="animation-delay:${s}s;`);
   return `<div class="avs">${shown.map((m, i) => delayed(avatar(m.name, m.id), 0.9 + i * 0.09)).join("")}${extra > 0 ? `<span class="avatar more" style="animation-delay:${0.9 + shown.length * 0.09}s" aria-hidden="true">+${extra}</span>` : ""}${you
     ? `<span class="avatar you" style="background:var(--panel);color:var(--muted);animation-delay:${1 + shown.length * 0.09}s" aria-hidden="true">?</span>` : ""}</div>`;
 }
 function whoIsHere(members) {
-  const n = members.map((m) => `<strong>${esc(m.name)}</strong>`);
+  const n = members.map((m) => html`<strong>${m.name}</strong>`);
   if (!n.length) return "Be the first one here.";
-  if (n.length === 1) return `${n[0]} is already here.`;
-  if (n.length === 2) return `${n[0]} and ${n[1]} are already here.`;
-  return `${n[0]}, ${n[1]} and ${plural(n.length - 2, "other", "others")} are already here.`;
+  if (n.length === 1) return html`${n[0]} is already here.`;
+  if (n.length === 2) return html`${n[0]} and ${n[1]} are already here.`;
+  return html`${n[0]}, ${n[1]} and ${plural(n.length - 2, "other", "others")} are already here.`;
 }
 const PERK_GIFT = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>';
 const PERK_EYE = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -91,28 +91,28 @@ export async function renderWelcome(step = "code", info = {}) {
     if (res.returning) {
       // Their own sign-in link, used again (a new phone): sign in, with their PIN if they set one.
       setHero(heroTitle("Hints", `Welcome back, ${res.name}!`));
-      v.innerHTML = `<form class="card slide" id="backForm" autocomplete="off">
+      showTpl(v, html`<form class="card slide" id="backForm" autocomplete="off">
         <div class="err" hidden></div>
         <p class="lead" style="margin-top:0">This is your personal link. ${res.pin ? "Enter your PIN to sign in on this device." : "Pick a PIN to sign in on this device."}</p>
-        ${res.pin ? `<label class="field"><span>Your PIN</span><input class="input" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" required style="text-align:center;letter-spacing:.4em;font-size:22px"></label>` : pinField()}
-        <button class="btn primary wide" type="submit">Sign in as ${esc(res.name)}</button>
-        <p style="text-align:center;margin:12px 0 0"><button class="btn quiet" type="button" id="notMe">Not ${esc(res.name)}?</button></p>
-      </form>`;
+        ${res.pin ? html`<label class="field"><span>Your PIN</span><input class="input" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" required style="text-align:center;letter-spacing:.4em;font-size:22px"></label>` : raw(pinField())}
+        <button class="btn primary wide" type="submit">Sign in as ${res.name}</button>
+        <p style="text-align:center;margin:12px 0 0"><button class="btn quiet" type="button" id="notMe">Not ${res.name}?</button></p>
+      </form>`);
       setTimeout(() => $("#backForm").elements.pin.focus(), 300);
       wireForm($("#backForm"), async (d) => finishJoin(await api("invite/claim", { token: invite.hi, pin: d.pin })));
       $("#notMe").onclick = () => { invite.hi = ""; renderWelcome(invite.code ? "invite" : "code"); };
       return;
     }
     setHero(envelope() + heroTitle(res.by ? `${res.by} invited you` : "You're invited", `Hi ${res.name}!`));
-    v.innerHTML = `
-      <p class="lead" style="text-align:center">${res.by ? `${esc(res.by)} set up` : "Someone set up"} your wish list${circle ? ` in <strong>${esc(circle)}</strong>` : ""}.${res.wishes ? ` It already has ${plural(res.wishes, "wish", "wishes")} on it.` : ""} Pick a PIN and it's yours.</p>
-      ${perks()}
+    showTpl(v, html`
+      <p class="lead" style="text-align:center">${res.by ? `${res.by} set up` : "Someone set up"} your wish list${circle ? html` in <strong>${circle}</strong>` : nothing}.${res.wishes ? ` It already has ${plural(res.wishes, "wish", "wishes")} on it.` : ""} Pick a PIN and it's yours.</p>
+      ${raw(perks())}
       <form class="card slide" id="claimForm" autocomplete="off" style="animation-delay:1.65s">
         <div class="err" hidden></div>
-        ${pinField()}
-        <button class="add big shine" type="submit">I'm ${esc(res.name)}, let's go</button>
+        ${raw(pinField())}
+        <button class="add big shine" type="submit">I'm ${res.name}, let's go</button>
       </form>
-      <p style="text-align:center;margin-top:14px"><button class="btn quiet" type="button" id="notMe">Not ${esc(res.name)}?</button></p>`;
+      <p style="text-align:center;margin-top:14px"><button class="btn quiet" type="button" id="notMe">Not ${res.name}?</button></p>`);
     wireForm($("#claimForm"), async ({ pin }) => finishJoin(await api("invite/claim", { token: invite.hi, pin }), { joined: circle || "" }));
     $("#notMe").onclick = () => { invite.hi = ""; renderWelcome(invite.code ? "invite" : "code"); };
     return;
@@ -128,12 +128,12 @@ export async function renderWelcome(step = "code", info = {}) {
     catch (e) { return renderWelcome(e.status === 404 || e.status === 400 ? "badInvite" : "code", { message: e.message }); }
     info = { code: invite.code, ...res };
     setHero(envelope() + heroTitle(res.inviter ? `${res.inviter} invited you to` : "You're invited to", res.group.name));
-    v.innerHTML = `
-      ${avatarStack(res.members, true)}
+    showTpl(v, html`
+      ${raw(avatarStack(res.members, true))}
       <p class="avs-cap">${whoIsHere(res.members)}</p>
-      ${perks()}
-      <button class="add big shine slide" style="animation-delay:1.65s" type="button" id="joinBtn">Join ${esc(res.group.name)}</button>
-      <p style="text-align:center;margin-top:14px"><button class="btn quiet" type="button" id="otherCode">Different circle? Enter a code</button></p>`;
+      ${raw(perks())}
+      <button class="add big shine slide" style="animation-delay:1.65s" type="button" id="joinBtn">Join ${res.group.name}</button>
+      <p style="text-align:center;margin-top:14px"><button class="btn quiet" type="button" id="otherCode">Different circle? Enter a code</button></p>`);
     $("#joinBtn").onclick = () => renderWelcome("who", info);
     $("#otherCode").onclick = () => { invite = null; renderWelcome("code"); };
     return;
@@ -147,19 +147,19 @@ export async function renderWelcome(step = "code", info = {}) {
     const bad = true;
     setHero(bad ? envelope(true) + heroTitle("Hmm", "That invite didn't work")
       : `<img class="welcome-logo" src="/icons/icon.svg" alt="">${heroTitle("", "Welcome to Hints")}`);
-    v.innerHTML = `
+    showTpl(v, html`
       <p class="lead">${bad ? "The link may be old or cut off. Ask whoever sent it for the invite code and type it here."
         : "Make your own wish list, see what everyone else would love, and quietly mark what you're getting them."}</p>
       <form class="card" id="codeForm" autocomplete="off">
         <div class="err" hidden></div>
         <label class="field"><span>Enter your invite code</span>
-          <input class="input code-in" name="code" maxlength="8" value="${esc(bad ? "" : invite?.code || "")}" placeholder="ABC234" autocapitalize="characters" required></label>
+          <input class="input code-in" name="code" maxlength="8" value=${bad ? "" : invite?.code || ""} placeholder="ABC234" autocapitalize="characters" required></label>
         <button class="btn primary wide" type="submit">Continue</button>
       </form>
-      ${bad ? "" : passkeyBtn()}
+      ${bad ? nothing : raw(passkeyBtn())}
       <p style="text-align:center;margin-top:18px;color:var(--muted)">No code yet?<br><button class="btn quiet" type="button" id="soloBtn">Just make my own list</button>
         <br><button class="btn quiet" type="button" id="startBtn">Start a new circle</button>
-        <br><button class="btn quiet" type="button" id="aboutBtn">What's Hints?</button></p>`;
+        <br><button class="btn quiet" type="button" id="aboutBtn">What's Hints?</button></p>`);
     $("#aboutBtn").onclick = () => renderLanding();
     wireForm($("#codeForm"), async ({ code }) => useCodeOrLink(code));
     $("#passkeyIn")?.addEventListener("click", passkeySignIn);
@@ -173,17 +173,17 @@ export async function renderWelcome(step = "code", info = {}) {
     notePhotos(info.members);
     // Someone set up lists for people before they joined: lead with the names, so nobody makes a second one.
     const waiting = info.members.some((m) => m.waiting);
-    const picker = info.members.length ? `<div class="picker">
-        ${info.members.map((m, i) => `<button class="member slide" style="animation-delay:${0.1 + i * 0.05}s" type="button" data-id="${esc(m.id)}">
-            ${avatar(m.name, m.id)}
-            <span class="who"><strong>${esc(m.name)}${m.lastInitial ? ` ${esc(m.lastInitial)}.` : ""}${m.household ? `<span class="dupe-tag">${esc(m.household)}</span>` : ""}</strong>${m.waiting ? `<small>Ready for you${m.by ? `, set up by ${esc(m.by)}` : ""}</small>` : m.hasPin ? `<small>${LOCK} PIN protected</small>` : ""}</span>${CHEV}
-          </button>`).join("")}
-      </div>` : "";
+    const picker = info.members.length ? html`<div class="picker">
+        ${info.members.map((m, i) => html`<button class="member slide" style=${`animation-delay:${0.1 + i * 0.05}s`} type="button" data-id=${m.id}>
+            ${raw(avatar(m.name, m.id))}
+            <span class="who"><strong>${m.name}${m.lastInitial ? ` ${m.lastInitial}.` : ""}${m.household ? html`<span class="dupe-tag">${m.household}</span>` : nothing}</strong>${m.waiting ? html`<small>Ready for you${m.by ? `, set up by ${m.by}` : ""}</small>` : m.hasPin ? html`<small>${raw(LOCK)} PIN protected</small>` : nothing}</span>${raw(CHEV)}
+          </button>`)}
+      </div>` : null;
     setHero(backBtn + heroTitle(info.group.name, picker ? "Find your name" : "Are you new here?"));
-    v.innerHTML = picker
-      ? `<p class="lead" style="margin-top:0">${waiting ? "Tap your name to get started." : "Been here before? Tap your name."}</p>${picker}
-        <div class="or">${waiting ? "Not on the list?" : "New here?"}</div><button class="add slide" type="button" id="newBtn">${PLUS} I'm new, add me</button>`
-      : `<button class="add big shine slide" type="button" id="newBtn">${PLUS} Yes, add me</button>`;
+    showTpl(v, picker
+      ? html`<p class="lead" style="margin-top:0">${waiting ? "Tap your name to get started." : "Been here before? Tap your name."}</p>${picker}
+        <div class="or">${waiting ? "Not on the list?" : "New here?"}</div><button class="add slide" type="button" id="newBtn">${raw(PLUS)} I'm new, add me</button>`
+      : html`<button class="add big shine slide" type="button" id="newBtn">${raw(PLUS)} Yes, add me</button>`);
     $("#backBtn").onclick = () => renderWelcome(invite ? "invite" : "code");
     $("#newBtn").onclick = () => renderWelcome("new", info);
     v.querySelectorAll("[data-id]").forEach((b) => (b.onclick = async () => {
@@ -211,15 +211,15 @@ export async function renderWelcome(step = "code", info = {}) {
   if (step === "mine") {
     const m = info.member;
     setHero(backBtn + envelope() + heroTitle(info.group.name, `Hi ${m.name}!`));
-    v.innerHTML = `
-      <p class="lead" style="text-align:center">${m.by ? `${esc(m.by)} set up` : "Someone set up"} your wish list. Pick a PIN and it's yours. The PIN makes sure only you can sign in as you.</p>
-      ${perks()}
+    showTpl(v, html`
+      <p class="lead" style="text-align:center">${m.by ? `${m.by} set up` : "Someone set up"} your wish list. Pick a PIN and it's yours. The PIN makes sure only you can sign in as you.</p>
+      ${raw(perks())}
       <form class="card slide" id="mineForm" autocomplete="off">
         <div class="err" hidden></div>
-        ${pinField()}
-        <button class="add big shine" type="submit">I'm ${esc(m.name)}, let's go</button>
+        ${raw(pinField())}
+        <button class="add big shine" type="submit">I'm ${m.name}, let's go</button>
       </form>
-      <p style="text-align:center;margin-top:14px"><button class="btn quiet" type="button" id="notMine">Not ${esc(m.name)}?</button></p>`;
+      <p style="text-align:center;margin-top:14px"><button class="btn quiet" type="button" id="notMine">Not ${m.name}?</button></p>`);
     $("#backBtn").onclick = () => renderWelcome("who", info);
     $("#notMine").onclick = () => renderWelcome("who", info);
     wireForm($("#mineForm"), async ({ pin }) => finishJoin(await api("join", { code: info.code, memberId: m.id, pin }), { joined: info.group.name }));
@@ -230,14 +230,14 @@ export async function renderWelcome(step = "code", info = {}) {
   if (step === "firstpin") {
     const m = info.member;
     setHero(backBtn + heroTitle(info.group.name, `Hi ${m.name}`));
-    v.innerHTML = `
+    showTpl(v, html`
       <form class="card slide" id="firstPinForm" autocomplete="off">
         <div class="err" hidden></div>
         <p class="lead" style="margin-top:0">Hints asks everyone for a 4-digit PIN now, so nobody else can sign in as you and peek at your surprises.</p>
-        ${pinField()}
-        <button class="btn primary wide" type="submit">Sign in as ${esc(m.name)}</button>
-        <p style="text-align:center;margin:12px 0 0"><button class="btn quiet" type="button" id="notMine">Not ${esc(m.name)}?</button></p>
-      </form>`;
+        ${raw(pinField())}
+        <button class="btn primary wide" type="submit">Sign in as ${m.name}</button>
+        <p style="text-align:center;margin:12px 0 0"><button class="btn quiet" type="button" id="notMine">Not ${m.name}?</button></p>
+      </form>`);
     setTimeout(() => $("#firstPinForm").elements.pin.focus(), 300);
     $("#backBtn").onclick = $("#notMine").onclick = () => renderWelcome("who", info);
     wireForm($("#firstPinForm"), async ({ pin }) => finishJoin(await api("join", { code: info.code, memberId: m.id, pin }), { returning: true }));
@@ -248,26 +248,26 @@ export async function renderWelcome(step = "code", info = {}) {
   if (step === "elsewhere") {
     const m = info.member;
     setHero(backBtn + heroTitle(info.group.name, `Hi ${m.name}`));
-    v.innerHTML = `<div class="card slide">
-        <p class="lead" style="margin-top:0">${esc(info.message)}</p>
-        <p class="subtle">Not ${esc(m.name)}? Go back and tap your own name, or add yourself.</p>
+    showTpl(v, html`<div class="card slide">
+        <p class="lead" style="margin-top:0">${info.message}</p>
+        <p class="subtle">Not ${m.name}? Go back and tap your own name, or add yourself.</p>
         <button class="btn primary wide" type="button" id="elseBack">Back</button>
-      </div>`;
+      </div>`);
     $("#backBtn").onclick = $("#elseBack").onclick = () => renderWelcome("who", info);
     return;
   }
 
   if (step === "pin") {
     setHero(backBtn + heroTitle("Enter your PIN", `Hi ${info.member.name}`));
-    v.innerHTML = `
+    showTpl(v, html`
       <form class="card" id="pinForm" autocomplete="off">
         <div class="err" hidden></div>
         <label class="field"><span>PIN</span>
           <input class="input pin-in" name="pin" inputmode="numeric" pattern="\\d{4}" maxlength="4" required autofocus></label>
         <button class="btn primary wide" type="submit">Sign in</button>
         <button class="btn quiet wide" type="button" id="forgotPin" style="margin-top:8px">Forgot your PIN?</button>
-        <p class="subtle" id="forgotHelp" hidden style="margin-top:10px">Still signed in on another phone? Open Settings there and set a new PIN. If not, ask someone in your household${info.group.admin && info.group.admin !== info.member.name ? ` or ${esc(info.group.admin)} (the circle's admin)` : " or your circle's admin"} to clear it. It's next to your name in Manage on the Circles tab, or in Settings &gt; Household. Then come back here and tap your name.</p>
-      </form>`;
+        <p class="subtle" id="forgotHelp" hidden style="margin-top:10px">Still signed in on another phone? Open Settings there and set a new PIN. If not, ask someone in your household${info.group.admin && info.group.admin !== info.member.name ? ` or ${info.group.admin} (the circle's admin)` : " or your circle's admin"} to clear it. It's next to your name in Manage on the Circles tab, or in Settings &gt; Household. Then come back here and tap your name.</p>
+      </form>`);
     $("#forgotPin").onclick = (e) => { e.currentTarget.hidden = true; $("#forgotHelp").hidden = false; };
     $("#backBtn").onclick = () => renderWelcome("who", info);
     wireForm($("#pinForm"), async ({ pin }) => finishJoin(await api("join", { code: info.code, memberId: info.member.id, pin }), { returning: true }));
@@ -277,16 +277,16 @@ export async function renderWelcome(step = "code", info = {}) {
   // Just you, no circle: a name and a PIN, and your list is ready. Circles can come later.
   if (step === "solo") {
     setHero(backBtn + heroTitle("Free, and takes a minute", "Start your list"));
-    v.innerHTML = `
+    showTpl(v, html`
       <p class="lead" style="margin-top:0">Add what you'd love, then send one link to anyone. When you're ready, bring your people into a circle.</p>
       <form class="card slide" id="soloForm" autocomplete="off">
         <div class="err" hidden></div>
-        <div class="name-preview" id="namePrev">${avatar("?", "new", true)}</div>
-        ${nameFields("Your")}
-        ${pinField()}
+        <div class="name-preview" id="namePrev">${raw(avatar("?", "new", true))}</div>
+        ${raw(nameFields("Your"))}
+        ${raw(pinField())}
         <button class="btn primary wide" type="submit">Make my list</button>
         <p class="hint" style="text-align:center;margin:10px 0 0"><a href="/privacy" target="_blank" rel="noopener">How Hints keeps your info private</a></p>
-      </form>`;
+      </form>`);
     const nameIn = $("#soloForm").elements.name;
     let last = "?";
     nameIn.addEventListener("input", () => {
@@ -307,20 +307,20 @@ export async function renderWelcome(step = "code", info = {}) {
   if (step === "new" || step === "start") {
     const starting = step === "start";
     setHero(backBtn + heroTitle(starting ? "Free, and takes a minute" : `Join ${info.group.name}`, starting ? "Start a new circle" : "Nice to meet you"));
-    v.innerHTML = `
-      ${starting ? `<p class="lead" style="margin-top:0">A circle is the group you swap gifts with: your family, your friends, your book club. Name it, add your name, and you'll get one link to send everyone.</p>` : ""}
+    showTpl(v, html`
+      ${starting ? html`<p class="lead" style="margin-top:0">A circle is the group you swap gifts with: your family, your friends, your book club. Name it, add your name, and you'll get one link to send everyone.</p>` : nothing}
       <form class="card slide" id="newForm" autocomplete="off">
         <div class="err" hidden></div>
-        <div class="name-preview" id="namePrev">${avatar("?", "new", true)}</div>
-        ${starting ? "" : `<p class="hint" style="margin-top:0">Already on Hints?${tip("Sign in as yourself, then join this circle from Settings. That way you keep one list.")}</p>`}
-        ${starting ? `<label class="field"><span>Circle name</span><input class="input" name="groupName" maxlength="60" placeholder="Family, Book club, Roommates" required></label>` : ""}
-        ${nameFields("Your")}
+        <div class="name-preview" id="namePrev">${raw(avatar("?", "new", true))}</div>
+        ${starting ? nothing : html`<p class="hint" style="margin-top:0">Already on Hints?${raw(tip("Sign in as yourself, then join this circle from Settings. That way you keep one list."))}</p>`}
+        ${starting ? html`<label class="field"><span>Circle name</span><input class="input" name="groupName" maxlength="60" placeholder="Family, Book club, Roommates" required></label>` : nothing}
+        ${raw(nameFields("Your"))}
         <p class="hint" style="margin-top:-4px">Only needed if someone here has the same first name.</p>
-        ${pinField()}
-        ${!starting && info.group.askToJoin ? `<p class="hint">${info.group.admin ? esc(info.group.admin) : "The circle's admin"} lets new people in, so you'll see everyone's lists once they say yes.</p>` : ""}
-        <button class="btn primary wide" type="submit">${starting ? "Create circle" : info.group.askToJoin ? "Ask to join" : `Join ${esc(info.group.name)}`}</button>
+        ${raw(pinField())}
+        ${!starting && info.group.askToJoin ? html`<p class="hint">${info.group.admin || "The circle's admin"} lets new people in, so you'll see everyone's lists once they say yes.</p>` : nothing}
+        <button class="btn primary wide" type="submit">${starting ? "Create circle" : info.group.askToJoin ? "Ask to join" : `Join ${info.group.name}`}</button>
         <p class="hint" style="text-align:center;margin:10px 0 0"><a href="/privacy" target="_blank" rel="noopener">How Hints keeps your info private</a></p>
-      </form>`;
+      </form>`);
     const nameIn = $("#newForm").elements.name;
     let last = "?";
     nameIn.addEventListener("input", () => {
@@ -351,13 +351,13 @@ export async function renderWelcome(step = "code", info = {}) {
     const w = info.waiting[0];
     const full = `${w.name}${w.lastName ? ` ${w.lastName}` : ""}`;
     setHero(backBtn + heroTitle(info.group.name, "Is this you?"));
-    v.innerHTML = `<div class="card slide">
+    showTpl(v, html`<div class="card slide">
         <div class="err" hidden></div>
-        <div class="member" style="pointer-events:none">${avatar(w.name, w.id)}<span class="who"><strong>${esc(full)}</strong><small>Ready for you${w.by ? `, set up by ${esc(w.by)}` : ""}</small></span></div>
-        <p class="lead">${w.by ? esc(w.by) : "Someone"} already made a wish list for ${esc(w.name)}. If that's you, use it so you don't end up with two lists.</p>
+        <div class="member" style="pointer-events:none">${raw(avatar(w.name, w.id))}<span class="who"><strong>${full}</strong><small>Ready for you${w.by ? `, set up by ${w.by}` : ""}</small></span></div>
+        <p class="lead">${w.by || "Someone"} already made a wish list for ${w.name}. If that's you, use it so you don't end up with two lists.</p>
         <button class="btn primary wide" type="button" id="isMe">That's me</button>
         <button class="btn quiet wide" type="button" id="notMe" style="margin-top:8px">No, I'm someone else</button>
-      </div>`;
+      </div>`);
     const err = (e) => { const el = $(".err", v); el.textContent = e.message; el.hidden = false; };
     $("#backBtn").onclick = () => renderWelcome("new", info);
     $("#isMe").onclick = async () => {
@@ -462,11 +462,11 @@ export function requirePin() {
   guidedThisVisit = true;
   const pc = state.me.pinCleared;
   closeSheet();
-  openSheet(`<form id="needPin" autocomplete="off">
+  openSheet(html`<form id="needPin" autocomplete="off">
       <h3>${pc ? "Pick a new PIN" : "Pick a PIN"}</h3>
-      <p>${pc ? `${esc(pc.by)} cleared your old one so you could sign in. ` : ""}Hints now asks everyone for a 4-digit PIN. It stops anyone else with your circle's link from signing in as you and seeing your surprises.</p>
+      <p>${pc ? `${pc.by} cleared your old one so you could sign in. ` : ""}Hints now asks everyone for a 4-digit PIN. It stops anyone else with your circle's link from signing in as you and seeing your surprises.</p>
       <div class="err" hidden></div>
-      ${pinField("Your PIN")}
+      ${raw(pinField("Your PIN"))}
       <button class="btn primary wide" type="submit">Save PIN</button>
     </form>`, (el) => {
     el.querySelector(".sheet-close")?.remove();
@@ -489,11 +489,11 @@ export function renderWaiting() {
   $("#navMe") && ($("#navMe").hidden = true);
   const p = state.pending[0];
   setHero(envelope() + heroTitle(p.name, "Almost in"));
-  $("#view").innerHTML = `<div class="card slide" style="text-align:center">
-      <p class="lead" style="margin-top:0">${p.admin ? esc(p.admin) : "The circle's admin"} lets new people into <strong>${esc(p.name)}</strong>. You'll see everyone's lists as soon as they say yes.</p>
+  showTpl($("#view"), html`<div class="card slide" style="text-align:center">
+      <p class="lead" style="margin-top:0">${p.admin || "The circle's admin"} lets new people into <strong>${p.name}</strong>. You'll see everyone's lists as soon as they say yes.</p>
       <button class="btn primary wide" type="button" id="waitCheck">Check again</button>
       <button class="btn quiet wide" type="button" id="waitCancel" style="margin-top:8px">Cancel my request</button>
-    </div>`;
+    </div>`);
   $("#waitCheck").onclick = async (e) => {
     e.currentTarget.disabled = true;
     state.stale = true;
@@ -556,8 +556,8 @@ export async function offerJoin(inv) {
     let res;
     try { res = await api("claim/lookup", { token: inv.hi }); } catch (e) { return oops(e.message); }
     if (res.id === state.me.id) return toast(`You're signed in, ${state.me.name}`);
-    return openSheet(`<h3>This link is for ${esc(res.name)}</h3>
-      <p>It signs ${esc(res.name)} in as themselves, on any phone. Send it to ${esc(res.name)} to open on their own. You're signed in as ${esc(state.me.name)} here, so nothing changed.</p>
+    return openSheet(html`<h3>This link is for ${res.name}</h3>
+      <p>It signs ${res.name} in as themselves, on any phone. Send it to ${res.name} to open on their own. You're signed in as ${state.me.name} here, so nothing changed.</p>
       <div class="actions"><button class="btn primary" type="button" id="okHi">Got it</button></div>`, (el) => ($("#okHi", el).onclick = closeSheet));
   }
   if (state.groups.some((g) => g.code === inv.code)) return; // already in it: just open the app
@@ -565,14 +565,14 @@ export async function offerJoin(inv) {
   try { res = await api("lookup", { code: inv.code, from: inv.from }); }
   catch (e) { return oops(e.status === 404 ? "That invite link didn't work" : e.message); }
   const name = res.group.name;
-  openSheet(`
-    ${envelope()}
-    <h3 style="text-align:center;margin:0 0 6px">Join ${esc(name)}?</h3>
-    <p style="text-align:center">${res.inviter ? `${esc(res.inviter)} invited you. ` : ""}You keep one list for all your circles, and you can hide any wish from ${esc(name)} later.</p>
-    ${avatarStack(res.members, true)}
+  openSheet(html`
+    ${raw(envelope())}
+    <h3 style="text-align:center;margin:0 0 6px">Join ${name}?</h3>
+    <p style="text-align:center">${res.inviter ? `${res.inviter} invited you. ` : ""}You keep one list for all your circles, and you can hide any wish from ${name} later.</p>
+    ${raw(avatarStack(res.members, true))}
     <p class="avs-cap">${whoIsHere(res.members)}</p>
     <div class="err" hidden></div>
-    <div class="actions"><button class="btn" type="button" id="notNow">Not now</button><button class="btn primary shine" type="button" id="yesJoin">Join ${esc(name)}</button></div>`, (el) => {
+    <div class="actions"><button class="btn" type="button" id="notNow">Not now</button><button class="btn primary shine" type="button" id="yesJoin">Join ${name}</button></div>`, (el) => {
     $("#notNow", el).onclick = closeSheet;
     $("#yesJoin", el).onclick = async (e) => {
       const btn = e.currentTarget;
