@@ -164,3 +164,27 @@ test("Set budgets and Who I'm buying for show names as typed, save a budget and 
   await page.done();
   await app.close();
 });
+
+test("A gift's sheet shows its name and who it's for as typed, and copies it for someone else", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  const sam = page.locator(`.brow[data-card="${app.w.sam.id}"]`);
+  await sam.locator(".brow-who small").click();
+  await page.locator(`.brow-more[data-more="${app.w.sam.id}"] .td-t`).getByText(GIFT, { exact: true }).click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator("#gpTitle").getByText(GIFT, { exact: true }).waitFor();
+  await sheet.locator(".gp-who").getByText(SAM).waitFor();
+  await sheet.locator(".gp-note").getByText(`From ${SAM}'s wish list`, { exact: false }).waitFor();
+  await sheet.locator("[name=stash]").fill("Hall <b>closet</b>");
+  await sheet.locator("[name=stash]").blur();
+  await sheet.locator(".tl-saved span").waitFor();
+  await sheet.locator("#copyBuy").click();
+  await sheet.locator("h3").getByText(`Got ${GIFT} for someone else too?`, { exact: false }).waitFor();
+  await sheet.locator("label.check").getByText("Kim <i>K</i>", { exact: true }).waitFor();
+  assert.equal(await sheet.locator("img[src='x'], label.check i, .gp-who u, b").count(), 0, "typed markup became elements");
+  await sheet.locator("#copyBack").click();
+  assert.equal(await sheet.locator("[name=stash]").inputValue(), "Hall <b>closet</b>");
+  await sheet.locator("#gpDone").click();
+  await page.done();
+  await app.close();
+});

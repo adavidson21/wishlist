@@ -1020,43 +1020,46 @@ function editPurchase(x, p, o) {
       if (await moveBuy(x, p, o, k, { undoable: false })) { dirty = true; paint(); }
     }));
   };
-  const chips = () => [x.size ? `Size ${esc(x.size)}` : "", x.color ? esc(x.color) : ""].filter(Boolean).map((c) => `<span class="gp-chip">${c}</span>`).join("");
-  const forHtml = () => forIds.map((id) => `<span class="gp-who">${avatar(nameOf(id), id, "xs")}${esc(nameOf(id))}</span>`).join("");
+  const chips = () => [x.size ? `Size ${x.size}` : "", x.color || ""].filter(Boolean).map((c) => html`<span class="gp-chip">${c}</span>`);
   const money0 = x.total_cents ?? x.spent_cents;
   // Which occasion it counts toward (Christmas or their birthday), for someone with both coming up. A group gift
   // goes with the occasion it was started for, and a wished gift card stays where it was given.
   const occOk = !theirs && !x.chipIn && x.kind !== "giftcard" && occasionsOf(p.id).length > 1;
-  openSheet(`
-    <div class="gp-head">${tile(x, x.kind === "idea" ? "idea" : "item")}
-      <div class="gp-ht"><h3><span id="gpTitle">${esc(x.title)}</span>${lockTip(p.shared && sharedNames().length ? `Your household sees this. ${p.name} never will.` : `Only you see this. ${p.name} never will.`)}</h3>
-        <span class="gp-chips" id="gpChips">${chips()}</span>
-        <small class="gp-from">${esc(occLabel(p, o))} · ${theirs ? `${esc(x.buyerName)} got it` : esc(x.from)}${theirs && money0 ? ` · ${estMoney(x, money0)}` : ""}</small></div></div>
-    <div class="gp-for"><span class="gp-lbl">For</span><span class="gp-whos">${forHtml()}</span>${own ? `<button class="linkbtn" type="button" id="gpForChg">Change</button>` : ""}</div>
-    ${own ? `<div class="gp-pick" id="gpPick" hidden></div>` : ""}
-    ${occOk ? `<div class="gp-occ">${occPicker(p.id, o.code)}</div>` : ""}
+  // tile, lockTip, avatar, occPicker and estMoney are the app's own markup (they escape what they draw).
+  openSheet(html`
+    <div class="gp-head">${raw(tile(x, x.kind === "idea" ? "idea" : "item"))}
+      <div class="gp-ht"><h3><span id="gpTitle">${x.title}</span>${raw(lockTip(p.shared && sharedNames().length ? `Your household sees this. ${p.name} never will.` : `Only you see this. ${p.name} never will.`))}</h3>
+        <span class="gp-chips" id="gpChips"></span>
+        <small class="gp-from">${occLabel(p, o)} · ${theirs ? `${x.buyerName} got it` : x.from}${theirs && money0 ? ` · ${estMoney(x, money0)}` : ""}</small></div></div>
+    <div class="gp-for"><span class="gp-lbl">For</span><span class="gp-whos">${forIds.map((id) => html`<span class="gp-who">${raw(avatar(nameOf(id), id, "xs"))}${nameOf(id)}</span>`)}</span>${own ? html`<button class="linkbtn" type="button" id="gpForChg">Change</button>` : nothing}</div>
+    ${own ? html`<div class="gp-pick" id="gpPick" hidden></div>` : nothing}
+    ${occOk ? html`<div class="gp-occ">${raw(occPicker(p.id, o.code))}</div>` : nothing}
     <form id="buyForm" autocomplete="off" class="tl-form">
       <div class="err" hidden></div>
-      ${theirs ? "" : `<label class="field gp-paid"><span>${isCardBuy(x) ? "Amount" : "Price you paid"}${x.for_ids?.length > 1 ? ` <em>(split ${x.for_ids.length} ways)</em>` : ""}</span>
-        <div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value="${esc(priceIn(x.paid_cents ?? x.list_cents))}" aria-label="Price you paid"></div></label>`}
+      ${theirs ? nothing : html`<label class="field gp-paid"><span>${isCardBuy(x) ? "Amount" : "Price you paid"}${x.for_ids?.length > 1 ? html` <em>(split ${x.for_ids.length} ways)</em>` : nothing}</span>
+        <div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value=${priceIn(x.paid_cents ?? x.list_cents)} aria-label="Price you paid"></div></label>`}
       <div class="tl" id="tlBox"></div>
-      ${own ? `<div class="gp-sec">Details</div>
-        <label class="field"><span>Name</span><input class="input" name="title" maxlength="200" value="${esc(x.title)}"></label>
-        <div class="tl-grid"><label class="field"><span>Size</span><input class="input" name="size" maxlength="30" value="${esc(x.size || "")}" placeholder="M, 10, 32x30"></label>
-          <label class="field"><span>Color</span><input class="input" name="color" maxlength="40" value="${esc(x.color || "")}" placeholder="Forest green"></label></div>
-        <label class="field"><span>Note</span><textarea class="input" name="note" maxlength="1000" rows="2" placeholder="Gift receipt, where you got it">${esc(x.note || "")}</textarea></label>
-        <button class="linkbtn gp-more" type="button" id="gpMore">Link, photo and more ›</button>` : x.kind === "item" ? `<p class="subtle gp-note">From ${esc(p.name)}'s wish list, so its name, size and color are theirs.</p>` : ""}
+      ${own ? html`<div class="gp-sec">Details</div>
+        <label class="field"><span>Name</span><input class="input" name="title" maxlength="200" value=${x.title}></label>
+        <div class="tl-grid"><label class="field"><span>Size</span><input class="input" name="size" maxlength="30" value=${x.size || ""} placeholder="M, 10, 32x30"></label>
+          <label class="field"><span>Color</span><input class="input" name="color" maxlength="40" value=${x.color || ""} placeholder="Forest green"></label></div>
+        <label class="field"><span>Note</span><textarea class="input" name="note" maxlength="1000" rows="2" placeholder="Gift receipt, where you got it" .value=${x.note || ""}></textarea></label>
+        <button class="linkbtn gp-more" type="button" id="gpMore">Link, photo and more ›</button>` : x.kind === "item" ? html`<p class="subtle gp-note">From ${p.name}'s wish list, so its name, size and color are theirs.</p>` : nothing}
       <div class="gp-sec">Tracking</div>
       <div class="tl-grid">
-        ${short ? "" : `<label class="field"><span>Arrives by</span><input class="input" type="date" name="arrivesOn" value="${esc(x.arrivesOn || "")}"></label>`}
-        <label class="field"><span>Where it's hidden</span><input class="input" name="stash" maxlength="80" value="${esc(x.stash || "")}" placeholder="Hall closet"></label>
+        ${short ? nothing : html`<label class="field"><span>Arrives by</span><input class="input" type="date" name="arrivesOn" value=${x.arrivesOn || ""}></label>`}
+        <label class="field"><span>Where it's hidden</span><input class="input" name="stash" maxlength="80" value=${x.stash || ""} placeholder="Hall closet"></label>
       </div>
-      ${short ? "" : `<label class="field"><span>Tracking link</span><input class="input" type="url" inputmode="url" name="trackUrl" maxlength="2000" value="${esc(x.trackUrl || "")}" placeholder="Paste the link from your shipping email"></label>`}
-      ${theirs ? `<p class="subtle">Only ${esc(x.buyerName)} can change the price, the details or take it back.</p>` : ""}
-      <p class="tl-saved" aria-live="polite"><span hidden>${CHECK} Saved</span><small>Saves as you go</small></p>
-      ${theirs ? "" : `<button class="add soft copy-buy" type="button" id="copyBuy">${PLUS} Got one for someone else too</button>`}
+      ${short ? nothing : html`<label class="field"><span>Tracking link</span><input class="input" type="url" inputmode="url" name="trackUrl" maxlength="2000" value=${x.trackUrl || ""} placeholder="Paste the link from your shipping email"></label>`}
+      ${theirs ? html`<p class="subtle">Only ${x.buyerName} can change the price, the details or take it back.</p>` : nothing}
+      <p class="tl-saved" aria-live="polite"><span hidden>${raw(CHECK)} Saved</span><small>Saves as you go</small></p>
+      ${theirs ? nothing : html`<button class="add soft copy-buy" type="button" id="copyBuy">${raw(PLUS)} Got one for someone else too</button>`}
       <div class="actions sticky"><button class="btn primary wide" type="button" id="gpDone">Done</button>
-        ${theirs ? "" : `<p class="end-link"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}</div>
+        ${theirs ? nothing : html`<p class="end-link"><button class="linkbtn" type="button" id="unbuy">I'm not getting it after all</button></p>`}</div>
     </form>`, (el) => {
+      // Empty when it has no size or color, so the row hides (.gp-chips:empty).
+      const paintChips = () => { const box = $("#gpChips", el), c = chips(); c.length ? show(box, c) : box.replaceChildren(); };
+      paintChips();
       paint();
       const form = $("#buyForm", el);
       const saved = $(".tl-saved span", el);
@@ -1082,7 +1085,7 @@ function editPurchase(x, p, o) {
           await api("idea/details", { id: x.id, [field]: value });
           everyCopy((y) => (y[field] = value || null));
           if (field === "title") $("#gpTitle", el).textContent = value;
-          $("#gpChips", el).innerHTML = chips();
+          paintChips();
           dirty = true;
           flash();
         } catch (e) { fail(e); }
@@ -1126,9 +1129,9 @@ function editPurchase(x, p, o) {
         if (!pickBox.hidden) { pickBox.hidden = true; return; }
         const picked = new Set(forIds);
         const people = (state.tracker?.people || []).filter((q) => !q.skipped || picked.has(q.id));
-        pickBox.innerHTML = `<p class="subtle">Who's it for? Pick one person, or a few in one household to share it.</p>
-          <div class="chips wrap">${people.map((q) => `<button class="chip" type="button" data-for="${esc(q.id)}" aria-pressed="${picked.has(q.id)}">${avatar(q.name, q.id, "xs")}${esc(q.name)}</button>`).join("")}</div>
-          <button class="btn primary wide" type="button" id="gpForSave">Save</button>`;
+        show(pickBox, html`<p class="subtle">Who's it for? Pick one person, or a few in one household to share it.</p>
+          <div class="chips wrap">${people.map((q) => html`<button class="chip" type="button" data-for=${q.id} aria-pressed=${String(picked.has(q.id))}>${raw(avatar(q.name, q.id, "xs"))}${q.name}</button>`)}</div>
+          <button class="btn primary wide" type="button" id="gpForSave">Save</button>`);
         pickBox.hidden = false;
         pickBox.querySelectorAll("[data-for]").forEach((b) => (b.onclick = () => {
           picked.has(b.dataset.for) ? picked.delete(b.dataset.for) : picked.add(b.dataset.for);
@@ -1175,17 +1178,17 @@ function editPurchase(x, p, o) {
 function copyPurchase(x, p, o) {
   const skip = new Set([p.id, ...(x.for_ids || [])]);
   const people = (state.tracker?.people || []).filter((q) => !skip.has(q.id));
-  openSheet(`
-    <h3>Got ${esc(x.title)} for someone else too?${lockTip("Only you see this. The people you pick never will.")}</h3>
+  openSheet(html`
+    <h3>Got ${x.title} for someone else too?${raw(lockTip("Only you see this. The people you pick never will."))}</h3>
     <p class="what">Each person you pick gets it as your purchase too, with the same price${x.status || x.stash ? ", progress and hiding spot" : ""}.${o.christmas ? " It goes under their Christmas." : " It goes under their next occasion."}</p>
     <form id="copyForm" autocomplete="off">
       <div class="err" hidden></div>
-      ${people.length ? `<fieldset style="border:0;padding:0;margin:0" aria-label="Who else">
-        ${people.map((q) => `<label class="check"><span>${esc(q.name)}</span><input type="checkbox" data-copy="${esc(q.id)}"></label>`).join("")}</fieldset>`
-        : `<p class="subtle">There's nobody else in your circles to add it for.</p>`}
+      ${people.length ? html`<fieldset style="border:0;padding:0;margin:0" aria-label="Who else">
+        ${people.map((q) => html`<label class="check"><span>${q.name}</span><input type="checkbox" data-copy=${q.id}></label>`)}</fieldset>`
+        : html`<p class="subtle">There's nobody else in your circles to add it for.</p>`}
       <div class="actions">
         <button class="btn" type="button" id="copyBack">Back</button>
-        <button class="btn primary" type="submit"${people.length ? "" : " disabled"}>Add</button>
+        <button class="btn primary" type="submit" ?disabled=${!people.length}>Add</button>
       </div>
     </form>`, (el) => {
       $("#copyBack", el).onclick = () => editPurchase(x, p, o);

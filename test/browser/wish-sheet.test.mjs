@@ -87,3 +87,38 @@ test("a new wish saves to Maybe", async () => {
   await page.done();
   await app.close();
 });
+
+// A 2x2 red PNG, so the photo step has a real picture to shrink.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAwMDAxAADAA0FAQ/3t5VCAAAAAElFTkSuQmCC", "base64");
+
+test("a new wish: photo matches and extra details show as typed", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  const sug = [
+    { title: '<img src=x onerror="globalThis.pwned=1">Mug', detail: "<b>Blue</b>", store: "<i>Shop</i>", link: "product", price: 12, url: "https://example.com/mug" },
+    { title: "Cup", store: "Store", link: "search", price_low: 5, price_high: 9, url: "https://example.com/cup" },
+  ];
+  await page.route("**/api/identify", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ suggestions: sug }) }));
+  await page.evaluate(() => globalThis.hintsTest.addThing());
+  const form = page.locator("#itemForm");
+  // "A specific thing": its card is hidden on a new wish (the Camera and Library buttons pick it), so click it directly.
+  await form.locator('[data-kind-pick="thing"]').first().dispatchEvent("click");
+  await form.locator(".photo-box [data-photo]").setInputFiles({ name: "mug.png", mimeType: "image/png", buffer: PNG });
+  const picks = form.locator(".picks");
+  await picks.locator(".pick strong").getByText(sug[0].title, { exact: true }).waitFor();
+  await picks.locator(".pick small").getByText("<b>Blue</b>", { exact: true }).waitFor();
+  await picks.locator(".pick em").getByText("Usually $5 to $9").waitFor();
+  await picks.locator(".pick").first().click();
+  await form.locator(".photo-status").getByText("The link goes to <i>Shop</i>", { exact: false }).waitFor();
+  assert.equal(await form.locator('[name="title"]').inputValue(), sug[0].title);
+  assert.equal(await form.locator(".picks b, .picks i, .photo-status i, img[src='x']").count(), 0, "typed markup became elements");
+  // Another detail of your own: its name box keeps what you type, and it comes off with its x.
+  await form.locator(".sc-add [data-add-x=Other]").click();
+  await form.locator("[data-xl]").fill("<u>Signed</u>");
+  await form.locator(".sc-add [data-add-x]").first().click();
+  assert.equal(await form.locator("[data-xl]").inputValue(), "<u>Signed</u>");
+  await form.locator('.sc-x[aria-label="Remove <u>Signed</u>"]').click();
+  await form.locator("[data-xl]").waitFor({ state: "detached" });
+  await page.done();
+  await app.close();
+});

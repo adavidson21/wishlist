@@ -11,7 +11,7 @@ import { editIdea } from "./budget.js";
 import { pickGiftCards } from "./sharing.js";
 import { SPARK_I, andList } from "./profile.js";
 import { seg, wireSeg } from "./settings.js";
-import { html, nothing, raw } from "./view.js";
+import { html, nothing, raw, show as showTpl } from "./view.js";
 export function addThing(target, opts = {}) {
   const me = state.me?.id;
   if (target === undefined) target = me;
@@ -285,9 +285,10 @@ export function wireSizeColor(form, item, mine = () => ({ sizes: state.me?.profi
       const f = document.createElement("div");
       f.className = "sc-f"; f.dataset.x = n;
       if (!d.own) f.dataset.label = d.label;
-      f.innerHTML = `${d.own ? `<input class="sc-l sc-li" data-xl maxlength="24" value="${esc(d.label)}" placeholder="Name it" aria-label="Detail name">` : `<small class="sc-l">${esc(d.label)}</small>`}
-        ${control(`x${n}`, d.label || "Detail", d.value, d.opts || [], [], d.own ? "Like Signed copy" : "", 40).replace('name="x', 'data-xv name="x')}
-        <button type="button" class="sc-x" aria-label="Remove ${esc(d.label || "this detail")}">${CLOSE_I}</button>`;
+      // control() is the app's own markup and escapes the label and value it draws.
+      showTpl(f, html`${d.own ? html`<input class="sc-l sc-li" data-xl maxlength="24" value=${d.label} placeholder="Name it" aria-label="Detail name">` : html`<small class="sc-l">${d.label}</small>`}
+        ${raw(control(`x${n}`, d.label || "Detail", d.value, d.opts || [], [], d.own ? "Like Signed copy" : "", 40).replace('name="x', 'data-xv name="x'))}
+        <button type="button" class="sc-x" aria-label=${`Remove ${d.label || "this detail"}`}>${raw(CLOSE_I)}</button>`);
       grid.append(f);
       const sel = f.querySelector("select[data-xv]");
       if (sel) sel.onchange = () => { if (sel.value === "__other") { readMore(); d.opts = []; d.value = ""; paintMore(); grid.querySelector(`[data-x="${n}"] [data-xv]`)?.focus(); } };
@@ -300,7 +301,7 @@ export function wireSizeColor(form, item, mine = () => ({ sizes: state.me?.profi
     const have = new Set(more.map((d) => d.label.toLowerCase()));
     const sug = (EXTRA_SUGGEST[kindOf()] || EXTRA_DEFAULT).filter((l) => !have.has(l.toLowerCase())).slice(0, 3);
     addBox.hidden = more.length >= EXTRAS_MAX;
-    addBox.innerHTML = `<small>Add</small>${[...sug, "Other"].map((l) => `<button type="button" data-add-x="${esc(l)}">+ ${esc(l)}</button>`).join("")}`;
+    showTpl(addBox, html`<small>Add</small>${[...sug, "Other"].map((l) => html`<button type="button" data-add-x=${l}>+ ${l}</button>`)}`);
     addBox.querySelectorAll("[data-add-x]").forEach((b) => (b.onclick = () => {
       readMore();
       const own = b.dataset.addX === "Other";
@@ -1018,7 +1019,7 @@ function wirePhoto(form) {
   const showOwn = (src) => {
     row.hidden = !src;
     btn.hidden = !!src;
-    if (src) row.querySelector(".own-thumb").innerHTML = `<img src="${esc(src)}" alt="Your photo">`;
+    if (src) showTpl(row.querySelector(".own-thumb"), html`<img src=${src} alt="Your photo">`);
   };
   box.querySelector("[data-photo-btn]").addEventListener("click", () => cam.click());
   box.querySelector("[data-photo-lib]").addEventListener("click", () => input.click());
@@ -1054,18 +1055,20 @@ function wirePhoto(form) {
         if (form.elements.title.value.trim()) return;
       } else photo = await shrinkPhoto(file);
       // The wish's own thumbnail is already showing, so the messages don't repeat it.
-      const img = own ? "" : `<img src="${photo.preview}" alt="">`;
-      status.innerHTML = `${img}<span>${SPIN}Looking at your photo and checking stores...</span>`;
+      const img = own ? nothing : html`<img src=${photo.preview} alt="">`;
+      const tell = (msg) => showTpl(status, html`${img}<span>${msg}</span>`);
+      tell(html`${raw(SPIN)}Looking at your photo and checking stores...`);
       status.hidden = false;
       const { suggestions } = await api("identify", { image: photo.data });
       if (!suggestions.length) {
-        status.innerHTML = `${img}<span>${own ? "Couldn't tell what this is. Type what it is above." : "Couldn't tell what this is. Try a closer photo, or type it in above."}</span>`;
+        tell(own ? "Couldn't tell what this is. Type what it is above." : "Couldn't tell what this is. Try a closer photo, or type it in above.");
         return;
       }
-      status.innerHTML = `${img}<span><strong>Is it one of these?</strong> Tap the closest match.</span>`;
-      picks.innerHTML = suggestions.map((x, i) => `<button class="pick" type="button" data-i="${i}">
-          <strong>${esc(x.title)}</strong>${x.detail ? `<small>${esc(x.detail)}</small>` : ""}${!x.price && range(x.price_low, x.price_high) ? `<em>${esc(range(x.price_low, x.price_high))}</em>` : ""}<span class="where${x.link === "product" ? " found" : ""}">${esc(where(x))}</span>
-        </button>`).join("") + '<button class="pick none" type="button" data-none>None of these</button>';
+      tell(html`<strong>Is it one of these?</strong> Tap the closest match.`);
+      // The matches come from the AI and store search, so they're drawn as text.
+      showTpl(picks, html`${suggestions.map((x, i) => html`<button class="pick" type="button" data-i=${i}>
+          <strong>${x.title}</strong>${x.detail ? html`<small>${x.detail}</small>` : nothing}${!x.price && range(x.price_low, x.price_high) ? html`<em>${range(x.price_low, x.price_high)}</em>` : nothing}<span class=${x.link === "product" ? "where found" : "where"}>${where(x)}</span>
+        </button>`)}<button class="pick none" type="button" data-none>None of these</button>`);
       picks.hidden = false;
       // Remember what a tap filled in, so tapping a different match replaces it but never overwrites your typing.
       let filled = { url: "", price: "" };
@@ -1077,20 +1080,19 @@ function wirePhoto(form) {
         if (!url.value.trim() || url.value === filled.url) url.value = filled.url = x.url || "";
         if (price && (!price.value.trim() || price.value === filled.price)) { price.value = filled.price = x.price ? String(x.price) : ""; setAutoPrice(form, price.value); }
         picks.querySelectorAll(".pick").forEach((p) => p.classList.toggle("on", p === b));
-        const note = x.link === "product"
-          ? `<strong>Added it.</strong> The link goes to ${esc(x.store)}${x.price ? ", and the price is filled in" : ""}. Paste a different store link to change it.`
-          : `<strong>Added the name.</strong> We couldn't confirm a product page, so the link searches ${esc(x.store)}. Paste a store link instead and tap Fill to get the exact price.`;
-        status.innerHTML = `${img}<span>${note}</span>`;
+        tell(x.link === "product"
+          ? html`<strong>Added it.</strong> The link goes to ${x.store}${x.price ? ", and the price is filled in" : ""}. Paste a different store link to change it.`
+          : html`<strong>Added the name.</strong> We couldn't confirm a product page, so the link searches ${x.store}. Paste a store link instead and tap Fill to get the exact price.`);
         form.elements.title.scrollIntoView({ behavior: "smooth", block: "center" });
       }));
       picks.querySelector("[data-none]").onclick = () => {
         picks.hidden = true;
-        status.innerHTML = `${img}<span>${own ? "No problem. Type the name above." : "No problem. Type the name above, or try another photo."}</span>`;
+        tell(own ? "No problem. Type the name above." : "No problem. Type the name above, or try another photo.");
         form.elements.title.focus();
       };
     } catch (e) {
       if (e.detail) console.warn("Photo search:", e.detail);
-      status.innerHTML = `<span>${esc(e.message)}</span>`;
+      showTpl(status, html`<span>${e.message}</span>`);
       status.hidden = false;
     } finally { pickBtns.forEach((b) => (b.disabled = false)); }
   };
@@ -1247,7 +1249,7 @@ export function wireAutofill(form) {
     msg.classList.add("looking");
     // The last word and the dots stay together, so the dots never sit alone on a line.
     const cut = t.lastIndexOf(" ");
-    msg.innerHTML = `${LOOKUP_SPIN}<span>${esc(t.slice(0, cut + 1))}<span style="white-space:nowrap">${esc(t.slice(cut + 1))}<span class="lookup-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></span><i class="lookup-bar" aria-hidden="true"></i>`;
+    showTpl(msg, html`${raw(LOOKUP_SPIN)}<span>${t.slice(0, cut + 1)}<span style="white-space:nowrap">${t.slice(cut + 1)}<span class="lookup-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></span><i class="lookup-bar" aria-hidden="true"></i>`);
     msg.setAttribute("role", "status");
     msg.hidden = false;
   };
