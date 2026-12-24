@@ -60,9 +60,10 @@ export function tileAvatar(name, key, size, memberIds) {
 }
 // "Add a photo / Remove" row for a circle or household. save(dataUrl) and save("") to remove.
 // The picture itself is the button (a camera badge on it says so), with one line beside it saying what a tap does.
-export const picTap = (pic, has, attrs) => `<button class="pic-tap${has ? "" : " empty"}" type="button" ${attrs} aria-label="${has ? "Change photo" : "Add a photo"}">${pic}<span class="pic-badge" aria-hidden="true">${CAMERA}</span></button>
-  <div class="btns"><span class="pic-hint">${has ? "Tap the picture to change it" : "Tap the picture to add a photo"}</span>
-  ${has ? `<button class="linkbtn pic-drop" type="button" ${attrs.includes("id=") ? 'id="removePhoto"' : "data-drop-photo"}>Remove photo</button>` : ""}</div>`;
+// what: "photo" (with its own Remove photo link) or another word (the caller adds its own remove, as the cover does).
+export const picTap = (pic, has, attrs, what = "photo") => `<button class="pic-tap${has ? "" : " empty"}" type="button" ${attrs} aria-label="${has ? `Change ${what}` : `Add a ${what}`}">${pic}<span class="pic-badge" aria-hidden="true">${CAMERA}</span></button>
+  <div class="btns"><span class="pic-hint">${has ? "Tap the picture to change it" : `Tap the picture to add a ${what}`}</span>
+  ${has && what === "photo" ? `<button class="linkbtn pic-drop" type="button" ${attrs.includes("id=") ? 'id="removePhoto"' : "data-drop-photo"}>Remove photo</button>` : ""}</div>`;
 export const photoRowHtml = (name, key) => `<div class="photo-row">${picTap(tileAvatar(name, key, "huge"), PHOTOS.has(key), "data-pick-photo")}
   <input type="file" accept="image/*" data-photo-file hidden></div>`;
 export function wirePhotoRow(el, save, { tile = true } = {}) {

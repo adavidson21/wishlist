@@ -2,7 +2,7 @@
 // An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- profile (birthday, sizes, please no) ----------
 import { $, DI } from "./base.js";
-import { API, BACK, CAMERA, CHEV, CHEV_D, PENCIL, PHOTOS, PLUS, SQUIGGLE, api, avatar, buzz, closeSheet, esc, everyone, heroTitle, householdLabel, load, myHouseholdId, nameFields, oops, openSheet, picTap, plural, render, ruleCat, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm } from "./core.js";
+import { API, BACK, CHEV, CHEV_D, PENCIL, PHOTOS, PLUS, SQUIGGLE, api, avatar, buzz, closeSheet, esc, everyone, heroTitle, householdLabel, load, myHouseholdId, nameFields, oops, openSheet, picTap, plural, render, ruleCat, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm } from "./core.js";
 import { squarePhoto } from "./add.js";
 import { circleNewSheet, openInvite, pickCircle } from "./circles.js";
 import { PET_KIND, editManagedProfile, editPet, homeCard, openHousehold, petAvatar, petBdayPill, petFavs, petsCard, petsOf, wirePetsCard } from "./person.js";
@@ -629,12 +629,9 @@ function openProfileSection(focus) {
       </div>
       <hr class="set-div">
       <span class="flabel">Cover photo</span>
-      <div class="cover-prev" id="meCover">${raw(coverHtml(prof))}</div>
-      <div class="photo-row"><div class="btns">
-        <button class="btn small" type="button" id="pickCover">${raw(CAMERA)} ${prof.cover ? "Change cover" : "Add a cover"}</button>
-        <button class="btn small quiet danger" type="button" id="removeCover" ?hidden=${!prof.cover}>Remove</button>
-      </div>
-      <input type="file" accept="image/*" id="coverFile" hidden></div>
+      ${raw(picTap(`<span class="cover-prev" id="meCover">${coverHtml(prof)}</span>`, !!prof.cover, 'id="pickCover" data-cover', "cover"))}
+      <button class="linkbtn danger" type="button" id="removeCover" ?hidden=${!prof.cover}>Remove cover</button>
+      <input type="file" accept="image/*" id="coverFile" hidden>
       <hr class="set-div">
       ${raw(nameFields("Your", state.me.name, state.me.lastName || ""))}
       <label class="field"><span>A line about you <span class="counter" id="bioCount"></span></span>
@@ -722,9 +719,13 @@ function openProfileSection(focus) {
   // Cover photo saves right away too, cropped wide (3:1). Removing it brings back the favorite-colors cover.
   const coverFile = $("#coverFile", v), pickCover = $("#pickCover", v), removeCover = $("#removeCover", v);
   const showCover = (src) => {
+    const has = !!state.me.profile?.cover;
     $("#meCover", v).innerHTML = coverHtml(state.me.profile, src);
-    pickCover.innerHTML = `${CAMERA} ${state.me.profile?.cover ? "Change cover" : "Add a cover"}`;
-    removeCover.hidden = !state.me.profile?.cover;
+    pickCover.classList.toggle("empty", !has);
+    pickCover.setAttribute("aria-label", has ? "Change cover" : "Add a cover");
+    const hint = pickCover.nextElementSibling?.querySelector(".pic-hint");
+    if (hint) hint.textContent = has ? "Tap the picture to change it" : "Tap the picture to add a cover";
+    removeCover.hidden = !has;
   };
   pickCover.onclick = () => coverFile.click();
   coverFile.onchange = async () => {
