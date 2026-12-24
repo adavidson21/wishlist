@@ -524,14 +524,33 @@ function giftOfTheDay(need, byId, lbl) {
       ${pool.length > 1 ? `<button class="btn small quiet" type="button" data-gotd-shuffle>${DI("dice", 16)} Shuffle</button>` : ""}</span></span></div>`;
 }
 
+// The slim "next date" line at the top of Circles: the soonest birthday of someone on your gift list in the next 60
+// days, or Christmas (when the December countdown card isn't already there). Taps through to them, or to Budget.
+function nextDateLine(t, people, keep, hasCountdown) {
+  const plan = new Map((t?.people || []).map((p) => [p.id, p]));
+  const dates = [];
+  for (const m of people) {
+    if (!keep(m.id) || plan.get(m.id)?.skipped) continue;
+    const b = (m.occasions || []).find((o) => o.birthday);
+    if (b) dates.push({ days: daysUntil(b), to: m.id, icon: "cake", what: html`<strong>${m.name}’s birthday</strong>` });
+  }
+  const xmas = (t?.people || []).filter((p) => keep(p.id) && !p.skipped).map((p) => p.occasions.find((o) => o.christmas)).find(Boolean);
+  if (xmas && !hasCountdown) dates.push({ days: daysUntil(xmas), to: "budget", icon: "tree", what: html`<strong>Christmas</strong>` });
+  const next = dates.filter((d) => d.days >= 0 && d.days <= 60).sort((a, b) => a.days - b.days)[0];
+  if (!next) return nothing;
+  const when = next.days === 0 ? "today" : next.days === 1 ? "tomorrow" : `in ${next.days} days`;
+  return html`<button class="c-next c-home" type="button" data-next=${next.to}>${raw(DI(next.icon, 20))}<span>${next.what} ${when}</span>${raw(CHEV)}</button>`;
+}
+
 // The Christmas countdown card on Circles (and My people), for the people on your gift list that keep(id) picks:
-// within 60 days, opens Budget. It tracks people, never money (nobody should feel bad for going over a budget):
+// in December, opens Budget. It tracks people, never money (nobody should feel bad for going over a budget):
 // "6 of 18 people done" counts people checked off as Done shopping (the green check on Circles, the round check on
 // Budget), not people with a gift bought. Only people, never households (Alexis). The bar follows people.
 function xmasCountdown(t, keep) {
   const xmas = (t?.people || []).filter((p) => keep(p.id) && !p.skipped).map((p) => ({ p, o: p.occasions.find((o) => o.christmas) })).filter((x) => x.o);
   const xDays = xmas.length ? daysUntil(xmas[0].o) : -1;
-  if (xDays < 0 || xDays > 60) return "";
+  // December only (Hints is year-round now): the rest of the year the home leads with fresh wishes and the next date.
+  if (xDays < 0 || xDays > 31 || Math.floor((state.today || 0) / 100) % 100 !== 12) return "";
   const has = (x) => !!x.o.done;
   const got = xmas.filter(has).length;
   const pct = Math.round((got / xmas.length) * 100);
@@ -674,11 +693,14 @@ export async function renderFamily() {
   const countHtml = xmasCountdown(t, onList);
   const wishTile = (x) => (x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id));
   const priceOf = (x) => (x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "");
-  const fresh = (state.peeks?.fresh || []).filter((x) => ids.has(x.owner)).slice(0, 10);
-  const freshHtml = fresh.length ? html`${lbl("Fresh wishes", "All activity", " c-home")}
+  // Fresh wishes first (Circles home option B): the newest open wishes as picture cards, the newest one big.
+  const fresh = (state.peeks?.fresh || []).filter((x) => ids.has(x.owner)).slice(0, 7);
+  const freshHtml = fresh.length ? html`${lbl("New from your people", "All activity", " c-home")}
     <div class="c-fresh c-home">${fresh.map((x) => html`<button class="fw" type="button" data-fw=${`${x.owner}:${x.id}`}>
-      <span class="fw-pic">${raw(wishTile(x))}${raw(avatar(byId.get(x.owner)?.name || "", x.owner))}</span>
-      <strong>${x.title}</strong><small>${byId.get(x.owner)?.name || ""}${priceOf(x) ? ` · ${priceOf(x)}` : ""}</small></button>`)}</div>` : nothing;
+      <span class="fw-pic">${raw(wishTile(x))}${raw(avatar(byId.get(x.owner)?.name || "", x.owner))}${x.must ? html`<span class="fw-top">${raw(STAR)} Top pick</span>` : nothing}</span>
+      <strong>${x.title}</strong><small>${byId.get(x.owner)?.name || ""}${x.created_at ? ` · ${feedTime(x.created_at)}` : ""}${priceOf(x) ? ` · ${priceOf(x)}` : ""}</small></button>`)}</div>` : nothing;
+  // The next date on your gift list, as one slim line (a birthday, or Christmas when the countdown isn't showing).
+  const nextHtml = nextDateLine(t, [...all, ...justMePeople().filter((m) => jmIds.has(m.id))], onList, !!countHtml);
   const need = [...all, ...justMePeople().filter((m) => jmIds.has(m.id))].filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; }).sort(byMostLeft(plan));
   const needHtml = need.length ? html`${lbl("Still need a gift for", "", " c-home")}
     <div class="c-need c-home">${need.map((m) => jmIds.has(m.id)
@@ -690,7 +712,7 @@ export async function renderFamily() {
   const lblStr = (name, link, cls = "") => `<div class="c-lbl${cls}"><span>${name}</span>${link ? `<button class="linkbtn" type="button" data-activity>${link} ${CHEV}</button>` : ""}</div>`;
   const pileHtml = giftPile(xbuys, lblStr);
   const gotdHtml = giftOfTheDay(need.filter((m) => !jmIds.has(m.id)), byId, lblStr);
-  const catchUpHtml = html`${raw(countHtml)}${freshHtml}${raw(pileHtml)}${needHtml}${raw(gotdHtml)}`;
+  const catchUpHtml = html`${raw(countHtml)}${nextHtml}${freshHtml}${raw(pileHtml)}${needHtml}${raw(gotdHtml)}`;
 
   // One card per person: name and badges, then wishes and what you're getting, Kid and birthday chips, budget bar.
   // Inside a household card the card's header names the household, so the row doesn't repeat it.
@@ -800,6 +822,7 @@ export async function renderFamily() {
   v.querySelectorAll("[data-activity]").forEach((b) => (b.onclick = () => setTab("activity")));
   v.querySelectorAll("[data-count]").forEach((b) => b.addEventListener("click", (e) => { const to = e.currentTarget.dataset.count; to === "budget" ? setTab("notes") : setTab("family", to); }));
   tickCountdown(v);
+  v.querySelector("[data-next]")?.addEventListener("click", (e) => { const to = e.currentTarget.dataset.next; to === "budget" ? setTab("notes") : setTab("family", to); });
   v.querySelectorAll("[data-fw]").forEach((b) => (b.onclick = () => { const [owner, item] = b.dataset.fw.split(":"); setTab("family", owner); flashWhenReady(item); }));
   v.querySelectorAll("[data-pile]").forEach((b) => (b.onclick = () => { setBudgetTab("bought"); setTab("notes"); }));
   v.querySelector("[data-gotd-shuffle]")?.addEventListener("click", () => { gotdTurn++; buzz(); renderFamily(); });

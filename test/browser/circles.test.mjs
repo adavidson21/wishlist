@@ -236,3 +236,37 @@ test("Manage: Add from your other circles shows names as typed and picks people"
   await page.done();
   await app.close();
 });
+
+for (const width of [390, 1280]) {
+  test(`Circles home leads with fresh wishes as picture cards, under one line naming the next date (${width}px)`, async () => {
+    const app = await serve((w) => {
+      const crew = w.circle("Crew");
+      w.alexis = w.person("Alexis", { circle: crew });
+      w.sam = w.person(SAM, { circle: crew, birthday: "04-14" });
+      w.kim = w.person("Kim", { circle: crew, birthday: "06-30" });
+      for (const t of ["Mug", "Socks", WISH]) w.item(w.sam, t);
+      w.item(w.kim, "Garden gloves");
+      w.today(20260401);
+    });
+    const page = await open(app, width);
+    // The next date is Sam's birthday (13 days), not Kim's or Christmas; no countdown card in April.
+    const next = page.locator(".c-next");
+    await next.getByText(`${SAM}’s birthday`, { exact: true }).waitFor();
+    assert.match(await next.innerText(), /in 13 days/);
+    assert.equal(await page.locator(".c-count").count(), 0);
+    // Fresh wishes come right after it, before Still need a gift for and Everyone.
+    const order = await page.evaluate(() => [...globalThis.document.querySelectorAll("#view .c-next, #view .c-fresh, #view .c-need, #view .c-evlbl")].map((e) => e.className.split(" ")[0]));
+    assert.deepEqual(order.slice(0, 2), ["c-next", "c-fresh"]);
+    const cards = page.locator(".c-fresh .fw");
+    assert.equal(await cards.count(), 4);
+    // The newest is the big card: as wide as the row on a phone, twice a small card on a computer.
+    const [big, small] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
+    assert.ok(big.width > small.width * 1.8, `big ${big.width} vs small ${small.width}`);
+    await cards.locator("strong").getByText(WISH, { exact: true }).waitFor();
+    // The line opens Sam's list.
+    await next.click();
+    await page.locator("#view article.wish").first().waitFor();
+    await page.done();
+    await app.close();
+  });
+}

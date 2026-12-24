@@ -241,14 +241,30 @@
   @media (min-width: 1024px) { .gotd { max-width: 620px; }
     .gp-wrap { display: flex; align-items: center; gap: 14px; } .gp { flex: none; width: 460px; }
     .gp-wrap .c-recent { flex: 1; min-width: 0; margin: 0; padding: 2px; flex-wrap: wrap; overflow: visible; } }
-  .c-fresh, .c-need { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 2px 18px 4px; scroll-snap-type: x proximity; scroll-padding-inline: 18px; }
-  .c-fresh::-webkit-scrollbar, .c-need::-webkit-scrollbar { display: none; }
-  .fw { flex: none; width: 112px; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; text-align: left; color: var(--ink); scroll-snap-align: start; }
+  .c-need { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 2px 18px 4px; scroll-snap-type: x proximity; scroll-padding-inline: 18px; }
+  .c-need::-webkit-scrollbar { display: none; }
+  /* Fresh wishes (Circles home option B): picture cards, two across, the newest one full width. */
+  .c-fresh { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .fw { min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 8px 8px 10px; border: 0; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); text-align: left; color: var(--ink); cursor: pointer; }
+  .fw:first-child { grid-column: 1 / -1; }
   .fw-pic { position: relative; display: block; }
-  .fw-pic .tile { width: 112px; height: 112px; border-radius: 16px; }
-  .fw-pic .tile svg { width: 44px; height: 44px; }
-  .fw-pic .avatar { position: absolute; left: 6px; bottom: 6px; width: 28px; height: 28px; font-size: 12px; box-shadow: 0 0 0 2px var(--card); }
-  .fw strong { margin-top: 4px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fw-pic .tile { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; }
+  .fw:first-child .fw-pic .tile { aspect-ratio: 16 / 9; }
+  .fw-pic .tile svg { width: 48px; height: 48px; }
+  .fw-pic .avatar { position: absolute; left: 8px; bottom: 8px; width: 30px; height: 30px; font-size: 12px; box-shadow: 0 0 0 2px var(--card); }
+  .fw-top { position: absolute; right: 8px; top: 8px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 12px; font-weight: 700; }
+  .fw-top svg { width: 13px; height: 13px; color: var(--gold); }
+  .fw strong { margin-top: 6px; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fw:first-child strong { font-size: 17px; }
+  /* The next date: one slim line above the fresh wishes. */
+  .c-next { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; margin: 0 0 14px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font-size: 15px; text-align: left; cursor: pointer; }
+  .c-next > span { flex: 1; min-width: 0; }
+  .c-next > svg:last-child { color: var(--muted); flex: none; }
+  @media (min-width: 1024px) {
+    .c-fresh { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .fw:first-child { grid-column: span 2; grid-row: span 2; }
+    .fw:first-child .fw-pic .tile { aspect-ratio: 1; }
+  }
   .fw small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cn { flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0 0; border: 0; background: none; color: var(--ink); scroll-snap-align: start; }
   .cn .avatar { width: 56px; height: 56px; box-shadow: 0 0 0 2.5px var(--bg), 0 0 0 5px var(--gold); }
