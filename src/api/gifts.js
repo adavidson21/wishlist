@@ -8,7 +8,7 @@ import {
   newId, nicknamesFor, now, ownPhotoRows, renameRow, text,
   today, tracking, wishPhotoValue,
 } from "../lib/core.js";
-import { householdBudgetAt, isXmasCode, memberOccasions, occasionFromCode, occasionsFor, pickOccasion } from "../lib/occasions.js";
+import { householdBudgetAt, isXmasCode, kindOfCode, memberOccasions, occasionFromCode, occasionsFor, pickOccasion } from "../lib/occasions.js";
 import {
   budgetTarget, givers, householdLabel, householdOf, mateSees, setSplitAmount, setterName, sharedFor,
   sharesBudget, splitEvenly,
@@ -459,7 +459,7 @@ export default {
     const team = await givers(env, me, myHh);
     const ids = team.map((x) => x.id);
     const { results } = await env.DB.prepare(
-      `SELECT h.*, s.name AS subject_name, s.household_id, b.name AS buyer_name FROM gift_history h
+      `SELECT h.*, s.name AS subject_name, s.household_id, s.birthday, b.name AS buyer_name FROM gift_history h
          JOIN members s ON s.id = h.subject_id JOIN members b ON b.id = h.buyer_id
         WHERE h.buyer_id IN (${ids.map(() => "?").join(",")}) ${member ? "AND h.subject_id = ?" : ""}
         ORDER BY h.season DESC, s.name COLLATE NOCASE, h.created_at`,
@@ -473,7 +473,8 @@ export default {
     const gifts = results
       .filter((r) => r.buyer_id === me.id || (sharesBudget(myHh, r) && mine.has(r.subject_id)))
       .map((r) => ({
-        kind: r.kind, id: r.ref_id, season: r.season, subjectId: r.subject_id, subjectName: nicks.get(r.subject_id) || r.subject_name,
+        // occasion: christmas, birthday or justbecause (from the date and their birthday now).
+        kind: r.kind, id: r.ref_id, season: r.season, occasion: kindOfCode(r.season, bdayOf(r)), subjectId: r.subject_id, subjectName: nicks.get(r.subject_id) || r.subject_name,
         title: r.kind === "card" ? `${GIFT_CARD_NAMES.get(r.title) || r.title} gift card` : r.title,
         url: r.url, image_url: r.image_url, spent_cents: r.spent_cents, qty: r.qty, chipIn: !!r.chip_in,
         by: r.buyer_id === me.id ? null : nicks.get(r.buyer_id) || r.buyer_name,
@@ -496,7 +497,7 @@ export default {
       by: r.buyer_id === me.id ? null : nicks.get(r.buyer_id) || r.buyer_name,
     });
     for (const r of pastGifts.results.filter(seen)) {
-      gifts.push({ kind: "past", id: r.id, season: r.season, ...who(r), title: r.title, spent_cents: r.price_cents, note: r.note || null, qty: 1, chipIn: false });
+      gifts.push({ kind: "past", id: r.id, season: r.season, occasion: kindOfCode(r.season, null), ...who(r), title: r.title, spent_cents: r.price_cents, note: r.note || null, qty: 1, chipIn: false });
     }
     gifts.sort((a, b) => b.season - a.season || a.subjectName.localeCompare(b.subjectName, undefined, { sensitivity: "base" }));
     return {
@@ -717,9 +718,10 @@ export default {
         // A mark or budget filed under an old birthday date (they changed it) still shows until that date passes.
         const sharedCodes = shared.results.filter((b) => b.target === `m:${p.id}`).map((b) => b.season);
         for (const code of new Set([...(sharesOwn ? sharedCodes : mine(budgets.results).map((b) => b.season)), ...mine(purchases).map((x) => x.occasion)])) {
-          if (!occasions.some((o) => o.code === code)) occasions.push(occasionFromCode(code));
+          if (!occasions.some((o) => o.code === code)) occasions.push(occasionFromCode(code, bdayOf(p)));
         }
-        occasions.sort((a, b) => a.code - b.code);
+        // Just-because gifts' days go last, so the first occasion is always a real one (Christmas at least).
+        occasions.sort((a, b) => Number(!!a.justBecause) - Number(!!b.justBecause) || a.code - b.code);
         return {
           id: p.id,
           name: nicks.get(p.id) || p.name,

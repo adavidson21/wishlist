@@ -40,19 +40,22 @@ function giftCard(g, extra = "") {
 // My list: the gift cards I picked, plus a tile to change them.
 // ---------- received wishes ----------
 // An occasion code (YYYYMMDD) that has passed: "Christmas 2026", or "birthday 2026".
-const seasonLabel = (code, whose = "") => (code % 10000 === 1225 ? `Christmas ${Math.floor(code / 10000)}` : `${whose ? `${whose} ` : ""}birthday ${Math.floor(code / 10000)}`);
+// kind: what the server says it was for (christmas, birthday, justbecause), else worked out from the date.
+const seasonLabel = (code, whose = "", kind = null) => ((kind || (code % 10000 === 1225 ? "christmas" : "birthday")) === "christmas" ? `Christmas ${Math.floor(code / 10000)}`
+  : kind === "justbecause" ? `a just-because gift (${dayLabel(code)})` : `${whose ? `${whose} ` : ""}birthday ${Math.floor(code / 10000)}`);
 // A day code (YYYYMMDD) as "Dec 24, 2026".
 const dayLabel = (code) => new Date(Date.UTC(Math.floor(code / 10000), Math.floor(code / 100) % 100 - 1, code % 100)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 // After an occasion: wishes that were on the list for it, waiting on "Got it" or "Still want it". as: someone you look after.
 export function heldCard(held, as = null, asName = "") {
   if (!held?.length) return "";
   const seasons = [...new Set(held.map((i) => i.held))];
+  const kindOf = (code) => held.find((i) => i.held === code)?.heldOccasion;
   const whose = as ? `${asName}'s` : "your";
-  const when = seasons.length === 1 ? seasonLabel(seasons[0], whose) : "your last occasions";
+  const when = seasons.length === 1 ? seasonLabel(seasons[0], whose, kindOf(seasons[0])) : "your last occasions";
   return `<section class="held-card slide" id="heldCard">
     <h4>Did ${as ? `${esc(asName)} get` : "you get"} these?</h4>
     <p class="sub">They were on ${as ? "the" : "your"} list for ${esc(when)}, so they're off everyone's list for now.</p>
-    ${held.map((i) => `<div class="held-row"><span class="t">${esc(i.title)}${seasons.length > 1 ? ` <small>· ${esc(seasonLabel(i.held, whose))}</small>` : ""}</span>
+    ${held.map((i) => `<div class="held-row"><span class="t">${esc(i.title)}${seasons.length > 1 ? ` <small>· ${esc(seasonLabel(i.held, whose, i.heldOccasion))}</small>` : ""}</span>
       <button class="btn small quiet" type="button" data-got-no="${esc(i.id)}">Still want it</button>
       <button class="btn small primary" type="button" data-got="${esc(i.id)}">Got it</button></div>`).join("")}
     ${held.length > 1 ? `<button class="linkbtn held-all" type="button" id="gotAll">Got them all</button>` : ""}
@@ -63,7 +66,7 @@ export function receivedSection(received, as = null) {
   const open = state.receivedOpen ? " open" : "";
   return `<details class="received"${open} id="receivedBox"><summary>${CHECK} Received <span class="chip-n">${received.length}</span></summary>
     ${received.map((r) => `<div class="rec-row"><span class="t"><strong>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title)}</strong>
-      <small>${r.self ? `${as ? "Got it themselves" : "Got it myself"} · ${esc(dayLabel(r.season))}` : esc(((l) => l[0].toUpperCase() + l.slice(1))(seasonLabel(r.season, as ? "their" : "your")))}</small></span>
+      <small>${r.self ? `${as ? "Got it themselves" : "Got it myself"} · ${esc(dayLabel(r.season))}` : esc(((l) => l[0].toUpperCase() + l.slice(1))(r.occasion === "justbecause" ? `Just because · ${dayLabel(r.season)}` : seasonLabel(r.season, as ? "their" : "your", r.occasion)))}</small></span>
       ${r.self ? "" : `<label class="thx"><input type="checkbox" data-thanked="${esc(r.id)}"${r.thanked ? " checked" : ""}> Thanked</label>`}
       <button class="btn small quiet" type="button" data-unreceive="${esc(r.id)}" aria-label="Put back on the list">Put back</button></div>`).join("")}
   </details>`;

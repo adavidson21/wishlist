@@ -8,11 +8,11 @@ import {
   markUnfilled, nameKey, quickAdd, refreshRow, tooClose,
 } from "../lib/ai.js";
 import {
-  CATEGORIES, GIFT_CARD_NAMES, HttpError, LIMITS, PAY_APPS, PHOTO_RE, category, dollars, dropWishPhoto, fail,
+  CATEGORIES, GIFT_CARD_NAMES, HttpError, LIMITS, PAY_APPS, PHOTO_RE, bdayOf, category, dollars, dropWishPhoto, fail,
   newId, newToken, nicknamesFor, now, rateLimit, renameRow, text, today, underLimit, wishPhotoRows,
   wishPhotoValue,
 } from "../lib/core.js";
-import { pickOccasion } from "../lib/occasions.js";
+import { kindOfCode, pickOccasion } from "../lib/occasions.js";
 import { canManage, fixerFor, ownerFor, sha256, surpriseIdea, surpriseModes, surpriseRows } from "../lib/looked-after.js";
 import {
   IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,
@@ -34,10 +34,12 @@ export default {
     const me = await auth(req, env);
     const memberId = url.searchParams.get("member") || me.id;
     if (!(await sharesGroup(env, me.id, memberId))) fail(404, "List not found.");
-    const member = await env.DB.prepare("SELECT id, name, last_name, photo_at AS photo FROM members WHERE id = ?").bind(memberId).first();
+    const member = await env.DB.prepare("SELECT id, name, last_name, photo_at AS photo, birthday FROM members WHERE id = ?").bind(memberId).first();
     if (!member) fail(404, "List not found.");
     member.lastName = member.last_name || null;
+    const bday = bdayOf(member);
     delete member.last_name;
+    delete member.birthday;
     const own = memberId === me.id;
     const manage = !own && (await canManage(env, me.id, memberId));
     const nicks = own ? new Map() : await nicknamesFor(env, me.id);
@@ -67,12 +69,13 @@ export default {
         own,
         items: results.map((r) => ({
           ...itemOut(r),
+          ...(r.held_season ? { heldOccasion: kindOfCode(r.held_season, bday) } : {}),
           hiddenFrom: hidden.filter((h) => h.item_id === r.id).map((h) => h.group_id),
           goesWith: ownLinks.get(r.id) || [],
         })),
         // Just the brands. Who is giving one never comes back to the owner.
         giftCards: cards.filter((c) => GIFT_CARD_NAMES.has(c.brand)).map((c) => ({ brand: c.brand })),
-        received: receivedOut(all),
+        received: receivedOut(all, bday),
       };
     }
 
@@ -125,7 +128,7 @@ export default {
       // Someone you look after: their received wishes, and held ones waiting on "Did you get this?".
       ...(manage ? await (async () => {
         const { results: mine } = await env.DB.prepare("SELECT * FROM items WHERE owner_id = ? AND removed_at IS NULL AND (received_at IS NOT NULL OR held_season IS NOT NULL)").bind(memberId).all();
-        return { received: receivedOut(mine), held: mine.filter((r) => r.held_season).map((r) => ({ id: r.id, title: r.title, held: r.held_season })) };
+        return { received: receivedOut(mine, bday), held: mine.filter((r) => r.held_season).map((r) => ({ id: r.id, title: r.title, held: r.held_season, heldOccasion: kindOfCode(r.held_season, bday) })) };
       })() : {}),
       giftCards: (await giftCardsFor(env, memberId, me.id)).map((c) => (surprise === "hide" ? { ...c, others: 0 } : c)),
       items: results
@@ -433,7 +436,7 @@ export default {
       }
       if (!existing && item.removed_at) fail(400, "This item was removed from the list.");
       // Everyone in a group gift goes with the occasion it was started for.
-      const s = wantChip && groupOthers.length ? groupOthers[0].season : await pickOccasion(env, item.owner_id, occasion, existing?.season);
+      const s = wantChip && groupOthers.length ? groupOthers[0].season : await pickOccasion(env, item.owner_id, occasion, existing?.season, { justBecause: true });
       // The check above can be stale by now: someone else may have tapped "I'll get this" in the meantime. So the
       // write itself re-checks what others hold (one statement, so nothing can slip in between) and changes
       // nothing if there's no room left.
