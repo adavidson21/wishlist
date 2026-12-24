@@ -63,3 +63,37 @@ for (const width of [390, 1280]) {
     await app.close();
   });
 }
+
+test("an idea's nopes warning and Also for show names and words as typed", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person(SAM, { circle: crew });
+    w.kim = w.person("Kim <i>K</i>", { circle: crew });
+    w.household([w.sam, w.kim], "Sams");
+    w.run("UPDATE members SET dislikes = ?, owns = ? WHERE id = ?", JSON.stringify(["<Socks>", "ties"]), JSON.stringify(["<Lamp>"]), w.sam.id);
+  });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+  await ctx.addInitScript((token) => {
+    localStorage.setItem("wishlist-token", token);
+    for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1");
+  }, app.w.alexis.token);
+  ctx.setDefaultTimeout(10000);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${app.url}/#person/${app.w.sam.id}`);
+  await page.locator("#view .person-layout").waitFor();
+  await page.evaluate((id) => globalThis.hintsTest.editIdea(null, id, { kind: "idea" }), app.w.sam.id);
+  const form = page.locator("#ideaForm");
+  await page.locator("#alsoFor .chip").filter({ hasText: "Kim <i>K</i>" }).click();
+  await page.locator("#alsoHint").getByText("For 2 people", { exact: false }).waitFor();
+  await form.locator('[name="title"]').fill("Socks, ties and a lamp");
+  const warn = page.locator("#nopeWarn");
+  await warn.getByText(`${SAM} put`, { exact: false }).waitFor();
+  assert.deepEqual(await warn.locator("b").allTextContents(), ["<Socks>", "ties", "<Lamp>"]);
+  assert.equal(await page.locator("#sheetBody #nopeWarn i, #sheetBody #nopeWarn b b, #alsoFor .chip i:not([aria-hidden]), #nopeWarn u").count(), 0, "typed markup became elements");
+  await ctx.close();
+  assert.deepEqual(errors, [], "errors on the page");
+  await app.close();
+});

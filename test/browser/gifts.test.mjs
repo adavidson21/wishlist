@@ -137,6 +137,13 @@ for (const width of [390, 1280]) {
     await sheet.locator("#hhPick").selectOption("all");
     await sheet.locator(".bs-people .chip").filter({ hasText: SAM }).waitFor();
     sheet = await sheetCheck(page);
+    // Its budget: one amount, then split per person, each name as typed.
+    await sheet.locator("#bsEdit").click();
+    await sheet.locator("#budgetForm h3, h3").getByText(`Budget for ${HOME}`, { exact: false }).first().waitFor();
+    await sheet.locator("[data-amt='50']").click();
+    await sheet.locator("#splitSw").click();
+    await sheet.locator(".split-row span").getByText(SAM).first().waitFor();
+    assert.equal(await sheet.locator("h3 i:not([aria-hidden]), h3 u, .split-row u, .split-row i:not([aria-hidden])").count(), 0, "typed markup became elements");
     await page.done();
     await app.close();
   });
