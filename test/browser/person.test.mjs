@@ -17,7 +17,7 @@ const TITLE = '<img src=x onerror="globalThis.pwned=1">Cozy socks';
 const NOTE = "<b>Size</b> 9 please";
 const BUYER = "Jo <i>J</i>";
 
-async function world() {
+async function world(kite = false) {
   return serve((w) => {
     const crew = w.circle("Crew");
     w.alexis = w.person("Alexis", { circle: crew });
@@ -27,6 +27,11 @@ async function world() {
     w.run("UPDATE items SET notes = ? WHERE id = ?", NOTE, w.socks);
     w.lamp = w.item(w.sam, "Lamp");
     w.buy(w.jo, w.lamp);
+    if (!kite) return;
+    // Sam bought the kite himself after Alexis had marked it.
+    w.kite = w.item(w.sam, "Kite");
+    w.buy(w.alexis, w.kite);
+    w.run("UPDATE items SET received_at = '2026-01-01T00:00:00Z', received_season = 20260101, got_self_at = '2026-01-01T00:00:00Z' WHERE id = ?", w.kite);
   });
 }
 async function open(app, width, simple = false) {
@@ -160,4 +165,18 @@ test("Giving a gift card shows their name as typed and saves the amount", async 
   assert.equal(await sheet.locator("h3 u").count(), 0, "typed markup became elements");
   await page.done();
   await app.close();
+});
+
+test("a wish Sam got himself stays for whoever marked it, with a note saying so", async () => {
+  const app = await world(true);
+  const page = await open(app, 390);
+  const kite = page.locator(`article.wish[data-key="item:${app.w.kite}"]`);
+  await kite.locator(".taken-line").getByText("Sam <u>S</u> got this themselves", { exact: true }).waitFor();
+  await page.done();
+  await app.close();
+  const app2 = await world(true);
+  const simple = await open(app2, 390, true);
+  await simple.locator(`article.wish[data-key="item:${app2.w.kite}"] .cbadge`).getByText("Got it themselves").waitFor();
+  await simple.done();
+  await app2.close();
 });

@@ -132,7 +132,9 @@ export default {
         .filter((r) => !link.blocked.has(r.id) || marks.some((c) => c.item_id === r.id && c.buyer_id === me.id))
         .map((r) => ({
           ...itemOut(r),
-          removed: !!r.removed_at,
+          // Got it themselves: gone from the list like a removed wish, for whoever had it marked.
+          removed: !!(r.removed_at || r.got_self_at),
+          ...(r.got_self_at ? { gotSelf: true } : {}),
           ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, surprise ? new Map() : nicks, !surprise),
           goesWith: link.links.get(r.id) || [],
         })),
@@ -322,6 +324,22 @@ export default {
     return { ok: true, count: res.meta.changes };
   },
 
+  // "Got it myself": you bought one of your own wishes (or a Maybe). It leaves everyone's list and goes to Received,
+  // dated the day you got it. Anyone who already marked it still sees it, with a note (like a removed wish), so they
+  // can change plans. Answers the same whether or not anyone marked it. Held wishes use "Did you get this?" instead.
+  async "POST item/gotself"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const owner = await ownerFor(env, me, b.as);
+    const at = now();
+    const res = await env.DB.prepare(
+      `UPDATE items SET received_at = ?, received_season = ?, got_self_at = ?, priority = NULL, sort_pos = NULL, updated_at = ?
+        WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND held_season IS NULL AND received_at IS NULL`,
+    ).bind(at, today(), at, at, String(b.id || ""), owner).run();
+    if (!res.meta.changes) fail(404, "Item not found.");
+    return { ok: true };
+  },
+
   // The Thanked check on a received wish.
   async "POST item/thanked"(req, env) {
     const me = await auth(req, env);
@@ -338,7 +356,7 @@ export default {
     const me = await auth(req, env);
     const b = await body(req);
     const owner = await ownerFor(env, me, b.as);
-    const res = await env.DB.prepare("UPDATE items SET received_at = NULL, received_season = NULL, thanked_at = NULL WHERE id = ? AND owner_id = ? AND received_at IS NOT NULL")
+    const res = await env.DB.prepare("UPDATE items SET received_at = NULL, received_season = NULL, thanked_at = NULL, got_self_at = NULL WHERE id = ? AND owner_id = ? AND received_at IS NOT NULL")
       .bind(String(b.id || ""), owner).run();
     if (!res.meta.changes) fail(404, "Item not found.");
     return { ok: true };

@@ -133,3 +133,30 @@ test("A wish's menu shows its name as typed, and Remove asks first", async () =>
   await page.done();
   await app.close();
 });
+
+test("I got this myself (••• menu): off the list, into Received, and Put back or Undo brings it back", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  const lamp = app.w.ids[0];
+  await page.locator(`[data-more="${lamp}"]`).first().click();
+  await page.locator('#sheet [data-wm="got"]').click();
+  await page.locator(`#mItems .row[data-id="${lamp}"], #mItems .gcard[data-id="${lamp}"]`).first().waitFor({ state: "detached" });
+  const box = page.locator("#receivedBox");
+  await box.locator("summary").click();
+  const row = box.locator(".rec-row", { hasText: "Lamp" });
+  await row.getByText(/^Got it myself · \w{3} \d+, \d{4}$/).waitFor();
+  assert.equal(await row.locator("[data-thanked]").count(), 0, "no Thanked check for your own purchase");
+  assert.ok(app.w.sql("SELECT got_self_at FROM items WHERE id = ?", lamp)[0].got_self_at, "saved");
+  await row.locator("[data-unreceive]").click();
+  await page.locator(`#mItems [data-id="${lamp}"]`).first().waitFor();
+  assert.equal(app.w.sql("SELECT got_self_at FROM items WHERE id = ?", lamp)[0].got_self_at, null, "put back");
+  // And the toast's Undo does the same.
+  await page.locator(`[data-more="${lamp}"]`).first().click();
+  await page.locator('#sheet [data-wm="got"]').click();
+  await page.locator('#toast [data-t="undo"]').click();
+  for (let k = 0; k < 50 && app.w.sql("SELECT got_self_at FROM items WHERE id = ?", lamp)[0].got_self_at; k++) await page.waitForTimeout(100);
+  assert.equal(app.w.sql("SELECT got_self_at FROM items WHERE id = ?", lamp)[0].got_self_at, null, "undone");
+  await page.locator(`#mItems [data-id="${lamp}"]`).first().waitFor();
+  await page.done();
+  await app.close();
+});

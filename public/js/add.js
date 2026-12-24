@@ -460,6 +460,8 @@ export function editItem(item, opts = {}) {
     <div class="chips" data-cats>${IDEA_CATS.map((k) => html`<button class="chip" type="button" data-v=${k} aria-pressed=${String(item.category === k)}>${raw(catIcon(k, 15))}${CAT[k].label}</button>`)}</div></div>`;
   // Your own published wish can go back to Maybe (Remove offers it too).
   const canMaybe = !asId && !isNew && !draft && !item.held && !item.received_at;
+  // On a list you look after: "Got this already" sends a wish to their Received (your own list has it in the ••• menu).
+  const canGot = !!asId && !isNew && !fix && !item.held && !item.received_at;
   // Price is in view on a specific thing, so only what's under More details counts here.
   const hasDetails = !!item.notes || !!item.category || !!item.brand || (item.quantity ?? 1) !== 1;
   const priceField = () => html`<label class="field"><span>Price</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value=${priceIn(item.price_cents)} placeholder=${isNew ? "Fills in from the link" : item.price_est ? `About ${money(item.price_est)} (a guess)` : "From the link"} aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>`;
@@ -549,6 +551,7 @@ export function editItem(item, opts = {}) {
       ${isNew && !asId && buyFor().length ? html`<p class="hint bought-hint"><button class="linkbtn" type="button" id="toPurchase">${raw(DI("gift", 16))} I bought a gift for someone</button></p>` : nothing}` : nothing}
       ${draft && !isNew && !pick ? html`<button class="btn quiet wide" type="button" id="publishItem">${raw(PUBLISH_ICON)} Publish to my wish list</button>` : nothing}
       ${canMaybe && !pick ? html`<button class="btn quiet wide" type="button" id="toMaybe">${raw(LOCK)} Move to Maybe</button>` : nothing}
+      ${canGot ? html`<button class="btn quiet wide" type="button" id="gotSelf">${raw(CHECK)} ${asName} got this already</button>` : nothing}
       <div class="actions sticky">
         ${isNew || fix || pick ? nothing : html`<button class="btn danger" type="button" id="removeItem">Remove</button>`}
         ${isNew && asId ? html`<button class="btn primary wide k-any" type="submit" value="list">Add to ${asName}'s list</button>`
@@ -832,6 +835,7 @@ export function editItem(item, opts = {}) {
         render();
       };
       $("#toMaybe", el)?.addEventListener("click", () => toMaybe().catch((e) => oops(e.message)));
+      $("#gotSelf", el)?.addEventListener("click", () => { closeSheet(); gotSelf(item, asId); });
       $("#removeItem", el)?.addEventListener("click", async () => {
         const pick = await (canMaybe ? confirmRemoveOrMaybe() : confirmRemove());
         if (!pick) return;
@@ -843,6 +847,15 @@ export function editItem(item, opts = {}) {
         catch (e) { oops(e.message); }
       });
     });
+}
+// Got it myself (or, for someone you look after, got it already): off everyone's list and into Received, with Undo.
+export async function gotSelf(item, as = null) {
+  try { await api("item/gotself", { id: item.id, as: as || undefined }); } catch (e) { return oops(e.message); }
+  buzz();
+  await poofOut(item.id);
+  toast("Nice! It's in Received.", () => api("item/unreceive", { id: item.id, as: as || undefined }).then(() => { state.stale = true; render(); }, (e) => oops(e.message)), "Undo");
+  state.stale = true;
+  render();
 }
 // ---------- autofill from a link ----------
 // first: the new-wish layout, where the link box leads and fills in everything else.

@@ -223,6 +223,7 @@ async function aliceView(x) {
   await post("unpublish a marked wish", "POST item/unpublish", "item/unpublish", { id: ids.sweater });
   await post("publish it again", "POST item/publish", "item/publish", { id: ids.sweater });
   await post("reorder the list", "POST item/order", "item/order", { ids: [ids.sweater] });
+  await post("got the marked sweater myself", "POST item/gotself", "item/gotself", { id: ids.sweater });
   await get("my list after all that", "GET list", "list");
   view.push(["my phone's notifications", "push", 200, A.pushes()]);
   return view;
@@ -319,6 +320,7 @@ const ROUTES = {
   "POST item/unpublish": "probe",
   "POST item/order": "probe",
   "POST item/got": "probe",
+  "POST item/gotself": "probe",
   "POST item/thanked": "Received wishes only (already given). Answers ok.",
   "POST item/unreceive": "Received wishes only (already given). Answers ok.",
   "POST item/remove": "Answers ok whether or not it was marked (the build step removes a marked and an unmarked wish).",

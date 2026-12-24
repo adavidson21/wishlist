@@ -41,6 +41,8 @@ function giftCard(g, extra = "") {
 // ---------- received wishes ----------
 // An occasion code (YYYYMMDD) that has passed: "Christmas 2026", or "birthday 2026".
 const seasonLabel = (code, whose = "") => (code % 10000 === 1225 ? `Christmas ${Math.floor(code / 10000)}` : `${whose ? `${whose} ` : ""}birthday ${Math.floor(code / 10000)}`);
+// A day code (YYYYMMDD) as "Dec 24, 2026".
+const dayLabel = (code) => new Date(Date.UTC(Math.floor(code / 10000), Math.floor(code / 100) % 100 - 1, code % 100)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 // After an occasion: wishes that were on the list for it, waiting on "Got it" or "Still want it". as: someone you look after.
 export function heldCard(held, as = null, asName = "") {
   if (!held?.length) return "";
@@ -61,8 +63,8 @@ export function receivedSection(received, as = null) {
   const open = state.receivedOpen ? " open" : "";
   return `<details class="received"${open} id="receivedBox"><summary>${CHECK} Received <span class="chip-n">${received.length}</span></summary>
     ${received.map((r) => `<div class="rec-row"><span class="t"><strong>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title)}</strong>
-      <small>${esc(((l) => l[0].toUpperCase() + l.slice(1))(seasonLabel(r.season, as ? "their" : "your")))}</small></span>
-      <label class="thx"><input type="checkbox" data-thanked="${esc(r.id)}"${r.thanked ? " checked" : ""}> Thanked</label>
+      <small>${r.self ? `${as ? "Got it themselves" : "Got it myself"} · ${esc(dayLabel(r.season))}` : esc(((l) => l[0].toUpperCase() + l.slice(1))(seasonLabel(r.season, as ? "their" : "your")))}</small></span>
+      ${r.self ? "" : `<label class="thx"><input type="checkbox" data-thanked="${esc(r.id)}"${r.thanked ? " checked" : ""}> Thanked</label>`}
       <button class="btn small quiet" type="button" data-unreceive="${esc(r.id)}" aria-label="Put back on the list">Put back</button></div>`).join("")}
   </details>`;
 }

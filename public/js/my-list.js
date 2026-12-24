@@ -6,9 +6,10 @@
 import { $, DI, LOCK } from "./base.js";
 import { CAT, CATS, CONFETTI, GIFTBOX, ICON_PATHS, PENCIL, PLUS, PUBLISH_ICON, SPARKS, STAR, api, buzz, catIcon, catOf, closeSheet, createPasskey, esc, estFound, everyone, fetchImages, groupName, guessTip, hash, helpQ, heroTitle, host, iconFor, isGuess, load, money, multi, oops, openSheet, passkeyOk, photoTile, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sidePrice, state, tile, tip, toast, wireForm } from "./core.js";
 import { BDAY_NUDGE_KEY, DOTS, STALE_NUDGE_KEY, STARTER_IDEAS, giftBox, oneNudge, openTour, paintInstallCard, party, quickBirthday, readStarter, showBdayNudge, showStaleNudge, wireGiftBox, writeStarter } from "./welcome.js";
-import { EXT_I, addThing, brandOf, confirmRemove, detailChips, editItem, linkBadge, lkCard, nameBlock, range, rangeLabel } from "./add.js";
+import { EXT_I, addThing, brandOf, confirmRemove, gotSelf, detailChips, editItem, linkBadge, lkCard, nameBlock, range, rangeLabel } from "./add.js";
 import { SHARE_IC, startCircleSheet } from "./circles.js";
 import { PRICE_BUCKETS, inBucket } from "./person.js";
+import { CHECK_I } from "./profile.js";
 import { wireFolds } from "./budget.js";
 import { GC, heldCard, myGiftCards, pickGiftCards, receivedSection, shareOutside, wireReceived } from "./sharing.js";
 import { circleInviteCards, hhInviteCards, paintPushNudge, seg, wireCircleInvites, wireHhInvites, wireSeg } from "./settings.js";
@@ -913,6 +914,7 @@ function wishMenu(item, all) {
         : row("top", STAR, top ? "Not a top pick" : "Make it a top pick", top ? "It's a top pick now" : "It shows first for everyone", top ? " on" : "")}
       ${first ? row("first", TOP_I, "Move to the top", "First on your list, for everyone") : nothing}
       ${item.draft ? nothing : row("maybe", LOCK, "Move to Maybe", "Hide it from everyone for now")}
+      ${item.held ? nothing : row("got", CHECK_I, "I got this myself", "Off everyone's list, into Received")}
     </div>
     <div class="wm-list">${row("remove", TRASH_I, "Remove", "", " danger")}</div>`, (el) => {
     const go = {
@@ -942,6 +944,7 @@ function wishMenu(item, all) {
         state.bumpCount = "maybe";
         render();
       },
+      got: () => gotSelf(item),
       remove: async () => {
         if (!(await confirmRemove())) return;
         try { await api("item/remove", { id: item.id }); } catch (e) { return oops(e.message); }
