@@ -52,7 +52,7 @@ export function tileAvatar(name, key, size, memberIds) {
       .map((m, n) => ({ m, rank: (m.id === state.me?.id ? 0 : 4) + (PHOTOS.has(m.id) ? 0 : 2) + (m.managedBy ? 1 : 0), n }))
       .sort((a, b) => a.rank - b.rank || a.n - b.n).slice(0, 2).map((x) => x.m);
     if (people.length === 2) {
-      const half = (m) => `<span class="half" style="background:${AV_COLORS[hash(m.id) % AV_COLORS.length]}">${esc(initial(m.name))}${PHOTOS.has(m.id) ? `<img src="${esc(photoUrl(m.id))}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`;
+      const half = (m) => `<span class="half" style="background:${AV_COLORS[hash(m.id) % AV_COLORS.length]}">${esc(initial(m.name))}${PHOTOS.has(m.id) ? `<img src="${esc(photoUrl(m.id))}" alt="" loading="lazy" data-gone="remove">` : ""}</span>`;
       return `<span class="avatar tile split${size === true ? " big" : size ? ` ${size}` : ""}" aria-hidden="true">${people.map(half).join("")}</span>`;
     }
   }
@@ -80,7 +80,7 @@ export function wirePhotoRow(el, save, { tile = true } = {}) {
   el.querySelector("[data-drop-photo]")?.addEventListener("click", async () => { try { await save(""); } catch (e) { oops(e.message); } });
 }
 export function avatar(name, id, size) {
-  const pic = id && PHOTOS.has(id) ? `<img src="${esc(photoUrl(id))}" alt="" loading="lazy" onerror="this.remove()">` : "";
+  const pic = id && PHOTOS.has(id) ? `<img src="${esc(photoUrl(id))}" alt="" loading="lazy" data-gone="remove">` : "";
   return `<span class="avatar${size === true ? " big" : size ? ` ${size}` : ""}" style="background:${AV_COLORS[hash(id || name) % AV_COLORS.length]}" aria-hidden="true">${esc(initial(name))}${pic}</span>`;
 }
 // ---------- drawn icons ----------
@@ -600,6 +600,19 @@ addEventListener("error", (e) => {
   // No message: an image or file didn't load. "Script error.": another site's script, nothing to see.
   if (!e.message || e.message === "Script error.") return;
   reportProblem(e.message, { stack: e.error?.stack, where: `${String(e.filename || "").replace(location.origin, "")}:${e.lineno}:${e.colno}` });
+});
+// Pictures that don't load (no inline onerror: the security policy blocks inline handlers). data-gone says what goes:
+// "remove" the picture, "parent" its box, "broken" marks the box so its icon shows instead.
+document.addEventListener("error", (e) => {
+  const el = /** @type {HTMLElement} */ (e.target);
+  const how = el instanceof HTMLImageElement ? el.dataset.gone : null;
+  if (how === "remove") el.remove();
+  else if (how === "parent") el.parentElement?.remove();
+  else if (how === "broken") el.parentElement?.classList.add("broken");
+}, true);
+// Anything the security policy (src/lib/csp.js) blocks goes to the problem inbox, so a missed host shows up there.
+addEventListener("securitypolicyviolation", (e) => {
+  reportProblem(`Blocked by the security policy: ${e.effectiveDirective} ${String(e.blockedURI || "inline").slice(0, 120)}`, { where: `${String(e.sourceFile || "").replace(location.origin, "")}:${e.lineNumber}` });
 });
 addEventListener("unhandledrejection", (e) => {
   const r = e.reason;

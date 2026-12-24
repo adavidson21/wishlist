@@ -2,6 +2,7 @@
 // retired wishlist.alexisdavidson.org can redirect everything here. API calls go to src/wishlist.js, invite links (/join/CODE) get the app page
 // with a link preview for that circle, everything else is a static file.
 // Every response gets the security headers below and an x-app-version header (the deploy id). API calls and invite pages also pass a per-IP burst cap (src/limits.js).
+import { CSP } from "./lib/csp.js";
 import { routes, inviteInfo, runSchedule, sharePage } from "./wishlist.js";
 import { json } from "./gemini.js";
 import { LIMITS, burstOk, hit, ipOf } from "./limits.js";
@@ -10,7 +11,8 @@ const HOST = "hints.alexisdavidson.org";
 const OLD_HOST = "wishlist.alexisdavidson.org"; // retired November 2026 (the app was called Wishlist)
 
 // Safe for the whole app: no framing (clickjacking), no MIME sniffing, HTTPS only, minimal referrers,
-// and no access to the mic, location or payment APIs. (No CSP yet: the page uses inline scripts and styles.)
+// and no access to the mic, location or payment APIs. Pages (text/html) also get the content security policy
+// in src/lib/csp.js.
 const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
   "x-frame-options": "DENY",
@@ -23,6 +25,7 @@ const SECURITY_HEADERS = {
 function secure(res) {
   const out = new Response(res.body, res); // copies status and headers into a mutable response
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+  if (String(out.headers.get("content-type") || "").startsWith("text/html")) out.headers.set("content-security-policy", CSP);
   return out;
 }
 

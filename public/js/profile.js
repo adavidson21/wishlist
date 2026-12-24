@@ -262,7 +262,7 @@ export function knowCard(p, { noBirthday = false } = {}) {
 const coverUrl = (memberId, v) => `${API}photo?c=${encodeURIComponent(memberId)}&v=${encodeURIComponent(v)}`;
 function coverHtml(p, src, memberId = state.me?.id) {
   const url = src || (p?.cover && memberId ? coverUrl(memberId, p.cover) : "");
-  if (url) return `<div class="pf-cover has-img"><img src="${esc(url)}" alt="" onerror="this.remove()"></div>`;
+  if (url) return `<div class="pf-cover has-img"><img src="${esc(url)}" alt="" data-gone="remove"></div>`;
   const cols = (p?.colors || []).map((k) => COLOR_OF[k]?.c).filter(Boolean);
   const [c1, c2, c3] = cols.length ? [cols[0], cols[1] || cols[0], cols[2] || cols[1] || cols[0]] : ["#B23A5B", "#D9A94A", "#7A1B36"];
   return `<div class="pf-cover" style="--c1:${c1};--c2:${c2};--c3:${c3}"></div>`;
@@ -270,7 +270,7 @@ function coverHtml(p, src, memberId = state.me?.id) {
 // The header on someone's page: their cover photo, or their favorite colors. Nothing extra when they have neither.
 export function heroCover(member) {
   const p = member?.profile;
-  if (p?.cover) return `<div class="hero-cover has-img" aria-hidden="true"><img src="${esc(coverUrl(member.id, p.cover))}" alt="" onerror="this.parentNode.remove()"></div>`;
+  if (p?.cover) return `<div class="hero-cover has-img" aria-hidden="true"><img src="${esc(coverUrl(member.id, p.cover))}" alt="" data-gone="parent"></div>`;
   const cols = (p?.colors || []).map((k) => COLOR_OF[k]?.c).filter(Boolean);
   if (!cols.length) return "";
   return `<div class="hero-cover" style="--c2:${cols[1] || cols[0]};--c3:${cols[2] || cols[0]}" aria-hidden="true"></div>`;

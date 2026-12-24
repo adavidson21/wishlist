@@ -303,7 +303,7 @@ const petIcon = (pet, size = 16) => DI((PET_KIND[pet.kind] || PET_KIND.other).ic
 export const petsOf = (key) => state.pets?.[key] || [];
 export function petAvatar(pet, size) {
   const key = `p:${pet.id}`;
-  const pic = PHOTOS.has(key) ? `<img src="${esc(photoUrl(key))}" alt="" loading="lazy" onerror="this.remove()">` : "";
+  const pic = PHOTOS.has(key) ? `<img src="${esc(photoUrl(key))}" alt="" loading="lazy" data-gone="remove">` : "";
   return `<span class="avatar pet-av${size ? ` ${size}` : ""}" aria-hidden="true">${petIcon(pet, "1.05em")}${pic}</span>`;
 }
 // Days until a pet's birthday, or null when it has none. Just for fun: never an occasion, budget or reminder.
