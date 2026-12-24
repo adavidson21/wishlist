@@ -263,3 +263,20 @@ test("Signed out by the server while a sheet is open: the sheet closes and addin
   await page.done();
   await app.close();
 });
+
+test("Start a circle: the tour's last slide shows the invite ticket with the circle's name as typed", async () => {
+  const app = await family();
+  const page = await open(app, null);
+  await page.locator("#circleTop, #startBtn").first().click();
+  const form = page.locator("#newForm");
+  await form.locator("[name=groupName]").fill("Book <b>club</b>");
+  await form.locator("[name=name]").fill("Robin");
+  await form.locator("[name=pin]").fill("4821");
+  await form.locator("button[type=submit]").click();
+  const ticket = page.locator("#tourInvite .ticket-top p");
+  await ticket.waitFor({ state: "attached" });
+  assert.equal(await ticket.textContent(), "Book <b>club</b>");
+  assert.equal(await page.locator("#tourInvite b").count(), 0, "typed markup became elements");
+  await page.done();
+  await app.close();
+});
