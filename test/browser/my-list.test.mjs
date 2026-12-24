@@ -118,3 +118,18 @@ test("Top pick saves and Reorder moves a wish", async () => {
   await page.done();
   await app.close();
 });
+
+test("A wish's menu shows its name as typed, and Remove asks first", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  await page.locator(`[data-more="${app.w.socks}"]`).first().click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator(".wm-head h3").getByText(TITLE, { exact: true }).waitFor();
+  await sheet.locator('[data-wm="remove"]').click();
+  const ask = page.locator("#ask");
+  await ask.locator("#askTitle").waitFor();
+  assert.equal(await page.locator("#sheet img[src='x'], #ask img[src='x']").count(), 0, "typed markup became elements");
+  await ask.locator('[data-ask="no"]').click();
+  await page.done();
+  await app.close();
+});
