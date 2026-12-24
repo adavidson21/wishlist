@@ -865,11 +865,15 @@ export function openHouseholds(gid) {
   if (!g || !isAdmin(g)) return closeSheet();
   const by = new Map(), loose = [];
   for (const m of g.members) m.householdId ? by.set(m.householdId, [...(by.get(m.householdId) || []), m]) : loose.push(m);
-  const nm = (m) => `${esc(m.name)}${m.id === state.me.id ? " <small>(you)</small>" : ""}`;
+  const nm = (m) => html`${m.name}${m.id === state.me.id ? html` <small>(you)</small>` : nothing}`;
   // Not everyone in a household has to be in every circle (Richie can be in Fam Squad without Emily). Say who isn't.
   const inG = new Set(g.members.map((m) => m.id));
   const notHere = (id) => everyone().filter((m) => m.householdId === id && !inG.has(m.id));
-  const row = (m, extra = "") => `<div class="hh-row">${avatar(m.name, m.id)}<strong>${nm(m)}${notJoined(m)}</strong>${hhActs(inviteBtn(m) + extra)}</div>`;
+  // notJoined() and inviteBtn() return escaped strings.
+  const row = (m, extra = nothing) => {
+    const inv = inviteBtn(m);
+    return html`<div class="hh-row">${raw(avatar(m.name, m.id))}<strong>${nm(m)}${raw(notJoined(m))}</strong>${inv || extra !== nothing ? html`<span class="hh-acts">${raw(inv)}${extra}</span>` : nothing}</div>`;
+  };
   const waiting = g.members.filter((m) => m.managedBy && m.canManage);
   const back = async (msg) => {
     await refreshMe();
@@ -878,21 +882,21 @@ export function openHouseholds(gid) {
     openHouseholds(gid);
   };
   const showErr = (el, e) => { const err = $(".err", el); err.textContent = e.message; err.hidden = false; };
-  openSheet(`<button class="back" type="button" id="hhToManage" style="margin-bottom:6px">${BACK} Manage ${esc(g.name)}</button>
-    <h3>Households in ${esc(g.name)}${tip("People who live or gift together, like Mom & Dad. As admin you can set these up for everyone in the circle.")}</h3>
+  openSheet(html`<button class="back" type="button" id="hhToManage" style="margin-bottom:6px">${raw(BACK)} Manage ${g.name}</button>
+    <h3>Households in ${g.name}${raw(tip("People who live or gift together, like Mom & Dad. As admin you can set these up for everyone in the circle."))}</h3>
     <div class="err" hidden></div>
-    ${waiting.length ? `<p class="subtle">${plural(waiting.length, "person isn't", "people aren't")} on Hints yet. Add wishes for them now, then tap Invite to send each one their own sign-in link.</p>` : ""}
-    ${[...by].map(([id, ppl]) => `<div class="hh" style="margin-bottom:12px">
-      <div class="hh-name">${tileAvatar(householdLabel(id), `h:${id}`)} ${esc(householdLabel(id))}<button class="btn quiet small" type="button" data-rename="${esc(id)}">Edit</button></div>
-      <div style="background:var(--card);border-radius:14px;padding:4px 12px">${ppl.map((m) => row(m, `<button class="btn small quiet danger" type="button" data-out="${esc(m.id)}" data-hh="${esc(id)}">Remove</button>`)).join("")}${hhAskRows(id)}</div>
-      ${notHere(id).length ? `<p class="footnote" style="margin:6px 2px 0">${esc(andList(notHere(id).map((m) => m.name)))} ${notHere(id).length > 1 ? "are" : "is"} in this household but not in ${esc(g.name)}.</p>` : ""}
-      <button class="btn small wide" type="button" data-addto="${esc(id)}" style="margin-top:8px">${PLUS} Add someone</button></div>`).join("")}
-    ${by.size ? "" : `<p class="subtle">No households yet.</p>`}
-    ${loose.length ? `<div class="label" style="margin-top:18px">Not in a household</div>
-      <div>${loose.map((m) => row(m)).join("")}</div>` : ""}
-    <button class="btn primary wide" type="button" id="setupHh" style="margin-top:14px">${PLUS} Add a household</button>
-    <button class="btn wide" type="button" id="hhOnePerson" style="margin-top:8px">${PLUS} Add one person, no household</button>
-    ${loose.length ? `<button class="btn wide" type="button" id="newHh" style="margin-top:8px">Group people already here</button>` : ""}`,
+    ${waiting.length ? html`<p class="subtle">${plural(waiting.length, "person isn't", "people aren't")} on Hints yet. Add wishes for them now, then tap Invite to send each one their own sign-in link.</p>` : nothing}
+    ${[...by].map(([id, ppl]) => html`<div class="hh" style="margin-bottom:12px">
+      <div class="hh-name">${raw(tileAvatar(householdLabel(id), `h:${id}`))} ${householdLabel(id)}<button class="btn quiet small" type="button" data-rename=${id}>Edit</button></div>
+      <div style="background:var(--card);border-radius:14px;padding:4px 12px">${ppl.map((m) => row(m, html`<button class="btn small quiet danger" type="button" data-out=${m.id} data-hh=${id}>Remove</button>`))}${raw(hhAskRows(id))}</div>
+      ${notHere(id).length ? html`<p class="footnote" style="margin:6px 2px 0">${andList(notHere(id).map((m) => m.name))} ${notHere(id).length > 1 ? "are" : "is"} in this household but not in ${g.name}.</p>` : nothing}
+      <button class="btn small wide" type="button" data-addto=${id} style="margin-top:8px">${raw(PLUS)} Add someone</button></div>`)}
+    ${by.size ? nothing : html`<p class="subtle">No households yet.</p>`}
+    ${loose.length ? html`<div class="label" style="margin-top:18px">Not in a household</div>
+      <div>${loose.map((m) => row(m))}</div>` : nothing}
+    <button class="btn primary wide" type="button" id="setupHh" style="margin-top:14px">${raw(PLUS)} Add a household</button>
+    <button class="btn wide" type="button" id="hhOnePerson" style="margin-top:8px">${raw(PLUS)} Add one person, no household</button>
+    ${loose.length ? html`<button class="btn wide" type="button" id="newHh" style="margin-top:8px">Group people already here</button>` : nothing}`,
   (el) => {
     $("#hhToManage", el).onclick = () => openCircleManage(gid);
     $("#hhOnePerson", el).onclick = () => addManaged(gid);
@@ -903,12 +907,13 @@ export function openHouseholds(gid) {
       const nameRow = (i) => `<div data-prow><div class="two"><label class="field"><span>Person ${i}</span><input class="input" data-first maxlength="40" placeholder="First name"></label>
         <label class="field"><span>Last name</span><input class="input" data-last maxlength="40" placeholder="Optional"></label></div>
         <label class="check hh-kid"><span>Kid</span><input type="checkbox" data-kid></label></div>`;
-      openSheet(`<h3>Add a household</h3>
+      // nameRow() is the app's own markup (only a number goes in), also added with insertAdjacentHTML below.
+      openSheet(html`<h3>Add a household</h3>
         <p class="subtle">Everyone you shop for in one home. They don't need to be on Hints yet: you can add wishes for them, then send each one an invite.</p>
         <form id="setupForm" autocomplete="off"><div class="err" hidden></div>
           <label class="field"><span>Household name <em style="font-weight:600;color:var(--muted)">(optional)</em></span><input class="input" name="name" maxlength="40" placeholder="Uses first names if empty"></label>
-          <div id="setupPeople">${nameRow(1)}${nameRow(2)}</div>
-          <button class="btn quiet small" type="button" id="morePpl">${PLUS} Another person</button>
+          <div id="setupPeople">${raw(nameRow(1) + nameRow(2))}</div>
+          <button class="btn quiet small" type="button" id="morePpl">${raw(PLUS)} Another person</button>
           <div class="actions" style="margin-top:16px"><button class="btn" type="button" id="hhBack">Back</button><button class="btn primary" type="submit">Add household</button></div>
         </form>`, (el2) => {
         const box = $("#setupPeople", el2);
@@ -950,11 +955,11 @@ export function openHouseholds(gid) {
       const id = b.dataset.rename;
       const h = state.households[id] || {};
       const auto = householdAuto((by.get(id) || []).map((m) => m.name));
-      openSheet(`<h3>${esc(householdLabel(id))}</h3>
-        ${photoRowHtml(householdLabel(id), `h:${id}`)}
+      openSheet(html`<h3>${householdLabel(id)}</h3>
+        ${raw(photoRowHtml(householdLabel(id), `h:${id}`))}
         <hr class="set-div">
         <form id="hhRename" autocomplete="off"><div class="err" hidden></div>
-          <label class="field"><span>Household name</span><input class="input" name="name" maxlength="40" value="${esc(h.name || "")}" placeholder="${esc(auto)}"></label>
+          <label class="field"><span>Household name</span><input class="input" name="name" maxlength="40" value=${h.name || ""} placeholder=${auto}></label>
           <div class="actions"><button class="btn" type="button" id="hhBack">Back</button><button class="btn primary" type="submit">Save</button></div></form>`, (el2) => {
         $("#hhBack", el2).onclick = () => openHouseholds(gid);
         wirePhotoRow(el2, async (photo) => { await api("household/photo", { householdId: id, photo }); await back(photo ? "Photo saved" : "Photo removed"); });
@@ -962,13 +967,13 @@ export function openHouseholds(gid) {
       });
     }));
     // Pick people: one for adding to a household, several for a new one.
-    const picker = (title, many, onDone, hhId) => openSheet(`<h3>${esc(title)}</h3>
+    const picker = (title, many, onDone, hhId) => openSheet(html`<h3>${title}</h3>
       <p class="subtle">As the admin you can add people straight in. They get a notification and can leave anytime in Settings &gt; Household.</p>
       <div class="err" hidden></div>
-      ${hhId ? `<button class="btn primary wide" type="button" id="pickNew" style="margin-bottom:12px">${PLUS} Someone not on Hints yet</button><div class="label">Or someone already here</div>` : ""}
-      ${many ? `<label class="field"><span>Household name <em style="font-weight:600;color:var(--muted)">(optional)</em></span><input class="input" id="hhNewName" maxlength="40" placeholder="Uses first names if empty"></label>` : ""}
-      ${loose.map((m) => `<button class="pick-person" type="button" data-pick="${esc(m.id)}" aria-pressed="false">${avatar(m.name, m.id)}<span>${nm(m)}</span>${many ? `<span class="tick-box">${CHECK}</span>` : ""}</button>`).join("")}
-      <div class="actions" style="margin-top:16px"><button class="btn" type="button" id="hhBack">Back</button>${many ? `<button class="btn primary" type="button" id="hhMake">Create</button>` : ""}</div>`, (el2) => {
+      ${hhId ? html`<button class="btn primary wide" type="button" id="pickNew" style="margin-bottom:12px">${raw(PLUS)} Someone not on Hints yet</button><div class="label">Or someone already here</div>` : nothing}
+      ${many ? html`<label class="field"><span>Household name <em style="font-weight:600;color:var(--muted)">(optional)</em></span><input class="input" id="hhNewName" maxlength="40" placeholder="Uses first names if empty"></label>` : nothing}
+      ${loose.map((m) => html`<button class="pick-person" type="button" data-pick=${m.id} aria-pressed="false">${raw(avatar(m.name, m.id))}<span>${nm(m)}</span>${many ? html`<span class="tick-box">${raw(CHECK)}</span>` : nothing}</button>`)}
+      <div class="actions" style="margin-top:16px"><button class="btn" type="button" id="hhBack">Back</button>${many ? html`<button class="btn primary" type="button" id="hhMake">Create</button>` : nothing}</div>`, (el2) => {
       $("#hhBack", el2).onclick = () => openHouseholds(gid);
       $("#pickNew", el2)?.addEventListener("click", () => addNew(hhId));
       el2.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = async () => {

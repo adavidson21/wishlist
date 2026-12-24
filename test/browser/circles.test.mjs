@@ -118,3 +118,41 @@ test("Invite: a personal link for someone you look after", async () => {
   await page.done();
   await app.close();
 });
+
+test("Manage: the circle and households sheets show names as typed and still switch", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Crew <i>C</i>");
+    w.crew = crew;
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person(SAM, { circle: crew });
+    w.kim = w.person("Kim", { circle: crew });
+    w.pat = w.person("Pat <b>P</b>", { circle: crew });
+    w.home = w.household([w.sam, w.kim], HOME);
+    w.run("UPDATE groups SET created_by = ? WHERE id = ?", w.alexis.id, crew);
+  });
+  const page = await open(app, 390);
+  await page.locator("#hero [data-circle-menu]").click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator("[data-cm-manage]").click();
+  await sheet.locator("h3").getByText("Manage Crew <i>C</i>", { exact: true }).waitFor();
+  assert.equal(await sheet.locator("#circleForm [name=name]").inputValue(), "Crew <i>C</i>");
+  await sheet.locator(".hh-row strong").getByText(SAM).first().waitFor();
+  assert.ok(await sheet.locator(`#adminForm option[value="${app.w.pat.id}"]`).count() === 1);
+  assert.equal(await sheet.locator("#adminForm option").filter({ hasText: "Pat <b>P</b>" }).count(), 1);
+  assert.equal(await sheet.locator("h3 i, .hh-row u, .hh-row b, img[src='x']").count(), 0, "typed markup became elements");
+  // Manage households: the household's name, then its Edit sheet.
+  await sheet.locator("#cmHh").click();
+  await sheet.locator("h3").getByText("Households in Crew <i>C</i>").waitFor();
+  await sheet.locator(".hh-name").getByText(HOME).waitFor();
+  assert.equal(await sheet.locator(".hh-name img[src='x'], .hh-row u").count(), 0, "typed markup became elements");
+  await sheet.locator(`[data-rename="${app.w.home}"]`).click();
+  assert.equal(await sheet.locator("#hhRename [name=name]").inputValue(), HOME);
+  await sheet.locator("#hhBack").click();
+  await sheet.locator("#newHh").click();
+  await sheet.locator(`[data-pick="${app.w.pat.id}"] span`).getByText("Pat <b>P</b>").waitFor();
+  await sheet.locator(`[data-pick="${app.w.pat.id}"]`).click();
+  assert.equal(await sheet.locator(`[data-pick="${app.w.pat.id}"]`).getAttribute("aria-pressed"), "true");
+  await page.locator("#sheet .sheet-close").click();
+  await page.done();
+  await app.close();
+});
