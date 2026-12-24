@@ -2,6 +2,7 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { world } from "./worker-harness.mjs";
+import { world as plainWorld } from "./harness.mjs";
 
 const worlds = [];
 after(() => Promise.all(worlds.map((w) => w.close())));
@@ -69,4 +70,31 @@ test("a list you look after: got it already, shown in their Received", async () 
   const list = await A.api(`list?member=${kid}`);
   assert.ok(!list.items.some((i) => i.id === id));
   assert.ok(list.received.some((r) => r.id === id && r.self));
+});
+
+// Household sharing (migration 0068): off by default, then the household (and only it) sees the last 90 days.
+
+test("what you got yourself: private by default, shown to your household when you turn it on", async () => {
+  const w = plainWorld();
+  const c = w.circle();
+  const alexis = w.person("Alexis", { circle: c });
+  const mike = w.person("Mike", { circle: c });
+  const sam = w.person("Sam", { circle: c });
+  const kate = w.person("Kate", { circle: c });
+  w.household([alexis, mike]);
+  const boots = w.item(alexis, "Rain boots");
+  const old = w.item(alexis, "Old scarf");
+  await w.api(alexis, "POST item/gotself", { id: boots });
+  await w.api(alexis, "POST item/gotself", { id: old });
+  w.run("UPDATE items SET got_self_at = '2020-01-01T00:00:00.000Z' WHERE id = ?", old);
+  assert.equal((await w.api(alexis, "GET list")).gotSelfShared, false, "off by default");
+  assert.equal((await w.api(sam, "GET list")).gotSelfShared, null, "no household, no switch");
+  assert.equal((await w.api(mike, "GET list", { member: alexis.id })).gotSelf, undefined, "Mike sees nothing yet");
+  assert.deepEqual(await w.api(alexis, "POST gotself/share", { on: true }), { ok: true, on: true });
+  assert.equal((await w.api(alexis, "GET list")).gotSelfShared, true);
+  assert.deepEqual((await w.api(mike, "GET list", { member: alexis.id })).gotSelf.map((r) => r.title), ["Rain boots"], "the last 90 days only");
+  assert.equal((await w.api(sam, "GET list", { member: alexis.id })).gotSelf, undefined, "not outside the household");
+  assert.equal((await w.api(kate, "GET list", { member: alexis.id })).gotSelf, undefined);
+  await w.api(alexis, "POST gotself/share", { on: false });
+  assert.equal((await w.api(mike, "GET list", { member: alexis.id })).gotSelf, undefined, "off again");
 });
