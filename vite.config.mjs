@@ -11,7 +11,7 @@ import { join } from "node:path";
 const ROOT = new URL("./public/", import.meta.url).pathname;
 const OUT = new URL("./dist/", import.meta.url).pathname;
 // Built from public/ by Vite itself; everything else is copied.
-const BUILT = new Set(["index.html", "app.css", "js"]);
+const BUILT = new Set(["index.html", "app.css", "css", "js"]);
 
 // After the build: copy the other files, then point the service worker's offline list (SHELL) at the built files
 // and name its cache after them, so a new build replaces the old offline copy.
@@ -26,8 +26,8 @@ const finish = {
     const sw = readFileSync(join(OUT, "sw.js"), "utf8");
     const shell = /const SHELL = (\[[^\]]*\]);/.exec(sw);
     if (!shell) throw new Error("public/sw.js has no SHELL list");
-    // The rest of the list, minus what the build replaced (app.css, js/, and brand files now bundled into assets/).
-    const keep = JSON.parse(shell[1]).filter((p) => p !== "/app.css" && !p.startsWith("/js/") && (!p.startsWith("/brand/") || page.includes(`"${p}"`)));
+    // The rest of the list, minus what the build replaced (app.css and css/, js/, and brand files now bundled into assets/).
+    const keep = JSON.parse(shell[1]).filter((p) => p !== "/app.css" && !p.startsWith("/css/") && !p.startsWith("/js/") && (!p.startsWith("/brand/") || page.includes(`"${p}"`)));
     const files = [...keep, ...built];
     const v = createHash("sha256").update(files.join("\n") + page).digest("hex").slice(0, 10);
     const out = sw.replace(shell[0], `const SHELL = ${JSON.stringify(files)};`).replace(/const CACHE = "wishlist-[^"]*";/, `const CACHE = "wishlist-${v}";`);

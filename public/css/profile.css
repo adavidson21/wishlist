@@ -1,0 +1,318 @@
+/* Profile: the card, Loves and Nopes, details, editing them, gift cards. Part of app.css (the order there matters). */
+  /* Profile: a card like a social profile (cover in your favorite colors, photo, name, bio), then
+     Loves and Nopes as tag chips and the practical details. Your own page is exactly what your people see. */
+  .pf-layout { display: grid; gap: 14px; }
+  .pf-layout > * { margin: 0; }
+  .pf-main { display: grid; gap: 14px; }
+  .pf { background: var(--card); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
+  .pf-cover { height: 136px; position: relative; overflow: hidden; background: color-mix(in srgb, var(--c1) 72%, var(--card)); }
+  .pf-cover::before, .pf-cover::after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+  .pf-cover::before { width: 220px; height: 220px; right: -40px; top: -96px; background: color-mix(in srgb, var(--c2) 78%, var(--card)); }
+  .pf-cover::after { width: 120px; height: 120px; left: 6%; bottom: -78px; background: color-mix(in srgb, var(--c3) 78%, var(--card)); }
+  /* Your own cover photo (3:1, cropped like the profile photo) replaces the color circles. */
+  .pf-cover.has-img { height: auto; aspect-ratio: 5 / 2; background: var(--panel); }
+  .pf-cover.has-img::before, .pf-cover.has-img::after { display: none; }
+  .pf-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cover-prev { border-radius: 14px; overflow: hidden; margin: 8px 0 10px; }
+  .pf-body { padding: 0 20px 20px; text-align: center; }
+  .pf-body > .avatar { margin: -46px auto 8px; border: 4px solid var(--card); box-shadow: 0 6px 16px rgba(0,0,0,.12); width: 96px; height: 96px; font-size: 40px; }
+  .pf-name { margin: 0; font-family: var(--display); font-weight: 600; font-size: 28px; line-height: 1.15; overflow-wrap: anywhere; }
+  .pf-bio { margin: 4px auto 0; max-width: 34ch; color: var(--muted); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+  .pf-bio.add { color: var(--brand); }
+  .pf-addbio { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 4px; font: inherit; font-size: 14px; font-weight: 600; color: var(--brand); cursor: pointer; border-radius: 8px; }
+  .pf-addbio svg { width: 14px; height: 14px; }
+  .pf-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
+  .pf-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--panel); font-size: 14px; font-weight: 700; color: var(--ink); }
+  .pf-pill.gold { background: var(--gold-soft); color: var(--gold-ink); }
+  /* Profile: whose profile (you, people you look after, pets), the Finish your profile list, the circles row. */
+  /* Bleeds to the screen edges with the page's own gutter inside, so the first and last people line up with the
+     cards below. A soft fade marks whichever side has more to scroll, instead of a hard cut through an avatar. */
+  .pf-strip { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    margin: -6px -18px 6px; padding: 8px 18px 10px; scroll-padding-inline: 18px;
+    --fl: #000; --fr: #000; -webkit-mask-image: linear-gradient(90deg, var(--fl), #000 28px, #000 calc(100% - 28px), var(--fr)); mask-image: linear-gradient(90deg, var(--fl), #000 28px, #000 calc(100% - 28px), var(--fr)); }
+  .pf-strip.fl { --fl: transparent; }
+  .pf-strip.fr { --fr: transparent; }
+  .pf-strip::-webkit-scrollbar { display: none; }
+  .pf-who { flex: none; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 7px; border: 0; background: none; padding: 0; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .pf-who .avatar { width: 54px; height: 54px; font-size: 22px; transition: box-shadow .2s ease; }
+  .pf-who > span:not(.avatar) { max-width: 100%; overflow: hidden; text-align: center; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .pf-who[aria-pressed="true"] { color: var(--brand); }
+  .pf-who[aria-pressed="true"] .avatar { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--brand); }
+  /* Profile's header: the kicker opens your household; under the title, a row of faces (you, your household, people
+     you look after, pets) switches whose profile shows. It bleeds to the band's edges and scrolls sideways when full.
+     No names under the faces: the title says whose profile it is. */
+  .pf-hh-k { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; border: 0; background: none; padding: 0; font: inherit; color: var(--hero-muted); cursor: pointer; white-space: nowrap; }
+  .pf-hh-k:hover { color: var(--hero-ink); }
+  .pf-hh-k > span { overflow: hidden; text-overflow: ellipsis; }
+  .pf-hh-k svg { width: 15px; height: 15px; flex: none; color: currentColor; }
+  .hero .pf-strip { gap: 10px; margin: 12px -20px -6px; padding: 5px 20px; scroll-padding-inline: 20px; }
+  .hero .pf-who { width: auto; }
+  .hero .pf-who span:not(.avatar) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .hero .pf-who .avatar { width: 40px; height: 40px; font-size: 16px; border: 0; }
+  .hero .pf-who[aria-pressed="true"] .avatar { box-shadow: 0 0 0 2px var(--hero), 0 0 0 4px var(--gold); }
+  .pf-todo-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .pf-todo-h small { color: var(--muted); font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .pf-bar { height: 6px; border-radius: 3px; background: var(--panel); overflow: hidden; margin: 10px 0 4px; }
+  .pf-bar i { display: block; height: 100%; border-radius: 3px; background: var(--brand); }
+  .pf-todo-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font: inherit; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .pf-todo-row:first-of-type { border-top: 0; }
+  .pf-todo-row .ring { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+  .pf-todo-row .txt { flex: 1; min-width: 0; }
+  .pf-todo-row small { display: block; color: var(--muted); font-weight: 500; font-size: 14px; }
+  .pf-todo-row .chev { color: var(--muted); flex: none; }
+  .pf-todo-hide { display: block; margin: 4px auto 0; font-size: 14px; color: var(--muted); }
+  .hc-ib { margin-left: auto; flex: none; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--panel); color: var(--ink); cursor: pointer; }
+  .hc-ib svg { width: 16px; height: 16px; }
+  .hc-ib:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .careful > .hc-ib { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); }
+  .pf-counts { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px -4px 0; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  /* Gift style and sizes on the card: open blocks with a small heading, gift styles as icon tiles, sizes as small tiles. */
+  .pf-blk { display: block; width: 100%; margin: 14px 0 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+  div.pf-blk { cursor: default; }
+  .pf-blk:focus-visible { outline: 3px solid var(--brand); outline-offset: 4px; }
+  .pf-blk-h { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  /* Gift styles: a row of icon tiles that scrolls sideways when there are more than fit. */
+  .pf-tiles { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -2px; padding: 0 2px 2px; }
+  .pf-tiles::-webkit-scrollbar { display: none; }
+  .pf-tiles.more { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .pf-tile { flex: 1 0 76px; scroll-snap-align: start; border: 0; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px 10px; border-radius: 16px; background: var(--panel); font-size: 12.5px; font-weight: 650; line-height: 1.2; text-align: center; white-space: nowrap; letter-spacing: -.01em; color: var(--ink); }
+  .pf-tile:hover { background: color-mix(in srgb, var(--panel) 85%, var(--brand) 8%); }
+  .pf-tile:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .pf-tile .ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--card); color: var(--brand); box-shadow: 0 1px 0 var(--line); }
+  /* Sizes: a two-column list, label left and size right. */
+  .pf-sz { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 20px; }
+  .pf-sz > span { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+  .pf-sz small { font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .pf-sz b { font-size: 15px; font-weight: 700; text-align: right; }
+  .pf-counts:last-child { border-bottom: 0; padding-bottom: 0; }
+  .pf-counts button { border: 0; background: none; padding: 2px 0; font: inherit; color: inherit; display: flex; flex-direction: column; align-items: center; gap: 0; cursor: pointer; border-radius: 12px; }
+  .pf-counts button + button { border-left: 1px solid var(--line); border-radius: 0; }
+  .pf-counts b { font-family: var(--display); font-weight: 600; font-size: 22px; line-height: 1.15; }
+  .pf-counts span { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .pf-bday { margin: 6px 0 0; color: var(--muted); font-size: 15px; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+  .pf-bday b { color: var(--ink); font-weight: 700; }
+  .pf-bday .soon { padding: 1px 9px; border-radius: 999px; background: var(--gold-soft); color: var(--gold-ink); font-size: 13px; font-weight: 700; }
+  .pf-bday svg { color: var(--gold-ink); flex: none; }
+  .gk svg, #styleChips .chip svg { color: var(--brand); flex: none; }
+  #styleChips .chip[aria-pressed="true"] svg { color: inherit; }
+  body.no-hero main { padding-top: calc(env(safe-area-inset-top, 0px) + 16px); }
+  .pf { position: relative; }
+  .pf-acts { position: absolute; top: 10px; right: 10px; z-index: 1; display: flex; gap: 8px; }
+  .pf-ib { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+    background: color-mix(in srgb, #000 38%, transparent); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .pf-ib svg { width: 19px; height: 19px; }
+  .pf-ib:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .pf-circ-ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--soft); color: var(--brand); }
+  .pf-seen { margin: 0; text-align: center; color: var(--muted); font-size: 14px; }
+  .pf-note { margin: 0; color: var(--ink); line-height: 1.45; overflow-wrap: anywhere; }
+  .pv-note { background: var(--soft); color: var(--soft-ink, var(--brand)); border-radius: var(--r); padding: 12px 16px; font-size: 15px; line-height: 1.4; }
+  .pv-note strong { display: block; margin-bottom: 2px; }
+  /* A profile section in a sheet: the sheet's title replaces the card's heading. */
+  .pf-sheet .set-card { background: none; box-shadow: none; padding: 0; margin: 0 0 14px; }
+  .pf-sheet .set-card > h4 { display: none; }
+  #sheetBody #myCircles { background: none; box-shadow: none; padding: 0; }
+
+  /* Loves and Nopes */
+  .hcard { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px 16px 18px; }
+  .hcard-h { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-family: var(--display); font-weight: 600; font-size: 20px; }
+  .hcard-h .ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; }
+  .hcard-h.love .ico { background: var(--soft); color: var(--brand); }
+  .hcard-h.nope .ico { background: var(--panel); color: var(--muted); }
+  .hcard-h small { font-family: var(--sans); font-size: 14px; color: var(--faint); font-weight: 700; }
+  .hcard-h .linkbtn { margin-left: auto; font-family: var(--sans); }
+  .tags + .hcard-h { margin-top: 20px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px 0 6px; border-radius: 999px; font-size: 15px; font-weight: 700;
+    border: 1.5px solid transparent; animation: avPop .4s var(--spring) both; animation-delay: calc(var(--i, 0) * 30ms); max-width: 100%; }
+  .tag > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag i { font-style: normal; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; flex: none; background: var(--card); }
+  .tag i:empty::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .5; }
+  .tag.love { background: var(--soft); color: var(--soft-ink); }
+  .tag.nope { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); }
+  .tag.nope i { background: var(--panel); filter: grayscale(.6); }
+  .tag.owns { background: var(--t1); color: var(--t1-ink); }
+  .hcard-h.owns .ico { background: var(--t1); color: var(--t1-ink); }
+  .tag.both { background: var(--gold-soft); color: var(--gold-ink); box-shadow: 0 0 0 1.5px var(--gold) inset; }
+  .person-side > :is(.hcard, .careful) { margin-bottom: 14px; }
+  .nope-warn { display: flex; gap: 10px; align-items: flex-start; margin: -6px 0 16px; padding: 11px 13px; border-radius: 14px;
+    background: var(--warn-soft); color: var(--ink); font-size: 15px; line-height: 1.35; animation: avPop .35s var(--spring) both; }
+  .nope-warn[hidden] { display: none; }
+  .nope-warn svg { flex: none; color: var(--warn); margin-top: 1px; }
+  .nope-warn b { font-weight: 800; }
+  .tags-empty { margin: 0; color: var(--faint); font-size: 15px; }
+  /* Tidy chips (read-only loves, nopes, already has) */
+  .tags.tidy { gap: 6px; }
+  .tags.tidy .tag { min-height: 32px; gap: 5px; padding: 0 11px 0 7px; font-size: 14px; font-weight: 650; border: 0; }
+  .tags.tidy .tag i { width: 20px; height: 20px; background: none; }
+  .tags.tidy .tag i .di { width: 20px; height: 20px; }
+  .tags.tidy .tag.nope { background: var(--panel); color: var(--muted); border: 0; }
+  .tags.tidy .tag.nope i { background: none; filter: none; }
+  .tags.tidy .tag.both { box-shadow: 0 0 0 1.5px var(--gold) inset; }
+  .tags.tidy:not(.all) .more-hid { display: none; }
+  .tag-more { border: 0; background: none; padding: 0 6px; min-height: 32px; font: inherit; font-size: 14px; font-weight: 700; color: var(--brand); cursor: pointer; }
+  .tag-more:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+  .both-line { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 12px; border-radius: 14px; background: var(--gold-soft); color: var(--gold-ink); font-size: 15px; line-height: 1.35; }
+  .both-line b { font-weight: 800; }
+  .hcard-bio { margin: 0 0 14px; font-family: var(--display); font-size: 18px; line-height: 1.35; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+  /* A household's page: budget strip, each person's status, gift ideas, key dates, a quiet Add a pet */
+  .hh-budget { width: 100%; margin: 4px 0 4px; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .hh-budget .b-sum-top > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .hh-budget svg { flex: none; color: var(--muted); }
+  .hh-off { margin: 0 0 4px; }
+  .hh-label { margin-top: 26px; }
+  .hh-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--muted); font-size: 14px; }
+  .hh-sub .cbadge { font-size: 12px; font-weight: 700; }
+  .hh-sub .cbadge svg { width: 11px; height: 11px; }
+  .hh-dates { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+  .hh-date { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .hh-date + .hh-date { border-top: 1px solid var(--line); }
+  .hh-date-ico { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); flex: none; }
+  .hh-date-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .hh-date-t small { color: var(--muted); font-size: 13px; }
+  .hh-date-n { color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .hh-date-n.soon { color: var(--gold-ink); }
+  .hh-quiet { margin-top: 14px; }
+  .hh-pets { margin-top: 22px; }
+  .hcard-empty { border: 2px dashed var(--line); border-radius: 16px; padding: 16px; text-align: center; color: var(--muted); font-size: 15px; }
+  .hcard-empty .btn { margin-top: 10px; }
+
+  /* Details: sizes as little tiles, then brands, gift style, colors */
+  /* Good to know: label on the left, chips on the right, one row each. Chips never break mid-word. */
+  .gk-rows { display: grid; }
+  .gk-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .gk-row:first-child { border-top: 0; padding-top: 0; }
+  .gk-row:last-child { padding-bottom: 0; }
+  .gk-rows + .gk-more .gk-row:first-child, .sz-age + .gk-more .gk-row:first-child { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+  .gk-l { font-size: 14px; font-weight: 600; color: var(--muted); padding-top: 5px; }
+  .gk-v { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .gk { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 11px; border-radius: 999px; background: var(--panel); color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.25; }
+  .gk small { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .gk i { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); position: relative; }
+  .gk.no { color: var(--muted); text-decoration: line-through; }
+  .sz { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; margin-bottom: 14px; }
+  .sz div { background: var(--panel); border-radius: 14px; padding: 9px 10px 8px; text-align: center; min-width: 0; }
+  .sz span { display: block; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .sz b { display: block; font-family: var(--display); font-weight: 600; font-size: 18px; overflow-wrap: anywhere; }
+  .det { display: grid; gap: 12px; }
+  .det-l { display: block; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .careful { display: flex; gap: 12px; align-items: flex-start; background: var(--warn-soft); color: var(--warn); border-radius: var(--r); padding: 14px 16px; }
+  .careful strong { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; }
+  .careful p { margin: 0; color: var(--ink); white-space: pre-wrap; font-size: 15px; overflow-wrap: anywhere; }
+  .careful svg { flex: none; margin-top: 2px; }
+
+  /* Editing Loves and Nopes */
+  .tag-add { display: flex; gap: 8px; margin: 12px 0 14px; }
+  .tag-add .input { flex: 1; min-width: 0; }
+  /* Two plain lists, no boxes. Stacked on phones with a line between, side by side on computers.
+     The heading is a button too: tapping it picks where Add puts things, same as the switch above. */
+  .tag-cols { display: grid; }
+  .tag-col { padding: 14px 0 2px; border-top: 1px solid var(--line); min-width: 0; }
+  .tag-col:first-child { border-top: 0; padding-top: 2px; }
+  .tag-col-h { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 36px; margin-bottom: 8px; padding: 0; border: 0; background: none;
+    font: inherit; font-size: 15px; font-weight: 800; color: var(--muted); text-align: left; cursor: pointer; }
+  .tag-col-h em { font-style: normal; font-weight: 700; color: var(--faint); }
+  .tag-col-h .here { margin-left: auto; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: var(--soft); color: var(--soft-ink); visibility: hidden; }
+  .tag-col.on .tag-col-h { color: var(--ink); }
+  .tag-col.on .tag-col-h .here { visibility: visible; }
+  .tag-col[data-col="dislikes"].on .tag-col-h .here { background: var(--panel); color: var(--muted); }
+  .tag-col-h:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+  .tag-col .tags-empty { padding: 4px 0 8px; }
+  .tags.edit .tag { padding-right: 2px; cursor: pointer; }
+  .tags.edit .tag button { border: 0; background: none; color: inherit; font-size: 20px; line-height: 1; min-width: 34px; min-height: 34px; padding: 0; cursor: pointer; }
+  .tag-ideas { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .tag-ideas-h { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+  .tag-ideas-h .linkbtn { margin-left: auto; }
+  .tag-ideas .tags .tag { background: var(--card); border: 1.5px solid var(--line); color: var(--ink); cursor: pointer; font: inherit; font-weight: 700; font-size: 14px; min-height: 36px; }
+  .tag-ideas .tags .tag:active { transform: scale(.94); }
+  .seg.lovenope button[data-v="likes"][aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
+  .counter { float: right; font-weight: 600; color: var(--faint); font-size: 13px; }
+  .pf-edit .set-card:first-child { margin-top: 0; }
+  .save-bar { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 5; display: flex; gap: 10px; margin-top: 16px; padding: 10px;
+    background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 18px; box-shadow: var(--shadow), 0 0 0 1px var(--line); }
+  .save-bar .btn { flex: 1; }
+  .save-bar .btn.primary { flex: 2; }
+  @media (min-width: 900px) {
+    body[data-view="profile"] #view:has(.pf-layout) { max-width: 1040px; }
+    .pf-layout { grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .pf-layout > .pf { position: sticky; top: 24px; grid-row: 1 / span 4; }
+    .pf-main { display: grid; gap: 16px; }
+    .tag-cols { grid-template-columns: 1fr 1fr; }
+    .tag-col, .tag-col:first-child { border-top: 0; padding-top: 2px; }
+    .tag-col:first-child { padding-right: 20px; }
+    .tag-col + .tag-col { padding-left: 20px; border-left: 1px solid var(--line); }
+    .save-bar { bottom: 20px; }
+  }
+
+  /* Gift cards: little cards in the brand's color, never "taken". */
+  .gc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 12px; margin-top: 12px; }
+  .gc-item { display: flex; flex-direction: column; gap: 6px; border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+  .gc-item:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 14px; }
+  .gc { position: relative; aspect-ratio: 1.586; width: 100%; border-radius: 13px; overflow: hidden; color: #fff; padding: 10px 12px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    background: linear-gradient(140deg, color-mix(in srgb, var(--gc) 78%, #fff) 0%, var(--gc) 48%, color-mix(in srgb, var(--gc) 78%, #000) 100%);
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.12), 0 6px 14px color-mix(in srgb, var(--gc) 26%, transparent);
+    transition: transform .18s var(--spring), box-shadow .18s ease; }
+  .gc { container-type: inline-size; }
+  .gc > * { position: relative; }
+  .gc::before { content: ""; position: absolute; right: -28%; bottom: -46%; width: 70%; aspect-ratio: 1; border-radius: 50%;
+    background: color-mix(in srgb, #fff 10%, transparent); pointer-events: none; }
+  .gc-item:hover .gc, .gc-item:focus-visible .gc { transform: translateY(-3px) rotate(-1.5deg); }
+  .gc-item:hover .gc, .gc-item:focus-visible .gc { box-shadow: inset 0 0 0 1px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.12), 0 12px 22px color-mix(in srgb, var(--gc) 32%, transparent); }
+  .gc-item:active .gc { transform: scale(.96); }
+  .gc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+  .gc-tag { font-size: min(9.5px, 7cqi); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; opacity: .78; line-height: 1; margin-top: 2px; white-space: nowrap; }
+  @container (max-width: 96px) { .gc-tag { display: none; } }
+  .gc-emoji { font-size: 26px; line-height: 1; display: grid; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+  /* Brand logo on a little white tile. Monochrome svg marks get more breathing room than store icons. */
+  .gc-logo { --s: min(34px, 22cqi); width: var(--s); height: var(--s); flex: none; border-radius: calc(var(--s) * .26); background: #fff; display: grid; place-items: center;
+    padding: calc(var(--s) * .1); box-shadow: 0 1px 3px rgba(0,0,0,.25); overflow: hidden; }
+  .gc-logo.mark { padding: calc(var(--s) * .2); }
+  .gc-logo img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: calc(var(--s) * .14); }
+  .gc-logo.broken { background: none; box-shadow: none; padding: 0; font-size: calc(var(--s) * .7); line-height: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.25)); }
+  .gc-logo.broken img { display: none; }
+  .gc-logo .di { display: none; }
+  .gc-logo.broken .di { display: block; width: 1em; height: 1em; }
+  .gc-name { --fs: 21px; font-weight: 800; font-size: min(var(--fs), 15cqi); line-height: 1.08; letter-spacing: -.015em; text-shadow: 0 1px 3px rgba(0,0,0,.3); min-width: 0; }
+  .gc-name.l { font-size: min(var(--fs) * .82, 12cqi); }
+  .gc-name.xl { font-size: min(var(--fs) * .72, 10cqi); }
+  .gc-brand { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .gc-badge { position: absolute; right: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    background: #fff; color: var(--ok); box-shadow: 0 2px 6px rgba(0,0,0,.25); animation: checkpop .45s var(--spring) both; }
+  .gc-cap { font-size: 14px; color: var(--muted); font-weight: 600; line-height: 1.3; min-height: 18px; }
+  .gc-cap.mine { color: var(--ok); }
+  .gc-item { position: relative; }
+  .gc-item[hidden] { display: none; }
+  .gc-pop .gc { animation-delay: var(--d, 0s); }
+  a.btn.gc-find { text-decoration: none; color: var(--brand); margin-top: 6px; }
+  .gc-item.removed .gc { filter: grayscale(.7); opacity: .75; }
+  .gc-add { aspect-ratio: 1.586; width: 100%; border-radius: 13px; border: 2px dashed var(--line); background: var(--card); color: var(--brand);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .gc-add:hover { border-color: var(--brand); }
+  .gc-add:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  /* Gift cards above the wishes: one row that scrolls sideways, so they're easy to find without pushing the wishes down. */
+  .gc-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 136px; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
+    margin: 6px -18px 4px; padding: 6px 18px 10px; scroll-padding-inline: 18px; scrollbar-width: none; }
+  .gc-row::-webkit-scrollbar { display: none; }
+  .gc-row > * { scroll-snap-align: start; }
+  .gc-pop .gc { animation: gcIn .55s var(--spring) both; }
+  @keyframes gcIn { 0% { opacity: 0; transform: rotateY(80deg) translateY(8px) scale(.9); } 100% { opacity: 1; transform: none; } }
+  /* Picker */
+  .gc-search { margin-bottom: 6px; }
+  .gc-group { margin: 16px 0 8px; font-size: 14px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .gc-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; }
+  .gc-pick .gc-item .gc { padding: 7px 9px; border-radius: 11px; }
+  .gc-pick .gc-name { --fs: 15px; }
+  .gc-pick .gc-emoji { font-size: 18px; }
+  .gc-pick .gc-logo { --s: min(26px, 24cqi); }
+  .gc-pick .gc-item[aria-pressed="true"] .gc { box-shadow: 0 0 0 3px var(--card), 0 0 0 6px var(--brand); }
+  .gc-pick .gc-item[aria-pressed="true"] .gc-check { display: grid; }
+  .gc-check { display: none; position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; border-radius: 50%; place-items: center; background: #fff; color: var(--brand);
+    box-shadow: 0 2px 6px rgba(0,0,0,.25); animation: checkpop .4s var(--spring) both; }
+  .gc-pick-foot { position: sticky; bottom: -1px; background: var(--bg); padding: 12px 0 4px; margin-top: 14px; box-shadow: 0 -10px 12px -10px rgba(0,0,0,.15); }
+  .gc-hero { max-width: 230px; margin: 4px auto 16px; }
+  .gc-hero .gc { transform: rotate(-2deg); }
+  .gc-hero .gc-name { --fs: 26px; }
+  .gc:has(.gc-badge) .gc-name, .gc-pick .gc-item[aria-pressed="true"] .gc-name { padding-right: 30px; }
+  .gc-hero .gc-emoji { font-size: 34px; }
+  .gc-hero .gc-logo { --s: min(48px, 22cqi); }
+  .about { text-align: center; color: var(--faint); font-size: 13px; margin-top: 22px; }

@@ -1,0 +1,152 @@
+/* The Activity feed on Circles. Part of app.css (the order there matters). */
+  /* Activity feed (Circles tab) */
+  /* Circle switcher (2+ circles): one tab per circle in its own colour, plus All circles. */
+  .circle-tabs { display: flex; gap: 8px; margin: 0 -16px 6px; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
+  .circle-tabs::-webkit-scrollbar { display: none; }
+  .ctab-new { padding: 0 12px; color: var(--brand); }
+  .ctab-new svg { width: 18px; height: 18px; }
+  .c-dots { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: middle; }
+  .c-dots .avatar.xs { width: 18px; height: 18px; font-size: 8px; border-radius: 6px; }
+  .c-headcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 16px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
+  .c-headcard > .avatar { width: 40px; height: 40px; font-size: 15px; flex: none; }
+  .c-hc-txt { flex: 1; min-width: 0; }
+  .c-hc-txt small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .c-headcard .btns { display: flex; gap: 6px; flex: none; }
+  /* Profile > Your circles */
+  .my-circles { display: grid; gap: 8px; }
+  .my-circles { min-width: 0; }
+  .mc-row { min-width: 0; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); }
+  .mc-open { width: 100%; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }
+  .mc-open > .avatar { width: 40px; height: 40px; font-size: 15px; flex: none; }
+  .mc-txt { flex: 1; min-width: 0; }
+  .mc-txt strong { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
+  .mc-txt small { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .mc-faces { display: inline-flex; }
+  .mc-faces .avatar.xs { width: 20px; height: 20px; font-size: 9px; box-shadow: 0 0 0 2px var(--card); }
+  .mc-faces .avatar.xs + .avatar.xs { margin-left: -6px; }
+  .mc-btns { display: flex; gap: 16px; margin: 6px 0 0 52px; font-size: 14px; }
+  .mc-admin { padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--brand); font-size: 12px; font-weight: 800; }
+  .my-circles .hh-link { box-shadow: none; border: 1.5px solid var(--line); border-radius: 16px; }
+  .ctab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px 0 8px; border-radius: 16px;
+    border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: 15px; color: var(--ink); white-space: nowrap; }
+  .ctab[aria-selected="true"] { border-color: var(--cc, var(--brand)); background: color-mix(in srgb, var(--cc, var(--brand)) 14%, var(--card)); box-shadow: inset 0 -3px 0 var(--cc, var(--brand)); }
+  .ctab .avatar { flex: none; }
+  .ctab-all { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--soft); color: var(--brand); font-size: 14px; }
+  .c-howto { margin: 0 0 18px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  /* How circles work (first time in a second circle). */
+  .ci-tiles { display: flex; gap: 8px; margin: 4px 0 10px; }
+  .ci-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); }
+  .ci-step + .ci-step { margin-top: 8px; }
+  .ci-step p { margin: 2px 0 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+  .ci-ico { font-size: 22px; line-height: 1.2; flex: none; }
+  /* Add from your other circles: one card per household, like the Circles tab. */
+  .af-hh { margin-top: 14px; }
+  .jm-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; vertical-align: middle; }
+  .jm-tag svg { width: 12px; height: 12px; }
+  .af-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 6px; font-weight: 800; font-size: 16px; color: var(--ink); }
+  .af-head span { display: inline-flex; align-items: center; gap: 8px; }
+  .fc-compose { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: var(--r); background: var(--card);
+    box-shadow: var(--shadow); color: var(--muted); font-size: 16px; text-align: left; margin-bottom: 14px; }
+  .fc-compose .avatar { width: 40px; height: 40px; font-size: 17px; }
+  .fc-compose .fc-ph { flex: 1; padding: 10px 14px; border-radius: 999px; background: var(--panel); }
+  .fc-list > * + * { margin-top: 14px; }
+  .fcard { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 16px 6px; animation: rise .35s var(--spring) both; }
+  .fc-head { display: flex; align-items: center; gap: 12px; }
+  .fc-who { border: 0; background: none; padding: 0; border-radius: 50%; }
+  .fc-who .avatar { width: 44px; height: 44px; font-size: 19px; }
+  .fc-txt { flex: 1; min-width: 0; }
+  .fc-txt p { margin: 0; font-size: 16px; line-height: 1.3; }
+  .fc-txt small { color: var(--muted); font-size: 13px; }
+  .fc-menu { width: 36px; height: 36px; border: 0; background: none; color: var(--muted); }
+  .fc-body { margin: 12px 0 0; font-size: 17px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .fc-wishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 12px; }
+  .fc-wish { border: 0; background: var(--panel); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: left; color: var(--ink); min-width: 0; }
+  .fc-wish .tile { width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; }
+  .fc-wish span { font-weight: 600; font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .fc-wish small { color: var(--muted); font-size: 13px; font-weight: 700; }
+  .fc-more { border: 1.5px dashed var(--line); background: none; border-radius: 14px; font-weight: 700; color: var(--brand); min-height: 60px; }
+  .fc-fields { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding: 10px 12px; border: 0; border-radius: 14px; background: var(--panel); text-align: left; color: var(--ink); }
+  .fc-see { margin-left: auto; display: inline-flex; align-items: center; color: var(--brand); font-weight: 700; font-size: 14px; }
+  .fc-see .chev { width: 16px; height: 16px; }
+  .fc-shared { margin-top: 12px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); }
+  .fc-shared.gone { color: var(--muted); font-style: italic; }
+  .fc-shared .fc-wish, .fc-shared .fc-fields { background: var(--bg); }
+  .fc-shead { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .fc-shead .avatar { width: 26px; height: 26px; font-size: 12px; }
+  .fc-stats { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; min-height: 32px; }
+  .fc-rx { border: 0; background: none; padding: 0; font-size: 16px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
+  .fc-rx span { font-size: 14px; font-weight: 700; }
+  .fc-bar { display: flex; border-top: 1px solid var(--line); margin-top: 8px; }
+  .fc-bar button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 0; background: none; color: var(--muted); font-weight: 700; font-size: 15px; border-radius: 10px; }
+  .fc-bar button.on { color: var(--brand); }
+  .fc-emo { font-size: 18px; line-height: 1; }
+  .fc-pick { display: flex; justify-content: space-around; gap: 4px; padding: 6px; margin: 2px 0 6px; border-radius: 999px; background: var(--panel); animation: rise .25s var(--spring) both; }
+  .fc-pick button { border: 0; background: none; font-size: 26px; width: 48px; height: 48px; border-radius: 50%; transition: transform .15s var(--spring); }
+  .fc-pick button:active { transform: scale(1.3); }
+  .fc-pick button[aria-pressed="true"] { background: var(--gold-soft); box-shadow: inset 0 0 0 2px var(--gold); }
+  .fc-cmts { border-top: 1px solid var(--line); padding: 10px 0 6px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .fc-cmt { display: flex; gap: 8px; align-items: flex-start; }
+  .fc-cmt .avatar { width: 28px; height: 28px; font-size: 12px; }
+  .fc-cmt p { margin: 0; padding: 6px 12px; border-radius: 16px; background: var(--panel); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+  .fc-cdel { font-size: 12px; min-height: 24px; padding: 0; }
+  .fc-rxrow { display: flex; align-items: center; gap: 12px; }
+  .fc-rxrow strong { flex: 1; }
+  .fc-rxrow .fc-emo { font-size: 24px; }
+  .fc-circles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  @keyframes chatFlash { 0%, 60% { box-shadow: 0 0 0 4px var(--gold); } 100% { box-shadow: var(--shadow); } }
+  /* Small touches (animations review, Nov 30 2026). All of it turns off with Reduce Motion, like the rest. */
+  /* Done shopping: the check pops with a green ripple, the row dims, then the list re-sorts and the Done check nods. */
+  .done-tog.just, .kid.just .kid-check { position: relative; animation: checkpop .45s var(--spring) both; }
+  .done-tog.just::after, .kid.just .kid-check::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--ok);
+    pointer-events: none; animation: doneRing .55s ease-out both; }
+  @keyframes doneRing { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2); } }
+  .brow.leaving > :not(.done-tog) { opacity: .62; transition: opacity .3s ease; }
+  .brow.landed, #view.still .brow.landed { animation: landed 1.2s ease both; }
+  @keyframes landed { 0%, 100% { background-color: transparent; } 20%, 45% { background-color: var(--ok-soft); } }
+  /* Budget tabs: the underline glides to the tab you picked. */
+  .btabs { position: relative; }
+  .btab-ink { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--brand); pointer-events: none;
+    transition: transform .38s var(--spring), width .38s var(--spring); }
+  .btabs.inking button[aria-selected="true"] { border-bottom-color: transparent; }
+  /* Segmented controls: the white pill slides over instead of jumping. */
+  .seg { position: relative; }
+  .seg > button { position: relative; z-index: 1; }
+  .seg-pill { position: absolute; left: 0; top: 0; border-radius: 10px; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); pointer-events: none;
+    transition: transform .34s var(--spring), width .34s var(--spring), height .34s var(--spring); }
+  .seg.gliding > button[aria-checked="true"] { background: none; box-shadow: none; }
+  /* Folding sections open with a soft drop and close with a quick fade. */
+  .fold-body.unfold { animation: open .28s ease both; }
+  .fold-body.refold { animation: refold .16s ease-in both; }
+  @keyframes refold { to { opacity: 0; transform: translateY(-6px); } }
+  /* A removed wish shrinks away. */
+  #view .poof, #view.still .poof { animation: poof .3s ease-in both; pointer-events: none; }
+  @keyframes poof { to { opacity: 0; transform: scale(.85); filter: blur(2px); } }
+  /* Chips give a small pop when you pick one. */
+  .chip.picked, #view.still .chip.picked { animation: chipPick .32s var(--spring); }
+  @keyframes chipPick { 40% { transform: scale(1.08); } }
+  /* Toasts slip away instead of vanishing. */
+  .toast.out { animation: toastOut .2s ease-in both; }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(14px) scale(.96); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; } }
+  :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after, :root[data-motion="off"] ::backdrop { animation: none !important; transition: none !important; }
+  /* A link lookup's spinner keeps turning with motion off: a still one looks like it's stuck. */
+  @media (prefers-reduced-motion: reduce) { .lookup-spin { animation: spin 1.2s linear infinite !important; } }
+  :root[data-motion="off"] .lookup-spin { animation: spin 1.2s linear infinite !important; }
+  /* Gold accents: the hero's squiggle, carried into headings across the app. */
+  :root { --squig: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10'%3E%3Cpath d='M2 6c6-5 11 3 17 0s11-5 17 0 11 3 17 0 5-2 5-2' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .sheet h3::after, .empty strong::after, .pf-name::after, .slide-card h2::after {
+    content: ""; display: block; width: 52px; height: 9px; margin-top: 6px; background: var(--gold);
+    -webkit-mask: var(--squig) center / 100% 100% no-repeat; mask: var(--squig) center / 100% 100% no-repeat; }
+  .empty strong::after, .pf-name::after, .slide-card h2::after { margin-left: auto; margin-right: auto; }
+  .label::before { content: ""; flex: none; width: 4px; height: 18px; border-radius: 2px; background: var(--gold); }
+  @media (max-width: 1023px) {
+    .tab[data-tab] { position: relative; }
+    .tab[data-tab][aria-current="page"]::after { content: ""; position: absolute; bottom: -5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--gold); }
+  }
+  ::selection { background: color-mix(in srgb, var(--gold) 40%, transparent); }
+  .pk-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+  .pk-row > span:first-child { min-width: 0; }
+  .pk-row small { display: block; color: var(--muted); font-weight: 400; }
+  .ts-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.45); }
+  .ts-overlay .card { width: 100%; max-width: 360px; }
+  .ts-widget { display: flex; justify-content: center; min-height: 70px; margin: 12px 0; }

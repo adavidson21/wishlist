@@ -1,0 +1,310 @@
+/* Bottom tabs, sheets and toasts. Part of app.css (the order there matters). */
+  /* Bottom tabs: My list, Circles, [Add], Gifts (code: budget/notes), Profile (Settings opens from the gear on Profile) */
+  /* Android paints the system navigation strip under the app with the manifest's theme_color (#241D20, the
+     dark card color) in light and dark mode alike, so the bar is solid here to sit flush with it in dark mode.
+     Bottom padding tucks the labels 8px into the phone's safe area (the swipe line / home indicator only needs the
+     lowest strip), so there is no empty band under the bar. The swipe line sits under the Add column. */
+  nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--card);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line);
+    padding: 6px max(4px, env(safe-area-inset-left, 0px)) max(8px, calc(env(safe-area-inset-bottom, 0px) - 8px)); }
+  nav.tabs .inner { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); align-items: start; }
+  .tab { border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 2px 0;
+    font-size: 12px; font-weight: 600; border-radius: 12px; min-height: 52px; }
+  .tab .ico { width: 54px; height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background-color .2s ease; }
+  .tab[aria-current="page"] { color: var(--brand); font-weight: 800; }
+  .tab[aria-current="page"] .ico { background: var(--soft); animation: hop .55s ease .05s both; }
+  .tab.add-tab { color: var(--brand); font-weight: 800; }
+  .add-tab .fab { width: 60px; height: 60px; margin-top: -28px; border-radius: 50%; background: var(--brand); color: var(--brand-ink);
+    border: 4px solid var(--bg); display: grid; place-items: center; box-shadow: 0 8px 18px color-mix(in srgb, var(--brand) 38%, transparent);
+    transition: transform .2s var(--spring); }
+  .add-tab:active .fab { transform: scale(.9) rotate(90deg); }
+
+  /* Sheet */
+  dialog.sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 560px; max-height: 92dvh; background: var(--bg); color: var(--ink);
+    border-radius: 26px 26px 0 0; }
+  dialog.sheet[open] { animation: sheetUp .42s cubic-bezier(.2, .9, .3, 1) both; }
+  @media (min-width: 620px) { dialog.sheet { margin: auto; border-radius: 22px; } dialog.sheet[open] { animation: rise .3s ease both; } }
+  dialog.sheet::backdrop { background: rgba(30, 15, 20, .45); animation: fade .25s ease both; }
+  .sheet-in { padding: 10px 20px calc(env(safe-area-inset-bottom, 0px) + 22px); }
+  .sheet-close { position: absolute; top: 14px; right: 14px; font-size: 26px; line-height: 1; }
+  /* Photo cropper: drag to move, pinch / scroll / slider to zoom. Always dark so the photo stands out. */
+  dialog.crop { border: 0; padding: 0; margin: 0; width: 100%; height: 100%; max-width: none; max-height: none; background: #120A0D; color: #FFF8F2;
+    display: none; flex-direction: column; overscroll-behavior: contain; }
+  dialog.crop[open] { display: flex; animation: fade .2s ease both; }
+  dialog.crop::backdrop { background: #120A0D; }
+  .crop-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 8px; }
+  .crop-top h2 { margin: 0; font: 700 18px/1.2 var(--display); }
+  .crop-top .linkbtn { background: none; border: 0; color: inherit; font: 700 16px var(--sans); padding: 10px 6px; cursor: pointer; }
+  .crop-stage { position: relative; flex: 1; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+  .crop-stage.dragging { cursor: grabbing; }
+  .crop-stage:focus { outline: none; }
+  .crop-stage:focus-visible .crop-mask { outline: 3px solid var(--gold); }
+  .crop-frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .crop-frame img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+  .crop-mask { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 200vmax rgba(18, 10, 13, .72); outline: 2px solid rgba(255, 248, 242, .9);
+    pointer-events: none; }
+  .crop-mask.tile { border-radius: 30%; }
+  .crop-mask.wide { border-radius: 14px; }
+  .crop-bottom { padding: 12px 20px calc(env(safe-area-inset-bottom, 0px) + 18px); display: grid; gap: 14px; max-width: 480px; width: 100%; margin: 0 auto; }
+  .crop-zoom { display: flex; align-items: center; gap: 12px; color: #E8C3CD; font-size: 20px; }
+  .crop-zoom input { flex: 1; accent-color: var(--gold); min-height: 32px; }
+  .crop-bottom .hint { margin: 0; text-align: center; color: #E8C3CD; font-size: 14px; }
+  /* In-app confirm, used in place of window.confirm (which shows the site's address as its title). */
+  dialog.ask { border: 0; padding: 0; margin: auto; width: calc(100% - 40px); max-width: 400px; background: var(--card); color: var(--ink);
+    border-radius: 22px; box-shadow: 0 18px 50px rgba(30, 15, 20, .28); }
+  dialog.ask[open] { animation: sheetPop .32s cubic-bezier(.2, 1.2, .4, 1) both; }
+  dialog.ask::backdrop { background: rgba(30, 15, 20, .5); animation: fade .2s ease both; }
+  .ask-in { padding: 22px 22px 18px; }
+  .ask-in h3 { font-family: var(--display); font-size: 21px; font-weight: 600; line-height: 1.25; margin: 0 0 8px; }
+  .ask-in p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+  .ask-btns { display: flex; gap: 10px; margin-top: 20px; }
+  .ask-btns .btn { flex: 1; }
+  .ask-btns.three { flex-wrap: wrap; }
+  .ask-btns.three [data-ask="alt"] { flex-basis: 100%; gap: 6px; }
+  .ask-btns .btn.primary.danger { background: var(--err); border-color: var(--err); color: var(--card); }
+  .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 12px; }
+  .sheet h3 { font-family: var(--display); font-size: 25px; font-weight: 600; line-height: 1.2; margin: 0 52px 16px 0; }
+  /* "See full profile" sits small in the top right, left of the close button. */
+  .bs-profile { position: absolute; top: 24px; right: 70px; display: inline-flex; align-items: center; gap: 2px; padding: 6px 4px; font-size: 14px; font-weight: 700; }
+  .bs-profile svg { width: 14px; height: 14px; }
+  #sheetBody:has(.bs-profile) > h3 { margin-right: 190px; }
+  .sheet-sec { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px; }
+  .sheet-sec h4 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
+  .sheet p { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
+  .sheet .what { color: var(--ink); font-weight: 700; font-size: 17px; margin: -6px 0 16px; }
+  /* Add sheet: who it's for */
+  fieldset.for { border: 0; padding: 0; margin: -4px 0 16px; min-width: 0; }
+  fieldset.for legend { font-size: 16px; font-weight: 700; margin-bottom: 8px; padding: 0; }
+  .for-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+  .for-lbl { font-size: 17px; font-weight: 700; flex: none; }
+  /* The picker reads as a dropdown: wide, the name on the left and the arrow at the far right. */
+  .for-dd .for-who { flex: 1; max-width: 230px; justify-content: flex-start; border-radius: 14px; border-width: 1.5px; min-height: 44px; padding: 3px 12px 3px 4px; font-size: 16px; }
+  .for-dd .for-who .chev-d { margin-left: auto; }
+  .for-who { display: inline-flex; min-width: 0; align-items: center; gap: 8px; max-width: 70%; border: 1.5px solid var(--brand); background: var(--soft);
+    color: var(--soft-ink); border-radius: 999px; padding: 4px 12px 4px 4px; min-height: 44px; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; transition: transform .14s var(--spring); }
+  .for-who:not(:has(.avatar)) { padding-left: 16px; }
+  .for-who:active { transform: scale(.97); }
+  .for-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .for-who .chev-d { flex: none; transition: transform .3s var(--spring); }
+  .for-who[aria-expanded="true"] .chev-d { transform: rotate(180deg); }
+  .for-dd .for-note { justify-content: flex-end; }
+  .for-pick { margin-top: 10px; border: 1.5px solid var(--line); background: var(--card); border-radius: 18px; padding: 6px; }
+  .for-pick[hidden] { display: none; }
+  .for-pick .for-search { margin: 0 0 6px; }
+  .for-pick ul { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+  .for-pick li[hidden] { display: none; }
+  .for-pick .for-h { padding: 10px 10px 4px; color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+  .for-pick li button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; border: 0; background: none; color: var(--ink);
+    border-radius: 12px; font: inherit; font-weight: 600; font-size: 16px; text-align: left; cursor: pointer; }
+  .for-pick li button span:not(.avatar) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .for-pick li button svg { flex: none; color: var(--brand); }
+  .for-pick li button:active, .for-pick li button[aria-selected="true"] { background: var(--soft); color: var(--soft-ink); }
+  @media (hover: hover) { .for-pick li button:hover { background: var(--soft); } }
+  .for-note { display: flex; align-items: center; gap: 6px; min-width: 0; margin: 6px 0 0 !important; color: var(--muted); font-size: 14px !important; font-weight: 600; }
+  .for-note svg { flex: none; }
+  .for-note span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .for-search { margin-top: 10px; }
+  .for-none { margin: 0 !important; padding: 10px 4px; color: var(--muted); font-size: 15px; }
+  .avatar.sm { width: 32px; height: 32px; font-size: 14px; }
+
+  /* Toasts: the little status messages. They open as a popover so they show above sheets (sheets sit in the top layer).
+     Sized with var(--z) instead of zoom so centering stays exact at every text size. Always dark so the check and Undo pop. */
+  .toast { --t-bg: #2A1E22; --t-ink: #FAF6F1; --t-ok: #9FD3B4; --t-err: #F4A49B;
+    position: fixed; inset: auto 0 calc(env(safe-area-inset-bottom, 0px) + 84px); margin: 0 auto; z-index: 30;
+    width: fit-content; height: auto; max-width: min(440px, calc(100vw - 24px)); box-sizing: border-box; overflow: visible;
+    background: var(--t-bg); color: var(--t-ink); border: 1px solid rgba(255,255,255,.07); border-radius: 16px;
+    padding: calc(8px * var(--z)) calc(6px * var(--z)) calc(8px * var(--z)) calc(14px * var(--z)); min-height: calc(50px * var(--z));
+    font-size: calc(15px * var(--z)); font-weight: 600; line-height: 1.35;
+    display: flex; align-items: center; gap: calc(10px * var(--z)); box-shadow: 0 12px 28px rgba(0,0,0,.28);
+    animation: toastIn .35s cubic-bezier(.2, .9, .3, 1.2) both; }
+  .toast[hidden] { display: none; }
+  .toast::backdrop { display: none; }
+  .toast svg { flex: none; color: var(--t-ok); width: calc(20px * var(--z)); height: calc(20px * var(--z)); }
+  .toast.is-err svg { color: var(--t-err); }
+  .toast span { flex: 1 1 auto; min-width: 0; padding: 2px 8px 2px 0; overflow-wrap: anywhere; text-wrap: pretty; }
+  .toast button { flex: none; white-space: nowrap; border: 0; background: none; color: var(--gold); font: inherit; font-weight: 800;
+    min-height: 44px; padding: 0 12px; border-radius: 10px; }
+  .toast button:active { background: rgba(255,255,255,.08); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast { --t-bg: #3A3034; --t-ink: #F3ECEE; } }
+  :root[data-theme="dark"] .toast { --t-bg: #3A3034; --t-ink: #F3ECEE; }
+  /* Phones: with a sheet open, toasts go to the top so they never cover the sheet's buttons. */
+  @media (max-width: 1023.98px) {
+    body:has(dialog[open]) .toast:not(#update) { top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto; }
+  }
+  /* "New version" pill: top of the screen so it never fights the regular toast, and it stays until tapped. */
+  #update { top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto; padding-left: calc(14px * var(--z)); }
+  #update svg { color: var(--gold); }
+  .hint a { color: var(--brand); font-weight: 700; }
+  .req-row { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 16px; padding: 12px 14px; box-shadow: var(--shadow, 0 1px 3px #2a1a1f14); }
+  .req-row .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .req-row .who small { color: var(--muted); }
+  .req-btns { display: flex; gap: 6px; flex: none; }
+  .req-stack { margin-bottom: 18px; }
+  .offline { background: var(--panel); color: var(--muted); border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 16px; }
+  .loading { color: var(--faint); text-align: center; padding: 50px 0; }
+  .picker { display: grid; gap: 10px; margin-bottom: 14px; }
+  .linkrow { display: flex; gap: 8px; }
+  .linkrow .input { flex: 1; min-width: 0; }
+  .linkrow .btn { min-height: 54px; }
+  .linkrow .open-link { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--brand); }
+  .linkrow .open-link[hidden] { display: none; }
+  .inwrap { position: relative; flex: 1; min-width: 0; }
+  .inwrap .input:not(textarea) { padding-right: 50px; }
+  .inwrap input[name="title"]:not(.has-btn) { padding-right: 15px; }
+  .clearx, .namefix { position: absolute; top: 50%; right: 6px; translate: 0 -50%; width: 42px; height: 42px; border: 0; border-radius: 12px;
+    display: grid; place-items: center; background: none; color: var(--muted); }
+  .clearx:active, .namefix:active { background: var(--panel); }
+  .clearx svg { width: 22px; height: 22px; padding: 3px; border-radius: 50%; background: var(--panel); }
+  .namefix { color: var(--brand); }
+  .namefix.busy svg { animation: spin 1s linear infinite; }
+  .clearx[hidden], .namefix[hidden] { display: none; }
+  @keyframes spin { to { rotate: 360deg; } }
+  /* Waiting on the server: a small ring (inline, in buttons, in "Loading..." lines) and a thin bar along the top.
+     Loading indicators keep moving even with motion turned off, so a wait never looks like a freeze. */
+  .spin { display: inline-block; width: 1em; height: 1em; flex: none; margin-right: .45em; vertical-align: -.15em; border-radius: 50%;
+    border: 2px solid currentColor; border-right-color: transparent; opacity: .75; }
+  .loading::before { content: ""; display: block; width: 22px; height: 22px; margin: 0 auto 12px; border-radius: 50%;
+    border: 2.5px solid currentColor; border-right-color: transparent; }
+  :is(.btn, .add).is-waiting::before { content: ""; width: 1em; height: 1em; flex: none; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; }
+  .spin, :root[data-motion] .spin, .loading::before, :root[data-motion] .loading::before,
+  :is(.btn, .add).is-waiting::before, :root[data-motion] :is(.btn, .add).is-waiting::before { animation: spin .8s linear infinite !important; }
+  /* The spinner takes the place of the button's own icon, so it never shows both. */
+  :is(.btn, .add).is-waiting > :is(svg, img, .di):first-child { display: none; }
+  .is-waiting { cursor: progress; }
+  .btn[disabled].is-waiting { opacity: .75; }
+  .is-waiting:not(.btn, .add) { opacity: .6; transition: opacity .2s; }
+  #loadbar { position: fixed; inset: env(safe-area-inset-top, 0px) 0 auto 0; width: auto; height: 3px; margin: 0; padding: 0; border: 0;
+    background: none; overflow: hidden; pointer-events: none; z-index: 1000; }
+  #loadbar:not(.on) { display: none; }
+  #loadbar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: 3px; background: var(--gold); }
+  #loadbar::after, :root[data-motion] #loadbar::after { animation: loadslide 1.1s cubic-bezier(.45, 0, .4, 1) infinite !important; }
+  @keyframes loadslide { from { translate: -100% 0; } to { translate: 300% 0; } }
+  .gc-hint { text-align: center; margin: 4px 0 8px; }
+  .photo-box { margin-bottom: 16px; }
+  /* A wish's own photo (Add a photo): thumbnail, Change, Remove. */
+  .own-photo { display: flex; align-items: center; gap: 10px; }
+  .own-thumb { width: 64px; height: 64px; border-radius: 14px; overflow: hidden; flex: none; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+  .own-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .own-photo .btn { flex: 0 1 auto; }
+  .photo-btn { background: var(--soft); border-color: transparent; color: var(--soft-ink); min-height: 50px; }
+  .photo-pick { display: flex; gap: 8px; }
+  .photo-pick .photo-btn { flex: 1 1 0; }
+  .photo-pick .photo-btn + .photo-btn { flex: 0 1 auto; }
+  .own-photo + .photo-pick { margin-top: 10px; }
+  .photo-status { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 15px; color: var(--muted); }
+  .photo-status img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; flex: none; }
+  .photo-status strong { color: var(--ink); }
+  .picks { display: grid; gap: 8px; margin-top: 12px; }
+  .pick { text-align: left; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; }
+  .pick strong { font-size: 16px; }
+  .pick small { color: var(--muted); font-size: 14px; }
+  .pick em { font-style: normal; font-size: 14px; font-weight: 700; color: var(--ok); }
+  .pick .where { font-size: 13px; color: var(--muted); }
+  .pick .where.found { color: var(--brand); font-weight: 600; }
+  /* "Ideas for you" on My list: a flat card with the gold accent, rows that link to the store. */
+  .ideas { margin: 18px 0 0; padding: 14px; border-radius: 16px; background: var(--gold-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gold) 45%, transparent); }
+  .ideas-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .ideas-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--gold); color: #3B2A06; }
+  .ideas-t { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
+  .ideas-t strong { font-family: var(--display, inherit); font-size: 17px; }
+  .ideas-t small { color: var(--gold-ink); font-size: 13px; font-weight: 600; }
+  .ideas .btn.wide { gap: 6px; }
+  .ideas-msg { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+  /* Ideas: compact rows with a small picture. The whole row opens the store (the link stretches over it); + and × sit above. */
+  .ideas-list { display: grid; gap: 8px; }
+  .idea-row { position: relative; display: flex; align-items: center; gap: 11px; padding: 9px 6px 9px 9px; border-radius: 14px; background: var(--card); }
+  .idea-row .tile { width: 52px; height: 52px; border-radius: 12px; }
+  .idea-row .tile svg { width: 26px; height: 26px; }
+  .idea-row .tile.photo { background: #fff; }
+  .idea-row .tile.photo img { object-fit: contain; }
+  .idea-txt { flex: 1; min-width: 0; display: grid; gap: 1px; color: inherit; text-decoration: none; }
+  .idea-txt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .idea-row:has(.idea-txt:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .idea-txt:focus-visible { outline: none; }
+  .idea-txt strong { font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .idea-txt small { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .idea-txt .where { font-size: 12.5px; font-weight: 700; color: var(--gold-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .idea-row.got .tile { opacity: .55; }
+  .idea-add { position: relative; z-index: 1; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #3B2A06; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
+  .idea-add:disabled { opacity: .5; }
+  .idea-add:active { transform: scale(.92); }
+  .idea-x { position: relative; z-index: 1; flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+  .idea-got { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; gap: 4px; padding-right: 8px; font-size: 13px; font-weight: 700; color: var(--ok); }
+  /* Picture tiles, two across (three or more on wider screens), like the gift idea grid. */
+  /* Compact rows with a small product photo, so four ideas fit on a phone screen. */
+  .ideas-grid { display: grid; gap: 8px; }
+  .itile { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 4px 8px 8px; border-radius: 14px; background: var(--card); min-width: 0; }
+  .itile-pic { position: relative; flex: none; width: 68px; height: 68px; border-radius: 11px; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; }
+  .itile-pic > img { width: 100%; height: 100%; object-fit: contain; padding: 4px; display: block; }
+  .itile-pic > .tile { width: 100%; height: 100%; border-radius: 0; }
+  .itile-pic > .tile svg { width: 28px; height: 28px; }
+  .itile-pic.looking > .tile { animation: ideasPulse 1.1s ease-in-out infinite alternate; }
+  .itile-txt { flex: 1; min-width: 0; display: grid; gap: 1px; color: inherit; text-decoration: none; }
+  .itile-txt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .itile:has(.itile-txt:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .itile-txt:focus-visible { outline: none; }
+  .itile-txt strong { font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .itile-txt small { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .itile-txt .where { font-size: 12.5px; font-weight: 700; color: var(--gold-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .itile.got .itile-pic { opacity: .55; }
+  .itile.ghost { animation: ideasPulse 1.1s ease-in-out infinite alternate; }
+  .itile.ghost:nth-child(2) { animation-delay: .15s; } .itile.ghost:nth-child(3) { animation-delay: .3s; } .itile.ghost:nth-child(4) { animation-delay: .45s; }
+  .itile.ghost .itile-pic { background: color-mix(in srgb, var(--gold) 14%, var(--card)); box-shadow: none; }
+  .itile.ghost .itile-txt { display: block; }
+  .itile.ghost b { display: block; height: 11px; border-radius: 6px; background: var(--panel); }
+  .itile.ghost b + b { width: 55%; margin-top: 7px; }
+  .idea-row.ghost { animation: ideasPulse 1.1s ease-in-out infinite alternate; }
+  .idea-row.ghost:nth-child(2) { animation-delay: .15s; } .idea-row.ghost:nth-child(3) { animation-delay: .3s; }
+  .idea-row.ghost .tile { background: color-mix(in srgb, var(--gold) 14%, var(--card)); }
+  .idea-row.ghost b { display: block; height: 11px; border-radius: 6px; background: var(--panel); }
+  .idea-row.ghost b + b { width: 55%; margin-top: 7px; }
+  @keyframes ideasPulse { from { opacity: .45; } to { opacity: 1; } }
+  /* The loading show: the box hops, its lid pops, ideas float out of it. */
+  .ideas-load { display: grid; justify-items: center; gap: 6px; margin: 2px 0 14px; }
+  .ideas-stage { position: relative; width: 120px; height: 104px; }
+  .ideas-box { position: absolute; left: 24px; bottom: 0; width: 72px; animation: ideaHop 1.3s cubic-bezier(.3,.7,.4,1) infinite; transform-origin: 50% 100%; }
+  .ideas-box svg { display: block; width: 72px; height: auto; }
+  .ideas-box .box { fill: var(--soft); stroke: var(--brand); } .ideas-box .lidfill { fill: color-mix(in srgb, var(--soft) 60%, var(--card)); stroke: var(--brand); }
+  .ideas-box .ribbon { fill: var(--brand); } .ideas-box .bow { fill: var(--gold); stroke: var(--brand); }
+  .ideas-box .lid { transform-origin: 20px 46px; animation: ideaLid 1.3s cubic-bezier(.3,.7,.4,1) infinite; }
+  .ideas-stage .pop { position: absolute; left: 50%; bottom: 46px; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; opacity: 0;
+    animation: ideaPop 2.6s ease-out infinite; animation-delay: calc(var(--k) * .325s); --dx: calc((var(--k) - 3.5) * 9px); }
+  .ideas-stage .pop svg { width: 17px; height: 17px; }
+  .ideas-stage .pop.t0 { background: var(--t0); color: var(--t0-ink); }
+  .ideas-stage .pop.t1 { background: var(--t1); color: var(--t1-ink); } .ideas-stage .pop.t2 { background: var(--t2); color: var(--t2-ink); } .ideas-stage .pop.t3 { background: var(--t3); color: var(--t3-ink); }
+  .ideas-say { margin: 0; min-height: 1.4em; font-size: 14.5px; font-weight: 700; color: var(--gold-ink); text-align: center; }
+  .ideas-say.in { animation: ideaSay .35s ease-out both; }
+  .ideas-bar { width: min(220px, 70%); height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--gold) 22%, transparent); overflow: hidden; }
+  .ideas-bar i { display: block; height: 100%; width: 92%; border-radius: inherit; background: var(--gold); transform-origin: left; animation: ideaBar 28s cubic-bezier(.15,.7,.3,1) both; }
+  @keyframes ideaHop { 0%, 55%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.08, .9); } 32% { transform: translateY(-10px) scale(.96, 1.05); } }
+  @keyframes ideaLid { 0%, 20%, 70%, 100% { transform: none; } 35%, 50% { transform: translateY(-14px) rotate(-16deg); } }
+  @keyframes ideaPop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.4); } 18% { opacity: 1; } 70% { opacity: 1; }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx) * 4), -58px) scale(1) rotate(calc(var(--dx) * 1.5deg)); } }
+  @keyframes ideaSay { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes ideaBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .pick.on { border-color: var(--brand); background: var(--soft); }
+  .pick.none { color: var(--muted); font-weight: 600; text-align: center; display: block; }
+  .fillmsg { display: block; color: var(--muted); font-size: 14px; margin-top: 7px; }
+  .fillmsg.ok { color: var(--ok); font-weight: 600; }
+  /* A link lookup in progress: a card with a spinner, bouncing dots and a sweeping bar, so it reads as busy, not done. */
+  .fillmsg.looking { display: flex; align-items: center; gap: 10px; position: relative; overflow: hidden; margin-top: 8px;
+    padding: 11px 13px 14px; border-radius: 12px; background: var(--soft); color: var(--soft-ink); font-weight: 600; }
+  .lookup-spin { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--brand) 22%, transparent);
+    border-top-color: var(--brand); animation: spin .8s linear infinite; }
+  .lookup-dots { display: inline-flex; gap: 3px; margin-left: 3px; vertical-align: middle; }
+  .lookup-dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: lookDot 1.2s ease-in-out infinite; }
+  .lookup-dots i:nth-child(2) { animation-delay: .15s; } .lookup-dots i:nth-child(3) { animation-delay: .3s; }
+  .lookup-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, var(--brand) 15%, transparent); }
+  .lookup-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 3px; background: var(--brand); animation: lookBar 1.3s ease-in-out infinite; }
+  @keyframes lookDot { 0%, 80%, 100% { opacity: .25; transform: none; } 40% { opacity: 1; transform: translateY(-3px); } }
+  @keyframes lookBar { from { translate: -100% 0; } to { translate: 250% 0; } }
+  /* The name box while the link fills it in: a soft shimmer and a "Getting the name" placeholder. */
+  .input.filling { background: linear-gradient(100deg, var(--card) 30%, var(--soft) 50%, var(--card) 70%) 0 0 / 300% 100%; animation: lookShim 1.4s linear infinite; }
+  .input.filling::placeholder { color: transparent; }
+  .name-loading { position: absolute; left: 17px; right: 52px; top: 50%; translate: 0 -50%; pointer-events: none;
+    color: var(--soft-ink); opacity: .8; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name-loading[hidden] { display: none; }
+  @keyframes lookShim { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  /* Save buttons wait for the name: spinner + "Getting the name...", still tappable (a tap waits for it). */
+  .btn.look-wait { opacity: .75; }
+  .btn.look-wait .lookup-spin { width: 16px; height: 16px; border-color: color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; }

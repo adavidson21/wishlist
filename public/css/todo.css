@@ -1,0 +1,155 @@
+/* Gifts > To do and the purchase timeline. Part of app.css (the order there matters). */
+  /* Budget > To do and the purchase timeline. Shipped gets its own calm blue; late is the warn color. */
+  :root { --ship: #6F88C9; --ship-soft: #E4EAF7; --ship-ink: #34508F; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ship: #8FA3D6; --ship-soft: #262F45; --ship-ink: #B7C5EE; } }
+  :root[data-theme="dark"] { --ship: #8FA3D6; --ship-soft: #262F45; --ship-ink: #B7C5EE; }
+  .td-count { background: var(--card); border-radius: 18px; padding: 14px 16px 12px; box-shadow: inset 0 0 0 1px var(--line); margin: 12px 0 12px; }
+  .td-count-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .td-count-top b { font-family: var(--display); font-size: 26px; line-height: 1.1; }
+  .td-count-top span { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .td-meter { display: block; height: 10px; border-radius: 5px; margin: 10px 0 8px; }
+  .td-count.all .td-meter i { background: var(--ok); }
+  .td-rest { display: block; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+  .td-card.is-wrapped .td-t { color: var(--muted); }
+  .td-sec { margin: 22px 0 10px; justify-content: flex-start; align-items: center; }
+  .td-sec > span { display: inline-flex; align-items: center; gap: 8px; }
+  .td-sec small { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 600; }
+  .td-card { display: flex; gap: 12px; align-items: center; background: var(--card); border-radius: var(--r); padding: 12px; box-shadow: var(--shadow); margin-bottom: 10px; cursor: pointer; }
+  .td-card:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .td-card .tile { width: 48px; height: 48px; border-radius: 12px; font-size: 20px; }
+  .td-card .tile svg { width: 26px; height: 26px; }
+  .td-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+  .td-t { font-weight: 700; font-size: 16px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .td-s { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; font-size: 14px; color: var(--muted); }
+  .td-s .stage { font-size: 12.5px; padding: 3px 8px; }
+  .td-for { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--ink); }
+  .td-spot { display: inline-flex; align-items: center; gap: 4px; }
+  .td-late { color: var(--warn); font-weight: 700; }
+  .td-date { flex: none; width: 48px; text-align: center; border-radius: 12px; background: var(--panel); padding: 6px 0; line-height: 1.1; }
+  .td-date small { display: block; font-size: 11px; font-weight: 800; color: var(--brand); text-transform: uppercase; }
+  .td-date b { font-family: var(--display); font-size: 20px; }
+  .td-go { flex: none; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); color: var(--brand); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; cursor: pointer; }
+  .td-go.solid { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+  .td-go:disabled { opacity: .55; }
+  .td-tick { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: none; padding: 0; cursor: pointer; color: transparent; }
+  .td-tick svg { width: 34px; height: 34px; padding: 8px; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--brand) 45%, var(--line)); box-sizing: border-box; }
+  .td-tick.on { color: #fff; } .td-tick.on svg { background: var(--brand); box-shadow: none; }
+  .tl { margin: 2px 0 16px; }
+  .tl-r { display: flex; gap: 12px; align-items: flex-start; position: relative; padding-bottom: 14px; }
+  .tl-r::before { content: ""; position: absolute; left: 15px; top: 32px; bottom: 0; width: 2px; background: var(--line); }
+  .tl-r:last-child { padding-bottom: 0; } .tl-r:last-child::before { display: none; }
+  .tl-r.done:not(.now)::before { background: var(--brand); }
+  .tl-dot { width: 32px; height: 32px; flex: none; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); color: #fff; cursor: pointer; }
+  .tl-r.done .tl-dot { background: var(--brand); box-shadow: none; color: var(--brand-ink); }
+  .tl-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 5px; }
+  .tl-name { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; font-size: 16px; color: var(--muted); text-align: left; cursor: pointer; }
+  .tl-r.done .tl-name { color: var(--ink); }
+  .tl-main small { font-size: 13.5px; color: var(--muted); }
+  .tl-main small a { color: var(--brand); font-weight: 700; text-decoration: none; }
+  .tl-r .td-go { min-height: 40px; align-self: center; }
+  .tl-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .tl-grid .field { margin-bottom: 0; }
+  .tl-form .field { margin-bottom: 12px; }
+  .tl-saved { display: flex; justify-content: space-between; align-items: center; margin: 2px 2px 14px; font-size: 13px; color: var(--muted); }
+  .tl-saved span { color: var(--ok); font-weight: 700; display: inline-flex; gap: 4px; align-items: center; }
+  /* Gifts > People: how many are covered up top, groups by status, a status chip per row, planned gift cards
+     striped on the meter, and a row that opens in place to show that person's gifts. */
+  .b-cov .b-sum-top b { font-size: 22px; }
+  .b-cov .cov-meter { height: 8px; }
+  .b-cov .cov-meter.all i { background: var(--ok); }
+  .b-cov small.over { color: var(--warn); }
+  .b-ghead { margin: 20px 2px 8px; justify-content: flex-start; font-weight: 700; }
+  .b-ghead > span { display: inline-flex; align-items: center; gap: 8px; }
+  .b-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+  .b-nm { cursor: pointer; }
+  .b-nm:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .b-nm:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+  .b-face { display: contents; }
+  .b-st { font-size: 12.5px; padding: 2px 8px; font-family: var(--sans); }
+  .stage.none { background: var(--warn-soft); color: var(--warn); }
+  .stage.late { background: var(--warn-soft); color: var(--warn); }
+  .stage.plan { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  .plan-meter { display: flex; }
+  .plan-meter b { display: block; height: 100%; background: repeating-linear-gradient(135deg, var(--brand) 0 3px, transparent 3px 6px); opacity: .5; }
+  .b-add { flex: none; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1.5px solid var(--brand); background: var(--card); color: var(--brand); font-weight: 800; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  .b-add svg { width: 16px; height: 16px; }
+  .brow.is-open { background: color-mix(in srgb, var(--panel) 55%, transparent); }
+  .brow-more { padding: 6px 12px 12px; background: color-mix(in srgb, var(--panel) 55%, transparent); }
+  .brow-more .td-card, #sheet .td-card { box-shadow: none; border: 1px solid var(--line); margin-bottom: 8px; padding: 10px; }
+  .brow-more .td-card .tile, #sheet .td-card .tile, .brow-more .td-date, #sheet .td-date { width: 40px; height: 40px; }
+  .brow-more .td-go, #sheet .td-card .td-go { min-height: 38px; padding: 0 10px; font-size: 13.5px; }
+  .td-cost { font-weight: 700; color: var(--ink); }
+  .plan-card { border: 1.5px dashed var(--line); box-shadow: none; background: color-mix(in srgb, var(--card) 70%, transparent); }
+  .brow-more .plan-card, #sheet .plan-card { border-style: dashed; }
+  .bs-gifts { margin-top: 4px; }
+  .stack > .td-card { margin-bottom: 0; }
+  .td-note { font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mine-line .stage { margin-left: 6px; font-size: 12.5px; padding: 3px 8px; vertical-align: 1px; }
+  .stage.late { background: var(--warn-soft, var(--gold-soft)); color: var(--warn); }
+  .given-all { padding: 8px 0 0; }
+  .hist-card { cursor: default; }
+  .hist-card .td-t a { color: inherit; }
+  .bm-empty { margin: 6px 0; font-size: 14px; }
+  .bm-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; padding-top: 8px; }
+  .bm-foot .linkbtn { font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+  .bm-foot .linkbtn svg { width: 15px; height: 15px; }
+  .add.bought-bottom { margin: 18px 0 6px; min-height: 48px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  /* Gifts > To do: gift cards to buy, by store; Mine / Everyone; who bought each gift. */
+  .gc-buy { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 6px 14px 8px; margin-bottom: 10px; }
+  .gc-store { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 0 2px; }
+  .gc-store b { font-family: var(--display); font-size: 16px; }
+  .gc-store span { font-weight: 700; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .gcb-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); }
+  .gc-store + .gcb-row { border-top: 0; }
+  .gc-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+  .gc-who > span { display: flex; flex-direction: column; }
+  .gc-who small { font-weight: 500; font-size: 12.5px; color: var(--muted); }
+  .td-whose .seg { margin: 0 0 4px; }
+  .td-by { font-weight: 600; }
+  .gc-who .avatar { flex: none; }
+  /* A bought gift's own card (editPurchase): photo, name, size and color, who it's for and the price up top. */
+  .gp-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 10px; }
+  .gp-head > .tile { width: 72px; height: 72px; border-radius: 16px; font-size: 28px; flex: none; }
+  .gp-head > .tile svg { width: 36px; height: 36px; }
+  .gp-ht { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .gp-ht h3 { margin: 0; overflow-wrap: anywhere; }
+  .gp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .gp-chips:empty { display: none; }
+  .gp-chip { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 9px; background: var(--panel); color: var(--ink); }
+  .gp-from { color: var(--muted); font-size: 13.5px; }
+  .gp-for { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 12px; border-radius: 14px; background: var(--panel); margin-bottom: 12px; }
+  .gp-lbl { font-weight: 800; font-size: 14px; color: var(--muted); }
+  .gp-whos { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; }
+  .gp-who { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+  .gp-for .linkbtn { font-weight: 800; }
+  .gp-pick { margin: -4px 0 14px; padding: 12px; border-radius: 14px; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .gp-pick .chips { margin: 8px 0 12px; }
+  .gp-pick .chip { display: inline-flex; align-items: center; gap: 6px; }
+  .gp-paid em { font-style: normal; font-weight: 600; color: var(--muted); font-size: 13px; }
+  .gp-sec { font-family: var(--display); font-weight: 700; font-size: 16px; margin: 18px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .gp-more { display: inline-block; margin: -2px 0 4px; font-weight: 700; }
+  .gp-note { font-size: 14px; margin: 0 0 4px; }
+  /* Who it's for on add forms: the same "For" row as a gift's card, with Change opening the people list. */
+  .for-dd .for-row.gp-for { justify-content: flex-start; margin-bottom: 8px; }
+  .for-dd .for-row.gp-for .for-who { flex: none; max-width: none; min-height: 36px; padding: 0 4px; border: 0; border-radius: 8px; background: none;
+    color: var(--brand); font-size: 15px; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+  .for-none-yet { color: var(--muted); font-weight: 600; }
+  /* Tap the picture to add or change a photo: a camera badge on it, a soft pulse while there's none yet. */
+  .pic-tap { position: relative; flex: none; border: 0; padding: 0; background: none; border-radius: 22px; cursor: pointer; transition: transform .14s var(--spring); }
+  .pic-tap:active { transform: scale(.95); }
+  .pic-tap:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+  .pic-tap.empty > .avatar, .pic-tap.empty > span > .avatar { outline: 2px dashed color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 3px; }
+  .pic-badge { position: absolute; right: -6px; bottom: -6px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--brand); color: var(--brand-ink); box-shadow: 0 0 0 3px var(--bg), 0 2px 6px rgb(0 0 0 / .18); }
+  .pic-badge svg { width: 18px; height: 18px; }
+  @media (prefers-reduced-motion: no-preference) { .pic-tap.empty .pic-badge { animation: picPulse 2.4s ease-in-out 3; } }
+  @keyframes picPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+  .pic-hint { font-size: 14px; color: var(--muted); font-weight: 600; }
+  .photo-row .btns:has(.pic-hint) { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .pic-drop { font-size: 14px; color: var(--muted); }
+  .photo-box .photo-row { gap: 14px; margin: 4px 0 8px; }
+  .photo-box .pic-tap .own-thumb { width: 72px; height: 72px; border-radius: 18px; overflow: hidden; display: grid; place-items: center; background: var(--panel); }
+  .photo-box .pic-tap .own-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-box .pic-tap.empty .own-thumb { outline: 2px dashed color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 3px; color: var(--muted); }
+  .photo-ways { display: flex; gap: 8px; flex-wrap: wrap; }
+  .photo-row:has(.pic-tap) { margin-bottom: 14px; }

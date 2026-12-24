@@ -22,7 +22,7 @@ src/lib/accounts-client/  Copy of the accounts repo's client/: the contract (acc
 src/stores.js         Stores photo search may link to, plus blocked marketplaces
 migrations/           D1 schema (wrangler d1 migrations)
 public/index.html     The app's page: markup only, loads app.css and public/js/app.js (built into dist/ for deploy)
-public/app.css        The app's styles
+public/app.css        The app's styles: imports public/css/, one file per part of the app, in the order they apply
 public/js/            The app's code as ES modules, one file per area (base, core, welcome, my-list, add, circles, person, budget, sharing, profile, settings, start)
 public/admin.html     Owner dashboard (desktop, read only)
 public/privacy.html   Privacy page
@@ -36,7 +36,7 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 
 ## The app page
 
-`public/index.html` is markup only. The styles are in `public/app.css` and the code is in `public/js/`, one file per area of the app. Each file says at the top what it holds.
+`public/index.html` is markup only. The styles are in `public/css/` (base, lists, forms, settings, profile, shell for tabs/sheets/toasts, budget, welcome, desktop, motion, activity, todo), joined by `public/app.css` in that order (later rules win, so a new file goes in the right place in that list and in `SHELL`; `scripts/check-scripts.mjs` checks both), and the code is in `public/js/`, one file per area of the app. Each file says at the top what it holds.
 
 | File | What's in it |
 | --- | --- |
@@ -57,7 +57,7 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 
 They are ES modules: each file imports what it uses from the others and exports what the others use, so there are no shared globals (ESLint catches a name that isn't imported).
 
-**Build:** `npm run build` (Vite, `vite.config.mjs`) turns `public/` into `dist/`, which is what gets deployed: `js/app.js` and everything it imports, plus `app.css` and the brand styles, become one script and one stylesheet in `dist/assets/` with a content hash in each name. The Worker tells browsers to keep `/assets/` files for a year, since a change always means a new name. Every other file is copied as it is, and the build rewrites `SHELL` and `CACHE` in `dist/sw.js` to match, so the offline copy updates with each release. Wrangler runs the build before every deploy, upload and `npm run dev` (`build` in `wrangler.jsonc`). The browser tests run against a build (`npm run test:browser` builds first, in test mode, which also exposes `globalThis.hintsTest` for tests that call app code). The API tests don't load the page. The local demo scripts (`scripts/dev-*.mjs`) serve `dist/`, so run `npm run build` first. Tags with `vite-ignore` in `index.html` are left alone (the manifest, icons and the classic `theme.js` and `giftcards.js`).
+**Build:** `npm run build` (Vite, `vite.config.mjs`) turns `public/` into `dist/`, which is what gets deployed: `js/app.js` and everything it imports, plus `app.css` and the brand styles, become one script and one stylesheet in `dist/assets/` with a content hash in each name. The Worker tells browsers to keep `/assets/` files for a year, since a change always means a new name. Every other file is copied as it is, and the build rewrites `SHELL` and `CACHE` in `dist/sw.js` to match, so the offline copy updates with each release. Wrangler runs the build before every deploy, upload and `npm run dev` (`build` in `wrangler.jsonc`). The browser tests run against a build (`npm run test:browser` builds first, in test mode, which also exposes `globalThis.hintsTest` for tests that call app code). The API tests don't load the page. The local demo scripts (`scripts/dev-*.mjs`) serve `dist/`, so run `npm run build` first. Tags with `vite-ignore` in `index.html` are left alone (the manifest, icons and the classic `theme.js`, `boot.js` and `giftcards.js`).
 
 Rules, checked by `npm run check` (`scripts/check-scripts.mjs`):
 - Files import each other in circles, which is fine inside functions. But code that runs while a file loads (anything outside a function, and the functions it calls right away) may only use a `const` or `let` from a file that has already run. The check works out the order the browser runs them in and names the problem. The fix is usually to move that constant to `base.js`, or use it inside a function.
