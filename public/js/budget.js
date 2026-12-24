@@ -909,7 +909,7 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const planned = plannedAll(t, mineOnly);
   // Keep the tab's count in step after a one-tap move (the tab strip isn't redrawn).
   const tabN = document.querySelector('.btabs [data-btab="bought"]');
-  if (tabN) { const n = todoCount(t); tabN.innerHTML = `To do${n ? `<span class="chip-n">${n}</span>` : ""}`; }
+  if (tabN) { const n = todoCount(t); show(tabN, html`To do${n ? html`<span class="chip-n">${n}</span>` : nothing}`); }
   const redraw = () => renderBoughtTab(t, v, allBuys(t), true);
   const at = (b) => stageAt(b.x.status);
   const late = buys.filter((b) => isLate(b.x));
@@ -1581,14 +1581,14 @@ function editSplitBudget(p, o, members) {
   const h = hhOf(o);
   const per = o.people || {};
   const sum = () => [...document.querySelectorAll("#splitForm [data-per]")].reduce((n, i) => n + (Math.round(parseFloat(i.value.replace(/[$,\s]/g, "")) * 100) || 0), 0);
-  openSheet(`
-    <h3>Budget for ${esc(h.label)}${lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, " They never see it.")} Resets after Christmas.`)}</h3>
-    ${swRow("splitSw", "Split per person", "Each person gets their own amount", true)}
+  openSheet(html`
+    <h3>Budget for ${h.label}${raw(lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, " They never see it.")} Resets after Christmas.`))}</h3>
+    ${raw(swRow("splitSw", "Split per person", "Each person gets their own amount", true))}
     <form id="splitForm" autocomplete="off">
       <div class="err" hidden></div>
       ${members.map((m) => { const pp = per[m.p.id] || {};
-        return `<label class="field split-row"><span>${avatar(m.p.name, m.p.id, "xs")} ${esc(m.p.name)}${pp.budget_by ? `<small>${esc(pp.budget_by)} set this</small>` : ""}</span>
-          <div class="input money-in"><span>$</span><input data-per="${esc(m.p.id)}" inputmode="decimal" value="${esc(priceIn(pp.budget_cents))}" placeholder="0" aria-label="Amount for ${esc(m.p.name)}"></div></label>`; }).join("")}
+        return html`<label class="field split-row"><span>${raw(avatar(m.p.name, m.p.id, "xs"))} ${m.p.name}${pp.budget_by ? html`<small>${pp.budget_by} set this</small>` : nothing}</span>
+          <div class="input money-in"><span>$</span><input data-per=${m.p.id} inputmode="decimal" value=${priceIn(pp.budget_cents)} placeholder="0" aria-label=${`Amount for ${m.p.name}`}></div></label>`; })}
       <p class="split-total">Total <b id="splitSum">${money(o.budget_cents || 0)}</b></p>
       <div class="actions"><button class="btn primary" type="submit">Save</button></div>
     </form>`, (el) => {
@@ -1629,18 +1629,18 @@ function editBudget(p, o, members = null, perPerson = false) {
   if (canSplit && o.split) return editSplitBudget(p, o, members);
   if (canSplit && perPerson) return startSplit(p, o, members).catch((e) => oops(e.message));
   const forWhat = xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} (${occDay(o)})`;
-  openSheet(`
-    <h3>Budget for ${esc(h ? h.label : p.name)}${lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, h ? " They never see it." : ` ${p.name} never sees it.`)} Resets after ${xmasOnly(o) ? "Christmas" : "the big day"}.`)}</h3>
+  openSheet(html`
+    <h3>Budget for ${h ? h.label : p.name}${raw(lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, h ? " They never see it." : ` ${p.name} never sees it.`)} Resets after ${xmasOnly(o) ? "Christmas" : "the big day"}.`))}</h3>
     <form id="budgetForm" autocomplete="off">
       <div class="err" hidden></div>
-      <p class="sheet-note">${esc(budgetNote(p, o))}</p>
-      ${canSplit ? swRow("splitSw", "Split per person", "Give each person their own amount", false) : ""}
-      ${o.budget_by ? `<p class="set-by">${esc(o.budget_by)} set this${o.budget_at ? ` · ${esc(new Date(o.budget_at).toLocaleDateString([], { month: "short", day: "numeric" }))}` : ""}</p>` : ""}
-      <label class="field"><span>How much for ${esc(forWhat)}?</span>
-        <div class="input money-in"><span>$</span><input name="amount" inputmode="decimal" value="${esc(priceIn(o.budget_cents))}" placeholder="100" aria-label="Budget amount"></div></label>
-      <div class="amt-chips" role="group" aria-label="Quick amounts">${[25, 50, 100, 200, 500].map((n) => `<button class="chip" type="button" data-amt="${n}">$${n}</button>`).join("")}</div>
+      <p class="sheet-note">${budgetNote(p, o)}</p>
+      ${canSplit ? raw(swRow("splitSw", "Split per person", "Give each person their own amount", false)) : nothing}
+      ${o.budget_by ? html`<p class="set-by">${o.budget_by} set this${o.budget_at ? ` · ${new Date(o.budget_at).toLocaleDateString([], { month: "short", day: "numeric" })}` : ""}</p>` : nothing}
+      <label class="field"><span>How much for ${forWhat}?</span>
+        <div class="input money-in"><span>$</span><input name="amount" inputmode="decimal" value=${priceIn(o.budget_cents)} placeholder="100" aria-label="Budget amount"></div></label>
+      <div class="amt-chips" role="group" aria-label="Quick amounts">${[25, 50, 100, 200, 500].map((n) => html`<button class="chip" type="button" data-amt=${n}>$${n}</button>`)}</div>
       <button class="btn primary wide" type="submit">Save</button>
-      ${o.budget_cents != null ? `<p class="hint remove-hint"><button class="linkbtn" type="button" id="clearBudget">Clear this budget</button></p>` : ""}
+      ${o.budget_cents != null ? html`<p class="hint remove-hint"><button class="linkbtn" type="button" id="clearBudget">Clear this budget</button></p>` : nothing}
     </form>`, (el) => {
       el.querySelectorAll("[data-amt]").forEach((b) => (b.onclick = () => { const i = $("[name=amount]", el); i.value = b.dataset.amt; i.focus(); }));
       // Splitting divides the current total evenly; then the sheet shows each person.
@@ -1939,10 +1939,11 @@ export function editIdea(idea, subjectId, opts = {}) {
         const hits = [...nopes, ...owned];
         const box = $("#nopeWarn", el);
         box.hidden = !hits.length;
-        if (hits.length) box.innerHTML = `${nopes.length ? NOPE_I : CHECK_I}<span><strong>Heads up:</strong> ${[
-          nopes.length ? `${esc(personName(who))} put ${andList(nopes.map((h) => `<b>${esc(h)}</b>`))} in their nopes.` : "",
-          owned.length ? `${esc(personName(who))} already has ${andList(owned.map((h) => `<b>${esc(h)}</b>`))}.` : "",
-        ].filter(Boolean).join(" ")}</span>`;
+        // "<b>a</b>, <b>b</b> and <b>c</b>": the words are typed by people, so drawn as text.
+        const bold = (a) => a.map((h, k) => html`${k ? (k === a.length - 1 ? " and " : ", ") : ""}<b>${h}</b>`);
+        if (hits.length) show(box, html`${raw(nopes.length ? NOPE_I : CHECK_I)}<span><strong>Heads up:</strong>
+          ${nopes.length ? html`${personName(who)} put ${bold(nopes)} in their nopes.` : nothing}
+          ${owned.length ? html`${personName(who)} already has ${bold(owned)}.` : nothing}</span>`);
         if (hits.length) saveBtn.textContent = "Save anyway";
         const was = form.dataset.nopeShown === "1";
         form.dataset.nopeShown = hits.length ? "1" : "";
@@ -1961,10 +1962,10 @@ export function editIdea(idea, subjectId, opts = {}) {
         const mates = them?.householdId && them.householdId !== state.me.household?.id
           ? everyone().filter((m) => m.householdId === them.householdId && m.id !== who && m.id !== state.me.id) : [];
         if (who !== idea.subject_id) also.clear();
-        if (!mates.length) { box.innerHTML = ""; return; }
-        box.innerHTML = `<div class="field"><span>Also for</span><div class="chips also-chips">${mates.map((m) =>
-          `<button class="chip" type="button" data-also="${esc(m.id)}" aria-pressed="${also.has(m.id)}">${avatar(m.name, m.id, "xs")}${esc(m.name)}</button>`).join("")}</div>
-          <small class="hint" id="alsoHint"></small></div>`;
+        if (!mates.length) { box.replaceChildren(); return; }
+        show(box, html`<div class="field"><span>Also for</span><div class="chips also-chips">${mates.map((m) =>
+          html`<button class="chip" type="button" data-also=${m.id} aria-pressed=${String(also.has(m.id))}>${raw(avatar(m.name, m.id, "xs"))}${m.name}</button>`)}</div>
+          <small class="hint" id="alsoHint"></small></div>`);
         const hint = () => { $("#alsoHint", box).textContent = also.size ? `For ${also.size + 1} people. It counts evenly against each of them.` : "For the whole family? Tap the others it's for."; };
         box.querySelectorAll("[data-also]").forEach((b) => (b.onclick = () => {
           also.has(b.dataset.also) ? also.delete(b.dataset.also) : also.add(b.dataset.also);
