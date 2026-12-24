@@ -13,6 +13,9 @@
 //
 // Switch: ACCOUNTS_MODE = "on" (wrangler.jsonc var) plus the ACCOUNTS service binding. Anything else = off, and Hints
 // never calls Accounts. Turning it off again needs no data change: device tokens never stopped working.
+import { callAccounts } from "./lib/accounts-client/client.js";
+/** @typedef {import("./lib/accounts-client/accounts").HintsDoor} HintsDoor */
+
 const SYNC_CHUNK = 400;
 
 export const accountsOn = (env) => !!env.ACCOUNTS && env.ACCOUNTS_MODE === "on";
@@ -25,20 +28,16 @@ export function readCookie(request, name = "ad_session") {
   return null;
 }
 
-// Calls Accounts. Never throws: a problem there must never stop anything in Hints. Gives up after 3 seconds.
-export async function call(env, method, ...args) {
-  if (!accountsOn(env)) return null;
-  try {
-    const r = await Promise.race([
-      env.ACCOUNTS[method](...args),
-      new Promise((_, no) => setTimeout(() => no(new Error("Accounts timed out")), 3000)),
-    ]);
-    if (r && r.ok === false && r.status >= 500) console.error("accounts", method, r.error);
-    return r;
-  } catch (err) {
-    console.error("accounts", method, err?.message || err);
-    return null;
-  }
+// Calls Accounts through Hints' door, with the shared client copied from the accounts repo (lib/accounts-client/,
+// don't edit the copy). Never throws: a problem there must never stop anything in Hints. Gives up after 3 seconds.
+// Method names, arguments and answers are type-checked against the contract (accounts-client/accounts.d.ts).
+/**
+ * @template {keyof HintsDoor} M
+ * @param {any} env @param {M} method @param {Parameters<HintsDoor[M]>} args
+ */
+export function call(env, method, ...args) {
+  if (!accountsOn(env)) return Promise.resolve(null);
+  return callAccounts(/** @type {HintsDoor} */ (env.ACCOUNTS), method, ...args);
 }
 
 const sha256 = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s)))),

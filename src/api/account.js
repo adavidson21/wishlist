@@ -642,7 +642,7 @@ export default {
     const me = await auth(req, env);
     if (!accountsOn(env)) return { linked: false };
     const dev = await env.DB.prepare("SELECT account_session FROM devices WHERE token = ?").bind(me.token).first();
-    const cur = readCookie(req) ? await accounts(env, "session", req.headers.get("cookie"), "hints") : null;
+    const cur = readCookie(req) ? await accounts(env, "session", req.headers.get("cookie")) : null;
     if (cur?.session?.person?.id === me.id) {
       if (cur.session.refresh) setCookie(cur.session.refresh);
       if (dev?.account_session !== cur.session.sessionId) {
@@ -657,7 +657,7 @@ export default {
   async "POST session/adopt"(req, env) {
     if (!accountsOn(env) || !readCookie(req)) fail(401, "Not signed in.");
     await rateLimit(env, `adopt:ip:${ipOf(req)}`, ABUSE.joinPerIp, "Too many tries. Wait a while and try again.");
-    const cur = await accounts(env, "session", req.headers.get("cookie"), "hints");
+    const cur = await accounts(env, "session", req.headers.get("cookie"));
     const pid = cur?.session?.person?.id;
     const m = pid ? await env.DB.prepare("SELECT id, name, managed_by FROM members WHERE id = ?").bind(pid).first() : null;
     if (!m || m.managed_by) fail(401, "Not signed in.");
