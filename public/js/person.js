@@ -1224,7 +1224,7 @@ function personRow(i, kind, n = 0, simple = false) {
     if (!foot.includes(spacer)) foot.push(spacer);
     foot.push(html`<button class="btn small quiet ask-btn" type="button" data-ask=${key} aria-label=${`${c ? `${c} ${c === 1 ? "message" : "messages"} about this. ` : ""}Ask the circle about this`}>${raw(MSG)}${c ? html`<span>${c}</span>` : nothing}</button>`);
   }
-  if (i.removed) foot = [html`<span class="taken-line">Removed by ${personName(state.person)}</span>`, spacer, ...foot];
+  if (i.removed) foot = [html`<span class="taken-line">${i.gotSelf ? `${personName(state.person)} got this themselves` : `Removed by ${personName(state.person)}`}</span>`, spacer, ...foot];
   else if (kind === "item" && (state.manageList || state.fixList)) foot.push(html`<button class="btn small quiet" type="button" data-edit-wish=${i.id} aria-label="Edit this wish">${raw(PENCIL)}</button>`);
   const hasSub = sub.some((x) => x !== nothing);
   const top = kind === "item" && i.priority === "must" && !i.claim;
@@ -1244,7 +1244,7 @@ function personRow(i, kind, n = 0, simple = false) {
   // in the row, hidden, so tapping it opens the details sheet with the same actions.
   if (simple) {
     const badges = [
-      i.removed ? html`<span class="cbadge">Removed</span>`
+      i.removed ? html`<span class="cbadge">${i.gotSelf ? "Got it themselves" : "Removed"}</span>`
         : i.claim?.mine ? html`<span class="cbadge ok">${raw(CHECK)}You're getting this</span>`
         : i.claim ? html`<span class="cbadge">${i.claim.buyerName} ${i.claim.many ? "are" : "is"} getting this</span>`
         : grp ? html`<span class="cbadge">Group gift</span>` : null,

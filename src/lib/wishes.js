@@ -132,7 +132,7 @@ export function giftOut(item, rows, meId, nicks, detail = true) {
 // Received wishes, newest first. Never says who gave them.
 export const receivedOut = (rows) => rows.filter((r) => r.received_at)
   .sort((a, b) => (b.received_season - a.received_season) || b.received_at.localeCompare(a.received_at))
-  .map((r) => ({ id: r.id, title: r.title, url: r.url, image_url: r.image_url, price_cents: r.price_cents, season: r.received_season, thanked: !!r.thanked_at }));
+  .map((r) => ({ id: r.id, title: r.title, url: r.url, image_url: r.image_url, price_cents: r.price_cents, season: r.received_season, thanked: !!r.thanked_at, ...(r.got_self_at ? { self: true } : {}) }));
 
 export const itemOut = (r) => ({
   id: r.id,
