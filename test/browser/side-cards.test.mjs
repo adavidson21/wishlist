@@ -145,3 +145,26 @@ test("People you look after: names show as typed, with the menu, Hand off and Ad
   await page.done();
   await app.close();
 });
+
+test("A list you look after: Share and Gift cards sheets show the name as typed, and gift cards save", async () => {
+  const app = await world();
+  const page = await open(app, 390, `#person/${app.w.kid.id}`);
+  const sheet = page.locator("#sheet");
+  await page.locator("#mgMore").click();
+  await sheet.locator("[data-m=share]").click();
+  await sheet.locator("h3").getByText(`Share ${KID}'s list`, { exact: true }).waitFor();
+  await sheet.locator("#shareMake").click();
+  await sheet.locator(".field span").getByText(`Anyone with this link can see ${KID}'s list`).waitFor();
+  assert.match(await sheet.locator("#shareUrl").inputValue(), /\/s\/[A-Za-z0-9]+$/);
+  await page.locator("#sheet .sheet-close").click();
+  await sheet.waitFor({ state: "hidden" });
+  await page.locator("#mgCards").click();
+  await sheet.locator("h3").getByText(`Gift cards ${KID} would love`, { exact: true }).waitFor();
+  await sheet.locator("[data-pick]").first().click();
+  await sheet.locator("#gcSave").getByText("Save 1 gift card").click();
+  await sheet.waitFor({ state: "hidden" });
+  assert.equal(app.w.sql("SELECT COUNT(*) AS n FROM gift_cards WHERE member_id = ?", app.w.kid.id)[0].n, 1);
+  assert.equal(await page.locator("#sheet h3 b").count(), 0, "typed markup became elements");
+  await page.done();
+  await app.close();
+});

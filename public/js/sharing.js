@@ -7,6 +7,7 @@ import { $, DI } from "./base.js";
 import { CHECK, CONFETTI, GIFT_SM, OUT, PLUS, api, buzz, closeSheet, esc, lockTip, money, occPicker, occTag, occasionsOf, oops, openSheet, plural, priceIn, reduceMotion, render, setTab, state, tip, toast, wireForm, wireOccPicker } from "./core.js";
 import { party } from "./welcome.js";
 import { STAGES, foldBody, foldHead, stageAt, viewOcc, xmasYear } from "./budget.js";
+import { html, nothing, raw, show } from "./view.js";
 export const GIFT_LIST = window.GIFT_CARDS || [];
 // A drawing per store group, for stores without a logo (the emoji in giftcards.js stays for the server).
 const GC_ICON = { "Coffee & food": "mug", Groceries: "bag", Shopping: "bag", Clothing: "shirt", "Shoes & active": "shoe", Home: "sofa",
@@ -84,9 +85,9 @@ export function wireReceived(v, as = null) {
 // A read-only link (/s/TOKEN) for people who aren't in your circles. as / asName: someone you look after.
 // saved(token) keeps the caller's copy of the token current.
 export function shareOutside(token, as = null, asName = "", saved = (t) => { state.me.shareToken = t; }) {
-  const whose = as ? `${esc(asName)}'s` : "your";
+  const whose = as ? `${asName}'s` : "your";
   const link = (t) => `${location.origin}/s/${t}`;
-  openSheet(`<h3>Share ${whose} list</h3>
+  openSheet(html`<h3>Share ${whose} list</h3>
     <p class="subtle">${!as && !state.groups.length ? "For anyone you like: family, friends, a coworker." : `For people outside ${as ? "the" : "your"} circles, like a coworker or a friend.`} They see wishes, gift cards, sizes and loves. Never what's been bought, and nothing in Maybe or hidden from a circle.</p>
     <div id="shareBody"></div>`, (el) => {
     const body = $("#shareBody", el);
@@ -96,13 +97,13 @@ export function shareOutside(token, as = null, asName = "", saved = (t) => { sta
     };
     const paint = () => {
       if (!token) {
-        body.innerHTML = `<button class="btn primary wide" type="button" id="shareMake">Make a link</button>`;
+        show(body, html`<button class="btn primary wide" type="button" id="shareMake">Make a link</button>`);
         $("#shareMake", body).onclick = () => set(true);
         return;
       }
-      body.innerHTML = `<label class="field"><span>Anyone with this link can see ${whose} list</span><input class="input" readonly value="${esc(link(token))}" id="shareUrl"></label>
-        <div class="actions">${navigator.share ? `<button class="btn" type="button" id="shareSend">Share</button>` : ""}<button class="btn primary" type="button" id="shareCopy">Copy link</button></div>
-        <p class="hint" style="margin-top:12px"><button class="linkbtn" type="button" id="shareNew" style="padding:0">Make a new link</button> (the old one stops working) · <button class="linkbtn" type="button" id="shareOff" style="padding:0">Turn off</button></p>`;
+      show(body, html`<label class="field"><span>Anyone with this link can see ${whose} list</span><input class="input" readonly value=${link(token)} id="shareUrl"></label>
+        <div class="actions">${navigator.share ? html`<button class="btn" type="button" id="shareSend">Share</button>` : nothing}<button class="btn primary" type="button" id="shareCopy">Copy link</button></div>
+        <p class="hint" style="margin-top:12px"><button class="linkbtn" type="button" id="shareNew" style="padding:0">Make a new link</button> (the old one stops working) · <button class="linkbtn" type="button" id="shareOff" style="padding:0">Turn off</button></p>`);
       $("#shareUrl", body).onclick = (e) => e.target.select();
       $("#shareCopy", body).onclick = async () => { try { await navigator.clipboard.writeText(link(token)); buzz(); toast("Link copied"); } catch { $("#shareUrl", body).select(); } };
       $("#shareSend", body)?.addEventListener("click", () => navigator.share({ title: as ? `${asName}'s wish list` : `${state.me.name}'s wish list`, url: link(token) }).catch(() => {}));
@@ -134,12 +135,13 @@ const GC_FOLD = "mine:giftcards";
 export function pickGiftCards(current = [], as = null, asName = "") {
   const before = new Set(current.map((c) => c.brand).filter((k) => GC[k]));
   const chosen = new Set(before);
-  const card = (g) => `<button class="gc-item" type="button" data-pick="${g.key}" aria-pressed="${chosen.has(g.key)}" aria-label="${esc(g.name)}">${giftCard(g, `<span class="gc-check">${CHECK}</span>`)}</button>`;
-  openSheet(`
-    <h3>${as ? `Gift cards ${esc(asName)} would love` : "Gift cards you'd love"}</h3>
+  // giftCard() is the app's own markup for a store's card.
+  const card = (g) => html`<button class="gc-item" type="button" data-pick=${g.key} aria-pressed=${String(chosen.has(g.key))} aria-label=${g.name}>${raw(giftCard(g, `<span class="gc-check">${CHECK}</span>`))}</button>`;
+  openSheet(html`
+    <h3>${as ? `Gift cards ${asName} would love` : "Gift cards you'd love"}</h3>
     <input class="input gc-search" type="search" placeholder="Search stores" aria-label="Search stores" autocomplete="off">
-    ${GC_GROUPS.map((grp) => `<section data-group><div class="gc-group">${esc(grp)}</div>
-      <div class="gc-pick">${GIFT_LIST.filter((g) => g.group === grp).map(card).join("")}</div></section>`).join("")}
+    ${GC_GROUPS.map((grp) => html`<section data-group><div class="gc-group">${grp}</div>
+      <div class="gc-pick">${GIFT_LIST.filter((g) => g.group === grp).map(card)}</div></section>`)}
     <p class="subtle" id="gcNone" hidden style="margin-top:14px">No matches</p>
     <div class="gc-pick-foot"><div class="err" hidden></div><button class="btn primary wide" type="button" id="gcSave"></button></div>`, (el) => {
       const save = $("#gcSave", el);
@@ -228,18 +230,18 @@ export function giveGiftCard(c, member, name, personId) {
   const occ = occasionsOf(personId);
   const mineAt = (code) => mine.find((m) => String(m.occasion) === String(code));
   const first = mine[0]?.occasion;
-  openSheet(`
-    <h3>${mine.length ? "Your gift card" : `Give ${esc(who)} a gift card?`}${lockTip(`${who} won't see it's from you.`)}</h3>
-    <div class="gc-hero">${giftCard(g)}</div>
-    ${c.removed ? `<p class="hint" style="margin-top:0">${esc(who)} removed this from their list.</p>` : ""}
-    ${c.others ? `<p class="hint" style="margin-top:0">${c.others === 1 ? "1 other person is" : `${c.others} others are`} giving one too.</p>` : ""}
+  openSheet(html`
+    <h3>${mine.length ? "Your gift card" : `Give ${who} a gift card?`}${raw(lockTip(`${who} won't see it's from you.`))}</h3>
+    <div class="gc-hero">${raw(giftCard(g))}</div>
+    ${c.removed ? html`<p class="hint" style="margin-top:0">${who} removed this from their list.</p>` : nothing}
+    ${c.others ? html`<p class="hint" style="margin-top:0">${c.others === 1 ? "1 other person is" : `${c.others} others are`} giving one too.</p>` : nothing}
     <form id="giveForm" autocomplete="off">
       <div class="err" hidden></div>
-      ${occPicker(personId, first)}
+      ${raw(occPicker(personId, first))}
       <label class="field"><span>Amount</span>
         <div class="input money-in"><span>$</span><input name="amount" inputmode="decimal" placeholder="25" aria-label="Gift card amount"></div></label>
       <div id="giveActions"></div>
-      <a class="btn quiet wide gc-find" href="${esc(gcFindUrl(g))}" target="_blank" rel="noopener">Find ${esc(g.name)} gift cards ${OUT}</a>
+      <a class="btn quiet wide gc-find" href=${gcFindUrl(g)} target="_blank" rel="noopener">Find ${g.name} gift cards ${raw(OUT)}</a>
     </form>`, (el) => {
       const form = $("#giveForm", el);
       const occasion = wireOccPicker(el);
@@ -248,9 +250,9 @@ export function giveGiftCard(c, member, name, personId) {
       const paint = () => {
         const have = mineAt(occasion() ?? first ?? occ[0]?.code);
         form.elements.amount.value = have ? priceIn(have.amount_cents) : "";
-        $("#giveActions", el).innerHTML = have
-          ? `<button class="btn primary wide" type="submit">Save</button><p class="hint remove-hint"><button class="linkbtn" type="button" id="ungive">I'm not giving one after all</button></p>`
-          : `<button class="btn primary wide" type="submit">${GIFT_SM} Yes, I'm giving one</button>`;
+        show($("#giveActions", el), have
+          ? html`<button class="btn primary wide" type="submit">Save</button><p class="hint remove-hint"><button class="linkbtn" type="button" id="ungive">I'm not giving one after all</button></p>`
+          : html`<button class="btn primary wide" type="submit">${raw(GIFT_SM)} Yes, I'm giving one</button>`);
         $("#ungive", el)?.addEventListener("click", async () => {
           try { await send(false, undefined, have.occasion); closeSheet(); toast("Taken back"); render(); }
           catch (e) { oops(e.message); }
