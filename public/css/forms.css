@@ -1,0 +1,184 @@
+/* Forms: fields, chips, pickers and the add and edit sheets' parts. Part of app.css (the order there matters). */
+  /* Forms */
+  label.field { display: block; margin-bottom: 16px; }
+  label.field > span { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
+  .field > span em, .photo-slim > span em, .sz-more summary small { font-style: normal; font-weight: 500; color: var(--faint); }
+  div.field { margin-bottom: 16px; }
+  div.field > span { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
+  .input { width: 100%; border: 1.5px solid var(--line); background: var(--card); border-radius: 14px; padding: 13px 15px; font-size: 17px; min-height: 54px; }
+  .input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+  textarea.input { min-height: 90px; resize: vertical; }
+  .input.code-in { font-size: 28px; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; text-align: center; }
+  .input.pin-in { font-size: 28px; font-weight: 800; letter-spacing: .6em; text-align: center; }
+  .money-in { display: flex; align-items: center; gap: 4px; padding: 0 15px; }
+  .money-in span { color: var(--muted); font-size: 18px; }
+  .money-in input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: 18px; min-height: 50px; }
+  .money-in:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+  /* Checkboxes look like switches */
+  .check { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 700; font-size: 16px; margin-bottom: 16px;
+    background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px; min-height: 56px; }
+  .check small { display: block; font-weight: 500; font-size: 14px; color: var(--muted); }
+  .check input { order: 2; appearance: none; -webkit-appearance: none; width: 50px; height: 30px; border-radius: 999px; background: var(--line);
+    position: relative; flex: none; margin: 0; transition: background .2s; cursor: pointer; }
+  .check input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .25s var(--spring); }
+  .check input:checked { background: var(--brand); }
+  .check input:checked::after { transform: translateX(20px); }
+  .check input:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .err { background: var(--err-bg); color: var(--err); border-radius: 12px; padding: 12px 14px; font-size: 15px; margin-bottom: 16px; font-weight: 600; }
+  .hint { color: var(--muted); font-size: 14px; margin: -8px 0 16px; }
+  .price-sync { display: block; margin-top: 6px; font-size: 13px; color: var(--muted); }
+  /* An estimated price (another currency, or not read from the store page): caution color, owner asked to check it. */
+  .price-sync.guess { color: var(--warn); font-weight: 600; }
+  .price-sync .btn { margin: 6px 6px 0 0; }
+  .side-price.guess, .gprice.guess, .wd-price.guess, .dchip.price.guess, .row-price.guess { color: var(--warn); }
+  .side-price.guess { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--warn) 55%, transparent); background: none; }
+  [data-tip].guess { cursor: help; }
+  [data-tip].guess:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  /* Help button: a small round "?" that reveals one line of guidance under its heading. */
+  .tip { display: inline-grid; place-items: center; position: relative; width: 20px; height: 20px; padding: 0; margin-left: 6px; flex: none; vertical-align: 2px;
+    border: 1.5px solid var(--faint); border-radius: 50%; background: none; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; }
+  .tip::before { content: ""; position: absolute; inset: -12px; }
+  .tip[aria-expanded="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .tip:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  /* Lock variant: the icon itself is the trigger; the explanation lives in the tooltip. */
+  .tip.lock-tip { border: 0; width: 22px; height: 22px; color: var(--muted); }
+  .tip.lock-tip[aria-expanded="true"] { background: var(--soft); color: var(--brand); }
+  .tip.lock-tip.on-hero { color: var(--hero-muted); width: 28px; height: 28px; }
+  .tip.lock-tip.on-hero svg { width: 18px; height: 18px; }
+  .tip.lock-tip.on-hero[aria-expanded="true"] { background: rgba(255,255,255,.14); color: var(--hero-ink); }
+  /* One shared floating tooltip: hover or focus on desktop, tap on touch. Positioned in JS so it never runs off screen. */
+  .tip-pop { position: fixed; z-index: 1000; max-width: min(280px, calc(100vw - 24px)); padding: 9px 12px; border-radius: 12px;
+    background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; line-height: 1.4; font-family: inherit;
+    letter-spacing: normal; text-transform: none; text-align: left; box-shadow: 0 8px 24px rgba(0,0,0,.22); pointer-events: none; animation: fade .15s ease both; }
+  .tip-pop[popover] { inset: auto; margin: 0; border: 0; width: max-content; height: auto; overflow: visible; }
+  .actions { display: flex; gap: 10px; margin-top: 8px; }
+  .actions .btn { flex: 1; }
+  /* Long forms in a sheet: Save stays in reach at the bottom while you scroll */
+  .actions.sticky { position: sticky; bottom: 0; z-index: 3; margin: 16px -20px calc(-22px - env(safe-area-inset-bottom, 0px));
+    padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--bg) 90%, transparent);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
+  .actions.sticky .btn.danger { flex: 0 0 auto; padding-left: 18px; padding-right: 18px; }
+  /* Every form ends the same way: one named button, then a quiet remove link under it. */
+  .actions:has(.end-link) { flex-wrap: wrap; }
+  .end-link { flex-basis: 100%; text-align: center; margin: 2px 0 0; font-size: 14px; }
+  .end-link .linkbtn { color: var(--muted); }
+  dialog.sheet :is(.input, textarea) { scroll-margin-bottom: 110px; }
+  /* Sections in the edit wish sheet */
+  .fsec { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 6px; }
+  .fsec-h { margin: 0 0 12px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .two.pc { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); align-items: start; }
+  .two.pc label.field { margin-bottom: 16px; }
+  /* Price and how many share a line. */
+  .two.pq { align-items: start; }
+  .two.pq label.field { margin-bottom: 16px; }
+  /* Top pick: a star beside the wish's name in Edit wish. */
+  .name-row { display: flex; align-items: flex-end; gap: 10px; }
+  .name-row > label.field { flex: 1; min-width: 0; }
+  .star-btn.name-star { flex: none; width: 54px; height: 54px; min-height: 54px; padding: 0; justify-content: center; margin-bottom: 16px; border-radius: 14px;
+    background: var(--card); box-shadow: inset 0 0 0 1.5px var(--line); }
+  .star-btn.name-star svg { width: 24px; height: 24px; }
+  .star-btn.name-star[aria-pressed="true"] { background: var(--gold-soft); box-shadow: inset 0 0 0 1.5px var(--gold); }
+  @media (max-width: 359px) { .two.pc, .sc-grid { grid-template-columns: 1fr; } }
+  details.more { margin-bottom: 16px; }
+  details.more summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 700; color: var(--brand); }
+  details.more summary::-webkit-details-marker { display: none; }
+  details.more summary svg { transition: transform .25s var(--spring); }
+  details.more[open] summary svg { transform: rotate(180deg); }
+  details.more[open] > div { animation: open .3s ease both; }
+  /* New wish: pick a kind first (#itemForm[data-pick]), then only that kind's fields show. */
+  form[data-pick][data-kind=""] .k-any, form[data-pick][data-kind=""] .k-vague, form[data-pick][data-kind=""] .k-thing,
+  form[data-pick]:not([data-kind="thing"]) .k-thing, form[data-pick]:not([data-kind="idea"]) .k-idea,
+  form[data-pick][data-kind="thing"] .k-vague, form[data-pick][data-kind="giftcard"] .k-vague { display: none !important; }
+  /* Gift ideas only: hidden until you're getting it. */
+  #ideaForm:not([data-getting]) .k-got { display: none !important; }
+  #ideaForm:not([data-kind="giftcard"]) .k-gc { display: none !important; }
+  #ideaForm[data-pick]:is([data-kind=""], [data-kind="giftcard"]) .k-photo { display: none !important; }
+  .chips.wrap.gc-quick { margin: -4px 0 14px; }
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 18px; }
+  .kind { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 14px; min-height: 96px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); }
+  .kind i { font-style: normal; font-size: 22px; line-height: 1.2; }
+  .kind b { font-family: var(--display); font-weight: 600; font-size: 16px; }
+  .kind small { color: var(--muted); font-size: 13px; line-height: 1.3; }
+  .kind[aria-checked="true"] { border-color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); background: var(--soft); }
+  .kind:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  /* Once a kind is picked the four shrink to one row, so the form has room. */
+  form[data-pick]:not([data-kind=""]) .kinds { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  form[data-pick]:not([data-kind=""]) .kinds.three { grid-template-columns: repeat(3, 1fr); }
+  .more-sum { font-weight: 500; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  details.more summary:has(.more-sum) { flex-wrap: nowrap; white-space: nowrap; }
+  .more-sum { flex: 1; }
+  /* More details: the summary of what's in there sits on its own quiet line under the label. */
+  details.more summary .more-t { display: grid; min-width: 0; flex: 1; line-height: 1.25; }
+  details.more summary .more-sum { font-size: 13px; }
+  details.more[open] summary .more-sum { display: none; }
+  /* Edit wish: a slimmer kind row (icon and label on one line). */
+  #itemForm[data-editing] .kinds { margin-bottom: 16px; }
+  #itemForm[data-editing] .kind { grid-auto-flow: column; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; min-height: 40px; border-radius: 999px; border-width: 1px; }
+  #itemForm[data-editing] .kind i { font-size: 16px; display: flex; }
+  #itemForm[data-editing] .kind b { font-size: 13px; white-space: nowrap; }
+  /* Edit wish: the photo buttons are smaller, so adding one is easy without two big pink blocks. */
+  .photo-slim .photo-btn { min-height: 42px; font-size: 14px; }
+  .photo-slim .photo-pick .photo-btn { flex: 0 1 auto; }
+  .remove-hint { text-align: center; margin: 10px 0 8px; }
+  .add.copy-buy { margin: 6px 0 14px; }
+  .remove-hint .linkbtn { color: var(--muted); font-weight: 600; }
+  form[data-pick]:not([data-kind=""]) .kind { min-height: 0; padding: 8px 4px; justify-items: center; text-align: center; border-radius: 12px; }
+  form[data-pick]:not([data-kind=""]) .kind small { display: none; }
+  form[data-pick]:not([data-kind=""]) .kind b { font-size: 12px; font-family: var(--body, inherit); font-weight: 700; line-height: 1.2; }
+  form[data-pick]:not([data-kind=""]) .kind i { font-size: 18px; }
+  .chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; }
+  /* New wish: one box first (paste a link or type), photo buttons, then Experience and Gift cards. The kinds row shows once it knows. */
+  form[data-quick]:not([data-kind=""]) .quick, form[data-quick][data-kind=""] .kinds { display: none !important; }
+  .quick .linkrow { margin-bottom: 10px; }
+  .quick .linkrow .input { min-height: 48px; font-size: 16px; }
+  .quick .linkrow .btn { min-height: 48px; padding: 0 14px; }
+  .quick-more { display: flex; flex-wrap: wrap; gap: 4px 2px; margin: 0 -8px 6px; }
+  .quick-more button { min-height: 44px; padding: 0 8px; border: 0; background: none; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted);
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .quick-more button:hover { color: var(--ink); background: var(--panel); }
+  .quick-more button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
+  .quick-more svg { width: 17px; height: 17px; flex: none; }
+  #itemForm .actions.sticky:has([data-save]) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #itemForm .actions.sticky [data-save] { padding: 0 8px; gap: 6px; }
+  [data-cats].chips, [data-range].chips { margin: 0; }
+  [data-cats] .chip, [data-range] .chip { min-height: 40px; font-size: 14px; padding: 0 14px; }
+  .see { margin: 0 0 14px; }
+  /* More details on a wish: Category is one line with a small picker, Notes a short box, Goes with a plain link. */
+  details.more .cat-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  details.more .cat-line > span { margin: 0; }
+  details.more .cat-line select { width: auto; max-width: 62%; min-height: 42px; }
+  details.more textarea.input { min-height: 64px; }
+  details.more [data-goes] { border-top: 0; padding-top: 0; margin-top: 0; }
+  details.more [data-goes] .fsec-h { display: none; }
+  details.more .goes-add { border: 0; padding: 8px 0; justify-content: flex-start; width: auto; }
+  /* Where should it go: Wish list or Maybe, two big choices always in view on your own wish. */
+  .goto { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .goto button { display: grid; justify-items: start; align-content: start; gap: 2px; text-align: left; padding: 12px 14px; min-height: 72px; border-radius: 14px;
+    border: 1.5px solid var(--line); background: var(--card); color: var(--ink); }
+  .goto button svg { width: 18px; height: 18px; color: var(--muted); margin-bottom: 2px; }
+  .goto button b { font-size: 16px; }
+  .goto button small { font-size: 13px; color: var(--muted); font-weight: 500; line-height: 1.3; }
+  .goto button[aria-checked="true"] { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+  .goto button[aria-checked="true"] svg { color: var(--brand); }
+  .goto button[data-goto="maybe"][aria-checked="true"] { border-style: dashed; background: var(--soft); }
+  .goto button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  /* In Maybe nobody else sees it, so Who sees this has nothing to change. */
+  #itemForm[data-maybe] .see { display: none; }
+  .see-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); text-align: left; min-height: 56px; }
+  .see-txt { display: grid; min-width: 0; }
+  .see-txt small { font-size: 13px; color: var(--muted); font-weight: 600; }
+  .see-txt b { font-size: 15px; overflow-wrap: anywhere; }
+  .see-chg { color: var(--brand); font-weight: 700; flex: none; }
+  .see-pick { padding: 14px 4px 0; }
+  .see-pick input[data-fam]:disabled { opacity: .4; }
+  .bought-hint { text-align: center; margin: 0 0 8px; }
+  .dchip.flex { background: var(--panel); font-style: italic; }
+  .side-price.range { font-size: 12px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--panel); border-radius: 14px; padding: 4px; margin-bottom: 8px; }
+  .seg button { min-height: 44px; border: 0; border-radius: 10px; background: none; font-weight: 700; font-size: 15px; color: var(--muted); }
+  .seg button[aria-checked="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .seg.two { grid-template-columns: repeat(2, 1fr); }
+  .occ-when { color: var(--brand) !important; font-weight: 700; }
+  .new-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; vertical-align: 2px; }
+  .still-need { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

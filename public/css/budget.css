@@ -1,0 +1,220 @@
+/* The Gifts tab (code: budget). Part of app.css (the order there matters). */
+  /* Budget */
+  .pcard { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+  .pcard-head { width: 100%; border: 0; background: none; padding: 16px; text-align: left; display: flex; flex-direction: column; gap: 10px; }
+  .pcard-top { display: flex; align-items: center; gap: 12px; width: 100%; }
+  .pcard-top .avatar { width: 44px; height: 44px; font-size: 19px; }
+  .pcard-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .pcard-who strong { font-size: 17px; }
+  .pcard-who small { color: var(--muted); font-size: 14px; }
+  .pill { font-size: 14px; font-weight: 700; padding: 5px 10px; border-radius: 10px; white-space: nowrap; background: var(--ok-soft); color: var(--ok); }
+  .pill.over { background: var(--warn-soft); color: var(--warn); }
+  .pill.none { background: var(--panel); color: var(--muted); }
+  .who-in { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px;
+    background: var(--card); color: var(--muted); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+  .who-in strong { color: var(--ink); }
+  .who-in > span:first-child { flex: 1; }
+  .who-in-go { color: var(--brand); font-weight: 700; }
+  .pill.set { flex: none; background: var(--soft); color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); cursor: pointer; }
+  .pcard-top .pill { flex: none; }
+  .done-tog { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--line); box-shadow: inset 0 0 0 2px var(--line); cursor: pointer; }
+  .done-tog.on { background: var(--ok); color: #fff; box-shadow: none; }
+  .done-tog:active { transform: scale(.92); }
+  .pcard.is-done .pcard-top > :not(.done-tog), .pcard.is-done .meter { opacity: .62; }
+  .done-txt { color: var(--ok); font-weight: 700; }
+  /* Household card: one tappable name per person, checked when you're done with them. */
+  .per-link { margin-top: 0; align-self: flex-start; }
+  .hh-people { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+  .hh-person { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 4px 5px 4px 4px; border-radius: 999px;
+    background: var(--card, #fff); box-shadow: inset 0 0 0 1.5px var(--line); cursor: pointer; }
+  .hh-person:active { transform: scale(.97); }
+  .hp-name { display: flex; flex-direction: column; min-width: 0; font-size: 13.5px; font-weight: 700; line-height: 1.2; color: var(--ink); }
+  .hp-name, .hp-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hp-name small { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .hp-name small.over { color: var(--err); }
+  .hp-check { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .hh-person.on { background: var(--ok-soft); box-shadow: none; }
+  .hh-person.on small { color: var(--ok); }
+  .hh-person.on .hp-check { background: var(--ok); color: #fff; box-shadow: none; }
+  .done-share { display: block; margin: 8px 4px 0; text-align: left; }
+  .pcard-who strong { overflow-wrap: anywhere; }
+  .pill.set:active { transform: scale(.96); }
+  .amt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
+  .sheet-note { margin: -6px 0 14px; color: var(--muted); font-size: 15px; }
+  .budget-who-note { margin: 8px 0 0; font-size: 14px; }
+  .hero-top { display: flex; align-items: center; gap: 10px; height: 20px; }
+  .hero-help { margin-left: auto; border: 0; background: rgba(255, 255, 255, .12); color: var(--hero-ink); font: inherit; font-size: 14px; font-weight: 700;
+    height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; }
+  /* Budget walkthrough: a spotlight on one thing at a time with a speech bubble. */
+  .coach { position: fixed; inset: 0; z-index: 900; }
+  .coach-hole { position: fixed; border-radius: 18px; box-shadow: 0 0 0 9999px rgba(30, 8, 16, .62); transition: all .3s ease; pointer-events: none; }
+  .coach-pop { position: fixed; left: 16px; right: 16px; max-width: 380px; margin: 0 auto; background: var(--card); color: var(--ink); border-radius: 18px;
+    padding: 18px 18px 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, .25); transition: top .3s ease; }
+  .coach-pop h4 { margin: 0 0 6px; font-family: var(--display); font-size: 20px; }
+  .coach-pop p { margin: 0 0 14px; color: var(--muted); font-size: 16px; line-height: 1.45; }
+  .coach-foot { display: flex; align-items: center; gap: 10px; }
+  .coach-dots { display: flex; gap: 6px; margin-right: auto; }
+  .coach-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .coach-dots i.on { background: var(--brand); }
+  .coach-skip { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; padding: 10px 6px; cursor: pointer; }
+  .pcard .chev-d { color: var(--muted); flex: none; transition: transform .3s var(--spring); }
+  .pcard.is-open .chev-d { transform: rotate(180deg); }
+  .meter { width: 100%; height: 8px; border-radius: 4px; background: var(--panel); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--brand); border-radius: 4px; transform-origin: left; animation: fill 1s var(--spring) .25s both; }
+  .meter.over i { background: var(--warn-bar); }
+  .pcard-body { padding: 0 16px 16px; animation: open .32s cubic-bezier(.2, .8, .3, 1) both; }
+  .buys { list-style: none; margin: 0 0 12px; padding: 0; }
+  /* Budget sheet Bought cards (styled like the Ideas cards). */
+  .buy-stack { margin-bottom: 12px; }
+  .buy-person { color: inherit; font: inherit; cursor: pointer; }
+  .buy-person .row-top { align-items: center; }
+  .buy-person .chev-r { flex: none; color: var(--muted); }
+  .buys li { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 16px; }
+  .buys small { display: block; color: var(--muted); font-size: 13px; }
+  .buys b { font-family: var(--display); font-weight: 600; color: var(--soft-ink); white-space: nowrap; }
+  .pcard-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .pcard-body .stack { margin: 12px 0; }
+  .pcard-body .row { box-shadow: none; border: 1.5px solid var(--line); }
+  .buys li { padding: 0; }
+  .buys li > button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; display: flex; gap: 10px; align-items: center; padding: 10px 0; }
+  .buys li > button > span:first-child { flex: 1; min-width: 0; }
+  .buys li > button:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+  /* Budget > People: one flat checklist of people, with Done folded at the bottom. */
+  .b-flat { margin-top: 14px; }
+  .b-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 4px; }
+  .occ-pick { position: relative; display: inline-flex; align-items: center; }
+  .occ-pick select { appearance: none; -webkit-appearance: none; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 700;
+    padding: 7px 34px 7px 14px; border-radius: 999px; min-height: 40px; cursor: pointer; }
+  .occ-pick .chev-d { position: absolute; right: 10px; pointer-events: none; color: var(--muted); }
+  .bs-hist-t { color: var(--muted); font-size: 14px; font-weight: 600; }
+  .bs-hist-list .hist-occ:first-child { margin-top: 0; }
+  .bs-hist-all { padding: 8px 0 0; }
+  /* A household's sheet: the heading is a picker (Both / each person). */
+  .hh-pick { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; vertical-align: middle; cursor: pointer; }
+  .hh-pick-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The select sits invisibly over the name, so the heading is only as wide as the name shown. */
+  .hh-pick select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font: inherit; }
+  .hh-pick:focus-within { outline: 3px solid var(--brand); outline-offset: 3px; border-radius: 8px; }
+  .hh-pick .chev-d { flex: none; pointer-events: none; color: var(--muted); }
+  .who-link { padding: 0; font-weight: 600; color: var(--muted); }
+  .b-group { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+  .b-group .chip-n { background: var(--panel); color: var(--muted); }
+  /* Foldable section headings on Budget: the title is the toggle. */
+  .fold-head { align-items: center; }
+  .fold-tog { flex: 1; min-width: 0; min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none;
+    color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
+  .fold-tog .fold-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fold-tog .chip-n { background: var(--panel); color: var(--muted); }
+  .fold-tog .chev-d { flex: none; color: var(--muted); width: 18px; height: 18px; transition: transform .25s var(--spring); }
+  .fold-tog[aria-expanded="false"] .chev-d { transform: rotate(-90deg); }
+  .fold-tog:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 8px; }
+  .fold-head small { flex: none; }
+  /* My list's gift cards: the count and ? sit right after the title, not pushed to the far edge. */
+  .label.gc-fold { justify-content: flex-start; }
+  .gc-fold .fold-tog { flex: none; }
+  /* To do tab: the summary (or empty note) under "I bought a gift" centers under the button. */
+  .bought-top + :is(.g-sum, .g-empty) { text-align: center; }
+  .blist { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); margin-top: 10px; overflow: hidden; }
+  .brow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+  .brow:first-child { border-top: 0; }
+  .brow:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; border-radius: 12px; }
+  .brow .avatar { width: 40px; height: 40px; font-size: 17px; }
+  .brow .done-tog { width: 28px; height: 28px; }
+  .brow .done-tog[aria-hidden] { cursor: default; }
+  .brow-check-sp { width: 28px; flex: none; }
+  .brow-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .brow-who strong { font-size: 16.5px; overflow-wrap: anywhere; }
+  /* A few of their idea photos under the name, so you can see what you had in mind at a glance. */
+  .bthumbs { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .bthumbs > .tile { width: 40px; height: 40px; border-radius: 10px; font-size: 17px; }
+  .bthumbs > .tile.photo { padding: 3px; }
+  .bthumbs > .tile.photo img { border-radius: 7px; }
+  .bthumbs > .tile svg { width: 20px; height: 20px; }
+  .bthumbs .more { font-size: 13px; font-weight: 700; color: var(--muted); margin-left: 2px; }
+  .brow-who > small { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .brow-meter { height: 5px; margin-top: 5px; }
+  .brow-amt { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-family: var(--display); font-weight: 700; font-size: 17px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .brow-amt small { font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--muted); }
+  .brow-amt.over { color: var(--warn); }
+  .brow-amt.quiet { color: var(--muted); font-size: 15px; }
+  .brow.is-done > :not(.done-tog) { opacity: .62; }
+  /* A household's people: one line each, name on the left and their amount lined up on the right. */
+  .brow-kids { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+  .brow-kids .kid { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 6px 2px 0; border-radius: 10px; font-size: 14.5px; font-weight: 700; cursor: pointer; }
+  .brow-kids .kid-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .brow-kids .kid small { flex: none; color: var(--muted); font-weight: 600; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .kid-check { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+  .brow-kids .kid.on .kid-name { color: var(--muted); }
+  .brow-kids .kid.on .kid-check { background: var(--ok); color: #fff; box-shadow: none; }
+  .brow-kids .kid:active { transform: scale(.97); }
+  .blist.is-done .brow > :not(.done-tog) { opacity: .62; }
+  /* "I bought a gift" near the top of Budget's People and To do tabs, right under the money summary. */
+  .add.bought-top { margin: 12px 0 4px; min-height: 48px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .b-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
+  .b-quiet { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+  .b-quiet .linkbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; text-decoration: none; font-size: 15px; }
+  /* The money summary under the picker: one slim line, a thin meter, and the details in small print. */
+  .b-sum { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .b-sum-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 15px; }
+  .b-sum-top b { color: var(--ink); font-family: var(--display); font-size: 18px; font-variant-numeric: tabular-nums; }
+  .b-sum-top b.over { color: var(--warn); }
+  .b-sum-edit { width: 36px; height: 36px; color: var(--brand); }
+  .b-sum-meter { height: 5px; }
+  .b-sum small { color: var(--muted); font-size: 13px; }
+  .b-sum-line { margin: 0 2px 10px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  /* Someone's sheet from Budget */
+  .bs-money-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bs-money-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .bs-money-t b { font-family: var(--display); font-size: 24px; line-height: 1.15; }
+  .bs-money-t b.over { color: var(--warn); }
+  .bs-money-t small { color: var(--muted); font-size: 14px; }
+  .bs-edit { color: var(--brand); width: 40px; height: 40px; }
+  .bs-label { margin-top: 18px; align-items: center; }
+  .bs-label > span { flex: 1; display: inline-flex; align-items: center; gap: 8px; }
+  .bs-label .chip-n { background: var(--panel); color: var(--muted); }
+  .bs-people { margin: 2px 0 14px; gap: 6px; }
+  .bs-people .chip { min-height: 36px; padding: 0 10px 0 4px; font-size: 14px; gap: 6px; }
+  .bs-people .chip .chev { width: 14px; height: 14px; margin-left: -2px; }
+  /* Set budgets sheet */
+  .sb-last { margin: -8px 0 8px; }
+  .sb-last .linkbtn { padding: 0; }
+  .sb-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .sb-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .sb-who small { color: var(--muted); font-size: 13px; }
+  .sb-row .money-in { width: 110px; flex: none; }
+  .sb-row input::placeholder { color: var(--muted); opacity: .55; }
+  .sb-row .sb-x { flex: none; width: 32px; height: 32px; margin-right: -6px; color: var(--muted); }
+  .sb-off { margin: 18px 0 4px; }
+  .sb-off .label { margin-bottom: 2px; }
+  .sb-row.is-off { padding: 6px 0; }
+  .sb-row.is-off .sb-who strong { color: var(--muted); font-weight: 600; }
+  /* Budget > Gifts: Bought, then Ideas */
+  .g-sum { margin: 0 0 10px; }
+  .g-empty { margin: 6px 0 0; }
+  /* Budget tabs: People / Gifts / History */
+  /* Gift history: Budget > History, and "You've given" on someone's page. */
+  .hist-year { display: flex; align-items: baseline; justify-content: space-between; margin: 22px 0 6px; }
+  .hist-year h3 { margin: 0; font-size: 22px; }
+  .hist-year span { color: var(--muted); font-weight: 700; }
+  .hist-year span small { color: var(--muted); font-weight: 600; }
+  .hist-occ { margin: 14px 0 4px; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  .btabs { display: flex; gap: 4px; border-bottom: 1.5px solid var(--line); margin: 0 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .btabs button { flex: 1; min-height: 48px; border: 0; background: none; font-weight: 700; font-size: 16px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border-bottom: 3px solid transparent; margin-bottom: -1.5px; white-space: nowrap; padding: 0 8px; }
+  .btabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--brand); }
+  @media (max-width: 420px) { .btabs { gap: 0; } .btabs button { font-size: 15px; padding: 0 4px; gap: 5px; } }
+  .btabs button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; border-radius: 8px; }
+  .btabs .chip-n { background: var(--panel); color: var(--muted); }
+  .btabs button[aria-selected="true"] .chip-n { background: var(--soft); color: var(--brand); }
+  .occ-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .occ-label small { color: var(--muted); font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 13px; }
+  .occ-label .linkbtn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px; text-decoration: none; }
+  .occ-label .linkbtn svg { width: 15px; height: 15px; }
+  .row.buy .row-top > .avatar { width: 40px; height: 40px; font-size: 17px; flex: none; }
+  .stash { display: inline-flex; align-items: center; gap: 5px; color: var(--soft-ink); font-size: 14px; font-weight: 600; margin-top: 4px; }
+  .stash svg { flex: none; color: var(--brand); }
+  .stage { font-size: 13px; font-weight: 700; padding: 4px 9px; border-radius: 9px; white-space: nowrap; background: var(--panel); color: var(--muted); }
+  .stage.s1 { background: var(--ship-soft); color: var(--ship-ink); }
+  .stage.s2 { background: var(--gold-soft); color: var(--gold-ink); }
+  .stage.s3 { background: var(--soft); color: var(--brand); }
+  .stage.s4 { background: var(--ok-soft); color: var(--ok); }

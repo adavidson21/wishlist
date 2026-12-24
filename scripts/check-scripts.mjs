@@ -80,6 +80,12 @@ const onDisk = readdirSync(new URL("js/", root)).filter((f) => f.endsWith(".js")
 for (const f of onDisk) if (!mods.has(f)) fail(`public/${f} isn't imported by anything js/app.js loads`);
 const sw = readFileSync(new URL("sw.js", root), "utf8");
 for (const f of [...mods.keys(), "app.css"]) if (!sw.includes(`"/${f}"`)) fail(`SHELL in public/sw.js is missing "/${f}"`);
+// Styles: app.css imports every file in public/css/ (in the order they apply), and each is in the offline list.
+const appCss = readFileSync(new URL("app.css", root), "utf8");
+for (const f of readdirSync(new URL("css/", root)).filter((n) => n.endsWith(".css"))) {
+  if (!appCss.includes(`@import "./css/${f}";`)) fail(`public/app.css doesn't import css/${f}`);
+  if (!sw.includes(`"/css/${f}"`)) fail(`SHELL in public/sw.js is missing "/css/${f}"`);
+}
 
 // The order the browser runs them: depth first through each file's imports, a file after everything it imports
 // (a file already on the way is skipped, which is how circles are broken).
