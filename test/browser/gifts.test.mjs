@@ -141,3 +141,26 @@ for (const width of [390, 1280]) {
     await app.close();
   });
 }
+
+test("Set budgets and Who I'm buying for show names as typed, save a budget and switch someone off", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  await page.locator("#setBudgets").click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator(".sb-who strong").getByText(SAM, { exact: true }).waitFor();
+  assert.equal(await sheet.locator(".sb-who u, .sb-who i").count(), 0, "typed markup became elements");
+  await sheet.getByLabel(`Budget for ${SAM}`).fill("40");
+  await sheet.locator("#sbSum").getByText("$40").waitFor();
+  await sheet.locator('#sbForm [type="submit"]').click();
+  await page.locator("#sheet").waitFor({ state: "hidden" });
+  await page.locator("#whoIn").click();
+  await sheet.locator("h3").getByText("Who I'm buying for").waitFor();
+  const kim = sheet.locator("label.check").filter({ hasText: "Kim <i>K</i>" });
+  await kim.waitFor();
+  assert.equal(await sheet.locator("#whoList i:not([aria-hidden]), #whoList u").count(), 0, "typed markup became elements");
+  await kim.locator("input").uncheck();
+  await page.waitForFunction(() => !globalThis.document.querySelector("#whoList [data-skip]:disabled"));
+  await sheet.locator("#whoDone").click();
+  await page.done();
+  await app.close();
+});

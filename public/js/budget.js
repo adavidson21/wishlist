@@ -101,8 +101,8 @@ export async function renderTracker() {
   const v = $("#view");
   if (!t.people.length) {
     setHero(budgetTitle());
-    v.innerHTML = `<div class="empty">${giftBox("Invite your people")}<strong>No one to plan for yet</strong><p>Budgets and gifts show up once people join your circle. Or add someone who doesn't need Hints.</p></div>
-      <button class="add soft c-add" type="button" id="bEmptyAdd">${PLUS} Add a person</button>`;
+    show(v, html`<div class="empty">${raw(giftBox("Invite your people"))}<strong>No one to plan for yet</strong><p>Budgets and gifts show up once people join your circle. Or add someone who doesn't need Hints.</p></div>
+      <button class="add soft c-add" type="button" id="bEmptyAdd">${raw(PLUS)} Add a person</button>`);
     wireGiftBox(v, () => setTab("family"));
     $("#bEmptyAdd", v).onclick = () => addJustMe();
     return;
@@ -564,18 +564,19 @@ async function openSetBudgets(t, view, draft = new Map(), changed = { any: false
   const toC = (s) => (String(s).trim() === "" ? null : Math.round(parseFloat(String(s).replace(/[$,\s]/g, "")) * 100));
   const shared = sharedNames();
   const dkey = (l) => `${l.target}:${l.code}`;
-  openSheet(`<h3>Set budgets${lockTip(shared.length ? `Shared with ${peopleNames(shared)}. The people they're for never see them.` : "Only you see these.")}</h3>
-    <p class="sheet-note">${view === "birthday" ? "Upcoming birthdays" : `Christmas ${esc(xmasYear(t))}`}. Fill in any you like and leave the rest blank.${anyLast ? " Last year's are in grey." : ""}</p>
-    ${anyLast ? `<p class="hint sb-last"><button class="linkbtn" type="button" id="sbLast">Use last year's budgets</button></p>` : ""}
+  // l.face / o.face: the app's own avatar markup (avatar() escapes the name).
+  openSheet(html`<h3>Set budgets${raw(lockTip(shared.length ? `Shared with ${peopleNames(shared)}. The people they're for never see them.` : "Only you see these."))}</h3>
+    <p class="sheet-note">${view === "birthday" ? "Upcoming birthdays" : `Christmas ${xmasYear(t)}`}. Fill in any you like and leave the rest blank.${anyLast ? " Last year's are in grey." : ""}</p>
+    ${anyLast ? html`<p class="hint sb-last"><button class="linkbtn" type="button" id="sbLast">Use last year's budgets</button></p>` : nothing}
     <form id="sbForm" autocomplete="off"><div class="err" hidden></div>
-      ${lines.map((l, k) => `<div class="sb-row">${l.face}<label class="sb-who" for="sbIn${k}"><strong>${esc(l.name)}</strong><small data-hint="${k}">${[l.sub, l.last != null ? `Last year ${money(l.last)}` : ""].filter(Boolean).map(esc).join(" · ")}</small></label>
-        <span class="input money-in"><span>$</span><input id="sbIn${k}" data-k="${k}" inputmode="decimal" value="${esc(draft.has(dkey(l)) ? draft.get(dkey(l)) : priceIn(l.was))}" placeholder="${l.last != null ? esc(priceIn(l.last)) : ""}" aria-label="Budget for ${esc(l.name)}"></span>
-        <button class="iconbtn sb-x" type="button" data-x="${k}" aria-label="Not shopping for ${esc(l.name)}" title="Not shopping for them">${CLEAR_I}</button></div>`).join("")}
-      ${lines.length ? `<p class="split-total">Total <b id="sbSum">${money(0)}</b></p>` : ""}
-      ${off.length ? `<div class="sb-off"><div class="label">Not shopping for</div>
-        ${off.map((o, k) => `<div class="sb-row is-off">${o.face}<span class="sb-who"><strong>${esc(o.name)}</strong></span>
-          <button class="btn small" type="button" data-back="${k}">Add back</button></div>`).join("")}</div>` : ""}
-      ${lines.length ? `<div class="actions sticky"><button class="btn primary wide" type="submit">Save</button></div>` : ""}
+      ${lines.map((l, k) => html`<div class="sb-row">${raw(l.face)}<label class="sb-who" for=${`sbIn${k}`}><strong>${l.name}</strong><small data-hint=${k}>${[l.sub, l.last != null ? `Last year ${money(l.last)}` : ""].filter(Boolean).join(" · ")}</small></label>
+        <span class="input money-in"><span>$</span><input id=${`sbIn${k}`} data-k=${k} inputmode="decimal" .value=${String(draft.has(dkey(l)) ? draft.get(dkey(l)) : priceIn(l.was))} placeholder=${l.last != null ? priceIn(l.last) : ""} aria-label=${`Budget for ${l.name}`}></span>
+        <button class="iconbtn sb-x" type="button" data-x=${k} aria-label=${`Not shopping for ${l.name}`} title="Not shopping for them">${raw(CLEAR_I)}</button></div>`)}
+      ${lines.length ? html`<p class="split-total">Total <b id="sbSum">${money(0)}</b></p>` : nothing}
+      ${off.length ? html`<div class="sb-off"><div class="label">Not shopping for</div>
+        ${off.map((o, k) => html`<div class="sb-row is-off">${raw(o.face)}<span class="sb-who"><strong>${o.name}</strong></span>
+          <button class="btn small" type="button" data-back=${k}>Add back</button></div>`)}</div>` : nothing}
+      ${lines.length ? html`<div class="actions sticky"><button class="btn primary wide" type="submit">Save</button></div>` : nothing}
     </form>`, (el) => {
     const inputs = [...el.querySelectorAll("[data-k]")];
     const upd = () => { const sum = $("#sbSum", el); if (sum) sum.textContent = money(inputs.reduce((n, i) => n + (toC(i.value) || 0), 0)); };
@@ -646,13 +647,13 @@ export const addJustMe = () => addManaged("", { see: "me" });
 export function openJustMe(p) {
   const jm = justMePeople().find((x) => x.id === p.id) || { mine: p.justMeMine, shared: p.justMeShared };
   const hh = state.me?.household;
-  openSheet(`<h3>${esc(p.name)}</h3>
+  openSheet(html`<h3>${p.name}</h3>
     <p class="subtle">${jm.shared ? "Only your household sees them. Nobody in your circles does." : "Only you see them. Nobody in your circles or household does."}</p>
-    ${jm.mine ? `${hh ? swRow("jmShare", "Share with my household", "They can budget and buy for them too", !!jm.shared) : ""}
-      ${state.groups.length ? `<button class="btn wide" type="button" id="jmCircle" style="margin-top:14px">Put ${esc(p.name)} in a circle</button>
-        <p class="subtle" style="margin-top:4px">Everyone there would see their list and could buy for them. Their budget, ideas and purchases stay.</p>` : ""}
-      <button class="btn wide quiet danger" type="button" id="jmDel" style="margin-top:14px">Remove ${esc(p.name)}</button>`
-      : `<p class="subtle">Someone in your household added them, so only they can change this.</p>`}`, (el) => {
+    ${jm.mine ? html`${hh ? raw(swRow("jmShare", "Share with my household", "They can budget and buy for them too", !!jm.shared)) : nothing}
+      ${state.groups.length ? html`<button class="btn wide" type="button" id="jmCircle" style="margin-top:14px">Put ${p.name} in a circle</button>
+        <p class="subtle" style="margin-top:4px">Everyone there would see their list and could buy for them. Their budget, ideas and purchases stay.</p>` : nothing}
+      <button class="btn wide quiet danger" type="button" id="jmDel" style="margin-top:14px">Remove ${p.name}</button>`
+      : html`<p class="subtle">Someone in your household added them, so only they can change this.</p>`}`, (el) => {
     $("#jmShare", el)?.addEventListener("click", async (e) => {
       const btn = e.currentTarget, on = btn.getAttribute("aria-checked") !== "true";
       btn.disabled = true;
@@ -661,10 +662,10 @@ export function openJustMe(p) {
     });
     $("#jmCircle", el)?.addEventListener("click", () => {
       const one = state.groups.length === 1;
-      openSheet(`<h3>Put ${esc(p.name)} in a circle</h3>
-        <p class="subtle">Everyone in the circles you pick sees ${esc(p.name)}'s list and can buy for them. You'll add their wishes, and can invite them later.</p>
+      openSheet(html`<h3>Put ${p.name} in a circle</h3>
+        <p class="subtle">Everyone in the circles you pick sees ${p.name}'s list and can buy for them. You'll add their wishes, and can invite them later.</p>
         <form id="jmCForm" autocomplete="off"><div class="err" hidden></div>
-          ${state.groups.map((g) => `<label class="check"><span>${esc(g.name)}</span><input type="checkbox" name="g:${esc(g.id)}"${one ? " checked" : ""}></label>`).join("")}
+          ${state.groups.map((g) => html`<label class="check"><span>${g.name}</span><input type="checkbox" name=${`g:${g.id}`} ?checked=${one}></label>`)}
           <button class="btn primary wide" type="submit" style="margin-top:12px">Put them in</button></form>`, (el2) => {
         wireForm($("#jmCForm", el2), async (d) => {
           const groupIds = state.groups.filter((g) => d[`g:${g.id}`]).map((g) => g.id);
@@ -701,24 +702,25 @@ export function openBudgetWho(t, after = () => { state.lastLeft = null; renderTr
   const skips = new Set(t.skips || []);
   const byHh = new Map(), loose = [];
   for (const p of t.people) p.householdId ? byHh.set(p.householdId, [...(byHh.get(p.householdId) || []), p]) : loose.push(p);
-  const sw = (target, label, sub, on, extra = "", inHh = "") => `<label class="check"${extra}><span>${label}${sub ? `<small>${sub}</small>` : ""}</span><input type="checkbox" data-skip="${esc(target)}"${inHh ? ` data-hh="${esc(inHh)}"` : ""} ${on ? "checked" : ""}${extra.includes("opacity") ? " disabled" : ""}></label>`;
+  // A switch row. `style` is null, "in" (indented under its household) or "off" (indented, greyed out).
+  const sw = (target, label, on, style = null, inHh = "") => html`<label class="check" style=${style ? `margin-left:18px${style === "off" ? ";opacity:.5" : ""}` : nothing}><span>${label}</span><input type="checkbox" data-skip=${target} data-hh=${inHh || nothing} ?checked=${on} ?disabled=${style === "off"}></label>`;
   // Name with avatar. Inside a household section the header already says which household, so no tag there.
-  const who = (p, tag) => `<span style="display:flex;align-items:center;gap:10px">${avatar(p.name, p.id, "sm")}<span>${esc(p.name)}${tag ? dupeHtml(everyone().find((x) => x.id === p.id)) : ""}</span></span>`;
-  const person = (p, hhOff) => sw(`m:${p.id}`, who(p), "", !hhOff && !skips.has(`m:${p.id}`), ` style="margin-left:18px${hhOff ? ";opacity:.5" : ""}"`, p.householdId);
+  const who = (p, tag) => html`<span style="display:flex;align-items:center;gap:10px">${raw(avatar(p.name, p.id, "sm"))}<span>${p.name}${tag ? raw(dupeHtml(everyone().find((x) => x.id === p.id))) : nothing}</span></span>`;
+  const person = (p, hhOff) => sw(`m:${p.id}`, who(p), !hhOff && !skips.has(`m:${p.id}`), hhOff ? "off" : "in", p.householdId);
   // In a household, a change applies to all of you by default (so you agree who you're buying for).
   const mates = t.sharedWith || [];
   let both = mates.length > 0;
-  openSheet(`<h3>Who I'm buying for</h3>
+  openSheet(html`<h3>Who I'm buying for</h3>
     <p class="subtle">Turn off anyone you've agreed not to exchange gifts with. They come off the budget and gift reminders.${mates.length ? "" : " Only you see this."}</p>
-    ${mates.length ? `<div id="whoFor" style="margin:4px 0 6px">${seg("Changes are for", [["both", mates.length > 1 ? "All of us" : `Me and ${esc(mates[0].name)}`], ["me", "Just me"]], "both", "two")}</div>` : ""}
+    ${mates.length ? html`<div id="whoFor" style="margin:4px 0 6px">${raw(seg("Changes are for", [["both", mates.length > 1 ? "All of us" : `Me and ${esc(mates[0].name)}`], ["me", "Just me"]], "both", "two"))}</div>` : nothing}
     <div id="whoList">${[...byHh].map(([hh, ppl]) => {
       const off = skips.has(`h:${hh}`);
-      return `<div class="label" style="margin-top:14px">${esc(householdLabel(hh))}</div>
-        ${ppl.length > 1 ? sw(`h:${hh}`, "Whole household", "", !off) : ""}
-        ${ppl.map((p) => (ppl.length > 1 ? person(p, off) : sw(`m:${p.id}`, who(p), "", !off && !skips.has(`m:${p.id}`)))).join("")}`;
-    }).join("")}
-    ${loose.length ? `<div class="label" style="margin-top:14px">${byHh.size ? "Not in a household" : "People"}</div>
-      ${loose.map((p) => sw(`m:${p.id}`, who(p, true), "", !skips.has(`m:${p.id}`))).join("")}` : ""}</div>
+      return html`<div class="label" style="margin-top:14px">${householdLabel(hh)}</div>
+        ${ppl.length > 1 ? sw(`h:${hh}`, "Whole household", !off) : nothing}
+        ${ppl.map((p) => (ppl.length > 1 ? person(p, off) : sw(`m:${p.id}`, who(p), !off && !skips.has(`m:${p.id}`))))}`;
+    })}
+    ${loose.length ? html`<div class="label" style="margin-top:14px">${byHh.size ? "Not in a household" : "People"}</div>
+      ${loose.map((p) => sw(`m:${p.id}`, who(p, true), !skips.has(`m:${p.id}`)))}` : nothing}</div>
     <button class="btn primary wide" type="button" id="whoDone" style="margin-top:8px">Done</button>`, (el) => {
     let changed = false;
     $("#whoDone", el).onclick = () => closeSheet();
