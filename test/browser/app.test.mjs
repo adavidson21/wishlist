@@ -277,6 +277,9 @@ test("Start a circle: the tour's last slide shows the invite ticket with the cir
   await ticket.waitFor({ state: "attached" });
   assert.equal(await ticket.textContent(), "Book <b>club</b>");
   assert.equal(await page.locator("#tourInvite b").count(), 0, "typed markup became elements");
+  // The first slide's title has the circle's name, as typed.
+  assert.equal(await page.locator('#tour .slide-card[data-i="0"] h2').textContent(), "Book <b>club</b> is ready!");
+  assert.equal(await page.locator("#tour h2 b").count(), 0, "typed markup became elements");
   await page.done();
   await app.close();
 });

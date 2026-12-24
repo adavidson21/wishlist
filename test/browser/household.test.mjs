@@ -88,3 +88,25 @@ test("A person's Ideas tab shows the idea card as typed", async () => {
   await page.done();
   await app.close();
 });
+
+test("Your household's Edit sheet shows its name as typed and saves a new one", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    // open() saves an idea for w.sam first.
+    w.sam = w.person(SAM, { circle: crew });
+    w.us = w.household([w.alexis, w.sam], HOME);
+  });
+  const page = await open(app, 390, `#household/${app.w.us}`);
+  await page.locator("#hhEdit").click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator("h3").getByText(HOME, { exact: true }).waitFor();
+  const name = sheet.locator("#hhRename2 [name=name]");
+  assert.equal(await name.inputValue(), HOME);
+  await name.fill("The <i>Ds</i>");
+  await sheet.locator("#hhRename2 [type=submit]").click();
+  await sheet.waitFor({ state: "hidden" });
+  assert.equal(app.w.sql("SELECT name FROM households WHERE id = ?", app.w.us)[0].name, "The <i>Ds</i>");
+  await page.done();
+  await app.close();
+});

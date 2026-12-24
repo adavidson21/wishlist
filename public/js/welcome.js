@@ -799,6 +799,14 @@ const installScene = () => `<div class="scene"><span class="blob"></span><div cl
 // One walkthrough per visit: once the welcome tour, the PIN sheet or a page tour has shown, page tours wait for
 // another visit. Page tours that start on their own show one tip, with "Show me around" for the rest.
 export let guidedThisVisit = false;
+// A tour's slides, drawn into tourEl. title and text are plain text (they can hold names); scene and extra are the
+// app's own markup (scenes draw names with avatar(), which escapes them).
+export const tourSlides = (slides, skip) => html`
+    <div class="tour-top"><div class="dots" aria-hidden="true">${slides.map(() => html`<i></i>`)}</div>
+      <button class="btn quiet" type="button" id="tourSkip">${skip}</button></div>
+    <div class="track" id="track">${slides.map((sl, i) => html`<section class="slide-card" data-i=${i} aria-roledescription="slide" aria-label=${`${i + 1} of ${slides.length}`}>
+      ${raw(sl.scene)}<h2>${sl.title}</h2><p>${sl.text}</p>${raw(sl.extra || "")}</section>`)}</div>
+    <div class="tour-foot"><button class="add big" type="button" id="tourNext" autofocus>Next</button></div>`;
 // Other files can't assign an imported name, so they call these.
 export const markGuided = () => { guidedThisVisit = true; };
 export const clearInvite = () => { invite = null; };
@@ -839,12 +847,7 @@ export function openTour() {
       extra: '<div class="tour-invite" id="tourInvite"></div>' },
   ].filter(Boolean);
 
-  tourEl.innerHTML = `
-    <div class="tour-top"><div class="dots" aria-hidden="true">${slides.map(() => "<i></i>").join("")}</div>
-      <button class="btn quiet" type="button" id="tourSkip">Skip</button></div>
-    <div class="track" id="track">${slides.map((sl, i) => `<section class="slide-card" data-i="${i}" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}">
-      ${sl.scene}<h2>${esc(sl.title)}</h2><p>${esc(sl.text)}</p>${sl.extra || ""}</section>`).join("")}</div>
-    <div class="tour-foot"><button class="add big" type="button" id="tourNext" autofocus>Next</button></div>`;
+  showTpl(tourEl, tourSlides(slides, "Skip"));
   if (!tourEl.open) tourEl.showModal();
   if (w.joined || w.started) setTimeout(() => tourEl.open && party(innerWidth / 2, innerHeight * 0.36, 40), 1050);
   const track = $("#track", tourEl), next = $("#tourNext", tourEl), cards = [...tourEl.querySelectorAll(".slide-card")], dots = [...tourEl.querySelectorAll(".dots i")];
