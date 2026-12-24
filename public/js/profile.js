@@ -371,16 +371,16 @@ function circlesSeeing() {
 }
 // Good to know's pencil: which part to change.
 function pickKnowSection() {
-  openSheet(`<h3>Good to know</h3><div class="stack">
-    <button class="hh-link" type="button" data-sec="sizes"><span class="mg-txt"><strong>Sizes</strong><small>Clothes, shoes, rings and things you already have</small></span>${CHEV}</button>
-    <button class="hh-link" type="button" data-sec="style"><span class="mg-txt"><strong>Style</strong><small>Gift style, brands, colors and metals</small></span>${CHEV}</button></div>`, (el) => {
+  openSheet(html`<h3>Good to know</h3><div class="stack">
+    <button class="hh-link" type="button" data-sec="sizes"><span class="mg-txt"><strong>Sizes</strong><small>Clothes, shoes, rings and things you already have</small></span>${raw(CHEV)}</button>
+    <button class="hh-link" type="button" data-sec="style"><span class="mg-txt"><strong>Style</strong><small>Gift style, brands, colors and metals</small></span>${raw(CHEV)}</button></div>`, (el) => {
     el.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => openProfileSection(b.dataset.sec)));
   });
 }
 // The card's pencil: everything on your profile, one part at a time.
 function pickProfileSection() {
-  const row = (k, t, d) => `<button class="hh-link" type="button" data-sec="${k}"><span class="mg-txt"><strong>${t}</strong><small>${d}</small></span>${CHEV}</button>`;
-  openSheet(`<h3>Edit your profile</h3><div class="stack">
+  const row = (k, t, d) => html`<button class="hh-link" type="button" data-sec=${k}><span class="mg-txt"><strong>${t}</strong><small>${d}</small></span>${raw(CHEV)}</button>`;
+  openSheet(html`<h3>Edit your profile</h3><div class="stack">
     ${row("about", "About you", "Photo, cover, name, a line about you and birthday")}
     ${row("tags", "Loves and nopes", "What you're into and what to skip")}
     ${row("sizes", "Sizes", "Clothes, shoes, rings and things you already have")}
@@ -618,40 +618,42 @@ function openProfileSection(focus) {
   let changed = false;
   sheet.addEventListener("close", () => { if (changed) { state.stale = true; render(); } }, { once: true });
   const done = (msg) => { changed = true; closeSheet(); if (msg) toast(msg); };
-  openSheet(`<h3>${PF_SECTIONS[sec]}</h3><form class="pf-edit pf-sheet" id="profileForm" autocomplete="off">
-    <div class="set-card" id="ed-about"${sec === "about" ? "" : " hidden"}>
+  // The app's own helpers (picTap, avatar, coverHtml, nameFields, bdayPick, seg, sizeFieldsHtml, brandChips, tip) escape
+  // what they draw, so they go in raw(). Typed values are bound with value= and .value=.
+  openSheet(html`<h3>${PF_SECTIONS[sec]}</h3><form class="pf-edit pf-sheet" id="profileForm" autocomplete="off">
+    <div class="set-card" id="ed-about" ?hidden=${sec !== "about"}>
       <h4>About you</h4>
       <div class="photo-row">
-        ${picTap(`<span id="mePhoto">${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}</span>`, PHOTOS.has(state.me.id), 'id="pickPhoto"')}
+        ${raw(picTap(`<span id="mePhoto">${avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"')}</span>`, PHOTOS.has(state.me.id), 'id="pickPhoto"'))}
         <input type="file" accept="image/*" id="photoFile" hidden>
       </div>
       <hr class="set-div">
       <span class="flabel">Cover photo</span>
-      <div class="cover-prev" id="meCover">${coverHtml(prof)}</div>
+      <div class="cover-prev" id="meCover">${raw(coverHtml(prof))}</div>
       <div class="photo-row"><div class="btns">
-        <button class="btn small" type="button" id="pickCover">${CAMERA} ${prof.cover ? "Change cover" : "Add a cover"}</button>
-        <button class="btn small quiet danger" type="button" id="removeCover"${prof.cover ? "" : " hidden"}>Remove</button>
+        <button class="btn small" type="button" id="pickCover">${raw(CAMERA)} ${prof.cover ? "Change cover" : "Add a cover"}</button>
+        <button class="btn small quiet danger" type="button" id="removeCover" ?hidden=${!prof.cover}>Remove</button>
       </div>
       <input type="file" accept="image/*" id="coverFile" hidden></div>
       <hr class="set-div">
-      ${nameFields("Your", state.me.name, state.me.lastName || "")}
+      ${raw(nameFields("Your", state.me.name, state.me.lastName || ""))}
       <label class="field"><span>A line about you <span class="counter" id="bioCount"></span></span>
-        <input class="input" name="bio" id="bioIn" maxlength="100" value="${esc(prof.bio || "")}" placeholder="A few words about you"></label>
+        <input class="input" name="bio" id="bioIn" maxlength="100" value=${prof.bio || ""} placeholder="A few words about you"></label>
       <span class="flabel">Birthday</span>
-      ${bdayPick("bmonth", "bday", bm, bd)}
+      ${raw(bdayPick("bmonth", "bday", bm, bd))}
     </div>
 
-    <div class="set-card" id="ed-tags"${sec === "tags" ? "" : " hidden"}>
+    <div class="set-card" id="ed-tags" ?hidden=${sec !== "tags"}>
       <h4>Loves and nopes</h4>
       <p>Big or small, anything that helps someone pick a gift. Tap one to move it to the other side.</p>
-      ${seg("Add to", [["likes", `${DI("heart", 15)} Loves`], ["dislikes", "Nopes"]], focus === "tags-nope" ? "dislikes" : "likes", "two lovenope")}
+      ${raw(seg("Add to", [["likes", `${DI("heart", 15)} Loves`], ["dislikes", "Nopes"]], focus === "tags-nope" ? "dislikes" : "likes", "two lovenope"))}
       <div class="tag-add">
         <input class="input" id="tagIn" maxlength="40" enterkeyhint="done" autocomplete="off" aria-label="Add a love or nope">
-        <button class="btn small" type="button" id="tagAdd">${PLUS} Add</button>
+        <button class="btn small" type="button" id="tagAdd">${raw(PLUS)} Add</button>
       </div>
       <div class="tag-cols">
-        <div class="tag-col" data-col="likes"><button class="tag-col-h" type="button" data-mode="likes"><span style="color:var(--brand);display:inline-flex" aria-hidden="true">${HEART_I}</span>Loves <em id="likeN"></em><span class="here" aria-hidden="true">Adding here</span></button><div class="tags edit" id="likeTags"></div></div>
-        <div class="tag-col" data-col="dislikes"><button class="tag-col-h" type="button" data-mode="dislikes"><span style="display:inline-flex" aria-hidden="true">${NOPE_I}</span>Nopes <em id="nopeN"></em><span class="here" aria-hidden="true">Adding here</span></button><div class="tags edit" id="nopeTags"></div></div>
+        <div class="tag-col" data-col="likes"><button class="tag-col-h" type="button" data-mode="likes"><span style="color:var(--brand);display:inline-flex" aria-hidden="true">${raw(HEART_I)}</span>Loves <em id="likeN"></em><span class="here" aria-hidden="true">Adding here</span></button><div class="tags edit" id="likeTags"></div></div>
+        <div class="tag-col" data-col="dislikes"><button class="tag-col-h" type="button" data-mode="dislikes"><span style="display:inline-flex" aria-hidden="true">${raw(NOPE_I)}</span>Nopes <em id="nopeN"></em><span class="here" aria-hidden="true">Adding here</span></button><div class="tags edit" id="nopeTags"></div></div>
       </div>
       <div class="tag-ideas">
         <div class="tag-ideas-h"><span>Need ideas? Tap to add</span><button class="linkbtn" type="button" id="moreIdeas">More ideas</button></div>
@@ -659,36 +661,36 @@ function openProfileSection(focus) {
       </div>
     </div>
 
-    <div class="set-card" id="ed-sizes"${sec === "sizes" ? "" : " hidden"}>
+    <div class="set-card" id="ed-sizes" ?hidden=${sec !== "sizes"}>
       <h4>Sizes</h4>
-      ${sizeFieldsHtml(prof.sizes || {}, "font-size:14px;color:var(--muted);margin-bottom:4px")}
-      <label class="field" style="margin-top:10px"><span style="font-size:14px;color:var(--muted);margin-bottom:4px">Already have <em style="font-weight:600">(commas between)</em></span><input class="input" name="owns" maxlength="400" value="${esc((prof.owns || []).join(", "))}" placeholder="So nobody buys you a second one"></label>
+      ${raw(sizeFieldsHtml(prof.sizes || {}, "font-size:14px;color:var(--muted);margin-bottom:4px"))}
+      <label class="field" style="margin-top:10px"><span style="font-size:14px;color:var(--muted);margin-bottom:4px">Already have <em style="font-weight:600">(commas between)</em></span><input class="input" name="owns" maxlength="400" value=${(prof.owns || []).join(", ")} placeholder="So nobody buys you a second one"></label>
     </div>
 
-    <div class="set-card" id="ed-style"${sec === "style" ? "" : " hidden"}>
+    <div class="set-card" id="ed-style" ?hidden=${sec !== "style"}>
       <h4>Your style</h4>
       <span class="flabel" style="margin-top:8px">Favorite brands</span>
-      <div id="brandChips">${brandChips(prof.brands || [], true)}</div>
+      <div id="brandChips">${raw(brandChips(prof.brands || [], true))}</div>
       <div class="brand-add">
         <input class="input" id="brandIn" maxlength="40" placeholder="Add a store or brand" autocomplete="off" enterkeyhint="done" aria-label="Add a favorite brand">
-        <button class="btn small" type="button" id="brandAdd">${PLUS} Add</button>
+        <button class="btn small" type="button" id="brandAdd">${raw(PLUS)} Add</button>
       </div>
       <div class="pick-chips brand-sug" id="brandSug" aria-label="Suggestions" hidden></div>
-      <span class="flabel">Gift style${tip(`How you like to get gifts. Pick up to ${GIFT_STYLE_MAX}.`)}</span>
-      <div class="pick-chips" id="styleChips">${GIFT_STYLES.map(([k, l]) => `<button class="chip" type="button" data-style="${k}" aria-pressed="${(prof.giftStyle || []).includes(k)}">${DI(STYLE_ICON[k], 16)}${esc(styleName(k))}</button>`).join("")}</div>
+      <span class="flabel">Gift style${raw(tip(`How you like to get gifts. Pick up to ${GIFT_STYLE_MAX}.`))}</span>
+      <div class="pick-chips" id="styleChips">${GIFT_STYLES.map(([k]) => html`<button class="chip" type="button" data-style=${k} aria-pressed=${String((prof.giftStyle || []).includes(k))}>${raw(DI(STYLE_ICON[k], 16))}${styleName(k)}</button>`)}</div>
       <span class="flabel">Favorite colors <em>(pick any)</em></span>
-      <div class="swatches" id="colorPick">${FAV_COLORS.map(([k, l, c]) => `<button class="swatch" type="button" data-color="${k}" aria-pressed="${(prof.colors || []).includes(k)}" aria-label="${l}" title="${l}" style="--c:${c};${["white", "yellow", "silver"].includes(k) ? "--tick:#2A1E22" : ""}"></button>`).join("")}</div>
+      <div class="swatches" id="colorPick">${FAV_COLORS.map(([k, l, c]) => html`<button class="swatch" type="button" data-color=${k} aria-pressed=${String((prof.colors || []).includes(k))} aria-label=${l} title=${l} style=${`--c:${c};${["white", "yellow", "silver"].includes(k) ? "--tick:#2A1E22" : ""}`}></button>`)}</div>
       <span class="flabel">Colors to skip <em>(the ones you'd never wear)</em></span>
-      <div class="swatches" id="colorNoPick">${FAV_COLORS.map(([k, l, c]) => `<button class="swatch no" type="button" data-colorno="${k}" aria-pressed="${(prof.colorsNo || []).includes(k)}" aria-label="Skip ${l}" title="${l}" style="--c:${c};${["white", "yellow", "silver"].includes(k) ? "--tick:#2A1E22" : ""}"></button>`).join("")}</div>
+      <div class="swatches" id="colorNoPick">${FAV_COLORS.map(([k, l, c]) => html`<button class="swatch no" type="button" data-colorno=${k} aria-pressed=${String((prof.colorsNo || []).includes(k))} aria-label=${`Skip ${l}`} title=${l} style=${`--c:${c};${["white", "yellow", "silver"].includes(k) ? "--tick:#2A1E22" : ""}`}></button>`)}</div>
       <span class="flabel">Jewelry metals <em>(pick any)</em></span>
-      <div class="swatches" id="metalPick">${METALS.map(([k, l, c]) => `<button class="swatch" type="button" data-metal="${k}" aria-pressed="${(prof.metals || []).includes(k)}" aria-label="${l}" title="${l}" style="--c:${c};${k === "gunmetal" ? "" : "--tick:#2A1E22"}"></button>`).join("")}</div>
-      <label class="check"><span>I like mixed metals<small>Gold and silver together is fine</small></span><input type="checkbox" name="mixedMetals" ${prof.mixedMetals ? "checked" : ""}></label>
+      <div class="swatches" id="metalPick">${METALS.map(([k, l, c]) => html`<button class="swatch" type="button" data-metal=${k} aria-pressed=${String((prof.metals || []).includes(k))} aria-label=${l} title=${l} style=${`--c:${c};${k === "gunmetal" ? "" : "--tick:#2A1E22"}`}></button>`)}</div>
+      <label class="check"><span>I like mixed metals<small>Gold and silver together is fine</small></span><input type="checkbox" name="mixedMetals" ?checked=${!!prof.mixedMetals}></label>
     </div>
 
-    <div class="set-card" id="ed-careful"${sec === "careful" ? "" : " hidden"}>
+    <div class="set-card" id="ed-careful" ?hidden=${sec !== "careful"}>
       <h4>Allergies and hard nos</h4>
       <p>Shown with a heads up on your page, so nobody misses it.</p>
-      <textarea class="input" name="avoid" maxlength="300" aria-label="Allergies and hard nos" placeholder="Allergies, materials or anything to avoid">${esc(prof.avoid || "")}</textarea>
+      <textarea class="input" name="avoid" maxlength="300" aria-label="Allergies and hard nos" placeholder="Allergies, materials or anything to avoid" .value=${prof.avoid || ""}></textarea>
     </div>
 
     <div class="err" hidden></div>
@@ -756,11 +758,11 @@ function openProfileSection(focus) {
   const tagIn = $("#tagIn", v);
   const other = (m) => (m === "likes" ? "dislikes" : "likes");
   const find = (m, t) => lists[m].findIndex((x) => x.toLowerCase() === t.toLowerCase());
-  const editChip = (t, m, k) => `<span class="tag ${m === "likes" ? "love" : "nope"}" style="--i:0" data-move="${m}:${k}" role="button" tabindex="0" aria-label="${esc(t)}, move to ${m === "likes" ? "Nopes" : "Loves"}">
-    <i aria-hidden="true">${tagIcon(t, m === "dislikes")}</i><span>${esc(t)}</span><button type="button" data-drop="${m}:${k}" aria-label="Remove ${esc(t)}">&times;</button></span>`;
+  const editChip = (t, m, k) => html`<span class=${`tag ${m === "likes" ? "love" : "nope"}`} style="--i:0" data-move=${`${m}:${k}`} role="button" tabindex="0" aria-label=${`${t}, move to ${m === "likes" ? "Nopes" : "Loves"}`}>
+    <i aria-hidden="true">${raw(tagIcon(t, m === "dislikes"))}</i><span>${t}</span><button type="button" data-drop=${`${m}:${k}`} aria-label=${`Remove ${t}`}>&times;</button></span>`;
   const paint = () => {
     for (const [m, el, n] of [["likes", "#likeTags", "#likeN"], ["dislikes", "#nopeTags", "#nopeN"]]) {
-      $(el, v).innerHTML = lists[m].length ? lists[m].map((t, k) => editChip(t, m, k)).join("") : `<p class="tags-empty">${m === "likes" ? "Nothing yet" : "Nothing yet. Lucky them."}</p>`;
+      show($(el, v), lists[m].length ? lists[m].map((t, k) => editChip(t, m, k)) : html`<p class="tags-empty">${m === "likes" ? "Nothing yet" : "Nothing yet. Lucky them."}</p>`);
       $(n, v).textContent = lists[m].length ? `(${lists[m].length})` : "";
     }
     v.querySelectorAll(".tag-col").forEach((c) => c.classList.toggle("on", c.dataset.col === mode));
@@ -839,7 +841,7 @@ function openProfileSection(focus) {
     const have = new Set(brands.map((b) => b.toLowerCase()));
     const names = !q ? [] : [...GIFT_LIST.filter((g) => g.name.toLowerCase().startsWith(q)), ...GIFT_LIST.filter((g) => !g.name.toLowerCase().startsWith(q) && g.name.toLowerCase().includes(q))]
       .map((g) => g.name).filter((n) => !have.has(n.toLowerCase())).slice(0, 6);
-    sug.innerHTML = names.map((n) => `<button class="chip" type="button" data-v="${esc(n)}">${PLUS}${esc(n)}</button>`).join("");
+    show(sug, html`${names.map((n) => html`<button class="chip" type="button" data-v=${n}>${raw(PLUS)}${n}</button>`)}`);
     sug.hidden = !names.length;
     sug.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => { brandIn.value = b.dataset.v; addBrand(); paintSug(); buzz(); }));
   };

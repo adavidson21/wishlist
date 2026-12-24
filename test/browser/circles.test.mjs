@@ -206,3 +206,33 @@ test("No circle yet: the Circles tab explains circles and starts one", async () 
   assert.deepEqual(errors, []);
   await app.close();
 });
+
+test("Manage: Add from your other circles shows names as typed and picks people", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Crew <i>C</i>");
+    const club = w.circle("Club");
+    w.alexis = w.person("Alexis", { circle: [crew, club] });
+    w.person(SAM, { circle: crew });
+    w.kim = w.person("Kim <b>K</b>", { circle: club });
+    w.run("UPDATE groups SET created_by = ? WHERE id = ?", w.alexis.id, crew);
+    w.crew = crew;
+  });
+  const page = await open(app, 390);
+  await page.goto(`${app.url}/#family`);
+  await page.locator("#hero [data-circle-pick]").click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator(`[data-cp="${app.w.crew}"]`).click();
+  await sheet.waitFor({ state: "hidden" });
+  await page.locator("#hero [data-circle-menu]").click();
+  await sheet.locator("[data-cm-manage]").click();
+  await sheet.locator("#cmAddFrom").click();
+  await sheet.locator("h3").getByText("Add to Crew <i>C</i>", { exact: true }).waitFor();
+  const kim = sheet.locator(`[data-pick="${app.w.kim.id}"]`);
+  await kim.locator("span").getByText("Kim <b>K</b>").first().waitFor();
+  await kim.click();
+  await sheet.locator("#afAdd").getByText("Add Kim <b>K</b>").waitFor();
+  assert.equal(await sheet.locator("h3 i, .pick-person b, #afAdd b").count(), 0, "typed markup became elements");
+  await sheet.locator("#afCancel").click();
+  await page.done();
+  await app.close();
+});

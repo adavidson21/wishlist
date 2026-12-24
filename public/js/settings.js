@@ -602,12 +602,12 @@ export async function renderSettings() {
     };
   }
   if (sec === "account") {
-    $("#deleteMe", v).onclick = () => openSheet(`<form id="delForm" autocomplete="off">
+    $("#deleteMe", v).onclick = () => openSheet(html`<form id="delForm" autocomplete="off">
         <h3>Delete my Hints?</h3>
         <p>This deletes your profile, your wish list, your gift ideas, budgets and purchases, your chat messages and your photos, for good. Your circles won't see your list anymore, and it can't be undone.</p>
         <p class="subtle">Circles you run get a new admin. A circle that's just you is deleted too.</p>
         <div class="err" hidden></div>
-        ${pinField("Enter your PIN to confirm", "")}
+        ${raw(pinField("Enter your PIN to confirm", ""))}
         <button class="btn danger wide" type="submit">Delete everything</button>
       </form>`, (el) => wireForm($("#delForm", el), async ({ pin }) => {
         await api("account/delete", { pin });
@@ -855,19 +855,19 @@ export function openAddFrom(gid) {
   const hhKeys = [...groups.keys()].filter((k) => !k.startsWith("solo:"))
     .sort((a, b) => (b === mineHh) - (a === mineHh) || householdLabel(a).localeCompare(householdLabel(b)));
   const solos = [...groups].filter(([k]) => k.startsWith("solo:")).map(([, cs]) => cs[0]);
-  const row = (c) => `<button class="pick-person" type="button" data-pick="${esc(c.m.id)}" aria-pressed="false">${avatar(c.m.name, c.m.id)}<span>${esc(c.m.name)}${many ? `<small>In ${esc(c.circles.join(", "))}</small>` : ""}</span><span class="tick-box">${CHECK}</span></button>`;
+  const row = (c) => html`<button class="pick-person" type="button" data-pick=${c.m.id} aria-pressed="false">${raw(avatar(c.m.name, c.m.id))}<span>${c.m.name}${many ? html`<small>In ${c.circles.join(", ")}</small>` : nothing}</span><span class="tick-box">${raw(CHECK)}</span></button>`;
   const fromName = state.groups.filter((o) => o.id !== gid).length === 1 ? state.groups.find((o) => o.id !== gid).name : "your other circles";
-  const blocksHtml = [
-    ...hhKeys.map((k) => { const cs = groups.get(k); return `<div class="af-hh"><div class="af-head"><span>${tileAvatar(householdLabel(k), `h:${k}`, "xs")}${esc(k === mineHh ? "My household" : householdLabel(k))}</span>${cs.length > 1 ? `<button class="linkbtn" type="button" data-all="${esc(k)}">Pick everyone</button>` : ""}</div>
-      <div data-hhgroup="${esc(k)}">${cs.map(row).join("")}</div></div>`; }),
-    solos.length ? `<div class="af-hh"><div class="af-head"><span>${hhKeys.length ? "Not in a household" : "People"}</span></div>${solos.map(row).join("")}</div>` : "",
-  ].join("");
-  openSheet(`<button class="back" type="button" id="afBack" style="margin-bottom:6px">${BACK} Manage ${esc(g.name)}</button>
-    <h3>Add to ${esc(g.name)}</h3>
-    <p class="subtle">Tick who should be in ${esc(g.name)}. They stay in ${esc(fromName)} too. Anyone you leave out isn't affected, even if their partner is added.</p>
+  const blocks = [
+    ...hhKeys.map((k) => { const cs = groups.get(k); return html`<div class="af-hh"><div class="af-head"><span>${raw(tileAvatar(householdLabel(k), `h:${k}`, "xs"))}${k === mineHh ? "My household" : householdLabel(k)}</span>${cs.length > 1 ? html`<button class="linkbtn" type="button" data-all=${k}>Pick everyone</button>` : nothing}</div>
+      <div data-hhgroup=${k}>${cs.map(row)}</div></div>`; }),
+    solos.length ? html`<div class="af-hh"><div class="af-head"><span>${hhKeys.length ? "Not in a household" : "People"}</span></div>${solos.map(row)}</div>` : nothing,
+  ];
+  openSheet(html`<button class="back" type="button" id="afBack" style="margin-bottom:6px">${raw(BACK)} Manage ${g.name}</button>
+    <h3>Add to ${g.name}</h3>
+    <p class="subtle">Tick who should be in ${g.name}. They stay in ${fromName} too. Anyone you leave out isn't affected, even if their partner is added.</p>
     <div class="err" hidden></div>
-    ${blocksHtml}
-    <p class="subtle" style="margin-top:14px">They'll see ${esc(g.name)}'s lists, and everyone in ${esc(g.name)} will see theirs. People who use Hints get asked first and join when they tap Join.</p>
+    ${blocks}
+    <p class="subtle" style="margin-top:14px">They'll see ${g.name}'s lists, and everyone in ${g.name} will see theirs. People who use Hints get asked first and join when they tap Join.</p>
     <div class="actions" style="margin-top:12px"><button class="btn" type="button" id="afCancel">Cancel</button><button class="btn primary" type="button" id="afAdd" disabled>Add</button></div>`, (el) => {
     const back = () => openCircleManage(gid);
     $("#afBack", el).onclick = back;
@@ -1009,9 +1009,9 @@ export function noteHouseholdChange() {
 function sharingSheet(names) {
   if (sheet.open) return;
   const who = peopleNames(names);
-  openSheet(`<h3>${esc(names.length > 1 ? `You, ${who}` : `You and ${who}`)} plan gifts together</h3>
+  openSheet(html`<h3>${names.length > 1 ? `You, ${who}` : `You and ${who}`} plan gifts together</h3>
     <div class="share-split">
-      <div><div class="label">Shared with ${esc(who)}</div><ul><li>Budgets for everyone outside your household</li><li>What each of you bought them</li><li>Where it's hidden and how it's going</li></ul></div>
+      <div><div class="label">Shared with ${who}</div><ul><li>Budgets for everyone outside your household</li><li>What each of you bought them</li><li>Where it's hidden and how it's going</li></ul></div>
       <div><div class="label">Just yours</div><ul><li>Your gift ideas</li><li>Gifts and budgets for each other</li></ul></div>
     </div>
     <p class="subtle">The people you shop for never see any of it.</p>

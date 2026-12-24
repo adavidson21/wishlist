@@ -68,3 +68,29 @@ for (const width of [390, 1280]) {
     await app.close();
   });
 }
+
+test("Editing your profile shows what you typed and saves it back unchanged", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  const pf = page.locator(".pf-layout");
+  await pf.waitFor();
+  await pf.locator('.hcard [data-edit="tags"]').first().click();
+  const sheet = page.locator("#sheet");
+  // Loves and nopes: the chips show as typed; a new one with markup stays text.
+  await sheet.locator("#likeTags .tag span").getByText("<u>cats</u>", { exact: true }).waitFor();
+  await sheet.locator("#tagIn").fill("<b>tea</b>");
+  await sheet.locator("#tagAdd").click();
+  await sheet.locator("#likeTags .tag span").getByText("<b>tea</b>", { exact: true }).waitFor();
+  assert.equal(await sheet.locator("#likeTags u, #likeTags b").count(), 0, "typed markup became elements");
+  // The other sections hold every field, so a save sends the whole profile as it was.
+  assert.equal(await sheet.locator("#ed-about [name=bio]").inputValue(), BIO);
+  assert.equal(await sheet.locator("#ed-careful [name=avoid]").inputValue(), "<b>peanuts</b>");
+  assert.equal(await sheet.locator("#ed-sizes [name=owns]").inputValue(), "<s>Switch</s>");
+  await sheet.locator("#profileForm [type=submit]").click();
+  await sheet.waitFor({ state: "hidden" });
+  const [row] = app.w.sql("SELECT bio, likes, avoid, owns FROM members WHERE id = ?", app.w.alexis.id);
+  assert.deepEqual({ ...row, likes: JSON.parse(row.likes) },
+    { bio: BIO, likes: ["<u>cats</u>", "coffee", "<b>tea</b>"], avoid: "<b>peanuts</b>", owns: JSON.stringify(["<s>Switch</s>"]) });
+  await page.done();
+  await app.close();
+});

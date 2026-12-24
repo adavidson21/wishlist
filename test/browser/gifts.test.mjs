@@ -156,6 +156,11 @@ test("Set budgets and Who I'm buying for show names as typed, save a budget and 
   const sheet = page.locator("#sheet");
   await sheet.locator(".sb-who strong").getByText(SAM, { exact: true }).waitFor();
   assert.equal(await sheet.locator(".sb-who u, .sb-who i").count(), 0, "typed markup became elements");
+  // The x asks first, naming them as typed.
+  await sheet.getByLabel(`Not shopping for ${SAM}`).click();
+  assert.equal(await page.locator("#askTitle").textContent(), `Not shopping for ${SAM}?`);
+  assert.equal(await page.locator("#askBody u").count(), 0, "typed markup became elements");
+  await page.locator('#ask [data-ask="no"]').click();
   await sheet.getByLabel(`Budget for ${SAM}`).fill("40");
   await sheet.locator("#sbSum").getByText("$40").waitFor();
   await sheet.locator('#sbForm [type="submit"]').click();

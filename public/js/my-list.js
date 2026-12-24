@@ -720,14 +720,15 @@ function liftCard(card, x0, y0, all) {
 // After a drop: pick how the two go together, then link them.
 function linkSheet(a, b) {
   const sub = (o) => (o.draft ? "In Maybe" : o.price_cents != null ? money(o.price_cents) : "");
-  const why = (k) => (k === "needs" ? `You only want ${esc(a.title)} if you get ${esc(b.title)}. ${esc(b.title)} is fine on its own.` : "Nobody gets one without the other.");
-  openSheet(`
+  const why = (k) => (k === "needs" ? `You only want ${a.title} if you get ${b.title}. ${b.title} is fine on its own.` : "Nobody gets one without the other.");
+  // lkCard and seg are the app's own markup (lkCard escapes the titles it draws).
+  openSheet(html`
     <h3>Link these?</h3>
-    <div class="lk-pair">${lkCard(a, { sub: sub(a), extra: " " })}<span class="lk-join">${LINK_I.replace('width="13" height="13"', 'width="18" height="18"')}</span>${lkCard(b, { sub: sub(b), extra: " " })}</div>
-    <div class="goes-kind">${seg("How they go together", [["together", "Both or neither"], ["needs", "Only with it"]], "together", "two")}<p class="hint" data-why>${why("together")}</p></div>
-    <button class="btn primary wide" type="button" id="lkGo">${LINK_I} Link them</button>`, (el) => {
+    <div class="lk-pair">${raw(lkCard(a, { sub: sub(a), extra: " " }))}<span class="lk-join">${raw(LINK_I.replace('width="13" height="13"', 'width="18" height="18"'))}</span>${raw(lkCard(b, { sub: sub(b), extra: " " }))}</div>
+    <div class="goes-kind">${raw(seg("How they go together", [["together", "Both or neither"], ["needs", "Only with it"]], "together", "two"))}<p class="hint" data-why>${why("together")}</p></div>
+    <button class="btn primary wide" type="button" id="lkGo">${raw(LINK_I)} Link them</button>`, (el) => {
     let kind = "together";
-    wireSeg($(".seg", el), (v) => { kind = v; $("[data-why]", el).innerHTML = why(v); });
+    wireSeg($(".seg", el), (v) => { kind = v; $("[data-why]", el).textContent = why(v); });
     $("#lkGo", el).onclick = async () => {
       try {
         await api("item/link", { id: a.id, with: b.id, kind });
@@ -904,14 +905,14 @@ function wishMenu(item, all) {
   const top = item.priority === "must";
   const first = !item.draft && live.length > 1 && [...live].sort(ownOrder)[0].id !== item.id;
   const meta = [item.price_cents != null ? money(item.price_cents) : item.price_range ? rangeLabel(item.price_range) : "", item.url ? host(item.url) : "", [item.size, item.color].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
-  const row = (k, icon, label, sub = "", cls = "") => `<button class="wm-row${cls}" type="button" data-wm="${k}">${icon}<span>${label}${sub ? `<small>${sub}</small>` : ""}</span></button>`;
-  openSheet(`<div class="wm-head">${tile(item, "item")}<span><h3>${esc(item.title)}</h3>${meta ? `<p class="what">${esc(meta)}</p>` : ""}</span></div>
+  const row = (k, icon, label, sub = "", cls = "") => html`<button class=${`wm-row${cls}`} type="button" data-wm=${k}>${raw(icon)}<span>${label}${sub ? html`<small>${sub}</small>` : nothing}</span></button>`;
+  openSheet(html`<div class="wm-head">${raw(tile(item, "item"))}<span><h3>${item.title}</h3>${meta ? html`<p class="what">${meta}</p>` : nothing}</span></div>
     <div class="wm-list">
       ${row("edit", PENCIL, "Edit details")}
       ${item.draft ? row("publish", PUBLISH_ICON, "Put it on your wish list", "Your people can see it")
         : row("top", STAR, top ? "Not a top pick" : "Make it a top pick", top ? "It's a top pick now" : "It shows first for everyone", top ? " on" : "")}
-      ${first ? row("first", TOP_I, "Move to the top", "First on your list, for everyone") : ""}
-      ${item.draft ? "" : row("maybe", LOCK, "Move to Maybe", "Hide it from everyone for now")}
+      ${first ? row("first", TOP_I, "Move to the top", "First on your list, for everyone") : nothing}
+      ${item.draft ? nothing : row("maybe", LOCK, "Move to Maybe", "Hide it from everyone for now")}
     </div>
     <div class="wm-list">${row("remove", TRASH_I, "Remove", "", " danger")}</div>`, (el) => {
     const go = {

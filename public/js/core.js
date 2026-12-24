@@ -9,7 +9,7 @@ import { renderHousehold, renderPerson } from "./person.js";
 import { renderTracker } from "./budget.js";
 import { MONTHS, renderProfile } from "./profile.js";
 import { dropBrowserPush, noteHouseholdChange, renderSettings, syncPush, wireSeg } from "./settings.js";
-import { draw } from "./view.js";
+import { draw, html, nothing, raw, show } from "./view.js";
 export const API = "/api/";
 const TOKEN_KEY = "wishlist-token";
 export const CACHE_KEY = "wishlist-cache";
@@ -780,9 +780,8 @@ const askBox = $("#ask");
 export function ask(msg, { yes = "OK", no = "Cancel", danger = false, alt = "" } = {}) {
   const cut = msg.indexOf("? ");
   const title = cut === -1 ? msg : msg.slice(0, cut + 1), body = cut === -1 ? "" : msg.slice(cut + 2);
-  $("#askBody").innerHTML = `<h3 id="askTitle">${esc(title)}</h3>${body ? `<p>${esc(body)}</p>` : ""}`
-    + `<div class="ask-btns${alt ? " three" : ""}">${alt ? `<button class="btn" type="button" data-ask="alt">${alt}</button>` : ""}<button class="btn" type="button" data-ask="no">${esc(no)}</button>`
-    + `<button class="btn primary${danger ? " danger" : ""}" type="button" data-ask="yes">${esc(yes)}</button></div>`;
+  // The question often names people and wishes, so it's drawn as text. alt is the app's own label.
+  show($("#askBody"), html`<h3 id="askTitle">${title}</h3>${body ? html`<p>${body}</p>` : nothing}<div class=${alt ? "ask-btns three" : "ask-btns"}>${alt ? html`<button class="btn" type="button" data-ask="alt">${raw(alt)}</button>` : nothing}<button class="btn" type="button" data-ask="no">${no}</button><button class=${danger ? "btn primary danger" : "btn primary"} type="button" data-ask="yes">${yes}</button></div>`);
   return new Promise((resolve) => {
     const done = (v) => { askBox.onclick = askBox.oncancel = null; if (askBox.open) askBox.close(); resolve(v); };
     askBox.onclick = (e) => {
@@ -1087,7 +1086,7 @@ export async function render() {
     if (changed) enter($("#view"), $("#hero"));
   } catch (e) {
     if (!getToken() || seq !== renderSeq) return;
-    $("#view").innerHTML = `<div class="err">${esc(e.message)}</div><button class="btn" type="button" id="retry">Try again</button>`;
+    show($("#view"), html`<div class="err">${e.message}</div><button class="btn" type="button" id="retry">Try again</button>`);
     $("#retry").onclick = () => { state.stale = true; render(); };
   }
   state.flash = state.burst = state.pop = state.gcNew = null;
@@ -1114,7 +1113,7 @@ function fillNavMe() {
   b.hidden = false;
   $("#navSet").hidden = false;
   $("#navSet").setAttribute("aria-current", state.tab === "settings" ? "page" : "false");
-  b.innerHTML = `${avatar(state.me.name, state.me.id)}<span class="who"><strong>${esc(state.me.name)}</strong><small>${esc(state.groups.map((g) => g.name).join(" · "))}</small></span>${CHEV}`;
+  show(b, html`${raw(avatar(state.me.name, state.me.id))}<span class="who"><strong>${state.me.name}</strong><small>${state.groups.map((g) => g.name).join(" · ")}</small></span>${raw(CHEV)}`);
 }
 $("#navMe").onclick = () => setTab("profile");
 $("#navSet").onclick = () => { state.setSec = "app"; setTab("settings"); };
