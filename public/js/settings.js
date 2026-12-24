@@ -734,42 +734,48 @@ export function openCircleManage(gid) {
   if (!g || !isAdmin(g)) return closeSheet();
   const reload = async (msg) => { closeSheet(); toast(msg); await refreshMe(); render(); };
   const others = g.members.filter((m) => m.id !== state.me.id);
-  openSheet(`<h3>Manage ${esc(g.name)}</h3>
-    ${photoRowHtml(g.name, `g:${g.id}`)}
+  // photoRowHtml, swRow, tip, setupSummary, notJoined, setupTodo and inviteBtn return escaped strings.
+  const admins = adminsOf(g);
+  const canAdmin = others.filter((m) => !m.managedBy && !admins.includes(m.id));
+  openSheet(html`<h3>Manage ${g.name}</h3>
+    ${raw(photoRowHtml(g.name, `g:${g.id}`))}
     <hr class="set-div">
     <form id="circleForm" autocomplete="off"><div class="err" hidden></div>
-      <label class="field"><span>Circle name</span><input class="input" name="name" maxlength="60" value="${esc(g.name)}" required></label>
+      <label class="field"><span>Circle name</span><input class="input" name="name" maxlength="60" value=${g.name} required></label>
       <button class="btn wide" type="submit">Save name</button>
     </form>
     <hr class="set-div">
-    <h4>Who can join${tip("Anyone with the invite link can join. Turn on Ask to join and new people wait until you let them in. Resetting the link stops old links and the old code from working.")}</h4>
-    ${swRow("askJoin", "Ask to join", "New people wait until you let them in", !!g.askToJoin)}
+    <h4>Who can join${raw(tip("Anyone with the invite link can join. Turn on Ask to join and new people wait until you let them in. Resetting the link stops old links and the old code from working."))}</h4>
+    ${raw(swRow("askJoin", "Ask to join", "New people wait until you let them in", !!g.askToJoin))}
     <button class="btn wide" type="button" id="cmReset" style="margin-top:8px">Reset invite link</button>
     <hr class="set-div">
-    <h4>Households${tip("A household is people who live or gift together, like Mom & Dad, shown as one group in the circle. Everyone can manage their own household; as admin you can manage any of them here. With Bring the whole household on, everyone in it joins this circle, including people added later.")}</h4>
+    <h4>Households${raw(tip("A household is people who live or gift together, like Mom & Dad, shown as one group in the circle. Everyone can manage their own household; as admin you can manage any of them here. With Bring the whole household on, everyone in it joins this circle, including people added later."))}</h4>
     <button class="btn wide" type="button" id="cmHh" style="margin-top:8px">Manage households</button>
     <hr class="set-div">
-    <h4>People${tip("Add from your other circles asks people you already share a circle with to join (they tap Join), no code needed. People who aren't on Hints go straight in, but only the person who looks after them can add them. Taking someone out stops them seeing this circle's lists, and this circle seeing theirs. They can come back with the invite code. Clear PIN lets someone who forgot theirs sign in again.")}</h4>
-    <button class="btn primary wide" type="button" id="cmAddPerson" style="margin:8px 0 0">${PLUS} Add a person</button>
-    ${addFromCandidates(g).length ? `<button class="btn wide" type="button" id="cmAddFrom" style="margin:8px 0">${PLUS} Add from your other circles</button>` : ""}
+    <h4>People${raw(tip("Add from your other circles asks people you already share a circle with to join (they tap Join), no code needed. People who aren't on Hints go straight in, but only the person who looks after them can add them. Taking someone out stops them seeing this circle's lists, and this circle seeing theirs. They can come back with the invite code. Clear PIN lets someone who forgot theirs sign in again."))}</h4>
+    <button class="btn primary wide" type="button" id="cmAddPerson" style="margin:8px 0 0">${raw(PLUS)} Add a person</button>
+    ${addFromCandidates(g).length ? html`<button class="btn wide" type="button" id="cmAddFrom" style="margin:8px 0">${raw(PLUS)} Add from your other circles</button>` : nothing}
     <p class="subtle" style="margin-top:6px">People who use Hints can also join with the Invite link. Nobody needs to be in a household.</p>
-    ${setupSummary(others)}
-    <div style="margin-top:6px">${others.map((m) => {
+    ${raw(setupSummary(others))}
+    <div style="margin-top:6px">${others.length ? others.map((m) => {
       const viaHh = m.householdId && state.households[m.householdId]?.circles.includes(g.id);
-      return `<div class="hh-row">${avatar(m.name, m.id)}<strong>${esc(m.name)}${viaHh ? `<br><small>In with ${esc(householdLabel(m.householdId))}</small>` : ""}${notJoined(m)}${setupTodo(m)}</strong>
-        ${hhActs(`${inviteBtn(m)}${m.hasPin ? `<button class="btn small quiet" type="button" data-clear-pin="${esc(m.id)}">Clear PIN</button>` : ""}
-        ${viaHh ? "" : `<button class="btn small quiet danger" type="button" data-kick="${esc(m.id)}">Remove</button>`}`)}</div>`;
-    }).join("") || `<p class="subtle">Just you so far.</p>`}</div>
-    ${others.some((m) => m.householdId && state.households[m.householdId]?.circles.includes(g.id)) ? `<p class="subtle" style="margin-top:6px">People who came in with their household come out through Manage households.</p>` : ""}
+      return html`<div class="hh-row">${raw(avatar(m.name, m.id))}<strong>${m.name}${viaHh ? html`<br><small>In with ${householdLabel(m.householdId)}</small>` : nothing}${raw(notJoined(m))}${raw(setupTodo(m))}</strong>
+        ${inviteBtn(m) || m.hasPin || !viaHh ? html`<span class="hh-acts">${raw(inviteBtn(m))}${m.hasPin ? html`<button class="btn small quiet" type="button" data-clear-pin=${m.id}>Clear PIN</button>` : nothing}
+        ${viaHh ? nothing : html`<button class="btn small quiet danger" type="button" data-kick=${m.id}>Remove</button>`}</span>` : nothing}</div>`;
+    }) : html`<p class="subtle">Just you so far.</p>`}</div>
+    ${others.some((m) => m.householdId && state.households[m.householdId]?.circles.includes(g.id)) ? html`<p class="subtle" style="margin-top:6px">People who came in with their household come out through Manage households.</p>` : nothing}
     <hr class="set-div">
-    <h4>Admins${tip("Admins manage the circle's name, photo, who can join, people and households. A circle can have more than one, like a couple running it together.")}</h4>
-    <div style="margin-top:6px">${adminsOf(g).map((id) => `<div class="hh-row">${avatar(id === state.me.id ? state.me.name : personName(id), id)}<strong>${esc(id === state.me.id ? state.me.name : personName(id))}${id === state.me.id ? " <small>(you)</small>" : ""}</strong>
-      ${adminsOf(g).length > 1 ? hhActs(`<button class="btn small quiet danger" type="button" data-unadmin="${esc(id)}">${id === state.me.id ? "Step down" : "Remove"}</button>`) : ""}</div>`).join("")}</div>
-    ${others.some((m) => !m.managedBy && !adminsOf(g).includes(m.id)) ? `<form id="adminForm" autocomplete="off" style="margin-top:8px"><div class="err" hidden></div>
+    <h4>Admins${raw(tip("Admins manage the circle's name, photo, who can join, people and households. A circle can have more than one, like a couple running it together."))}</h4>
+    <div style="margin-top:6px">${admins.map((id) => {
+      const name = id === state.me.id ? state.me.name : personName(id);
+      return html`<div class="hh-row">${raw(avatar(name, id))}<strong>${name}${id === state.me.id ? html` <small>(you)</small>` : nothing}</strong>
+      ${admins.length > 1 ? html`<span class="hh-acts"><button class="btn small quiet danger" type="button" data-unadmin=${id}>${id === state.me.id ? "Step down" : "Remove"}</button></span>` : nothing}</div>`;
+    })}</div>
+    ${canAdmin.length ? html`<form id="adminForm" autocomplete="off" style="margin-top:8px"><div class="err" hidden></div>
       <label class="field"><span>Add an admin</span><select class="input" name="memberId" required>
-        <option value="">Pick someone</option>${others.filter((m) => !m.managedBy && !adminsOf(g).includes(m.id)).map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</select></label>
+        <option value="">Pick someone</option>${canAdmin.map((m) => html`<option value=${m.id}>${m.name}</option>`)}</select></label>
       <button class="btn wide" type="submit">Make admin</button></form>`
-      : adminsOf(g).length > 1 ? "" : `<p class="subtle">Once someone else has joined, you can make them an admin too.</p>`}`, (el) => {
+      : admins.length > 1 ? nothing : html`<p class="subtle">Once someone else has joined, you can make them an admin too.</p>`}`, (el) => {
     wireInviteBtns(el);
     wirePhotoRow(el, async (photo) => { await api("family/edit", { groupId: gid, photo }); await reload(photo ? "Circle photo saved" : "Circle photo removed"); });
     wireForm($("#circleForm", el), async ({ name }) => { await api("family/edit", { groupId: gid, name }); await reload("Circle renamed"); });
