@@ -1280,40 +1280,42 @@ function wishDetails(card, kind, i, name) {
   const src = i.image_url || imageFound.get(key);
   const paid = i.claim?.mine && !i.claim.chipIn && i.claim.price_cents != null ? i.claim.price_cents : i.price_cents;
   const est = i.price_est ?? estFound.get(key);
-  const live = i.url && !i.claim && !i.removed ? `<span class="live" data-live="${esc(key)}" data-listed="${i.price_cents ?? ""}" data-short hidden></span>` : "";
+  const live = i.url && !i.claim && !i.removed ? html`<span class="live" data-live=${key} data-listed=${i.price_cents ?? ""} data-short hidden></span>` : nothing;
   // One row for everything about cost and where to buy it: price (or an estimate), the live check, the store link.
-  const cost = paid != null && isGuess(i, paid) ? `<span class="wd-price est guess">~${money(paid)}</span><small>Estimated. Check the price at the store.</small>`
-    : paid != null ? `<span class="wd-price">${money(paid)}</span>`
-    : i.price_range ? `<span class="wd-price">${rangeLabel(i.price_range)}</span><small>Ballpark price</small>`
-    : est ? `<span class="wd-price est">~${money(Math.max(100, Math.round(est / 100) * 100))}</span><small>Estimated</small>`
-    : i.url ? `<span class="wd-noprice">No price listed</span>` : "";
-  const buy = cost || i.url ? `<div class="wd-buy">
-      <div class="wd-cost">${cost}${live}</div>
-      ${i.url ? `<a class="btn wd-shop" href="${esc(i.url)}" target="_blank" rel="noopener"><span>${esc(host(i.url))}</span> ${EXT_I}</a>` : ""}
-    </div>` : "";
+  const cost = paid != null && isGuess(i, paid) ? html`<span class="wd-price est guess">~${money(paid)}</span><small>Estimated. Check the price at the store.</small>`
+    : paid != null ? html`<span class="wd-price">${money(paid)}</span>`
+    : i.price_range ? html`<span class="wd-price">${rangeLabel(i.price_range)}</span><small>Ballpark price</small>`
+    : est ? html`<span class="wd-price est">~${money(Math.max(100, Math.round(est / 100) * 100))}</span><small>Estimated</small>`
+    : i.url ? html`<span class="wd-noprice">No price listed</span>` : null;
+  const buy = cost || i.url ? html`<div class="wd-buy">
+      <div class="wd-cost">${cost || nothing}${live}</div>
+      ${i.url ? html`<a class="btn wd-shop" href=${i.url} target="_blank" rel="noopener"><span>${host(i.url)}</span> ${raw(EXT_I)}</a>` : nothing}
+    </div>` : nothing;
   const brand = brandOf(i);
   const notes = kind === "idea" ? i.note : i.notes;
   const meta = [
-    kind === "idea" ? `Idea from ${esc(i.author_name)}` : i.created_at ? addedOn(i.created_at) : "",
-    i.claim?.mine ? "You're getting this" : i.claim ? `${esc(i.claim.buyerName)} ${i.claim.many ? "are" : "is"} getting this` : "",
+    kind === "idea" ? `Idea from ${i.author_name}` : i.created_at ? addedOn(i.created_at) : "",
+    i.claim?.mine ? "You're getting this" : i.claim ? `${i.claim.buyerName} ${i.claim.many ? "are" : "is"} getting this` : "",
   ].filter(Boolean).join(" · ");
   const btns = [...card.querySelectorAll(".row-foot button")];
   // Linked wishes, shown as cards you can open (the sheet switches to that wish).
   const linked = kind === "item" ? (i.goesWith || []).map((l) => ({ l, p: (state.personItems || []).find((o) => o.id === l.id) })).filter(({ p }) => p) : [];
-  openSheet(`
+  // iconTile, detailChips and lkCard are the app's own markup (they escape what they draw). The action buttons copy
+  // the card's own buttons, which the app drew.
+  openSheet(html`
     <div class="wd">
-      <div class="wd-img${src ? " photo" : ""}">${src ? `<img src="${esc(src)}" alt="" referrerpolicy="no-referrer">` : iconTile(i.title, i.id)}</div>
-      ${brand ? `<span class="brand-line">${esc(brand)}</span>` : ""}
-      <h3 class="wd-title">${esc(brand && i.title.toLowerCase().startsWith(brand.toLowerCase() + " ") ? i.title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "") : i.title)}</h3>
+      <div class=${src ? "wd-img photo" : "wd-img"}>${src ? html`<img src=${src} alt="" referrerpolicy="no-referrer">` : raw(iconTile(i.title, i.id))}</div>
+      ${brand ? html`<span class="brand-line">${brand}</span>` : nothing}
+      <h3 class="wd-title">${brand && i.title.toLowerCase().startsWith(brand.toLowerCase() + " ") ? i.title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "") : i.title}</h3>
       ${buy}
-      ${detailChips(i, { links: false })}
-      ${notes ? `<div class="wish-note"><span>${kind === "idea" ? `${esc(i.author_name)}'s note` : `${esc(name)}'s note`}</span>${esc(notes)}</div>` : ""}
-      ${linked.length ? `<div class="wd-links"><h4 class="fsec-h">${LINK_I} Goes with</h4>
-        ${linked.map(({ l, p }) => lkCard(p, { tag: LINK_TAGS[l.kind], sub: lkStatus(p), attrs: `data-wd-link="${esc(p.id)}" aria-label="Open ${esc(p.title)}"` })).join("")}</div>` : ""}
-      ${meta ? `<p class="wd-meta">${meta}</p>` : ""}
-      ${btns.length ? `<div class="wd-actions">
-        ${btns.map((b, n) => `<button type="button" class="${esc(b.className)}" data-wd="${n}"${b.getAttribute("aria-label") ? ` aria-label="${esc(b.getAttribute("aria-label"))}"` : ""}>${b.innerHTML}</button>`).join("")}
-      </div>` : ""}
+      ${raw(detailChips(i, { links: false }))}
+      ${notes ? html`<div class="wish-note"><span>${kind === "idea" ? `${i.author_name}'s note` : `${name}'s note`}</span>${notes}</div>` : nothing}
+      ${linked.length ? html`<div class="wd-links"><h4 class="fsec-h">${raw(LINK_I)} Goes with</h4>
+        ${linked.map(({ l, p }) => raw(lkCard(p, { tag: LINK_TAGS[l.kind], sub: lkStatus(p), attrs: `data-wd-link="${esc(p.id)}" aria-label="Open ${esc(p.title)}"` })))}</div>` : nothing}
+      ${meta ? html`<p class="wd-meta">${meta}</p>` : nothing}
+      ${btns.length ? html`<div class="wd-actions">
+        ${btns.map((b, n) => html`<button type="button" class=${b.className} data-wd=${n} aria-label=${b.getAttribute("aria-label") || nothing}>${raw(b.innerHTML)}</button>`)}
+      </div>` : nothing}
     </div>`, (el) => {
     const live = el.querySelector("[data-live]");
     if (live && liveSeen.get(key)) paintLive(live, liveSeen.get(key));
@@ -1355,50 +1357,50 @@ function groupSheet(x, name, personId) {
   // The buyer's own share: what they entered, else what's left once everyone else's shares are in.
   const buyerShare = buyer?.share_cents ?? (total != null ? Math.max(0, total - othersCents) : null);
   const status = amBuyer ? (grp.bought ? "You bought it" : "You're buying this one")
-    : `${esc(grp.buyer.name)} ${grp.bought ? "bought it" : "is buying this one"}`;
+    : `${grp.buyer.name} ${grp.bought ? "bought it" : "is buying this one"}`;
   const row = (p) => {
     const share = p.buyer ? buyerShare : p.share_cents;
     const amt = share != null ? `${money(share)}${p.buyer && buyer?.share_cents == null ? " (the rest)" : ""}` : "No amount yet";
-    const tag = p.buyer ? `<span class="cbadge">Buyer</span>` : p.paid ? `<span class="cbadge ok">${CHECK}Paid</span>` : grp.bought ? `<span class="cbadge">Owes</span>` : "";
-    const name2 = p.mine ? "You" : esc(p.name);
+    const tag = p.buyer ? html`<span class="cbadge">Buyer</span>` : p.paid ? html`<span class="cbadge ok">${raw(CHECK)}Paid</span>` : grp.bought ? html`<span class="cbadge">Owes</span>` : nothing;
+    const name2 = p.mine ? "You" : p.name;
     if (amBuyer && !p.buyer && p.id) {
-      return `<label class="check gg-row"><span>${name2}<small>${amt}</small></span><input type="checkbox" data-paid="${esc(p.id)}"${p.paid ? " checked" : ""} aria-label="${name2} paid you back"></label>`;
+      return html`<label class="check gg-row"><span>${name2}<small>${amt}</small></span><input type="checkbox" data-paid=${p.id} ?checked=${!!p.paid} aria-label=${`${name2} paid you back`}></label>`;
     }
-    return `<div class="gg-row gg-static"><span>${name2}<small>${amt}</small></span>${tag}</div>`;
+    return html`<div class="gg-row gg-static"><span>${name2}<small>${amt}</small></span>${tag}</div>`;
   };
   const owe = me.share_cents;
-  const settle = amBuyer ? "" : me.paid
-    ? `<p class="hint gg-note">${CHECK} ${esc(grp.buyer.name)} marked you as paid back.</p>`
+  const settle = amBuyer ? nothing : me.paid
+    ? html`<p class="hint gg-note">${raw(CHECK)} ${grp.buyer.name} marked you as paid back.</p>`
     : grp.pay
-      ? `<a class="btn primary wide gg-pay" href="${esc(payLink(grp.pay, owe))}" target="_blank" rel="noopener">Pay ${esc(grp.buyer.name)}${owe ? ` ${money(owe)}` : ""} on ${PAY_NAMES[grp.pay.app]} ${EXT_I}</a>
-         <p class="hint gg-note">${grp.bought ? "" : "Not bought yet, so there's no rush. "}${esc(grp.buyer.name)} checks you off once it comes through.</p>`
-      : `<p class="hint gg-note">${esc(grp.buyer.name)} hasn't added a way to pay yet. Settle up however you usually do${grp.bought ? "" : " once it's bought"}.</p>`;
+      ? html`<a class="btn primary wide gg-pay" href=${payLink(grp.pay, owe)} target="_blank" rel="noopener">Pay ${grp.buyer.name}${owe ? ` ${money(owe)}` : ""} on ${PAY_NAMES[grp.pay.app]} ${raw(EXT_I)}</a>
+         <p class="hint gg-note">${grp.bought ? "" : "Not bought yet, so there's no rush. "}${grp.buyer.name} checks you off once it comes through.</p>`
+      : html`<p class="hint gg-note">${grp.buyer.name} hasn't added a way to pay yet. Settle up however you usually do${grp.bought ? "" : " once it's bought"}.</p>`;
   const pay = grp.pay || {};
   const handOff = amBuyer && !grp.bought ? others.filter((p) => p.id) : [];
-  openSheet(`
+  openSheet(html`
     <h3>Group gift</h3>
-    <p class="what">${esc(x.title)}</p>
-    <div class="gg-status${grp.bought ? " done" : ""}">${DI(grp.bought ? "gift" : "bag", 22)}<span><b>${status}</b>${grp.bought && grp.total_cents != null ? ` for ${money(grp.total_cents)}` : ""}</span></div>
-    <h4 class="fsec-h gg-head">Who's in${amBuyer && others.length ? `<small>Tick people off as they pay you back</small>` : ""}</h4>
-    <div class="gg-people">${[buyer, ...others].filter(Boolean).map(row).join("")}</div>
+    <p class="what">${x.title}</p>
+    <div class=${grp.bought ? "gg-status done" : "gg-status"}>${raw(DI(grp.bought ? "gift" : "bag", 22))}<span><b>${status}</b>${grp.bought && grp.total_cents != null ? ` for ${money(grp.total_cents)}` : ""}</span></div>
+    <h4 class="fsec-h gg-head">Who's in${amBuyer && others.length ? html`<small>Tick people off as they pay you back</small>` : nothing}</h4>
+    <div class="gg-people">${[buyer, ...others].filter(Boolean).map(row)}</div>
     <p class="hint gg-note">${money(othersCents + (buyerShare || 0))}${total != null ? ` of ${money(total)}` : ""} covered. Only your own share counts in your budget.</p>
     ${settle}
-    ${amBuyer ? `<form id="ggBought" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
-      ${grp.bought ? `<button class="btn wide" type="submit" value="undo">Mark not bought</button>`
-        : `<label class="field"><span>What it cost in total</span><div class="input money-in"><span>$</span><input name="total" inputmode="decimal" value="${esc(priceIn(x.price_cents))}" placeholder="Optional" aria-label="What it cost in total"></div></label>
+    ${amBuyer ? html`<form id="ggBought" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
+      ${grp.bought ? html`<button class="btn wide" type="submit" value="undo">Mark not bought</button>`
+        : html`<label class="field"><span>What it cost in total</span><div class="input money-in"><span>$</span><input name="total" inputmode="decimal" value=${priceIn(x.price_cents)} placeholder="Optional" aria-label="What it cost in total"></div></label>
            <button class="btn primary wide" type="submit">I bought it</button>
            <p class="hint">Everyone in the group gets a heads up to pay you back.</p>`}</form>
       <form id="ggPay" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
         <h4 class="fsec-h">How people pay you back<small>Saved for your next group gift too</small></h4>
-        <div class="gg-payrow"><select class="input" name="app" aria-label="Pay app">${Object.entries(PAY_NAMES).map(([k, l]) => `<option value="${k}"${(pay.app || "venmo") === k ? " selected" : ""}>${l}</option>`).join("")}</select>
-          <input class="input" name="handle" value="${esc(pay.handle || "")}" placeholder="Username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username"></div>
+        <div class="gg-payrow"><select class="input" name="app" aria-label="Pay app">${Object.entries(PAY_NAMES).map(([k, l]) => html`<option value=${k} ?selected=${(pay.app || "venmo") === k}>${l}</option>`)}</select>
+          <input class="input" name="handle" value=${pay.handle || ""} placeholder="Username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username"></div>
         <button class="btn wide" type="submit">Save</button></form>
-      ${handOff.length ? `<form id="ggHand" class="gg-sec"><div class="err" hidden></div>
+      ${handOff.length ? html`<form id="ggHand" class="gg-sec"><div class="err" hidden></div>
         <h4 class="fsec-h">Someone else buying it?</h4>
-        <div class="gg-payrow gg-hand"><select class="input" name="to" aria-label="Hand it to">${handOff.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select>
-          <button class="btn" type="submit">Hand it off</button></div></form>` : ""}` : ""}
+        <div class="gg-payrow gg-hand"><select class="input" name="to" aria-label="Hand it to">${handOff.map((p) => html`<option value=${p.id}>${p.name}</option>`)}</select>
+          <button class="btn" type="submit">Hand it off</button></div></form>` : nothing}` : nothing}
     <form id="ggShare" autocomplete="off" class="gg-sec"><div class="err" hidden></div>
-      <label class="field"><span>Your share</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(me.share_cents))}" placeholder="${amBuyer ? "The rest" : "Optional"}" aria-label="Your share"></div></label>
+      <label class="field"><span>Your share</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value=${priceIn(me.share_cents)} placeholder=${amBuyer ? "The rest" : "Optional"} aria-label="Your share"></div></label>
       <button class="btn wide" type="submit">Save my share</button>
       <p class="hint remove-hint"><button class="linkbtn" type="button" id="ggLeave">Leave the group gift</button></p>
     </form>`, (el) => {
@@ -1457,32 +1459,35 @@ export function markPurchased(kind, x, name, personId, opts = {}) {
   const linked = kind === "item" && !editing && !chip
     ? (x.goesWith || []).map((l) => ({ l, p: (opts.list || []).find((o) => o.id === l.id) })).filter(({ p }) => p && !p.removed)
     : [];
-  const goesBox = !linked.length ? "" : `<div class="goes-box">
-    <p>${LINK_I} ${linked.some(({ l }) => l.kind === "together") ? `${esc(who)} wants these together:` : linked.some(({ l }) => l.kind === "needs") ? `${esc(who)} only wants this along with:` : "Goes with this:"}</p>
+  const goesBox = !linked.length ? nothing : html`<div class="goes-box">
+    <p>${raw(LINK_I)} ${linked.some(({ l }) => l.kind === "together") ? `${who} wants these together:` : linked.some(({ l }) => l.kind === "needs") ? `${who} only wants this along with:` : "Goes with this:"}</p>
     ${linked.map(({ l, p }) => p.claim
-      ? `<p>${esc(p.title)}: ${p.claim.mine ? "you're getting it" : `${esc(p.claim.buyerName)} ${p.claim.many ? "are" : "is"} getting it`}</p>`
-      : `<label class="check"><span>Get ${esc(p.title)} too${p.price_cents ? ` <small>${money(p.price_cents)}</small>` : ""}</span><input type="checkbox" data-also="${esc(p.id)}"${l.kind === "pairs" ? "" : " checked"}></label>`).join("")}
+      ? html`<p>${p.title}: ${p.claim.mine ? "you're getting it" : `${p.claim.buyerName} ${p.claim.many ? "are" : "is"} getting it`}</p>`
+      : html`<label class="check"><span>Get ${p.title} too${p.price_cents ? html` <small>${money(p.price_cents)}</small>` : nothing}</span><input type="checkbox" data-also=${p.id} ?checked=${l.kind !== "pairs"}></label>`)}
   </div>`;
-  const chipHint = joining ? `${esc(grp.buyer?.name || grp.startedBy)} is buying this one${grp.pledged_cents ? ` (${money(grp.pledged_cents)} pledged so far)` : ""}. Add what you're putting in, and pay them back once it's bought.`
-    : `You'll be the buyer: you buy it, and everyone who chips in pays you back. You can hand it to someone else later. ${esc(who)} won't see any of it.`;
-  openSheet(`
+  const chipHint = joining ? `${grp.buyer?.name || grp.startedBy} is buying this one${grp.pledged_cents ? ` (${money(grp.pledged_cents)} pledged so far)` : ""}. Add what you're putting in, and pay them back once it's bought.`
+    : `You'll be the buyer: you buy it, and everyone who chips in pays you back. You can hand it to someone else later. ${who} won't see any of it.`;
+  // "They said <b>about $50</b>, <b>a similar one is fine</b>."
+  const said = [x.price_range ? rangeLabel(x.price_range) : "", x.flex && FLEX_SAY[x.flex] ? FLEX_SAY[x.flex].toLowerCase() : ""].filter(Boolean)
+    .map((t, k) => html`${k ? ", " : ""}<b>${t}</b>`);
+  openSheet(html`
     <h3>${title}</h3>
-    <p class="what">${esc(x.title)}</p>
-    ${personId ? `<div class="gp-for"><span class="gp-lbl">For</span><span class="gp-whos"><span class="gp-who">${avatar(who, personId, "xs")}${esc(who)}</span></span></div>` : ""}
-    ${x.price_cents == null && (x.price_range || x.flex) ? `<p class="hint said" style="margin-top:0">${esc(who === "them" ? "They" : who)} said ${[x.price_range ? `<b>${rangeLabel(x.price_range)}</b>` : "", x.flex && FLEX_SAY[x.flex] ? `<b>${esc(FLEX_SAY[x.flex].toLowerCase())}</b>` : ""].filter(Boolean).join(", ")}.</p>`
-      : x.flex && x.flex !== "exact" && FLEX_SAY[x.flex] ? `<p class="hint said" style="margin-top:0">${esc(who === "them" ? "They" : who)} said <b>${esc(FLEX_SAY[x.flex].toLowerCase())}</b>.</p>` : ""}
-    ${chip && !editing ? `<p class="hint" style="margin-top:0">${chipHint}</p>` : ""}
+    <p class="what">${x.title}</p>
+    ${personId ? html`<div class="gp-for"><span class="gp-lbl">For</span><span class="gp-whos"><span class="gp-who">${raw(avatar(who, personId, "xs"))}${who}</span></span></div>` : nothing}
+    ${x.price_cents == null && (x.price_range || x.flex) ? html`<p class="hint said" style="margin-top:0">${who === "them" ? "They" : who} said ${said}.</p>`
+      : x.flex && x.flex !== "exact" && FLEX_SAY[x.flex] ? html`<p class="hint said" style="margin-top:0">${who === "them" ? "They" : who} said <b>${FLEX_SAY[x.flex].toLowerCase()}</b>.</p>` : nothing}
+    ${chip && !editing ? html`<p class="hint" style="margin-top:0">${chipHint}</p>` : nothing}
     <form id="markForm" autocomplete="off">
       <div class="err" hidden></div>
-      ${maxQty > 1 ? `<label class="field"><span>How many are you getting?</span><select class="input" name="qty">
-        ${Array.from({ length: maxQty }, (_, k) => `<option value="${k + 1}"${(mineQty || 1) === k + 1 ? " selected" : ""}>${k + 1}</option>`).join("")}</select></label>` : ""}
+      ${maxQty > 1 ? html`<label class="field"><span>How many are you getting?</span><select class="input" name="qty">
+        ${Array.from({ length: maxQty }, (_, k) => html`<option value=${k + 1} ?selected=${(mineQty || 1) === k + 1}>${k + 1}</option>`)}</select></label>` : nothing}
       <label class="field"><span>${chip ? "Your share" : "Price you paid"}</span>
-        <div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value="${esc(priceIn(paid))}" placeholder="${chip ? "Optional" : x.price_range ? "What you paid (optional)" : "0"}" aria-label="${chip ? "Your share" : "Price"}"></div></label>
-      ${chip && grp && (joining || othersInGroup) ? "" : occPicker(personId, x.claim?.occasion)}
+        <div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value=${priceIn(paid)} placeholder=${chip ? "Optional" : x.price_range ? "What you paid (optional)" : "0"} aria-label=${chip ? "Your share" : "Price"}></div></label>
+      ${chip && grp && (joining || othersInGroup) ? nothing : raw(occPicker(personId, x.claim?.occasion))}
       ${goesBox}
-      ${editing || chip ? "" : `<p class="hint">Not bought yet? Mark it anyway so nobody doubles up.</p>`}
-      ${editing ? `<button class="btn primary wide" type="submit">Save</button><p class="hint remove-hint"><button class="linkbtn" type="button" id="unmark">${chip ? "Leave the group gift" : "I'm not getting it after all"}</button></p>`
-        : `<button class="btn primary wide" type="submit">${chip ? (joining ? "Chip in" : "Start a group gift") : "Yes, I'm getting it"}</button>`}
+      ${editing || chip ? nothing : html`<p class="hint">Not bought yet? Mark it anyway so nobody doubles up.</p>`}
+      ${editing ? html`<button class="btn primary wide" type="submit">Save</button><p class="hint remove-hint"><button class="linkbtn" type="button" id="unmark">${chip ? "Leave the group gift" : "I'm not getting it after all"}</button></p>`
+        : html`<button class="btn primary wide" type="submit">${chip ? (joining ? "Chip in" : "Start a group gift") : "Yes, I'm getting it"}</button>`}
     </form>`, (el) => {
       const occasion = wireOccPicker(el);
       wireForm($("#markForm", el), async ({ price, qty }) => {

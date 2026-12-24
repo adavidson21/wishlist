@@ -44,7 +44,7 @@ async function open(app, width, simple = false) {
   await page.locator("#view article.wish").first().waitFor();
   page.done = async () => {
     assert.equal(await page.evaluate(() => globalThis.pwned), undefined, "typed text ran as markup");
-    assert.equal(await page.locator("#view img[src='x'], #view .wish b:not(.meta-note b), #view .wish i:not(.gbar i), #view .wish u").count(), 0, "typed markup became elements");
+    assert.equal(await page.locator("#view img[src='x'], #view .wish b:not(.meta-note b, .group-line b), #view .wish i:not(.gbar i), #view .wish u").count(), 0, "typed markup became elements");
     const wide = await page.evaluate(() => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth);
     assert.ok(wide <= 1, `page scrolls sideways by ${wide}px`);
     await ctx.close();
@@ -103,6 +103,61 @@ test("the chat about someone shows messages as typed and sends one", async () =>
   await page.locator("#chatSend").click();
   await list.locator(".msg.mine p").getByText("<i>Got</i> it", { exact: true }).waitFor();
   assert.equal(await page.locator("#sheetBody .msg-b b, #sheetBody .msg-b i, #sheetBody h3 u, #sheetBody .msg-who i").count(), 0, "typed markup became elements");
+  await page.done();
+  await app.close();
+});
+
+test("Wish details, I'll get this and a group gift show the wish and names as typed", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  const sheet = page.locator("#sheet");
+  // Details: tap the card itself.
+  const socks = page.locator(`article.wish[data-key="item:${app.w.socks}"]`);
+  await socks.locator(".row-title").click();
+  await sheet.locator(".wd-title").getByText(TITLE, { exact: true }).waitFor();
+  await sheet.locator(".wish-note").getByText(NOTE, { exact: false }).waitFor();
+  assert.equal(await sheet.locator(".wd-title img, .wish-note b").count(), 0, "typed markup became elements");
+  // Its copy of I'll get this opens the I'll get this sheet.
+  await sheet.locator(`.wd-actions [data-wd]`).filter({ hasText: "get this" }).first().click();
+  const form = page.locator("#markForm");
+  await form.waitFor();
+  await sheet.locator(".what").getByText(TITLE, { exact: true }).waitFor();
+  await sheet.locator(".gp-who").getByText("Sam <u>S</u>").waitFor();
+  await page.locator("#sheet .sheet-close").click();
+  await sheet.waitFor({ state: "hidden" });
+  // Go in on it together: start a group gift, then its sheet lists you and the wish.
+  await socks.locator("[data-chip]").click();
+  await form.locator("[name=price]").fill("15");
+  await form.locator("[type=submit]").click();
+  await sheet.waitFor({ state: "hidden" });
+  await socks.locator("[data-mark]").click();
+  await sheet.locator("h3").getByText("Group gift").waitFor();
+  await sheet.locator(".what").getByText(TITLE, { exact: true }).waitFor();
+  await sheet.locator(".gg-row").getByText("You").waitFor();
+  await sheet.locator("#ggPay [name=handle]").fill("<b>me</b>");
+  await sheet.locator("#ggPay [type=submit]").click();
+  await sheet.locator("#ggPay [name=handle]").waitFor();
+  assert.equal(await sheet.locator("#ggPay [name=handle]").inputValue(), "<b>me</b>");
+  assert.equal(await sheet.locator(".what img, .gg-row b, .what b").count(), 0, "typed markup became elements");
+  await page.done();
+  await app.close();
+});
+
+test("Giving a gift card shows their name as typed and saves the amount", async () => {
+  const app = await world();
+  app.w.run("INSERT INTO gift_cards (member_id, brand, created_at) VALUES (?, ?, ?)", app.w.sam.id, "amazon", new Date().toISOString());
+  const page = await open(app, 390);
+  await page.locator('[data-give="amazon"]').first().click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator("h3").getByText("Give Sam <u>S</u> a gift card?").waitFor();
+  await sheet.locator("#giveForm [name=amount]").fill("25");
+  await sheet.locator("#giveActions [type=submit]").click();
+  await sheet.waitFor({ state: "hidden" });
+  await page.locator('[data-give="amazon"]').first().click();
+  await sheet.locator("h3").getByText("Your gift card").waitFor();
+  assert.equal(await sheet.locator("#giveForm [name=amount]").inputValue(), "25");
+  await sheet.locator("#ungive").waitFor();
+  assert.equal(await sheet.locator("h3 u").count(), 0, "typed markup became elements");
   await page.done();
   await app.close();
 });
