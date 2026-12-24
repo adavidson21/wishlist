@@ -97,17 +97,18 @@ const introSeen = () => { try { return !!localStorage.getItem(INTRO_KEY); } catc
 function openCirclesIntro() {
   try { localStorage.setItem(INTRO_KEY, "1"); } catch {}
   const gs = state.groups;
-  const names = andList(gs.map((g) => `<strong>${esc(g.name)}</strong>`));
-  const step = (icon, title, body) => `<div class="ci-step"><span class="ci-ico" aria-hidden="true">${icon}</span><div><strong>${title}</strong><p>${body}</p></div></div>`;
-  openSheet(`<div class="ci-tiles" aria-hidden="true">${gs.slice(0, 4).map((g) => tileAvatar(g.name, `g:${g.id}`)).join("")}</div>
+  // "<b>A</b>, <b>B</b> and <b>C</b>", each name typed by people, so drawn as text.
+  const names = gs.map((g, k) => html`${k ? (k === gs.length - 1 ? " and " : ", ") : ""}<strong>${g.name}</strong>`);
+  const step = (icon, title, body) => html`<div class="ci-step"><span class="ci-ico" aria-hidden="true">${raw(icon)}</span><div><strong>${title}</strong><p>${body}</p></div></div>`;
+  openSheet(html`<div class="ci-tiles" aria-hidden="true">${gs.slice(0, 4).map((g) => raw(tileAvatar(g.name, `g:${g.id}`)))}</div>
     <h3>${gs.length > 1 ? `You're in ${gs.length} circles` : "How circles work"}</h3>
-    <p class="subtle">${gs.length > 1 ? `Each circle is its own group of people: ${names}. Here's what's shared between them and what isn't.`
-      : `A circle is a group of people who shop for each other, like ${names}. You can be in more than one. Here's how that works.`}</p>
-    ${step(DI("gift", 24), "One list for every circle", `Everyone in all your circles sees your wish list. To keep a wish from one circle, open the wish and untick that circle under <em>Who can see this</em>.`)}
-    ${step(DI("bag", 24), "Purchases are shared too", `When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.`)}
-    ${step(DI("hidden", 24), "Names stay in their circle", `If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
-    ${step(DI("chat", 24), "Each circle has its own chat", `Chats about a person stay in the circle they were started in.`)}
-    ${step(DI("swap", 24), "Switch circles anytime", `At the top of Circles, tap the circle names above the title to pick one circle and see just its people.`)}
+    <p class="subtle">${gs.length > 1 ? html`Each circle is its own group of people: ${names}. Here's what's shared between them and what isn't.`
+      : html`A circle is a group of people who shop for each other, like ${names}. You can be in more than one. Here's how that works.`}</p>
+    ${step(DI("gift", 24), "One list for every circle", html`Everyone in all your circles sees your wish list. To keep a wish from one circle, open the wish and untick that circle under <em>Who can see this</em>.`)}
+    ${step(DI("bag", 24), "Purchases are shared too", "When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.")}
+    ${step(DI("hidden", 24), "Names stay in their circle", html`If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
+    ${step(DI("chat", 24), "Each circle has its own chat", "Chats about a person stay in the circle they were started in.")}
+    ${step(DI("swap", 24), "Switch circles anytime", "At the top of Circles, tap the circle names above the title to pick one circle and see just its people.")}
     <button class="btn primary wide" type="button" id="ciDone" style="margin-top:16px">Got it</button>`, (el) => {
     $("#ciDone", el).onclick = closeSheet;
   });
@@ -244,8 +245,8 @@ function wireFeed(box) {
   box.querySelectorAll("[data-share]").forEach((b) => (b.onclick = () => openFeedComposer(box, { share: cardOf(b) })));
   box.querySelectorAll("[data-menu]").forEach((b) => (b.onclick = () => {
     const c = cardOf(b);
-    openSheet(`<h3>${c.kind === "post" ? "Your post" : "Your update"}</h3>
-      ${c.kind === "post" ? `<button class="btn wide" type="button" id="fcEdit" style="margin-bottom:8px">Edit</button>` : `<p class="subtle">Hints made this when you ${c.kind === "wishes" ? "added wishes" : "updated your profile"}. You can take it off the feed.</p>`}
+    openSheet(html`<h3>${c.kind === "post" ? "Your post" : "Your update"}</h3>
+      ${c.kind === "post" ? html`<button class="btn wide" type="button" id="fcEdit" style="margin-bottom:8px">Edit</button>` : html`<p class="subtle">Hints made this when you ${c.kind === "wishes" ? "added wishes" : "updated your profile"}. You can take it off the feed.</p>`}
       <button class="btn wide danger" type="button" id="fcDel">Remove from the feed</button>`, (el) => {
       $("#fcEdit", el)?.addEventListener("click", () => openFeedComposer(box, { edit: c }));
       $("#fcDel", el).onclick = async () => {
@@ -263,16 +264,15 @@ function openFeedComposer(box, opts = {}) {
   const editing = opts.edit || null;
   const share = editing ? (editing.shared && !editing.shared.gone ? editing.shared : null) : opts.share || null;
   let circle = editing?.circle?.id || "";
-  openSheet(`<h3>${editing ? "Edit your post" : share ? "Share with your circle" : "Share something"}</h3>
+  openSheet(html`<h3>${editing ? "Edit your post" : share ? "Share with your circle" : "Share something"}</h3>
     <form id="fcForm" autocomplete="off"><div class="err" hidden></div>
-      <textarea class="input fc-ta" name="body" maxlength="500" placeholder="${share ? "Say something about it (optional)" : "What's on your mind?"}">${esc(editing?.body || "")}</textarea>
-      ${share ? `<div id="fcShare"></div>` : ""}
-      ${multi() && !editing ? `<div class="label" style="margin-top:14px;font-size:15px">Who sees it</div><div class="chips fc-circles" role="group" aria-label="Who sees it">
-        <button class="chip" type="button" data-c="" aria-pressed="true">All my circles</button>${state.groups.map((g) => `<button class="chip" type="button" data-c="${esc(g.id)}" aria-pressed="false">${esc(g.name)}</button>`).join("")}</div>` : ""}
+      <textarea class="input fc-ta" name="body" maxlength="500" placeholder=${share ? "Say something about it (optional)" : "What's on your mind?"} .value=${editing?.body || ""}></textarea>
+      ${share ? html`<div id="fcShare">${feedShared(share)}</div>` : nothing}
+      ${multi() && !editing ? html`<div class="label" style="margin-top:14px;font-size:15px">Who sees it</div><div class="chips fc-circles" role="group" aria-label="Who sees it">
+        <button class="chip" type="button" data-c="" aria-pressed="true">All my circles</button>${state.groups.map((g) => html`<button class="chip" type="button" data-c=${g.id} aria-pressed="false">${g.name}</button>`)}</div>` : nothing}
       <p class="hint">Everyone in the circle sees posts and comments, including anyone they're about. For surprises, use the chat on their page.</p>
       <div class="actions"><button class="btn" type="button" id="fcCancel">Cancel</button><button class="btn primary" type="submit">${editing ? "Save" : "Post"}</button></div>
     </form>`, (el) => {
-    if (share) draw(feedShared(share), $("#fcShare", el));
     el.querySelectorAll(".fc-wish, .fc-more, .fc-fields").forEach((b) => (b.disabled = true));
     const ta = $(".fc-ta", el);
     setTimeout(() => ta.focus(), 300);
@@ -361,13 +361,13 @@ async function openFeedReactions(c) {
 function renderNoCircle() {
   setHero(heroTitle("Bring your people in", "Circles"));
   const v = $("#view");
-  const waiting = state.pending.length ? `<div class="starter slide" style="margin:0 0 14px"><strong>Waiting on ${esc(state.pending[0].name)}</strong>
-      <p>${state.pending[0].admin ? esc(state.pending[0].admin) : "The circle's admin"} lets new people in. You'll see everyone's lists once they say yes.</p></div>` : "";
-  v.innerHTML = `${waiting}<div class="maybe-empty slide">
-      ${giftBox("Start a circle")}
+  const waiting = state.pending.length ? html`<div class="starter slide" style="margin:0 0 14px"><strong>Waiting on ${state.pending[0].name}</strong>
+      <p>${state.pending[0].admin || "The circle's admin"} lets new people in. You'll see everyone's lists once they say yes.</p></div>` : nothing;
+  show(v, html`${waiting}<div class="maybe-empty slide">
+      ${raw(giftBox("Start a circle"))}
       <strong>A circle is the group you swap gifts with</strong>
       <p>Your family, your friends, your book club. Everyone keeps a list, quietly marks what they're getting so nobody doubles up, and you never see what's for you.</p>
-      <button class="add big shine" type="button" id="ncStart">${PLUS} Start a circle</button>
+      <button class="add big shine" type="button" id="ncStart">${raw(PLUS)} Start a circle</button>
     </div>
     <div class="or">Got an invite?</div>
     <form class="card" id="ncJoin" autocomplete="off">
@@ -378,7 +378,7 @@ function renderNoCircle() {
       <p class="hint" style="margin:8px 0 0">Your list comes with you. Anything in Maybe stays private.</p>
     </form>
     <p class="hint" style="text-align:center;margin-top:18px"><button class="linkbtn" type="button" id="ncShare">Or just share your list with a link</button></p>
-    <p class="hint" style="text-align:center;margin-top:8px"><button class="linkbtn" type="button" id="ncMine">Or keep track of gifts for people on your own</button></p>`;
+    <p class="hint" style="text-align:center;margin-top:8px"><button class="linkbtn" type="button" id="ncMine">Or keep track of gifts for people on your own</button></p>`);
   wireGiftBox(v, () => startCircleSheet());
   $("#ncStart").onclick = () => startCircleSheet();
   $("#ncShare").onclick = () => shareOutside(state.me.shareToken || null);
@@ -399,7 +399,7 @@ function renderNoCircle() {
 // Start a circle while signed in (Settings, the Circles tab, My list). Then the invite sheet, so the next step is
 // sending the link.
 export function startCircleSheet() {
-  openSheet(`
+  openSheet(html`
     <h3>Start a new circle</h3>
     <p class="subtle">Name it, then send everyone one link. Your list comes with you.</p>
     <form id="startForm" autocomplete="off">
@@ -420,10 +420,10 @@ export function startCircleSheet() {
 
 // The + at the end of the circle switcher (and links on Profile): start a circle, or join one with a code.
 export function circleNewSheet(first = false) {
-  openSheet(`
+  openSheet(html`
     <h3>${first ? "Start or join a circle" : "Another circle"}</h3>
     <p class="subtle">Friends, your partner's family, a book club. Your one list works in every circle.</p>
-    <button class="btn primary wide" type="button" id="cnStart">${PLUS} Start a new circle</button>
+    <button class="btn primary wide" type="button" id="cnStart">${raw(PLUS)} Start a new circle</button>
     <div class="or">Got an invite?</div>
     <form id="cnJoin" autocomplete="off">
       <div class="err" hidden></div>
@@ -450,16 +450,17 @@ export function circleNewSheet(first = false) {
 // "All circles ▾" on the Circles tab: pick one circle (or all), start or join another, or read how circles work.
 function openCirclePicker() {
   const cv = pickedCircle();
-  const row = (id, tile, name, sub) => `<button class="cp-row" type="button" data-cp="${esc(id)}" aria-pressed="${cv === id}">${tile}<span class="cp-txt"><strong>${esc(name)}</strong><small>${sub}</small></span>${cv === id ? `<span class="cp-on" aria-hidden="true">✓</span>` : ""}</button>`;
+  // tile: the app's own markup (tileAvatar and myPeopleTile escape the names they draw).
+  const row = (id, tile, name, sub) => html`<button class="cp-row" type="button" data-cp=${id} aria-pressed=${String(cv === id)}>${raw(tile)}<span class="cp-txt"><strong>${name}</strong><small>${sub}</small></span>${cv === id ? html`<span class="cp-on" aria-hidden="true">✓</span>` : nothing}</button>`;
   const jm = justMePeople();
   const everyoneN = new Set(state.groups.flatMap((g) => g.members.map((m) => m.id)).filter((id) => id !== state.me.id)).size + jm.length;
-  openSheet(`<h3>Show</h3>
+  openSheet(html`<h3>Show</h3>
     <div class="cp-list">
       ${row("", `<span class="ctab-all cp-all" aria-hidden="true">${state.groups.length}</span>`, "All circles", plural(everyoneN, "person", "people"))}
-      ${state.groups.map((g) => row(g.id, tileAvatar(g.name, `g:${g.id}`), g.name, `${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · You're an admin" : ""}`)).join("")}
+      ${state.groups.map((g) => row(g.id, tileAvatar(g.name, `g:${g.id}`), g.name, `${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · You're an admin" : ""}`))}
       ${row(MY_PEOPLE, myPeopleTile(" cp-all"), "My people", jm.length ? `${plural(jm.length, "person", "people")} · Private, in no circle` : "People only you shop for, like a teacher")}
     </div>
-    <button class="btn wide" type="button" id="cpNew" style="margin-top:14px">${PLUS} Start or join a circle</button>
+    <button class="btn wide" type="button" id="cpNew" style="margin-top:14px">${raw(PLUS)} Start or join a circle</button>
     <p class="hint" style="text-align:center;margin-top:12px"><button class="linkbtn" type="button" id="cpHow">How circles work</button></p>`, (el) => {
     el.querySelectorAll("[data-cp]").forEach((b) => (b.onclick = () => { pickCircle(b.dataset.cp); buzz(); closeSheet(); renderFamily(); }));
     $("#cpNew", el).onclick = () => { closeSheet(); setTimeout(circleNewSheet, 200); };
@@ -1114,9 +1115,9 @@ export function wireDone(card, open) {
 // Who sees your checks: just you, or your household too (never the people they're about).
 export function openDoneShare(t) {
   const hh = state.me?.household;
-  openSheet(`<h3>Done shopping checks</h3>
+  openSheet(html`<h3>Done shopping checks</h3>
     <p class="subtle">Check someone off when you've finished shopping for them. They move to the bottom and drop off "Still need a gift for" and reminders. It starts fresh each Christmas and birthday. The people you check off never see it.</p>
-    ${swRow("doneSw", "Show my checks to my household", `${hh ? hh.label : "Your household"} sees who you're done with`, !!t.doneShared)}`, (el) => {
+    ${raw(swRow("doneSw", "Show my checks to my household", `${hh ? hh.label : "Your household"} sees who you're done with`, !!t.doneShared))}`, (el) => {
     $("#doneSw", el).addEventListener("click", async (e) => {
       const btn = e.currentTarget, on = btn.getAttribute("aria-checked") !== "true";
       btn.disabled = true;

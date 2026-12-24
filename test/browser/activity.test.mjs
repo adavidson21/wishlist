@@ -112,3 +112,21 @@ test("the comments sheet shows comments as typed and adds one", async () => {
   await page.done();
   await app.close();
 });
+
+test("editing your own post keeps what you typed and saves the change", async () => {
+  const app = await world();
+  const page = await open(app);
+  const mine = page.locator(".fcard").filter({ hasText: "Mine to remove" });
+  await mine.locator("[data-menu]").click();
+  await page.locator("#sheet h3").getByText("Your post").waitFor();
+  await page.locator("#fcEdit").click();
+  const ta = page.locator("#fcForm .fc-ta");
+  await page.locator("#sheet h3").getByText("Edit your post").waitFor();
+  assert.match(await ta.inputValue(), /Mine to remove/);
+  await ta.fill("Mine, <b>edited</b>");
+  await page.locator('#fcForm [type="submit"]').click();
+  await page.locator(".fcard").getByText("Mine, <b>edited</b>").waitFor();
+  assert.equal(await page.locator(".fcard b").filter({ hasText: "edited" }).count(), 0, "typed markup became elements");
+  await page.done();
+  await app.close();
+});
