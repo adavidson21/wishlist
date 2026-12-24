@@ -28,6 +28,16 @@ import {
 } from "../lib/wishes.js";
 import accountRoutes from "./account.js";
 
+// "Got it myself" shown to your household: the last 90 days, and only if you turned it on (migration 0068).
+const GOT_SELF_SHOWN_DAYS = 90;
+async function gotSelfShared(env, id) {
+  const r = await env.DB.prepare("SELECT household_id, got_self_hh FROM members WHERE id = ?").bind(id).first();
+  return r?.household_id ? !!r.got_self_hh : null;
+}
+const householdSeesGotSelf = async (env, viewer, owner) => viewer !== owner && !!(await env.DB.prepare(
+  "SELECT 1 FROM members o JOIN members v ON v.household_id = o.household_id WHERE o.id = ? AND v.id = ? AND o.household_id IS NOT NULL AND o.got_self_hh = 1",
+).bind(owner, viewer).first());
+
 export default {
 
   async "GET list"(req, env, url) {
@@ -76,6 +86,8 @@ export default {
         // Just the brands. Who is giving one never comes back to the owner.
         giftCards: cards.filter((c) => GIFT_CARD_NAMES.has(c.brand)).map((c) => ({ brand: c.brand })),
         received: receivedOut(all, bday),
+        // Whether your household sees what you got yourself (null: you're not in a household).
+        gotSelfShared: await gotSelfShared(env, me.id),
       };
     }
 
@@ -131,6 +143,12 @@ export default {
         return { received: receivedOut(mine, bday), held: mine.filter((r) => r.held_season).map((r) => ({ id: r.id, title: r.title, held: r.held_season, heldOccasion: kindOfCode(r.held_season, bday) })) };
       })() : {}),
       giftCards: (await giftCardsFor(env, memberId, me.id)).map((c) => (surprise === "hide" ? { ...c, others: 0 } : c)),
+      // Their household, if they chose to share it: what they got themselves lately.
+      ...(await householdSeesGotSelf(env, me.id, memberId) ? { gotSelf: (await env.DB.prepare(
+        `SELECT id, title, url, image_url, price_cents, got_self_at FROM items
+          WHERE owner_id = ? AND got_self_at IS NOT NULL AND removed_at IS NULL AND got_self_at >= ? ORDER BY got_self_at DESC LIMIT 20`,
+      ).bind(memberId, new Date(Date.now() - GOT_SELF_SHOWN_DAYS * 86400000).toISOString()).all()).results
+        .map((r) => ({ id: r.id, title: r.title, url: r.url, image_url: r.image_url, price_cents: r.price_cents, at: r.got_self_at })) } : {}),
       items: results
         .filter((r) => !link.blocked.has(r.id) || marks.some((c) => c.item_id === r.id && c.buyer_id === me.id))
         .map((r) => ({
@@ -341,6 +359,14 @@ export default {
     ).bind(at, today(), at, at, String(b.id || ""), owner).run();
     if (!res.meta.changes) fail(404, "Item not found.");
     return { ok: true };
+  },
+
+  // Show (on: true) or hide what you got yourself from your household. Off by default.
+  async "POST gotself/share"(req, env) {
+    const me = await auth(req, env);
+    const { on } = await body(req);
+    await env.DB.prepare("UPDATE members SET got_self_hh = ? WHERE id = ?").bind(on ? 1 : 0, me.id).run();
+    return { ok: true, on: !!on };
   },
 
   // The Thanked check on a received wish.

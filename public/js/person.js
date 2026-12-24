@@ -9,7 +9,7 @@ import { CHECK_SM, FILTER_I, LINK_I, MINE_TOOLS_AT, ownOrder, simpleBtn, simpleT
 import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, detailChips, editItem, lkCard, lkStatus, nameBlock, rangeLabel, squarePhoto } from "./add.js";
 import { HANDOFF_I, MY_PEOPLE, SEND, forWho, markSeen, personBudget, pickedCircle, sendPersonalInvite, shareInvite } from "./circles.js";
 import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ideaRow, openBudgetFor, openHhSheet, openJustMe, openPurchase, paintGivenCard, stepPill, viewOcc, wireIdeaCards, wireIdeaRows, xmasYear } from "./budget.js";
-import { giveGiftCard, heldCard, pickGiftCards, receivedSection, shareOutside, theirGiftCards, wireReceived } from "./sharing.js";
+import { giveGiftCard, heldCard, pickGiftCards, gotSelfSection, receivedSection, shareOutside, theirGiftCards, wireReceived } from "./sharing.js";
 import { SIZES_STALE_DAYS, SIZE_ALL, andList, bdayIn, bdayPick, bdayText, birthdayPill, daysSince, heroCover, hintsCard, knowCard, monthsAgo, openBdPick, sizeFieldsHtml, tagList } from "./profile.js";
 import { swRow } from "./settings.js";
 import { html, nothing, raw, show } from "./view.js";
@@ -189,6 +189,7 @@ export async function renderPerson(id) {
       : html`<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : empty}
     ${raw(theirGiftCards(list.giftCards, name, id))}
     ${manage ? raw(receivedSection(list.received, id)) : nothing}
+    ${gotSelfSection(list.gotSelf, name)}
     <div id="givenSlot"></div>`;
   const ideasPanel = html`<div class="maybe-head"><span class="lockdot">${raw(LOCK)}</span><strong>${name} never sees these</strong>${raw(tip(ideaMates().length ? "Your household sees yours unless you pick Just me." : "Only you see yours, unless you share one."))}</div>
     ${ideaChips}

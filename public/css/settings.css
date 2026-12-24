@@ -83,6 +83,8 @@
   .received > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--muted); padding: 8px 0; }
   .received > summary::-webkit-details-marker { display: none; }
   .received > summary .chip-n { margin-left: 2px; }
+  .received .sw-row { margin-top: 8px; }
+  .got-self-hh { margin-top: 18px; }
   .rec-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
   .rec-row .t { flex: 1; min-width: 0; }
   .rec-row .t strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -283,7 +283,7 @@ export async function renderMine() {
       <div class="actions" style="margin:0"><button class="btn primary" type="submit">Save</button></div></form>`;
   show(v, html`${raw(circleInviteCards())}${raw(hhInviteCards())}<div id="installSlot"></div><div id="pushSlot"></div>${lastNotice}${data.items.length
     ? html`${switcher}<div id="mPanel" role="tabpanel" aria-labelledby=${view === "maybe" ? "msMaybe" : "msList"}>${view === "maybe" ? maybeSection
-      : html`${liveSection}${hasGc ? nothing : raw(myGiftCards([]))}${raw(receivedSection(data.received))}${raw(shareRow())}`}</div>`
+      : html`${liveSection}${hasGc ? nothing : raw(myGiftCards([]))}${raw(receivedSection(data.received, null, data.gotSelfShared ?? null))}${raw(shareRow())}`}</div>`
     : html`<div class="empty">
       ${raw(giftBox("Drop your first hint"))}
       <strong>Let's start your list</strong>
@@ -293,7 +293,7 @@ export async function renderMine() {
       <p class="footnote">Surprises stay hidden from you.</p>
     </div>
     ${data.giftCards?.length ? raw(myGiftCards(data.giftCards)) : nothing}
-    ${raw(receivedSection(data.received))}`}`);
+    ${raw(receivedSection(data.received, null, data.gotSelfShared ?? null))}`}`);
   paintInstallCard();
   paintPushNudge();
   oneNudge();

@@ -7,6 +7,7 @@ import { $, DI } from "./base.js";
 import { CHECK, CONFETTI, GIFT_SM, OUT, PLUS, api, buzz, closeSheet, esc, lockTip, money, occPicker, occTag, occasionsOf, oops, openSheet, plural, priceIn, reduceMotion, render, setTab, state, tip, toast, wireForm, wireOccPicker } from "./core.js";
 import { party } from "./welcome.js";
 import { STAGES, foldBody, foldHead, stageAt, viewOcc, xmasYear } from "./budget.js";
+import { swRow } from "./settings.js";
 import { html, nothing, raw, show } from "./view.js";
 export const GIFT_LIST = window.GIFT_CARDS || [];
 // A drawing per store group, for stores without a logo (the emoji in giftcards.js stays for the server).
@@ -61,14 +62,17 @@ export function heldCard(held, as = null, asName = "") {
     ${held.length > 1 ? `<button class="linkbtn held-all" type="button" id="gotAll">Got them all</button>` : ""}
   </section>`;
 }
-export function receivedSection(received, as = null) {
+// share: your own list only, whether your household sees what you got yourself (null: no household).
+export function receivedSection(received, as = null, share = null) {
   if (!received?.length) return "";
+  const hh = !as && share !== null && received.some((r) => r.self);
   const open = state.receivedOpen ? " open" : "";
   return `<details class="received"${open} id="receivedBox"><summary>${CHECK} Received <span class="chip-n">${received.length}</span></summary>
     ${received.map((r) => `<div class="rec-row"><span class="t"><strong>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title)}</strong>
       <small>${r.self ? `${as ? "Got it themselves" : "Got it myself"} · ${esc(dayLabel(r.season))}` : esc(((l) => l[0].toUpperCase() + l.slice(1))(r.occasion === "justbecause" ? `Just because · ${dayLabel(r.season)}` : seasonLabel(r.season, as ? "their" : "your", r.occasion)))}</small></span>
       ${r.self ? "" : `<label class="thx"><input type="checkbox" data-thanked="${esc(r.id)}"${r.thanked ? " checked" : ""}> Thanked</label>`}
       <button class="btn small quiet" type="button" data-unreceive="${esc(r.id)}" aria-label="Put back on the list">Put back</button></div>`).join("")}
+    ${hh ? swRow("gotSelfShare", "Show what I got myself to my household", "The last 90 days, on your page. Only your household.", !!share) : ""}
   </details>`;
 }
 export function wireReceived(v, as = null) {
@@ -81,10 +85,23 @@ export function wireReceived(v, as = null) {
     try { await api("item/thanked", { id: c.dataset.thanked, on: c.checked, as: as || undefined }); if (c.checked) buzz(); }
     catch (e) { c.checked = !c.checked; oops(e.message); }
   }));
+  $("#gotSelfShare", v)?.addEventListener("click", async (e) => {
+    const b = e.currentTarget, on = b.getAttribute("aria-checked") !== "true";
+    b.setAttribute("aria-checked", String(on));
+    try { await api("gotself/share", { on }); buzz(); toast(on ? "Your household sees what you got yourself" : "Only you see what you got yourself"); }
+    catch (err) { b.setAttribute("aria-checked", String(!on)); oops(err.message); }
+  });
   v.querySelectorAll("[data-unreceive]").forEach((b) => (b.onclick = async () => {
     try { await api("item/unreceive", { id: b.dataset.unreceive, as: as || undefined }); toast("Back on the list"); state.stale = true; render(); } catch (e) { oops(e.message); }
   }));
 }
+
+// On someone in your household's page, if they share it: what they got themselves in the last 90 days.
+export const gotSelfSection = (list, name) => (!list?.length ? nothing : html`<section class="got-self-hh">
+  <div class="label">${name} got these themselves${raw(tip(`${name} chose to show your household. Nobody else sees this.`))}</div>
+  ${list.map((r) => html`<div class="rec-row"><span class="t"><strong>${r.url ? html`<a href=${r.url} target="_blank" rel="noopener">${r.title}</a>` : r.title}</strong>
+    <small>${new Date(r.at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${r.price_cents != null ? ` · ${money(r.price_cents)}` : ""}</small></span></div>`)}
+</section>`);
 
 // ---------- share outside your circle ----------
 // A read-only link (/s/TOKEN) for people who aren't in your circles. as / asName: someone you look after.

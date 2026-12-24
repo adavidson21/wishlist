@@ -160,3 +160,42 @@ test("I got this myself (••• menu): off the list, into Received, and Put b
   await page.done();
   await app.close();
 });
+
+test("Show what I got myself to my household: off at first, and Mike sees it on Alexis's page once it's on", async () => {
+  const app = await serve((w) => {
+    const crew = w.circle("Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.mike = w.person("Mike", { circle: crew });
+    w.household([w.alexis, w.mike]);
+    w.ids = [w.item(w.alexis, "Lamp")];
+    w.boots = w.item(w.alexis, "Rain <b>boots</b>");
+    w.run("UPDATE items SET received_at = ?1, received_season = 20261201, got_self_at = ?1 WHERE id = ?2", new Date().toISOString(), w.boots);
+  });
+  const page = await open(app, 390);
+  const box = page.locator("#receivedBox");
+  await box.locator("summary").click();
+  const sw = box.locator("#gotSelfShare");
+  assert.equal(await sw.getAttribute("aria-checked"), "false");
+  await sw.click();
+  await box.locator('#gotSelfShare[aria-checked="true"]').waitFor();
+  for (let k = 0; k < 50 && !app.w.sql("SELECT got_self_hh FROM members WHERE id = ?", app.w.alexis.id)[0].got_self_hh; k++) await page.waitForTimeout(100);
+  assert.equal(app.w.sql("SELECT got_self_hh FROM members WHERE id = ?", app.w.alexis.id)[0].got_self_hh, 1);
+  await page.done();
+  // Mike, on Alexis's page.
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+  await ctx.addInitScript((token) => {
+    localStorage.setItem("wishlist-token", token);
+    for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1");
+  }, app.w.mike.token);
+  const mike = await ctx.newPage();
+  const errors = [];
+  mike.on("pageerror", (e) => errors.push(e.message));
+  await mike.goto(`${app.url}/#person/${app.w.alexis.id}`);
+  const sec = mike.locator(".got-self-hh");
+  await sec.locator(".label").getByText("Alexis got these themselves").waitFor();
+  await sec.getByText("Rain <b>boots</b>", { exact: true }).waitFor();
+  assert.equal(await sec.locator("b").count(), 0, "typed markup became elements");
+  await ctx.close();
+  assert.deepEqual(errors, []);
+  await app.close();
+});

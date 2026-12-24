@@ -321,6 +321,7 @@ const ROUTES = {
   "POST item/order": "probe",
   "POST item/got": "probe",
   "POST item/gotself": "probe",
+  "POST gotself/share": "Your own on/off switch. Answers with what you sent.",
   "POST item/thanked": "Received wishes only (already given). Answers ok.",
   "POST item/unreceive": "Received wishes only (already given). Answers ok.",
   "POST item/remove": "Answers ok whether or not it was marked (the build step removes a marked and an unmarked wish).",
