@@ -78,6 +78,13 @@ Screens move from HTML strings (`innerHTML` with `esc()` on every value) to lit-
 - Wiring can stay as it was (`$("#id", v).onclick = ...` after `show()`), or move to `@click=${...}` in the template.
 - Each converted screen gets a browser test that a typed name with markup in it shows as text (see `test/browser/settings.test.mjs`).
 
+**Content security policy** (`src/lib/csp.js`, set on every page by `src/worker.js`): the browser runs only Hints' own script files (and Cloudflare's human check). So:
+
+- No inline `<script>` blocks and no inline handlers (`onerror="..."`, `onclick="..."`) in any page or template: they're blocked. Head code lives in `public/boot.js`, the owner dashboard's in `public/admin.js`.
+- A picture that should go away when it fails to load gets `data-gone="remove"` (the picture), `"parent"` (its box) or `"broken"` (adds `.broken` to its box); one listener in `js/core.js` handles them.
+- Loading something from a new outside site (a script, a font, an API) needs a line in `csp.js` first. Pictures from any https site are already allowed.
+- Anything blocked is reported to Settings > Inbox. In browser tests, `test/browser/server.mjs` serves the same policy and fails the test if anything gets blocked.
+
 ## The API
 
 `src/wishlist.js` starts with the privacy rules every route must keep, then merges the routes from `src/api/` and wraps each call in `handle()`. Each file in `src/api/` exports one object of routes, keyed `"METHOD action"`:

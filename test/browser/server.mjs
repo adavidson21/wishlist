@@ -6,6 +6,7 @@ import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { routes } from "../../src/wishlist.js";
 import { world } from "../harness.mjs";
+import { CSP } from "../../src/lib/csp.js";
 
 const PUBLIC = fileURLToPath(new URL("../../dist/", import.meta.url));
 const TYPES = {
@@ -14,12 +15,23 @@ const TYPES = {
 };
 
 // Starts a server for a world built by `setup(w)`. Returns { url, w, close }.
+// Pages get the real content security policy (src/lib/csp.js). Anything it blocks, the app reports to /api/report;
+// close() then fails the test, so every browser test also checks the policy lets the app work.
 export async function serve(setup = () => {}) {
   const w = world();
   await setup(w);
+  const blocked = [];
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://localhost");
     if (url.pathname.startsWith("/api/")) {
+      if (url.pathname === "/api/report" && req.method === "POST") {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const msg = String(JSON.parse(Buffer.concat(chunks).toString() || "{}").message || "");
+        if (msg.startsWith("Blocked by the security policy")) blocked.push(msg);
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end('{"ok":true}');
+      }
       const handler = routes[url.pathname];
       if (!handler) { res.writeHead(404, { "content-type": "application/json" }); return res.end('{"error":"Not found."}'); }
       const chunks = [];
@@ -34,10 +46,14 @@ export async function serve(setup = () => {}) {
     const path = normalize(url.pathname === "/" || url.pathname.startsWith("/join/") ? "/index.html" : url.pathname);
     try {
       const data = await readFile(join(PUBLIC, path));
-      res.writeHead(200, { "content-type": TYPES[extname(path)] || "application/octet-stream" });
+      const type = TYPES[extname(path)] || "application/octet-stream";
+      res.writeHead(200, { "content-type": type, ...(type.startsWith("text/html") ? { "content-security-policy": CSP } : {}) });
       res.end(data);
     } catch { res.writeHead(404); res.end(); }
   });
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  return { url: `http://127.0.0.1:${server.address().port}`, w, close: () => new Promise((ok) => { server.close(ok); server.closeAllConnections(); }) };
+  return { url: `http://127.0.0.1:${server.address().port}`, w, blocked, close: async () => {
+    await new Promise((ok) => { server.close(ok); server.closeAllConnections(); });
+    if (blocked.length) throw new Error(`The security policy blocked: ${[...new Set(blocked)].join("; ")}`);
+  } };
 }

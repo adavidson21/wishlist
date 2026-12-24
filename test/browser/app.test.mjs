@@ -283,3 +283,31 @@ test("Start a circle: the tour's last slide shows the invite ticket with the cir
   await page.done();
   await app.close();
 });
+
+test("the security policy: injected markup runs no script, the app reports the block, pictures that fail go away", async () => {
+  const app = await family();
+  try {
+    const page = await open(app, app.w.alexis);
+    // As if a name slipped through as markup: an inline handler and an inline script.
+    await page.evaluate(() => {
+      const d = globalThis.document.createElement("div");
+      d.innerHTML = `<img src="/nope.png" onerror="window.pwned = 1"><svg onload="window.pwned = 2"></svg>`;
+      globalThis.document.body.append(d);
+      const s = globalThis.document.createElement("script");
+      s.textContent = "window.pwned = 3";
+      globalThis.document.body.append(s);
+    });
+    await until(() => app.blocked.length >= 1, "the app reported the block");
+    assert.equal(await page.evaluate(() => globalThis.pwned), undefined);
+    assert.ok(app.blocked.every((m) => /script-src/.test(m)), app.blocked.join("; "));
+    // A picture marked data-gone="remove" that fails to load is taken out, with no inline handler.
+    await page.evaluate(() => {
+      const img = globalThis.document.createElement("img");
+      img.id = "gone"; img.dataset.gone = "remove"; img.src = "/missing-photo.png";
+      globalThis.document.body.append(img);
+    });
+    await until(async () => (await page.locator("#gone").count()) === 0, "the broken picture was removed");
+    app.blocked.length = 0; // expected here; any other test with a block fails in close()
+    await page.done();
+  } finally { await app.close(); }
+});

@@ -30,7 +30,7 @@ const gcFindUrl = (g) => `https://www.google.com/search?q=${encodeURIComponent(`
 const squash = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 function giftCard(g, extra = "") {
   // The logo falls back to the emoji if its file can't load (offline before it was ever cached).
-  const mark = g.logo ? `<span class="gc-logo${g.logo.endsWith(".svg") ? " mark" : ""}">${DI(GC_ICON[g.group] || "card", "100%")}<img src="${g.logo}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('broken')"></span>`
+  const mark = g.logo ? `<span class="gc-logo${g.logo.endsWith(".svg") ? " mark" : ""}">${DI(GC_ICON[g.group] || "card", "100%")}<img src="${g.logo}" alt="" loading="lazy" decoding="async" data-gone="broken"></span>`
     : `<span class="gc-emoji">${DI(GC_ICON[g.group] || "card", "1em")}</span>`;
   // The store's name is the focal point: big and bold at the bottom, with its logo and a small "Gift card" tag above.
   return `<span class="gc" style="--gc:${g.color}" aria-hidden="true"><span class="gc-top">${mark}<small class="gc-tag">Gift card</small></span>
