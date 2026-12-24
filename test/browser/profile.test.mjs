@@ -94,3 +94,27 @@ test("Editing your profile shows what you typed and saves it back unchanged", as
   await page.done();
   await app.close();
 });
+
+test("Cover photo: the cover itself is the button, like the profile photo", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  await page.locator(".pf-layout").waitFor();
+  await page.locator('[data-edit="all"]').first().click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator('[data-sec="about"]').click();
+  const cover = sheet.locator("#pickCover");
+  await cover.waitFor();
+  assert.equal(await cover.getAttribute("aria-label"), "Add a cover");
+  assert.match(await cover.getAttribute("class"), /\bempty\b/);
+  assert.equal(await cover.locator(".pic-badge").count(), 1, "camera badge on the cover");
+  assert.equal(await sheet.locator("#removeCover").isHidden(), true);
+  await sheet.getByText("Tap the picture to add a cover").waitFor();
+  assert.equal(await page.locator("#removePhoto").count() <= 1, true, "one Remove photo at most");
+  const box = await cover.boundingBox();
+  assert.ok(box.width > 300 && box.height >= 44, `cover button is ${box.width}x${box.height}`);
+  // Tapping the cover asks for a picture.
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), cover.click()]);
+  assert.equal(chooser.isMultiple(), false);
+  await page.done();
+  await app.close();
+});
