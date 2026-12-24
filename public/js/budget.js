@@ -5,7 +5,7 @@
 // upcoming occasion and how it's coming along), Ideas (your open ideas by person), and History.
 import { $, DI, LOCK } from "./base.js";
 import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, GUESS_TITLE, MSG, PENCIL, PLUS, SPIN, SQUIGGLE, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, host, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
-import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, wireGiftBox } from "./welcome.js";
+import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tourSlides, wireGiftBox } from "./welcome.js";
 import { CHECK_SM } from "./my-list.js";
 import { EXT_I, IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, editItem, ideaKind, imageFor, linkField, photoField, rangeLabel, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireSizeColor, wireWhoChips } from "./add.js";
 import { budgetPrivacy, dedupeBuys, doneLabel, forWho, hhOf, openDoneShare, peopleNames, setDoneTap, sharedNames, toggleDone, wireDone } from "./circles.js";
@@ -1468,12 +1468,7 @@ function budgetGuide() {
       extra: spots ? '<button class="linkbtn" type="button" id="bgSpots" style="margin-top:18px">Show me on the page</button>' : "" },
   ];
   tourEl.dataset.kind = "budget";
-  tourEl.innerHTML = `
-    <div class="tour-top"><div class="dots" aria-hidden="true">${slides.map(() => "<i></i>").join("")}</div>
-      <button class="btn quiet" type="button" id="tourSkip">Close</button></div>
-    <div class="track" id="track">${slides.map((sl, i) => `<section class="slide-card" data-i="${i}" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}">
-      ${sl.scene}<h2>${esc(sl.title)}</h2><p>${esc(sl.text)}</p>${sl.extra || ""}</section>`).join("")}</div>
-    <div class="tour-foot"><button class="add big" type="button" id="tourNext" autofocus>Next</button></div>`;
+  show(tourEl, tourSlides(slides, "Close"));
   tourEl.showModal();
   const track = $("#track", tourEl), next = $("#tourNext", tourEl), cards = [...tourEl.querySelectorAll(".slide-card")], dots = [...tourEl.querySelectorAll(".dots i")];
   let idx = -1;

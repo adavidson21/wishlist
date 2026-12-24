@@ -539,12 +539,12 @@ export async function renderHousehold(id) {
     const auto = householdAuto(people.map((m) => m.name));
     const back = (msg) => { closeSheet(); toast(msg); state.stale = true; render(); };
     const [am, ad] = h.anniversary ? h.anniversary.split("-").map(Number) : [0, 0];
-    openSheet(`<h3>${esc(label)}</h3>
-      ${photoRowHtml(label, `h:${id}`)}
+    openSheet(html`<h3>${label}</h3>
+      ${raw(photoRowHtml(label, `h:${id}`))}
       <hr class="set-div">
       <form id="hhRename2" autocomplete="off"><div class="err" hidden></div>
-        <label class="field"><span>Household name</span><input class="input" name="name" maxlength="40" value="${esc(h.name || "")}" placeholder="${esc(auto)}"></label>
-        <div class="field"><span>Anniversary <em>(optional)</em></span>${bdayPick("am", "ad", am, ad, { label: "Anniversary", icon: "heart" })}</div>
+        <label class="field"><span>Household name</span><input class="input" name="name" maxlength="40" value=${h.name || ""} placeholder=${auto}></label>
+        <div class="field"><span>Anniversary <em>(optional)</em></span>${raw(bdayPick("am", "ad", am, ad, { label: "Anniversary", icon: "heart" }))}</div>
         <button class="btn primary wide" type="submit">Save</button></form>`, (el) => {
       wirePhotoRow(el, async (photo) => { await api("household/photo", { householdId: id, photo }); back(photo ? "Photo saved" : "Photo removed"); });
       if (focusDate) setTimeout(() => openBdPick($("#hhRename2", el)), 300);
@@ -916,16 +916,17 @@ const baby = everyone().find((m) => m.id === id);
   const home = (m) => !!m.householdId && m.householdId === baby?.householdId;
   const people = [...seen.values()].sort((a, b) => home(b) - home(a) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const hhName = (m) => (m.householdId ? householdLabel(m.householdId) : "");
-  const line = (m) => (home(m) ? `In ${esc(name)}'s household` : hhName(m) ? `${esc(name)} moves into ${esc(hhName(m))}` : "");
-  const finder = people.length > 6 ? `<label class="field handoff-find"><span class="vh">Find someone</span>
-      <input class="input" type="search" id="hoFind" placeholder="Find someone" autocomplete="off" enterkeyhint="search"></label>` : "";
-  openSheet(`
-    <h3>Who should look after ${esc(name)}?</h3>
-    <p class="subtle">They add ${esc(name)}'s wishes and keep the list up to date from now on, and ${baby?.managedBy && baby.managedBy !== state.me.id ? esc(personName(baby.managedBy)) : "you"} ${baby?.managedBy && baby.managedBy !== state.me.id ? "stops" : "stop"} managing it. To let ${esc(name)} run it instead, send an invite.</p>
-    ${people.length ? `${finder}<div class="stack" id="hoList" style="margin-top:12px">${people.map((m) => `<button class="member" type="button" data-to="${esc(m.id)}" data-n="${esc(m.name.toLowerCase())}">${avatar(m.name, m.id)}
-        <span class="who"><strong>${esc(m.name)}</strong>${line(m) ? `<small>${line(m)}</small>` : ""}</span>${CHEV}</button>`).join("")}</div>
-      <p class="subtle" id="hoNone" hidden>Nobody by that name in ${esc(name)}'s circles.</p>`
-      : `<p class="subtle">Nobody else in ${esc(name)}'s circles uses the app yet.</p>`}`, (el) => {
+  const line = (m) => (home(m) ? `In ${name}'s household` : hhName(m) ? `${name} moves into ${hhName(m)}` : "");
+  const finder = people.length > 6 ? html`<label class="field handoff-find"><span class="vh">Find someone</span>
+      <input class="input" type="search" id="hoFind" placeholder="Find someone" autocomplete="off" enterkeyhint="search"></label>` : nothing;
+  const other = baby?.managedBy && baby.managedBy !== state.me.id;
+  openSheet(html`
+    <h3>Who should look after ${name}?</h3>
+    <p class="subtle">They add ${name}'s wishes and keep the list up to date from now on, and ${other ? personName(baby.managedBy) : "you"} ${other ? "stops" : "stop"} managing it. To let ${name} run it instead, send an invite.</p>
+    ${people.length ? html`${finder}<div class="stack" id="hoList" style="margin-top:12px">${people.map((m) => html`<button class="member" type="button" data-to=${m.id} data-n=${m.name.toLowerCase()}>${raw(avatar(m.name, m.id))}
+        <span class="who"><strong>${m.name}</strong>${line(m) ? html`<small>${line(m)}</small>` : nothing}</span>${raw(CHEV)}</button>`)}</div>
+      <p class="subtle" id="hoNone" hidden>Nobody by that name in ${name}'s circles.</p>`
+      : html`<p class="subtle">Nobody else in ${name}'s circles uses the app yet.</p>`}`, (el) => {
     $("#hoFind", el)?.addEventListener("input", (e) => {
       const q = e.target.value.trim().toLowerCase();
       let any = false;
@@ -954,36 +955,37 @@ const baby = everyone().find((m) => m.id === id);
 export async function renderLooked(box) {
   if (!box) return;
   let people;
-  try { ({ people } = await api("looked")); } catch (e) { box.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  try { ({ people } = await api("looked")); } catch (e) { show(box, html`<div class="err">${e.message}</div>`); return; }
   if (!box.isConnected) return;
   const yearStart = `${new Date().getFullYear()}-01-01`;
   const fresh = (p) => {
     if (!p.updated) return "";
     const d = daysSince(p.updated);
-    if (p.updated < yearStart) return "<b>Not updated this year</b>";
+    if (p.updated < yearStart) return html`<b>Not updated this year</b>`;
     return d < 7 ? "Updated this week" : `Updated ${monthsAgo(p.updated)}`;
   };
+  // Each bit of a row's status line, " · " between them.
   const status = (p) => [
-    p.wishes ? plural(p.wishes, "wish", "wishes") : "<b>No wishes yet</b>",
+    p.wishes ? plural(p.wishes, "wish", "wishes") : html`<b>No wishes yet</b>`,
     p.wishes ? fresh(p) : "",
     p.inviteSent ? "Invite sent" : "",
     p.justMe ? (p.shared ? "Your household sees them" : "Only you see them")
-      : p.mine ? "" : p.keeper ? `${esc(p.keeper)} looks after them` : p.why === "household" ? "In your household" : "In your circle",
-  ].filter(Boolean).join(" · ");
-  const row = (p) => `<div class="la-row">
-      <button class="la-main" type="button" data-lk-open="${esc(p.id)}">${avatar(p.name, p.id)}<span class="txt"><strong>${esc(p.name)}</strong><small>${status(p)}</small></span></button>
-      <span class="la-acts"><button class="btn small" type="button" data-lk-add="${esc(p.id)}">${PLUS} Wish</button>
-        <button class="iconbtn" type="button" data-lk-more="${esc(p.id)}" aria-label="More for ${esc(p.name)}" title="More">${DOTS}</button></span></div>`;
-  const sec = (title, list, note) => (list.length ? `<div class="la-sec"><div class="label">${title}${note ? tip(note) : ""}</div><div class="la-card">${list.map(row).join("")}</div></div>` : "");
+      : p.mine ? "" : p.keeper ? `${p.keeper} looks after them` : p.why === "household" ? "In your household" : "In your circle",
+  ].filter(Boolean).map((x, k) => html`${k ? " · " : ""}${x}`);
+  const row = (p) => html`<div class="la-row">
+      <button class="la-main" type="button" data-lk-open=${p.id}>${raw(avatar(p.name, p.id))}<span class="txt"><strong>${p.name}</strong><small>${status(p)}</small></span></button>
+      <span class="la-acts"><button class="btn small" type="button" data-lk-add=${p.id}>${raw(PLUS)} Wish</button>
+        <button class="iconbtn" type="button" data-lk-more=${p.id} aria-label=${`More for ${p.name}`} title="More">${raw(DOTS)}</button></span></div>`;
+  const sec = (title, list, note) => (list.length ? html`<div class="la-sec"><div class="label">${title}${note ? raw(tip(note)) : nothing}</div><div class="la-card">${list.map(row)}</div></div>` : nothing);
   // Lists that need something first: no wishes, then stale, then by name.
   const need = (p) => (!p.wishes ? 0 : p.updated && p.updated < yearStart ? 1 : 2);
   const sorted = people.slice().sort((a, b) => need(a) - need(b) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   const kids = sorted.filter((p) => !p.justMe && p.kid), off = sorted.filter((p) => !p.justMe && !p.kid), jm = sorted.filter((p) => p.justMe);
-  box.innerHTML = `${people.length ? "" : `<p class="la-empty">Nobody yet. Add a kid, a grandparent or anyone who doesn't use Hints, and you'll keep their list here.</p>`}
+  show(box, html`${people.length ? nothing : html`<p class="la-empty">Nobody yet. Add a kid, a grandparent or anyone who doesn't use Hints, and you'll keep their list here.</p>`}
     ${sec("Kids", kids, "Everyone in their circles sees their list. Kids never sign in with the circle link; send an invite when they're old enough.")}
     ${sec("Not on Hints", off, "Everyone in their circles sees their list. Send an invite and the list becomes theirs.")}
     ${sec("Just for you", jm, "Nobody in your circles sees them. A budget, ideas and purchases, like a teacher or the bus driver.")}
-    <button class="add soft" type="button" id="lkAdd">${PLUS} Add a person who isn't on Hints</button>`;
+    <button class="add soft" type="button" id="lkAdd">${raw(PLUS)} Add a person who isn't on Hints</button>`);
   const byId = (id) => people.find((p) => p.id === id);
   box.querySelectorAll("[data-lk-open]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.lkOpen)));
   box.querySelectorAll("[data-lk-add]").forEach((b) => (b.onclick = () => editItem(null, { as: b.dataset.lkAdd })));
@@ -992,12 +994,12 @@ export async function renderLooked(box) {
     const p = byId(b.dataset.lkMore);
     if (!p) return;
     const inCircle = !p.justMe && state.groups.some((g) => g.members.some((m) => m.id === p.id));
-    openSheet(`<h3>${esc(p.name)}</h3>
+    openSheet(html`<h3>${p.name}</h3>
       <div class="more-list">
-        <button class="btn wide" type="button" data-m="open">Open ${esc(p.name)}'s list</button>
-        ${inCircle ? `<button class="btn wide" type="button" data-m="invite">${p.inviteSent ? `Resend ${esc(p.name)}'s invite` : `Invite ${esc(p.name)} to Hints`}</button>
-          <button class="btn wide" type="button" data-m="handoff">Hand off to someone else</button>` : ""}
-        ${p.justMe ? `<button class="btn wide" type="button" data-m="who">Who sees ${esc(p.name)}</button>` : ""}
+        <button class="btn wide" type="button" data-m="open">Open ${p.name}'s list</button>
+        ${inCircle ? html`<button class="btn wide" type="button" data-m="invite">${p.inviteSent ? `Resend ${p.name}'s invite` : `Invite ${p.name} to Hints`}</button>
+          <button class="btn wide" type="button" data-m="handoff">Hand off to someone else</button>` : nothing}
+        ${p.justMe ? html`<button class="btn wide" type="button" data-m="who">Who sees ${p.name}</button>` : nothing}
       </div>`, (el) => {
       const go = {
         open: () => setTab("family", p.id),
@@ -1029,29 +1031,29 @@ export function addManaged(only = "", { see, householdId, after } = {}) {
   const opts = [...(inCircles ? [["circle", "A circle"]] : []), ...(hh ? [["household", "My household"]] : []), ["me", "Just me"]];
   const why = {
     circle: "Everyone in the circles you pick sees their list and can buy for them. You add their wishes, and you can send them their own invite link anytime.",
-    household: `Only ${hh ? esc(hh.label) : "your household"} can see them. You plan budgets, ideas and purchases together. Nobody in your circles sees them.`,
+    household: `Only ${hh ? hh.label : "your household"} can see them. You plan budgets, ideas and purchases together. Nobody in your circles sees them.`,
     me: "Only you can see them. You get a budget, ideas and purchases for them, like a teacher, the bus driver or Coworkers. Nobody in your circles sees them.",
   };
-  openSheet(householdId ? `
-    <h3>Add someone to ${esc(intoHh)}</h3>
-    <p class="subtle">Someone who isn't on Hints yet. They join ${esc(intoHh)}${hhCircles.length ? ` in ${esc(andList(hhCircles))}` : ""}. Add their wishes now, then send them an invite when they're ready.</p>
+  openSheet(householdId ? html`
+    <h3>Add someone to ${intoHh}</h3>
+    <p class="subtle">Someone who isn't on Hints yet. They join ${intoHh}${hhCircles.length ? ` in ${andList(hhCircles)}` : ""}. Add their wishes now, then send them an invite when they're ready.</p>
     <form id="mgForm" autocomplete="off">
       <div class="err" hidden></div>
-      ${nameFields("Their")}
+      ${raw(nameFields("Their"))}
       <label class="check"><span>They're a kid<small>Shows a Kid tag and reminds you about their sizes</small></span><input type="checkbox" name="kid"></label>
       <button class="btn primary wide" type="submit" style="margin-top:12px">Add them</button>
-    </form>` : `
+    </form>` : html`
     <h3>Add a person who isn't on Hints</h3>
     <form id="mgForm" autocomplete="off">
       <div class="err" hidden></div>
-      ${nameFields("Their")}
+      ${raw(nameFields("Their"))}
       <h4 class="fsec-h" style="margin-top:12px">Who can see them?</h4>
-      ${opts.length > 1 ? `<div class="seg" role="radiogroup" aria-label="Who can see them" id="mgSee">${opts.map(([k, l]) => `<button type="button" role="radio" data-v="${k}" aria-checked="${k === mode}">${l}</button>`).join("")}</div>` : ""}
+      ${opts.length > 1 ? html`<div class="seg" role="radiogroup" aria-label="Who can see them" id="mgSee">${opts.map(([k, l]) => html`<button type="button" role="radio" data-v=${k} aria-checked=${String(k === mode)}>${l}</button>`)}</div>` : nothing}
       <p class="subtle" id="mgWhy" style="margin-top:8px">${why[mode]}</p>
-      <div id="mgCircle"${mode === "circle" ? "" : " hidden"}>
-        ${multi() ? `<fieldset class="fsec"><h4 class="fsec-h">Which circles?</h4>
-          ${state.groups.map((g) => `<label class="check"><span>${esc(g.name)}</span><input type="checkbox" name="g:${esc(g.id)}"${tick(g) ? " checked" : ""}></label>`).join("")}</fieldset>` : ""}
-        ${hh ? `<label class="check"><span>Add to my household<small>Joins ${esc(hh.label)}, so everyone in it can help with their list</small></span><input type="checkbox" name="liveWithMe"></label>` : ""}
+      <div id="mgCircle" ?hidden=${mode !== "circle"}>
+        ${multi() ? html`<fieldset class="fsec"><h4 class="fsec-h">Which circles?</h4>
+          ${state.groups.map((g) => html`<label class="check"><span>${g.name}</span><input type="checkbox" name=${`g:${g.id}`} ?checked=${tick(g)}></label>`)}</fieldset>` : nothing}
+        ${hh ? html`<label class="check"><span>Add to my household<small>Joins ${hh.label}, so everyone in it can help with their list</small></span><input type="checkbox" name="liveWithMe"></label>` : nothing}
       </div>
       <label class="check"><span>They're a kid<small>Shows a Kid tag and reminds you about their sizes</small></span><input type="checkbox" name="kid"></label>
       <button class="btn primary wide" type="submit" style="margin-top:12px">Add them</button>
@@ -1060,7 +1062,7 @@ export function addManaged(only = "", { see, householdId, after } = {}) {
       el.querySelectorAll("#mgSee [data-v]").forEach((b) => (b.onclick = () => {
         mode = b.dataset.v;
         el.querySelectorAll("#mgSee [data-v]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
-        $("#mgWhy", el).innerHTML = why[mode];
+        $("#mgWhy", el).textContent = why[mode];
         $("#mgCircle", el).hidden = mode !== "circle";
         buzz();
       }));
@@ -1105,25 +1107,26 @@ export function editManagedProfile(member, name, sec = "") {
   const [bm, bd] = p.birthday ? p.birthday.split("-").map(Number) : [0, 0];
   const real = member.fullName || member.name;
   if (!sec) {
-    const row = (k) => `<button class="hh-link" type="button" data-sec="${k}"><span class="mg-txt"><strong>${k === "about" ? `About ${esc(name)}` : MG_SECTIONS[k][0]}</strong><small>${MG_SECTIONS[k][1]}</small></span>${CHEV}</button>`;
-    return openSheet(`<h3>${esc(name)}</h3><div class="stack">${Object.keys(MG_SECTIONS).map(row).join("")}</div>`, (el) => {
+    const row = (k) => html`<button class="hh-link" type="button" data-sec=${k}><span class="mg-txt"><strong>${k === "about" ? `About ${name}` : MG_SECTIONS[k][0]}</strong><small>${MG_SECTIONS[k][1]}</small></span>${raw(CHEV)}</button>`;
+    return openSheet(html`<h3>${name}</h3><div class="stack">${Object.keys(MG_SECTIONS).map(row)}</div>`, (el) => {
       el.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => editManagedProfile(member, name, b.dataset.sec)));
     });
   }
-  const part = (k, html) => `<div data-part="${k}"${k === sec ? "" : " hidden"}>${html}</div>`;
-  openSheet(`
-    <h3>${sec === "about" ? `About ${esc(name)}` : MG_SECTIONS[sec][0]}</h3>
-    ${sec === "about" ? `<div id="mgPhoto">${photoRowHtml(real, member.id)}</div>` : ""}
+  // Every section's fields, the others hidden.
+  const part = (k, body) => html`<div data-part=${k} ?hidden=${k !== sec}>${body}</div>`;
+  openSheet(html`
+    <h3>${sec === "about" ? `About ${name}` : MG_SECTIONS[sec][0]}</h3>
+    ${sec === "about" ? html`<div id="mgPhoto">${raw(photoRowHtml(real, member.id))}</div>` : nothing}
     <form id="mgProfileForm" autocomplete="off">
       <div class="err" hidden></div>
-      ${part("about", `${nameFields("", real, member.lastName || "")}
-      <div class="field"><span>Birthday <em>(optional)</em></span>${bdayPick("bm", "bd", bm, bd)}</div>
-      <label class="check"><span>${esc(name)} is a kid<small>Shows a Kid tag and reminds you to keep their sizes up to date</small></span><input type="checkbox" name="kid"${p.kid ? " checked" : ""}></label>`)}
-      ${part("sizes", `${sizeFieldsHtml(p.sizes || {})}
-      <label class="field"><span>Already has <em>(optional)</em></span><input class="input" name="owns" value="${esc((p.owns || []).join(", "))}" placeholder="So nobody buys a second one"></label>`)}
-      ${part("tags", `<label class="field"><span>Loves <em>(optional)</em></span><input class="input" name="likes" value="${esc((p.likes || []).join(", "))}" placeholder="Things they're into, with commas between"></label>
-      <label class="field"><span>Nopes <em>(optional)</em></span><input class="input" name="dislikes" value="${esc((p.dislikes || []).join(", "))}" placeholder="Things to skip"></label>`)}
-      ${part("careful", `<label class="field"><span>Allergies and hard nos <em>(optional)</em></span><textarea class="input" name="avoid" maxlength="300">${esc(p.avoid || "")}</textarea></label>`)}
+      ${part("about", html`${raw(nameFields("", real, member.lastName || ""))}
+      <div class="field"><span>Birthday <em>(optional)</em></span>${raw(bdayPick("bm", "bd", bm, bd))}</div>
+      <label class="check"><span>${name} is a kid<small>Shows a Kid tag and reminds you to keep their sizes up to date</small></span><input type="checkbox" name="kid" ?checked=${!!p.kid}></label>`)}
+      ${part("sizes", html`${raw(sizeFieldsHtml(p.sizes || {}))}
+      <label class="field"><span>Already has <em>(optional)</em></span><input class="input" name="owns" value=${(p.owns || []).join(", ")} placeholder="So nobody buys a second one"></label>`)}
+      ${part("tags", html`<label class="field"><span>Loves <em>(optional)</em></span><input class="input" name="likes" value=${(p.likes || []).join(", ")} placeholder="Things they're into, with commas between"></label>
+      <label class="field"><span>Nopes <em>(optional)</em></span><input class="input" name="dislikes" value=${(p.dislikes || []).join(", ")} placeholder="Things to skip"></label>`)}
+      ${part("careful", html`<label class="field"><span>Allergies and hard nos <em>(optional)</em></span><textarea class="input" name="avoid" maxlength="300" .value=${p.avoid || ""}></textarea></label>`)}
       <button class="btn primary wide" type="submit">Save</button>
     </form>`, (el) => {
       if ($("#mgPhoto", el)) wirePhotoRow($("#mgPhoto", el), async (photo) => { await api("profile", { as: member.id, photo }); closeSheet(); toast(photo ? "Photo saved" : "Photo removed"); state.stale = true; render(); }, { tile: false });
@@ -1151,13 +1154,13 @@ export function editManagedProfile(member, name, sec = "") {
 function editPerson(member) {
   const real = member.fullName || member.name;
   const hasNick = member.name !== real;
-  openSheet(`
-    <h3>${esc(real)}${lockTip("Only you see your nickname for them.")}</h3>
+  openSheet(html`
+    <h3>${real}${raw(lockTip("Only you see your nickname for them."))}</h3>
     <form id="personForm" autocomplete="off">
       <div class="err" hidden></div>
       <label class="field"><span>Nickname</span>
-        <input class="input" name="nickname" maxlength="40" value="${hasNick ? esc(member.name) : ""}" placeholder="${esc(real)}"></label>
-      <p class="hint" style="margin-top:0">What you call them in Hints. ${esc(real)} never sees it.</p>
+        <input class="input" name="nickname" maxlength="40" value=${hasNick ? member.name : ""} placeholder=${real}></label>
+      <p class="hint" style="margin-top:0">What you call them in Hints. ${real} never sees it.</p>
       <button class="btn primary wide" type="submit">Save</button>
     </form>`, (el) => {
       wireForm($("#personForm", el), async ({ nickname }) => {

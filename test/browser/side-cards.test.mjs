@@ -121,3 +121,27 @@ for (const width of [390, 1280]) {
     await app.close();
   });
 }
+
+test("People you look after: names show as typed, with the menu, Hand off and Add a person", async () => {
+  const app = await world();
+  const page = await open(app, 390, "#settings/looked");
+  const row = page.locator(".la-row").filter({ hasText: KID });
+  await row.locator("strong").getByText(KID, { exact: true }).waitFor();
+  await row.locator("small b").getByText("No wishes yet").waitFor();
+  await row.locator("[data-lk-more]").click();
+  const sheet = page.locator("#sheet");
+  await sheet.locator("h3").getByText(KID, { exact: true }).waitFor();
+  await sheet.locator("[data-m=invite]").getByText(`Invite ${KID} to Hints`).waitFor();
+  await sheet.locator("[data-m=handoff]").click();
+  await sheet.locator("h3").getByText(`Who should look after ${KID}?`, { exact: true }).waitFor();
+  await sheet.locator("#hoList strong").getByText(SAM, { exact: true }).waitFor();
+  assert.equal(await sheet.locator("h3 b, .who u, .subtle b").count(), 0, "typed markup became elements");
+  await page.locator("#sheet .sheet-close").click();
+  await page.locator("#lkAdd").click();
+  await sheet.locator("h3").getByText("Add a person who isn't on Hints").waitFor();
+  await sheet.locator('#mgSee [data-v="me"]').click();
+  await sheet.locator("#mgWhy").getByText("Only you can see them.", { exact: false }).waitFor();
+  await page.locator("#sheet .sheet-close").click();
+  await page.done();
+  await app.close();
+});
