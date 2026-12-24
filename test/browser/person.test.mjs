@@ -180,3 +180,32 @@ test("a wish Sam got himself stays for whoever marked it, with a note saying so"
   await simple.done();
   await app2.close();
 });
+
+test("I'll get this, just because: pick the day you'll give it, saved and shown on the card", async () => {
+  const app = await world();
+  const page = await open(app, 390);
+  const sheet = page.locator("#sheet");
+  const socks = page.locator(`article.wish[data-key="item:${app.w.socks}"]`);
+  await socks.locator("[data-mark]").click();
+  const form = page.locator("#markForm");
+  await form.waitFor();
+  const day = form.locator("[data-jb]");
+  assert.equal(await day.isVisible(), false, "the day only shows for Just because");
+  await form.locator('[data-occ] [data-v="jb"]').click();
+  await day.waitFor();
+  const want = await day.getAttribute("min");
+  assert.ok(want && (await day.inputValue()) > want, "starts after today (two weeks out)");
+  // Pick a day ten days out.
+  const pick = new Date(`${want}T00:00:00Z`);
+  pick.setUTCDate(pick.getUTCDate() + 10);
+  const iso = pick.toISOString().slice(0, 10);
+  await day.fill(iso);
+  await form.locator("[type=submit]").click();
+  await sheet.waitFor({ state: "hidden" });
+  await socks.locator(".mine-line").getByText("You're getting this just because").waitFor();
+  const code = Number(iso.replaceAll("-", ""));
+  for (let k = 0; k < 50 && !app.w.sql("SELECT season FROM claims WHERE item_id = ?", app.w.socks).length; k++) await page.waitForTimeout(100);
+  assert.equal(app.w.sql("SELECT season FROM claims WHERE item_id = ?", app.w.socks)[0].season, code);
+  await page.done();
+  await app.close();
+});

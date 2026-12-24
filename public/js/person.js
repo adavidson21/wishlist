@@ -108,7 +108,8 @@ export async function renderPerson(id) {
 
   // Budget for their next occasion (Christmas or their birthday, whichever comes first), preferring one with a budget.
   let meter = "";
-  const next = plan?.occasions.find((o) => personBudget(plan, o).budget != null) || plan?.occasions[0];
+  const occs = plan?.occasions.filter((o) => !o.justBecause) || [];
+  const next = occs.find((o) => personBudget(plan, o).budget != null) || occs[0];
   const share = next && personBudget(plan, next);
   // Tapping it opens their budget sheet (what you got them, ideas, past years), the same one Budget used to open.
   const forWhat = next && (xmasOnly(next) ? `${esc(name)} this Christmas` : `${esc(name)}'s ${occName(next)}`);
@@ -1483,7 +1484,7 @@ export function markPurchased(kind, x, name, personId, opts = {}) {
         ${Array.from({ length: maxQty }, (_, k) => html`<option value=${k + 1} ?selected=${(mineQty || 1) === k + 1}>${k + 1}</option>`)}</select></label>` : nothing}
       <label class="field"><span>${chip ? "Your share" : "Price you paid"}</span>
         <div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value=${priceIn(paid)} placeholder=${chip ? "Optional" : x.price_range ? "What you paid (optional)" : "0"} aria-label=${chip ? "Your share" : "Price"}></div></label>
-      ${chip && grp && (joining || othersInGroup) ? nothing : raw(occPicker(personId, x.claim?.occasion))}
+      ${chip && grp && (joining || othersInGroup) ? nothing : raw(occPicker(personId, x.claim?.occasion, { justBecause: true }))}
       ${goesBox}
       ${editing || chip ? nothing : html`<p class="hint">Not bought yet? Mark it anyway so nobody doubles up.</p>`}
       ${editing ? html`<button class="btn primary wide" type="submit">Save</button><p class="hint remove-hint"><button class="linkbtn" type="button" id="unmark">${chip ? "Leave the group gift" : "I'm not getting it after all"}</button></p>`

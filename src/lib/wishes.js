@@ -4,7 +4,7 @@ import {
   ACTIVE_CLAIM, GIFT_CARD_NAMES, IDEA_PHOTO_URL, LIMITS, PAY_APPS, WISH_PHOTO_URL, fail, nicknamesFor, now,
   text, today,
 } from "./core.js";
-import { pickOccasion } from "./occasions.js";
+import { kindOfCode, pickOccasion } from "./occasions.js";
 import { householdOf } from "./households.js";
 import { cents, sharesGroup } from "./members.js";
 import { pushRecipients, pushTo } from "./notify.js";
@@ -129,10 +129,11 @@ export function giftOut(item, rows, meId, nicks, detail = true) {
   return { gift, claim };
 }
 
-// Received wishes, newest first. Never says who gave them.
-export const receivedOut = (rows) => rows.filter((r) => r.received_at)
+// Received wishes, newest first. Never says who gave them. bday: the owner's ({ month, day }), so a just-because
+// gift says so (occasion: christmas, birthday or justbecause).
+export const receivedOut = (rows, bday = null) => rows.filter((r) => r.received_at)
   .sort((a, b) => (b.received_season - a.received_season) || b.received_at.localeCompare(a.received_at))
-  .map((r) => ({ id: r.id, title: r.title, url: r.url, image_url: r.image_url, price_cents: r.price_cents, season: r.received_season, thanked: !!r.thanked_at, ...(r.got_self_at ? { self: true } : {}) }));
+  .map((r) => ({ id: r.id, title: r.title, url: r.url, image_url: r.image_url, price_cents: r.price_cents, season: r.received_season, occasion: r.got_self_at ? null : kindOfCode(r.received_season, bday), thanked: !!r.thanked_at, ...(r.got_self_at ? { self: true } : {}) }));
 
 export const itemOut = (r) => ({
   id: r.id,
@@ -256,7 +257,7 @@ export async function setIdeaClaim(env, me, ideaId, on, price, occasion, status 
   const paid = cents(price);
   if (on) {
     if (idea.buyer_id && idea.buyer_id !== me.id) fail(409, "Someone already marked this as purchased.");
-    const s = await pickOccasion(env, idea.subject_id, occasion, idea.claim_season ?? undefined);
+    const s = await pickOccasion(env, idea.subject_id, occasion, idea.claim_season ?? undefined, { justBecause: true });
     if (idea.buyer_id) {
       await env.DB.prepare("UPDATE idea_claims SET price_cents = ?, season = ? WHERE idea_id = ? AND season = ?")
         .bind(paid, s, ideaId, idea.claim_season).run();

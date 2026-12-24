@@ -4,7 +4,7 @@
 // Four tabs: People (everyone as one checklist, Christmas or Birthdays), Bought (every gift you've bought for an
 // upcoming occasion and how it's coming along), Ideas (your open ideas by person), and History.
 import { $, DI, LOCK } from "./base.js";
-import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, GUESS_TITLE, MSG, PENCIL, PLUS, SPIN, SQUIGGLE, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, host, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
+import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, GUESS_TITLE, MSG, PENCIL, PLUS, SPIN, SQUIGGLE, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, host, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
 import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tourSlides, wireGiftBox } from "./welcome.js";
 import { CHECK_SM } from "./my-list.js";
 import { EXT_I, IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, editItem, ideaKind, imageFor, linkField, photoField, rangeLabel, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireSizeColor, wireWhoChips } from "./add.js";
@@ -69,7 +69,7 @@ const PIN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke=
 const estMoney = (x, cents) => `${x.estimate ? "~" : ""}${money(cents)}`;
 export const allBuys = (t) => dedupeBuys(t.people.flatMap((p) => p.occasions.flatMap((o) => o.purchases.map((x) => ({ x: x.total_cents != null ? { ...x, spent_cents: x.total_cents } : x, p, o })))))
   .sort((a, b) => a.o.code - b.o.code || String(a.x.date).localeCompare(String(b.x.date)));
-const occLabel = (p, o) => (xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} · ${occDay(o)}`);
+const occLabel = (p, o) => occTitle(p.name, o);
 // Gift cards (a wished-for card, or an idea named "... gift card") use the same steps under different names:
 // "home" is Bought (it's in your hands) and "wrapped" is In a card. A card bought at the store starts at Bought.
 const isCardBuy = (x) => x.kind === "giftcard" || /gift ?card/i.test(x.title || "");
@@ -79,7 +79,7 @@ const stageName = (x, n = stageAt(x.status)) => (isCardBuy(x) ? CARD_STEPS[n] : 
 // person's next occasion, as planned money on their budget, and shows on To do under Gift cards to buy.
 const isCardIdea = (i) => /gift ?card/i.test(i.title || "");
 const storeOf = (title) => String(title || "").replace(/\s*e?-?gift ?card\s*/i, " ").trim() || "Gift card";
-const nextOcc = (p) => p.occasions.reduce((a, o) => (!a || o.code < a.code ? o : a), null);
+const nextOcc = (p) => p.occasions.reduce((a, o) => (o.justBecause || (a && a.code <= o.code) ? a : o), null);
 const plannedCards = (p, o) => (o && nextOcc(p)?.code === o.code ? p.ideas.filter(isCardIdea) : []);
 const plannedCents = (p, o) => plannedCards(p, o).reduce((n, i) => n + (i.price_cents || 0), 0);
 // Bought a planned card (or any idea) at the store: it starts at Bought, with Undo. Refreshes the tab after.
@@ -1024,7 +1024,8 @@ function editPurchase(x, p, o) {
   const money0 = x.total_cents ?? x.spent_cents;
   // Which occasion it counts toward (Christmas or their birthday), for someone with both coming up. A group gift
   // goes with the occasion it was started for, and a wished gift card stays where it was given.
-  const occOk = !theirs && !x.chipIn && x.kind !== "giftcard" && occasionsOf(p.id).length > 1;
+  // A just-because gift keeps its day (it's set when you mark it).
+  const occOk = !theirs && !x.chipIn && x.kind !== "giftcard" && occasionsOf(p.id).length > 1 && !o.justBecause;
   // tile, lockTip, avatar, occPicker and estMoney are the app's own markup (they escape what they draw).
   openSheet(html`
     <div class="gp-head">${raw(tile(x, x.kind === "idea" ? "idea" : "item"))}
@@ -1248,7 +1249,13 @@ function histPeople(entries) {
   }
   return [...by.values()];
 }
-const histOccName = (season) => (season % 10000 === 1225 ? `Christmas ${histYear(season)}` : `Birthday ${histYear(season)}`);
+// What an occasion in History was for: the server sends occasion (christmas, birthday, justbecause) on each gift.
+const histKind = (season, kind) => kind || (season % 10000 === 1225 ? "christmas" : "birthday");
+const histDay = (season) => occDay({ date: `${histYear(season)}-${Math.floor(season / 100) % 100}-${season % 100}` });
+const histOccName = (season, kind, whose = "") => {
+  const k = histKind(season, kind);
+  return k === "christmas" ? `Christmas ${histYear(season)}` : k === "justbecause" ? `Just because · ${histDay(season)}, ${histYear(season)}` : `${whose ? `${whose} birthday` : "Birthday"} ${histYear(season)}`;
+};
 // History is drawn with lit-html templates: names, gift titles and notes are escaped by them.
 function histPersonRow(r, n) {
   const id = r.gifts.find((g) => g.subjectId)?.subjectId || r.key;
@@ -1278,7 +1285,7 @@ function openHistorySheet(r) {
   openSheet(html`<h3>${r.name}</h3>
     ${who ? sheetPeople([who]) : nothing}
     <div class="bs-money"><div class="bs-money-top"><span class="bs-money-t"><b class=${over ? "over" : ""}>${money(r.spent)} given</b>
-      <small>${r.budget != null ? `${over ? `${money(r.spent - r.budget)} over` : `${money(r.budget - r.spent)} under`} a ${money(r.budget)} budget · ` : ""}${histOccName(r.season)}</small></span></div></div>
+      <small>${r.budget != null ? `${over ? `${money(r.spent - r.budget)} over` : `${money(r.budget - r.spent)} under`} a ${money(r.budget)} budget · ` : ""}${histOccName(r.season, r.gifts[0]?.occasion)}</small></span></div></div>
     <div class="label occ-label bs-label"><span>Gave<span class="chip-n">${r.gifts.length}</span></span></div>
     ${r.gifts.length ? histList(r.gifts.map((g) => histCard(g))) : html`<p class="subtle">No gifts listed.</p>`}`, (el) => {
     el.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { closeSheet(); setTab("family", b.dataset.open); }));
@@ -1318,7 +1325,8 @@ async function renderHistoryTab(v) {
       const yt = inYear.reduce((n, r) => n + (r.spent || 0), 0);
       const yb = inYear.reduce((n, r) => n + (r.budget || 0), 0);
       out.push(html`<div class="hist-year"><h3>${y}</h3><span>${yt ? money(yt) : ""}${yb ? html`<small> of ${money(yb)}</small>` : nothing}</span></div>`);
-      for (const [label, list] of [["Christmas", inYear.filter((r) => r.season % 10000 === 1225)], ["Birthdays", inYear.filter((r) => r.season % 10000 !== 1225)]]) {
+      const ofKind = (k) => inYear.filter((r) => histKind(r.season, r.gifts[0]?.occasion) === k);
+      for (const [label, list] of [["Christmas", ofKind("christmas")], ["Birthdays", ofKind("birthday")], ["Just because", ofKind("justbecause")]]) {
         if (!list.length) continue;
         out.push(html`<div class="hist-occ">${label}</div><div class="stack">${list.map((r) => histPersonRow(r, rows.push(r) - 1))}</div>`);
       }
@@ -1342,7 +1350,7 @@ export async function paintGivenCard(slot, id, name) {
   if (!gifts.length || !slot.isConnected) return;
   const recent = gifts.slice(0, 5);
   show(slot, html`<div class="label">You've given ${name}${raw(tip("Gifts for past Christmases and birthdays. Only you (and your household) see this."))}</div>
-    ${histList(recent.map((g) => histCard(g, g.season % 10000 === 1225 ? `Christmas ${histYear(g.season)}` : `Birthday ${histYear(g.season)}`)))}
+    ${histList(recent.map((g) => histCard(g, histOccName(g.season, g.occasion))))}
     ${gifts.length > recent.length ? html`<button class="linkbtn given-all" type="button" id="givenAll">See all ${gifts.length}</button>` : nothing}`);
   $("#givenAll", slot)?.addEventListener("click", () => { state.histQ = name; setBudgetTab("history"); setTab("notes"); });
 }
@@ -1364,7 +1372,7 @@ async function paintSheetHistory(slot, people) {
     else { if (!had.names.includes(g.subjectName)) had.names.push(g.subjectName); had.spent_cents = (had.spent_cents || 0) + (g.spent_cents || 0); }
   }
   gifts = [...byKey.values()].sort((a, b) => b.season - a.season);
-  const occ = (g) => (g.season % 10000 === 1225 ? `Christmas ${histYear(g.season)}` : `${many ? `${g.subjectName}'s birthday` : "Birthday"} ${histYear(g.season)}`);
+  const occ = (g) => histOccName(g.season, g.occasion, many ? `${g.subjectName}'s` : "");
   const total = gifts.reduce((n, g) => n + (g.spent_cents || 0), 0);
   const MAX = 8;
   const shown = gifts.slice(0, MAX);
@@ -1922,7 +1930,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         occSubject = who;
         const occ = occasionsOf(who);
         const want = idea.claim?.occasion ?? (opts.view === "birthday" ? occ.find((o) => o.birthday)?.code : occ.find((o) => o.christmas)?.code);
-        box.innerHTML = who ? occPicker(who, want) : "";
+        box.innerHTML = who ? occPicker(who, want, { justBecause: true }) : "";
         occasion = wireOccPicker(box);
       };
       // Heads up when the idea matches one of their Nopes. Never blocks: the button just says Save anyway.

@@ -179,6 +179,12 @@
   .seg button { min-height: 44px; border: 0; border-radius: 10px; background: none; font-weight: 700; font-size: 15px; color: var(--muted); }
   .seg button[aria-checked="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   .seg.two { grid-template-columns: repeat(2, 1fr); }
+  /* Which occasion a gift is for: "Just because" opens a day picker under it. */
+  .occ-field .seg button { font-size: 14px; line-height: 1.2; padding: 4px 6px; }
+  .jb-day { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 4px; }
+  .jb-day[hidden], .jb-note[hidden] { display: none; }
+  .jb-day span { font-weight: 600; color: var(--muted); font-size: 14px; }
+  .jb-day input { width: auto; min-height: 44px; }
   .occ-when { color: var(--brand) !important; font-weight: 700; }
   .new-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; vertical-align: 2px; }
   .still-need { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
