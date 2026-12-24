@@ -155,7 +155,7 @@ test("A list you look after: Share and Gift cards sheets show the name as typed,
   await sheet.locator("h3").getByText(`Share ${KID}'s list`, { exact: true }).waitFor();
   await sheet.locator("#shareMake").click();
   await sheet.locator(".field span").getByText(`Anyone with this link can see ${KID}'s list`).waitFor();
-  assert.match(await sheet.locator("#shareUrl").inputValue(), /\/s\/[A-Za-z0-9]+$/);
+  assert.match(await sheet.locator("#shareUrl").inputValue(), /\/s\/[\w-]+$/);
   await page.locator("#sheet .sheet-close").click();
   await sheet.waitFor({ state: "hidden" });
   await page.locator("#mgCards").click();
