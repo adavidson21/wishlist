@@ -110,11 +110,32 @@ test("never answered: received after 30 days, and the question stops", async () 
   assert.deepEqual([mine.askOpened, mine.received.length, titles(mine)], [null, 3, ["Mug"]]);
 });
 
-test("not asked before the day passes, without wishes, or about a day still to come", async () => {
+test("not asked before the day, without wishes, or about a day still to come", async () => {
   const { w, alexis, sam } = await setup(true);
-  w.today(XMAS);
-  assert.equal((await w.api(alexis, "GET list")).askOpened, null, "Christmas Day itself");
+  w.today(20261224);
+  assert.equal((await w.api(alexis, "GET list")).askOpened, null, "the day before");
   assert.equal((await w.call(alexis, "POST list/opened", { code: XMAS })).status, 400);
   w.today(20261226);
   assert.equal((await w.api(sam, "GET list")).askOpened, null, "nothing on Sam's list");
+});
+
+test("on Christmas Day: asked the same either way, and a yes lets them tidy their list right away", async () => {
+  const seen = [];
+  for (const spoiled of [false, true]) {
+    const x = await setup(spoiled);
+    x.w.today(XMAS);
+    seen.push(await view(x));
+  }
+  for (const [i, [what, plain]] of seen[0].entries()) assert.deepEqual(seen[1][i][1], plain, `${what} (${i}) gives it away`);
+  const { w, alexis, sam, ids } = await setup(true);
+  const pat = w.person("Pat", { circle: w.sql("SELECT id FROM groups")[0].id });
+  w.today(XMAS);
+  assert.deepEqual((await w.api(alexis, "GET list")).askOpened, { code: XMAS, kinds: ["christmas"] });
+  await w.api(alexis, "POST list/opened", { code: XMAS });
+  const held = async () => (await w.api(alexis, "GET list")).items.filter((i) => i.held).map((i) => i.title).sort();
+  assert.deepEqual(await held(), ["Hat", "Lamp", "Socks"]);
+  assert.deepEqual(titles(await w.api(pat, "GET list", { member: alexis.id })), ["Mug"], "still taken care of for shoppers");
+  // Someone buying one more that day isn't given away.
+  await w.api(sam, "POST claim", { itemId: ids.Mug, on: true, occasion: XMAS });
+  assert.deepEqual(await held(), ["Hat", "Lamp", "Socks"]);
 });

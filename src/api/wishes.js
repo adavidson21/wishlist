@@ -13,7 +13,7 @@ import {
   wishPhotoValue,
 } from "../lib/core.js";
 import { alsoOut, alsoPush, closeAlso, logClaim, openAlso } from "../lib/claim-log.js";
-import { kindOfCode, pickOccasion } from "../lib/occasions.js";
+import { kindOfCode, lastOccasion, pickOccasion } from "../lib/occasions.js";
 import { canManage, fixerFor, ownerFor, sha256, surpriseIdea, surpriseModes, surpriseRows } from "../lib/looked-after.js";
 import {
   IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, ITEM_VISIBLE_SECRET, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,
@@ -358,18 +358,20 @@ export default {
     return { ok: true, count: res.meta.changes };
   },
 
-  // "Yes, I've opened my gifts" for a Christmas or birthday that has passed (code, from askOpened). Now held wishes show
+  // "Yes, I've opened my gifts" for a Christmas or birthday up to today (code, from askOpened). Now held wishes show
   // up under "Did you get this?". Answers the same whether or not anything was marked. as: someone you look after.
   async "POST list/opened"(req, env) {
     const me = await auth(req, env);
     const b = await body(req);
     const owner = await ownerFor(env, me, b.as);
     const code = Number(b.code);
-    if (!Number.isInteger(code) || code < 20200101 || code >= today()) fail(400, "That day hasn't passed yet.");
+    const row = await env.DB.prepare("SELECT birthday FROM members WHERE id = ?").bind(owner).first();
+    if (!Number.isInteger(code) || code < 20200101 || code > lastOccasion(row).code) fail(400, "That day hasn't come yet.");
     await env.DB.batch([
       env.DB.prepare("UPDATE members SET opened_season = MAX(opened_season, ?) WHERE id = ?").bind(code, owner),
       env.DB.prepare("UPDATE items SET held_secret = 0 WHERE owner_id = ? AND held_secret = 1 AND held_season <= ?").bind(owner, code),
     ]);
+    await settleReceived(env, owner, code + 1);
     return { ok: true };
   },
 

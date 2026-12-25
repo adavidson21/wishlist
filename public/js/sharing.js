@@ -46,8 +46,8 @@ const seasonLabel = (code, whose = "", kind = null) => ((kind || (code % 10000 =
   : kind === "justbecause" ? `a just-because gift (${dayLabel(code)})` : `${whose ? `${whose} ` : ""}birthday ${Math.floor(code / 10000)}`);
 // A day code (YYYYMMDD) as "Dec 24, 2026".
 const dayLabel = (code) => new Date(Date.UTC(Math.floor(code / 10000), Math.floor(code / 100) % 100 - 1, code % 100)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-// The day after Christmas or a birthday: have they opened their gifts? Everyone with wishes is asked, marked or not, and
-// nothing about what was bought shows until they say yes. Not yet asks again in 3 days (remembered on this device).
+// From Christmas Day or a birthday: have they opened their gifts? Everyone with wishes is asked, marked or not, and
+// nothing about what was bought shows until they say yes. Not yet asks again the next day (or 3 days later, once the day has passed), remembered on this device.
 const OPENED_LATER = "wishlist-opened-later";
 const openedKey = (ask, as) => `${as || state.me.id}:${ask.code}`;
 const readLater = () => { try { return JSON.parse(localStorage.getItem(OPENED_LATER)) || {}; } catch { return {}; } };
@@ -62,9 +62,10 @@ export function openedCard(ask, as = null, asName = "") {
 }
 export function wireOpened(v, ask, as = null) {
   $("#openedNo", v)?.addEventListener("click", () => {
-    try { localStorage.setItem(OPENED_LATER, JSON.stringify({ ...readLater(), [openedKey(ask, as)]: codeIn(3) })); } catch {}
+    const wait = (state.today || 0) > ask.code ? 3 : 1;
+    try { localStorage.setItem(OPENED_LATER, JSON.stringify({ ...readLater(), [openedKey(ask, as)]: codeIn(wait) })); } catch {}
     $("#openedCard", v)?.remove();
-    toast("No rush. We'll ask again in a few days.");
+    toast(wait === 1 ? "No rush. We'll ask again tomorrow." : "No rush. We'll ask again in a few days.");
   });
   $("#openedYes", v)?.addEventListener("click", async () => {
     try { await api("list/opened", { code: ask.code, as: as || undefined }); buzz(); toast("Thanks! Hope it was a good one."); state.stale = true; render(); } catch (e) { oops(e.message); }
