@@ -559,10 +559,11 @@ function codeDaysAgo(n) {
   const d = new Date(Date.UTC(t.y, t.m - 1, t.d - n));
   return dateCode(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
 }
-export async function settleReceived(env, ownerId = null) {
-  const t = today();
+// before: hold gifts for occasions before this day (today, or the day after it for someone who says on the day itself
+// that they've opened theirs).
+export async function settleReceived(env, ownerId = null, before = today()) {
   const who = ownerId ? "AND items.owner_id = ?2" : "";
-  const args = ownerId ? [t, ownerId] : [t];
+  const args = ownerId ? [before, ownerId] : [before];
   const past = "SELECT MAX(c.season) FROM claims c WHERE c.item_id = items.id AND c.season < ?1 AND c.season > COALESCE(items.settled_season, 0)";
   await env.DB.batch([
     env.DB.prepare(
@@ -585,7 +586,7 @@ export async function settleReceived(env, ownerId = null) {
 }
 // A wish row as its owner sees it: one held in secret looks like any other.
 export const unsecret = (r) => (r.held_secret ? { ...r, held_season: null } : r);
-// "Have you opened your gifts?": the last Christmas or birthday that passed in the past month, if they haven't said yes
+// "Have you opened your gifts?": the last Christmas or birthday in the past month (from the day itself), if they haven't said yes
 // and had a wish up by then. Never looks at marks. m: { birthday, opened_season }, rows: all their wishes.
 export function openedAsk(m, rows) {
   const last = lastOccasion(m);

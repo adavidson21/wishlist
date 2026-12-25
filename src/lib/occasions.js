@@ -76,11 +76,11 @@ export function occasionsFor(m, now = today()) {
   return [...byCode].sort((a, b) => a[0] - b[0]).map(([code, kinds]) => occasion(code, kinds));
 }
 
-// The last Christmas or birthday that has passed (before today) for a member row.
+// The last Christmas or birthday up to today for a member row.
 export function lastOccasion(m, now = today()) {
   const b = bdayOf(m), y = Math.floor(now / 10000);
   const codes = [y - 1, y].flatMap((yr) => [dateCode(yr, KINDS.christmas.month, KINDS.christmas.day), ...(b ? [birthdayCode(yr, b.month, b.day)] : [])]);
-  const code = Math.max(0, ...codes.filter((c) => c < now));
+  const code = Math.max(0, ...codes.filter((c) => c <= now));
   return code ? occasion(code, isXmasCode(code) ? kindsOfCode(code, b) : ["birthday"]) : null;
 }
 

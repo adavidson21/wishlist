@@ -11,8 +11,8 @@ before(async () => {
 });
 after(() => browser?.close());
 
-for (const width of [390, 1280]) {
-  test(`gifts stay a secret until they're opened (${width}px)`, async () => {
+for (const [width, day, next] of [[390, 20261225, 20261226], [1280, 20261226, 20261229]]) {
+  test(`gifts stay a secret until they're opened (${width}px, ${day})`, async () => {
     const app = await serve((w) => {
       const c = w.circle("Crew");
       w.alexis = w.person("Alexis", { circle: c });
@@ -20,7 +20,7 @@ for (const width of [390, 1280]) {
       const [socks, lamp] = ["Cozy socks", "Reading lamp", "Tea sampler"].map((t) => w.item(w.alexis, t));
       w.buy(sam, socks, 20261225);
       w.buy(sam, lamp, 20261225);
-      w.today(20261226);
+      w.today(day);
     });
     const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce", deviceScaleFactor: process.env.SHOTS ? 2 : 1 });
     ctx.setDefaultTimeout(10000);
@@ -44,7 +44,7 @@ for (const width of [390, 1280]) {
     await page.reload();
     await page.locator("#mItems [data-id]").first().waitFor();
     assert.equal(await page.locator("#openedCard").count(), 0, "Not yet is remembered");
-    app.w.today(20261229);
+    app.w.today(next);
     await page.reload();
     await page.locator("#openedYes").click();
     await page.getByText("Did you get these?").waitFor();
