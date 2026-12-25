@@ -254,7 +254,7 @@ async function reminders(env, budget) {
   for (const r of await pushRecipients(env, "reminders")) {
     const { results: kept } = await env.DB.prepare(
       `SELECT m.id, m.name, m.birthday,
-              (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.draft = 0 AND i.removed_at IS NULL AND i.received_at IS NULL AND i.held_season IS NULL) AS n,
+              (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.draft = 0 AND i.removed_at IS NULL AND i.received_at IS NULL AND (i.held_season IS NULL OR i.held_secret = 1)) AS n,
               (SELECT MAX(MAX(i.created_at, i.updated_at)) FROM items i WHERE i.owner_id = m.id AND i.draft = 0 AND i.removed_at IS NULL AND i.received_at IS NULL) AS latest
          FROM members m WHERE m.managed_by = ? AND m.just_me = 0 AND EXISTS (SELECT 1 FROM group_members gm WHERE gm.member_id = m.id)`,
     ).bind(r.id).all();

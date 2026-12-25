@@ -226,6 +226,7 @@ async function aliceView(x) {
   await post("split my own household's Christmas budget", "POST budget/split", "budget/split", { subjectId: A.id, occasion: xmas, on: true });
   await post("nickname myself", "POST nickname", "nickname", { subjectId: A.id, nickname: "me" });
   await post("leave myself off my gift list", "POST budget/skip", "budget/skip", { target: `m:${A.id}`, skip: true });
+  await post("I opened my gifts", "POST list/opened", "list/opened", { code: xmas - 10000 });
   await post("did I get held wishes", "POST item/got", "item/got", { all: true, got: true });
   await post("unpublish a marked wish", "POST item/unpublish", "item/unpublish", { id: ids.sweater });
   await post("publish it again", "POST item/publish", "item/publish", { id: ids.sweater });
@@ -326,6 +327,7 @@ const ROUTES = {
   "POST item/publish": "probe",
   "POST item/unpublish": "probe",
   "POST item/order": "probe",
+  "POST list/opened": "probe",
   "POST item/got": "probe",
   "POST item/gotself": "probe",
   "POST gotself/share": "Your own on/off switch. Answers with what you sent.",

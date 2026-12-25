@@ -181,6 +181,7 @@ export default {
   // Who you are, your groups, and everyone in them with their item counts.
   async "GET me"(req, env) {
     const me = await auth(req, env);
+    // item_count keeps wishes held in secret for the person themselves and whoever looks after them (settleReceived).
     // Everything below is reads that don't depend on each other, so they run together (one wait, not 25).
     const [{ results: groups }, { results: people }, nicks, myHh, unread] = await Promise.all([env.DB.prepare(
       "SELECT g.id, g.name, g.join_code, g.created_by, g.photo_at, g.ask_to_join FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id = ? ORDER BY gm.joined_at",
@@ -188,10 +189,12 @@ export default {
       .bind(me.id)
       .all(), env.DB.prepare(
       `SELECT gm.group_id, m.id, m.name, m.last_name, m.photo_at, m.birthday, m.household_id, m.dislikes, m.owns, m.is_kid, m.managed_by, m.claim_hash IS NOT NULL AS has_link, m.pin_hash IS NOT NULL AS has_pin,
-              (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.removed_at IS NULL AND i.draft = 0 AND i.held_season IS NULL AND i.received_at IS NULL
+              (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.removed_at IS NULL AND i.draft = 0 AND i.received_at IS NULL
+                  AND (i.held_season IS NULL OR (i.held_secret = 1 AND (m.id = ?1 OR m.managed_by = ?1
+                    OR (m.managed_by IS NOT NULL AND m.household_id = (SELECT household_id FROM members WHERE id = ?1)))))
                   AND NOT EXISTS (SELECT 1 FROM item_hidden h WHERE h.item_id = i.id AND h.group_id = gm.group_id)) AS item_count
          FROM group_members gm JOIN members m ON m.id = gm.member_id
-        WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?)
+        WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?1)
         ORDER BY m.name COLLATE NOCASE`,
     )
       .bind(me.id)

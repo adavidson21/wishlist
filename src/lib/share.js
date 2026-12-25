@@ -1,7 +1,7 @@
 // Share links: the read-only /s/TOKEN page for a list shared outside the circle.
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
 import { GIFT_CARD_NAMES } from "./core.js";
-import { LINK_COLS, linkInfo, profileOut } from "./members.js";
+import { LINK_COLS, linkInfo, profileOut, unsecret } from "./members.js";
 
 // ---------- share links ----------
 // A read-only page of someone's list for people outside their circles: /s/TOKEN (members.share_token,
@@ -45,13 +45,13 @@ footer{text-align:center;color:var(--muted);padding:10px 16px 40px;font-size:14p
   if (!m) return gone();
   const p = profileOut(m);
   const { results: all } = await env.DB.prepare(
-    `SELECT * FROM items i WHERE i.owner_id = ? AND i.draft = 0 AND i.removed_at IS NULL AND i.held_season IS NULL AND i.received_at IS NULL
+    `SELECT * FROM items i WHERE i.owner_id = ? AND i.draft = 0 AND i.removed_at IS NULL AND (i.held_season IS NULL OR i.held_secret = 1) AND i.received_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM item_hidden h WHERE h.item_id = i.id)
       ORDER BY i.sort_pos IS NOT NULL, i.sort_pos, (i.priority = 'must') DESC, i.created_at DESC`,
   ).bind(m.id).all();
   // Linked wishes: same rule as the app, with what this page shows as what the viewer can see.
-  const { results: linkRows } = await env.DB.prepare(`SELECT ${LINK_COLS} FROM items WHERE owner_id = ?`).bind(m.id).all();
-  const link = linkInfo(linkRows, new Set(all.map((i) => i.id)));
+  const { results: linkRows } = await env.DB.prepare(`SELECT ${LINK_COLS}, held_secret FROM items WHERE owner_id = ?`).bind(m.id).all();
+  const link = linkInfo(linkRows.map(unsecret), new Set(all.map((i) => i.id)));
   const items = all.filter((i) => !link.blocked.has(i.id));
   const linkLine = (i) => {
     const l = link.links.get(i.id) || [];

@@ -287,7 +287,7 @@ export default {
       q("SELECT id, name, last_name, created_at, managed_by, household_id, is_kid, (SELECT MAX(d.last_seen) FROM devices d WHERE d.member_id = members.id) AS last_seen FROM members"),
       // Removed, received and held wishes are left out: a removed wish someone marked is kept (and an unmarked one
       // deleted), so counting them could hint at the owner's surprises.
-      q("SELECT owner_id, created_at, draft, COALESCE(category, category_auto) AS category FROM items WHERE created_at >= ? AND removed_at IS NULL AND received_at IS NULL AND held_season IS NULL", since),
+      q("SELECT owner_id, created_at, draft, COALESCE(category, category_auto) AS category FROM items WHERE created_at >= ? AND removed_at IS NULL AND received_at IS NULL AND (held_season IS NULL OR held_secret = 1)", since),
       // Gifts for occasions still ahead (older ones are in gift_history, read below).
       q(`SELECT 'item' AS kind, i.id AS ref, i.owner_id AS subject_id, c.buyer_id AS buyer, i.title, i.url, c.created_at, c.chip_in, COALESCE(c.qty, 1) AS qty,
            COALESCE(i.category, i.category_auto) AS category,

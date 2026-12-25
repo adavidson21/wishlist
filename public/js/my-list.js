@@ -11,7 +11,7 @@ import { SHARE_IC, startCircleSheet } from "./circles.js";
 import { PRICE_BUCKETS, inBucket } from "./person.js";
 import { CHECK_I } from "./profile.js";
 import { wireFolds } from "./budget.js";
-import { GC, heldCard, myGiftCards, pickGiftCards, receivedSection, shareOutside, wireReceived } from "./sharing.js";
+import { GC, heldCard, myGiftCards, openedCard, pickGiftCards, receivedSection, shareOutside, wireOpened, wireReceived } from "./sharing.js";
 import { circleInviteCards, hhInviteCards, paintPushNudge, seg, wireCircleInvites, wireHhInvites, wireSeg } from "./settings.js";
 import { frag, html, nothing, raw, show } from "./view.js";
 export const LINK_I = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
@@ -256,7 +256,7 @@ export async function renderMine() {
   const hasGc = (data.giftCards || []).some((c) => GC[c.brand]);
   const gcTop = hasGc ? raw(myGiftCards(data.giftCards)) : nothing;
   const liveSection = n ? html`
-    ${raw(heldCard(held))}
+    ${raw(openedCard(data.askOpened))}${raw(heldCard(held))}
     ${starter}
     ${showStaleNudge(live) ? html`<div class="starter slide" id="staleNudge" style="margin:0 0 14px"><strong>Your list hasn't changed since last year</strong>
       <p>Everyone's starting to shop. Tap a wish to update or remove it, and add anything new you'd love.</p>
@@ -268,7 +268,7 @@ export async function renderMine() {
       <p>Add it so everyone can plan for it too, not just Christmas.</p>
       <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="bdayLater">Not now</button><button class="btn primary" type="button" id="bdayAdd">Add birthday</button></div></div>` : nothing}
     ${learning ? html`<p class="footnote">Surprises stay hidden from you.</p>` : nothing}` : html`
-    ${raw(heldCard(held))}
+    ${raw(openedCard(data.askOpened))}${raw(heldCard(held))}
     <div class="maybe-empty slide">
       ${raw(giftBox("Drop a hint"))}
       <strong>Nothing on your wish list yet</strong>
@@ -338,6 +338,7 @@ export async function renderMine() {
   wireMineItems(v, data.items);
   wireMineTools(v, sideItems, data.items);
   wireIdeas(v, data.items);
+  wireOpened(v, data.askOpened);
   wireReceived(v);
   $("#shareOut", v)?.addEventListener("click", () => shareOutside(state.me.shareToken || null));
   $("#soloCircle", v)?.addEventListener("click", () => startCircleSheet());

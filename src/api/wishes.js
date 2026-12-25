@@ -16,8 +16,8 @@ import { alsoOut, alsoPush, closeAlso, logClaim, openAlso } from "../lib/claim-l
 import { kindOfCode, pickOccasion } from "../lib/occasions.js";
 import { canManage, fixerFor, ownerFor, sha256, surpriseIdea, surpriseModes, surpriseRows } from "../lib/looked-after.js";
 import {
-  IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,
-  knownPeople, link, linkInfo, priceAuto, profileOf, settleReceived, sharesGroup, snapshotGifts,
+  IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, ITEM_VISIBLE_SECRET, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,
+  knownPeople, link, linkInfo, openedAsk, priceAuto, profileOf, settleReceived, sharesGroup, snapshotGifts, unsecret,
 } from "../lib/members.js";
 import { groupGiftStarted } from "../lib/notify.js";
 import { cachePreview, cachedPreview, decode, isImage, livePrice, lookupLink, previewLink, savedLivePrice } from "../lib/products.js";
@@ -45,12 +45,14 @@ export default {
     const me = await auth(req, env);
     const memberId = url.searchParams.get("member") || me.id;
     if (!(await sharesGroup(env, me.id, memberId))) fail(404, "List not found.");
-    const member = await env.DB.prepare("SELECT id, name, last_name, photo_at AS photo, birthday FROM members WHERE id = ?").bind(memberId).first();
+    const member = await env.DB.prepare("SELECT id, name, last_name, photo_at AS photo, birthday, opened_season FROM members WHERE id = ?").bind(memberId).first();
     if (!member) fail(404, "List not found.");
     member.lastName = member.last_name || null;
     const bday = bdayOf(member);
+    const openedRow = { birthday: member.birthday, opened_season: member.opened_season };
     delete member.last_name;
     delete member.birthday;
+    delete member.opened_season;
     const own = memberId === me.id;
     const manage = !own && (await canManage(env, me.id, memberId));
     const nicks = own ? new Map() : await nicknamesFor(env, me.id);
@@ -60,11 +62,12 @@ export default {
 
     if (own) {
       await settleReceived(env, me.id);
-      const { results: all } = await env.DB.prepare(
+      const { results: rows } = await env.DB.prepare(
         "SELECT * FROM items WHERE owner_id = ? AND removed_at IS NULL ORDER BY draft, (priority = 'must') DESC, created_at",
       )
         .bind(me.id)
         .all();
+      const all = rows.map(unsecret);
       const results = all.filter((r) => !r.received_at);
       const ownLinks = linkInfo(all, null).links;
       const { results: hidden } = await env.DB.prepare(
@@ -89,6 +92,8 @@ export default {
         received: receivedOut(all, bday),
         // Whether your household sees what you got yourself (null: you're not in a household).
         gotSelfShared: await gotSelfShared(env, me.id),
+        // Asked of everyone with wishes, marked or not. What was held only shows after a yes.
+        askOpened: openedAsk(openedRow, all),
       };
     }
 
@@ -96,23 +101,25 @@ export default {
     const surprise = (await surpriseModes(env, me.id)).get(memberId) || null;
     // Hold anything from an occasion that just passed before anyone shops from it.
     await settleReceived(env, memberId);
+    // With purchases hidden, a wish held in secret stays on the list too: it going missing would say it was bought.
+    const VISIBLE = surprise === "hide" ? ITEM_VISIBLE_SECRET : ITEM_VISIBLE;
     // A removed wish only stays while someone still has it marked; a hidden one only for its buyers.
     // With purchases hidden (surpriseModes), a removed wish only stays while you have it marked.
     const { results } = await env.DB.prepare(
       `SELECT i.* FROM items i
         WHERE i.owner_id = ?
           AND (i.removed_at IS NULL OR EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ?${surprise === "hide" ? " AND c.buyer_id = ?" : ""}))
-          AND (${ITEM_VISIBLE} OR EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ? AND c.buyer_id = ?))
-        ORDER BY (i.priority = 'must') DESC, i.created_at`,
+          AND (${VISIBLE} OR EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ? AND c.buyer_id = ?))
+        ORDER BY (i.priority = 'must') DESC, i.created_at, i.id`,
     )
       .bind(memberId, t, ...(surprise === "hide" ? [me.id] : []), me.id, t, me.id)
       .all();
     // Linked wishes: one whose partner this viewer can't see (a draft, hidden from their circles) stays out,
     // unless they already marked it.
-    const { results: linkRows } = await env.DB.prepare(`SELECT ${LINK_COLS}, ${ITEM_VISIBLE} AS vis FROM items i WHERE i.owner_id = ?`)
+    const { results: linkRows } = await env.DB.prepare(`SELECT ${LINK_COLS}, held_secret, ${VISIBLE} AS vis FROM items i WHERE i.owner_id = ?`)
       .bind(me.id, memberId)
       .all();
-    const link = linkInfo(linkRows, new Set(linkRows.filter((r) => r.vis).map((r) => r.id)));
+    const link = linkInfo(surprise === "hide" ? linkRows.map(unsecret) : linkRows, new Set(linkRows.filter((r) => r.vis).map((r) => r.id)));
     const { results: allMarks } = await env.DB.prepare(
       `SELECT c.item_id, c.season, c.buyer_id, c.qty, c.chip_in, c.price_cents, c.lead, c.bought_at, c.total_cents, c.paid_at, m.name AS buyer_name, m.pay_app, m.pay_handle
          FROM claims c JOIN items i ON i.id = c.item_id JOIN members m ON m.id = c.buyer_id
@@ -142,8 +149,9 @@ export default {
       shareToken: manage ? (await env.DB.prepare("SELECT share_token FROM members WHERE id = ?").bind(memberId).first())?.share_token || null : undefined,
       // Someone you look after: their received wishes, and held ones waiting on "Did you get this?".
       ...(manage ? await (async () => {
-        const { results: mine } = await env.DB.prepare("SELECT * FROM items WHERE owner_id = ? AND removed_at IS NULL AND (received_at IS NOT NULL OR held_season IS NOT NULL)").bind(memberId).all();
-        return { received: receivedOut(mine, bday), held: mine.filter((r) => r.held_season).map((r) => ({ id: r.id, title: r.title, held: r.held_season, heldOccasion: kindOfCode(r.held_season, bday) })) };
+        const { results: theirs } = await env.DB.prepare("SELECT * FROM items WHERE owner_id = ? AND removed_at IS NULL").bind(memberId).all();
+        const mine = theirs.map(unsecret);
+        return { askOpened: openedAsk(openedRow, theirs), received: receivedOut(mine, bday), held: mine.filter((r) => r.held_season).map((r) => ({ id: r.id, title: r.title, held: r.held_season, heldOccasion: kindOfCode(r.held_season, bday) })) };
       })() : {}),
       giftCards: (await giftCardsFor(env, memberId, me.id)).map((c) => (surprise === "hide" ? { ...c, others: 0 } : c)),
       // Their household, if they chose to share it: what they got themselves lately.
@@ -155,7 +163,7 @@ export default {
       items: results
         .filter((r) => !link.blocked.has(r.id) || marks.some((c) => c.item_id === r.id && c.buyer_id === me.id))
         .map((r) => ({
-          ...itemOut(r),
+          ...itemOut(unsecret(r)),
           // Got it themselves: gone from the list like a removed wish, for whoever had it marked.
           removed: !!(r.removed_at || r.got_self_at),
           ...(r.got_self_at ? { gotSelf: true } : {}),
@@ -317,13 +325,14 @@ export default {
 
   // Move one of your published wishes back to "Maybe" (drafts only you can see) instead of removing it.
   // Top pick is dropped (it only applies to published wishes). Anyone who already marked it keeps seeing it,
-  // the same as a wish hidden from their circle. Held and received wishes stay where they are.
+  // the same as a wish hidden from their circle. Held and received wishes stay where they are. One held in secret
+  // (held_secret) goes like any other, so the answer never says it was marked.
   async "POST item/unpublish"(req, env) {
     const me = await auth(req, env);
     const { id } = await body(req);
     const res = await env.DB.prepare(
-      `UPDATE items SET draft = 1, priority = NULL, sort_pos = NULL, updated_at = ?
-        WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND draft = 0 AND held_season IS NULL AND received_at IS NULL`,
+      `UPDATE items SET draft = 1, priority = NULL, sort_pos = NULL, updated_at = ?, held_season = NULL, held_secret = 0
+        WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND draft = 0 AND (held_season IS NULL OR held_secret = 1) AND received_at IS NULL`,
     )
       .bind(now(), String(id || ""), me.id)
       .run();
@@ -338,7 +347,7 @@ export default {
     const me = await auth(req, env);
     const b = await body(req);
     const owner = await ownerFor(env, me, b.as);
-    const where = b.all ? "owner_id = ? AND held_season IS NOT NULL" : "owner_id = ? AND held_season IS NOT NULL AND id = ?";
+    const where = `owner_id = ? AND held_season IS NOT NULL AND held_secret = 0${b.all ? "" : " AND id = ?"}`;
     const args = b.all ? [owner] : [owner, String(b.id || "")];
     const res = await env.DB.prepare(
       b.got
@@ -347,6 +356,21 @@ export default {
     ).bind(...(b.got ? [now()] : []), ...args).run();
     if (!b.all && !res.meta.changes) fail(404, "Item not found.");
     return { ok: true, count: res.meta.changes };
+  },
+
+  // "Yes, I've opened my gifts" for a Christmas or birthday that has passed (code, from askOpened). Now held wishes show
+  // up under "Did you get this?". Answers the same whether or not anything was marked. as: someone you look after.
+  async "POST list/opened"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const owner = await ownerFor(env, me, b.as);
+    const code = Number(b.code);
+    if (!Number.isInteger(code) || code < 20200101 || code >= today()) fail(400, "That day hasn't passed yet.");
+    await env.DB.batch([
+      env.DB.prepare("UPDATE members SET opened_season = MAX(opened_season, ?) WHERE id = ?").bind(code, owner),
+      env.DB.prepare("UPDATE items SET held_secret = 0 WHERE owner_id = ? AND held_secret = 1 AND held_season <= ?").bind(owner, code),
+    ]);
+    return { ok: true };
   },
 
   // "Got it myself": you bought one of your own wishes (or a Maybe). It leaves everyone's list and goes to Received,
@@ -358,8 +382,8 @@ export default {
     const owner = await ownerFor(env, me, b.as);
     const at = now();
     const res = await env.DB.prepare(
-      `UPDATE items SET received_at = ?, received_season = ?, got_self_at = ?, priority = NULL, sort_pos = NULL, updated_at = ?
-        WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND held_season IS NULL AND received_at IS NULL`,
+      `UPDATE items SET received_at = ?, received_season = ?, got_self_at = ?, priority = NULL, sort_pos = NULL, updated_at = ?, held_season = NULL, held_secret = 0
+        WHERE id = ? AND owner_id = ? AND removed_at IS NULL AND (held_season IS NULL OR held_secret = 1) AND received_at IS NULL`,
     ).bind(at, today(), at, at, String(b.id || ""), owner).run();
     if (!res.meta.changes) fail(404, "Item not found.");
     return { ok: true };

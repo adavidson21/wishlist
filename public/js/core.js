@@ -993,7 +993,7 @@ export function occTag(personId, code) {
   return o ? ` for ${xmasOnly(o) ? "Christmas" : `their ${occName(o)}`}` : "";
 }
 // A day code n days from today, and as YYYY-MM-DD for a date box.
-const codeIn = (n) => { const t = state.today || 0, d = new Date(Date.UTC(Math.floor(t / 10000), Math.floor(t / 100) % 100 - 1, t % 100 + n)); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
+export const codeIn = (n) => { const t = state.today || 0, d = new Date(Date.UTC(Math.floor(t / 10000), Math.floor(t / 100) % 100 - 1, t % 100 + n)); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
 const isoDay = (code) => `${Math.floor(code / 10000)}-${String(Math.floor(code / 100) % 100).padStart(2, "0")}-${String(code % 100).padStart(2, "0")}`;
 // Picker for which occasion a gift is for. justBecause: also offers "Just because", with the day you'll give it
 // (two weeks out to start), for a gift for no occasion. Without it, empty when the person has just one occasion.
