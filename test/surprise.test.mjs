@@ -102,6 +102,10 @@ async function build(spoiled, worlds) {
     await S.api("claim", { itemId: ids.pencils, on: true });
     await S.api("claim", { itemId: ids.coloring, on: true });
     await P.api("claim", { itemId: ids.shade, on: true });
+    // Pat bought the sweater too, and Sam marked the lamp, took it back and marked it again.
+    await P.api("claim/also", { itemId: ids.sweater, on: true });
+    await S.api("claim", { itemId: ids.lamp, on: false });
+    await S.api("claim", { itemId: ids.lamp, on: true });
     await S.api("giftcard/give", { memberId: A.id, brand: "starbucks", amount: 25 });
     secret.suggestion = (await S.api("idea/save", { subjectId: A.id, title: `${SPOILER} suggestion`, url: `${SHOP}suggestion`, price: 30, shared: true })).id;
     await S.api("idea/save", { subjectId: A.id, title: `${SPOILER} private idea`, note: SPOILER });
@@ -175,6 +179,7 @@ async function aliceView(x) {
   await post("open the dashboard (she runs Hints)", "POST owner/unlock", "owner/unlock", { pin: "1111" });
   await get("dashboard", "GET owner/dashboard", "owner/dashboard");
   for (const p of [A, M, S, P]) await get(`dashboard: ${p.name}'s list`, "GET owner/person", `owner/person?member=${p.id}`);
+  await get("dashboard: marks on my list", "GET owner/marks", `owner/marks?member=${A.id}`);
   await get("dashboard metrics", "GET owner/metrics", "owner/metrics");
   await post("lock the dashboard", "POST owner/lock", "owner/lock", {});
   await get("chat about me", "GET chat", `chat?group=${group}&member=${A.id}`);
@@ -187,6 +192,8 @@ async function aliceView(x) {
   // Probes: things that would answer differently if a secret existed.
   for (const [name, id] of Object.entries(ids)) {
     await post(`mark my own ${name}`, "POST claim", "claim", { itemId: id, on: true });
+    await post(`say I bought my own ${name} too`, "POST claim/also", "claim/also", { itemId: id, on: true });
+    await post(`say I don't have my own ${name}`, "POST claim/also", "claim/also", { itemId: id, on: false });
     await post(`unmark my own ${name}`, "POST claim", "claim", { itemId: id, on: false });
     await post(`price guess for ${name}`, "POST estimate", "estimate", { kind: "item", id });
     await post(`photo lookup for ${name}`, "POST image", "image", { kind: "item", id });
@@ -271,7 +278,7 @@ test("Alexis's view is identical whether or not anyone did anything secret", () 
 
 test("the dashboard probes really opened it (not just two identical errors)", () => {
   const dash = spoiledView.filter(([what]) => what.startsWith("dashboard"));
-  assert.equal(dash.length, 6);
+  assert.equal(dash.length, 7);
   for (const [what, , status] of dash) assert.equal(status, 200, what);
 });
 
@@ -326,6 +333,7 @@ const ROUTES = {
   "POST item/unreceive": "Received wishes only (already given). Answers ok.",
   "POST item/remove": "Answers ok whether or not it was marked (the build step removes a marked and an unmarked wish).",
   "POST claim": "probe",
+  "POST claim/also": "probe",
   "POST group/buyer": "probe",
   "POST group/bought": "probe",
   "POST group/paid": "probe",
@@ -429,6 +437,7 @@ const ROUTES = {
   "POST owner/lock": "probe",
   "GET owner/dashboard": "probe",
   "GET owner/person": "probe",
+  "GET owner/marks": "probe",
   "GET owner/metrics": "probe",
   "POST owner/wish": "Owner only, after the PIN. Changes a listed wish's price or category and answers just those.",
   "GET owner/profile": "Owner only, after the PIN. Who someone is: ID number, name, birthday, keeper, household, circles, sign-in counts and their public profile. Nothing marked, bought, budgeted, suggested or chatted.",

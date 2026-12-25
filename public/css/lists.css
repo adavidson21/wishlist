@@ -106,6 +106,8 @@
   .group-line .gbar { flex: 0 0 64px; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--gold, #C9A227) 25%, transparent); overflow: hidden; }
   .group-line .gbar i { display: block; height: 100%; background: var(--gold, #C9A227); border-radius: inherit; }
   .row-sub .linkbtn { align-self: flex-start; padding: 0; }
+  .also-line { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--gold) 16%, transparent); font-size: 14px; line-height: 1.4; }
+  .also-line .linkbtn { display: block; margin-top: 6px; padding: 0; }
   /* Group gift sheet: who's buying, who's in, settling up. */
   .gg-status { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; margin: 4px 0 16px; font-size: 15px;
     background: color-mix(in srgb, var(--gold, #C9A227) 14%, transparent); }
