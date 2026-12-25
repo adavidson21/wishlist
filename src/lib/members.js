@@ -9,6 +9,7 @@ import {
 } from "./core.js";
 import { householdOf } from "./households.js";
 import { pushTo } from "./notify.js";
+import { lastOccasion } from "./occasions.js";
 import { appOwner } from "./owner.js";
 import { passkeyLabel } from "./passkeys.js";
 
@@ -492,6 +493,8 @@ export const ITEM_VISIBLE = `i.draft = 0 AND i.held_season IS NULL AND i.receive
   SELECT 1 FROM group_members x JOIN group_members y ON y.group_id = x.group_id
    WHERE x.member_id = ? AND y.member_id = i.owner_id
      AND NOT EXISTS (SELECT 1 FROM item_hidden h WHERE h.item_id = i.id AND h.group_id = x.group_id))`;
+// The same, but with wishes held in secret (held_secret, below) still showing: for someone whose view hides purchases.
+export const ITEM_VISIBLE_SECRET = ITEM_VISIBLE.replace("i.held_season IS NULL", "(i.held_season IS NULL OR i.held_secret = 1)");
 // SQL: item `i`, with the viewer's own mark joined as `c`, is one the viewer may look things up for (price guess, photo,
 // live price): one they marked, else their own while it's on their list, else one they can see. Bind the viewer twice
 // (owner check, then ITEM_VISIBLE). A removed wish is "not found" for its owner whether or not anyone marked it:
@@ -547,6 +550,9 @@ export const bundleCleanup = (env, bundleId) =>
 // this?": received, or settled (back on the list, not asked again for that occasion). Held wishes leave
 // everyone's shopping view (ITEM_VISIBLE). "As many as you like" wishes are never held. A wish held for 30 days
 // is received. Runs nightly (runSchedule) and when an owner opens their list. ownerId limits it to one person.
+// Christmas and birthdays: gifts may not be opened yet, so a held wish stays secret (held_secret) until its owner says
+// they've opened them (POST list/opened, members.opened_season). Until then the owner sees it as a normal wish
+// (unsecret), and the question (openedAsk) goes to everyone with wishes, so being asked says nothing.
 const RECEIVE_AFTER_DAYS = 30;
 function codeDaysAgo(n) {
   const t = todayParts();
@@ -565,10 +571,27 @@ export async function settleReceived(env, ownerId = null) {
           AND (${past}) IS NOT NULL`,
     ).bind(...args),
     env.DB.prepare(
-      `UPDATE items SET received_at = ?, received_season = held_season, settled_season = held_season, held_season = NULL
+      `UPDATE items SET received_at = ?, received_season = held_season, settled_season = held_season, held_season = NULL, held_secret = 0
         WHERE held_season IS NOT NULL AND held_season < ? ${ownerId ? "AND owner_id = ?" : ""}`,
     ).bind(now(), codeDaysAgo(RECEIVE_AFTER_DAYS), ...(ownerId ? [ownerId] : [])),
+    env.DB.prepare(
+      `UPDATE items SET held_secret = 1
+        WHERE held_season IS NOT NULL AND held_secret = 0 ${ownerId ? "AND owner_id = ?" : ""}
+          AND EXISTS (SELECT 1 FROM members m WHERE m.id = items.owner_id AND items.held_season > m.opened_season
+            AND (items.held_season % 10000 = 1225 OR m.birthday = printf('%02d-%02d', items.held_season / 100 % 100, items.held_season % 100)
+              OR (m.birthday = '02-29' AND items.held_season % 10000 = 228)))`,
+    ).bind(...(ownerId ? [ownerId] : [])),
   ]);
+}
+// A wish row as its owner sees it: one held in secret looks like any other.
+export const unsecret = (r) => (r.held_secret ? { ...r, held_season: null } : r);
+// "Have you opened your gifts?": the last Christmas or birthday that passed in the past month, if they haven't said yes
+// and had a wish up by then. Never looks at marks. m: { birthday, opened_season }, rows: all their wishes.
+export function openedAsk(m, rows) {
+  const last = lastOccasion(m);
+  if (!last || last.code < codeDaysAgo(RECEIVE_AFTER_DAYS) || last.code <= (m.opened_season || 0)) return null;
+  const by = `${last.date}T23:59:59`;
+  return rows.some((r) => !r.draft && !r.removed_at && r.created_at <= by) ? { code: last.code, kinds: last.kinds } : null;
 }
 
 // ---------- gift history ----------

@@ -4,7 +4,7 @@ import { LIMITS as ABUSE } from "../limits.js";
 import { isAdmin } from "../lib/circles.js";
 import { LIMITS, fail, newId, nicknamesFor, now, rateLimit, text, today } from "../lib/core.js";
 import { surpriseModes } from "../lib/looked-after.js";
-import { ITEM_VISIBLE, auth, body } from "../lib/members.js";
+import { ITEM_VISIBLE, ITEM_VISIBLE_SECRET, auth, body } from "../lib/members.js";
 import { chatPosted } from "../lib/notify.js";
 import {
   CHAT_EDIT_MS, CHAT_SELECT, FEED_EMOJI, FEED_KNOWS, FEED_PAGE, FEED_SEES, canSeeChat, chatCutoff,
@@ -209,11 +209,11 @@ export default {
       `SELECT i.id, i.owner_id, i.title, i.image_url, i.price_cents, i.price_est_cents, i.price_range, i.priority, i.category, i.category_auto, i.created_at
          FROM items i
         WHERE i.owner_id != ? AND i.removed_at IS NULL
-          AND ${ITEM_VISIBLE}
+          AND (${ITEM_VISIBLE} OR (i.held_secret = 1 AND i.owner_id IN (SELECT value FROM json_each(?)) AND ${ITEM_VISIBLE_SECRET}))
           AND (i.quantity != 1 OR i.owner_id IN (SELECT value FROM json_each(?))
                OR NOT EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.season >= ?))
         ORDER BY i.owner_id, (i.priority = 'must') DESC, i.created_at DESC`,
-    ).bind(me.id, me.id, JSON.stringify(hide), t).all();
+    ).bind(me.id, me.id, JSON.stringify(hide), me.id, JSON.stringify(hide), t).all();
     const out = (r) => ({
       id: r.id, owner: r.owner_id, title: r.title, image_url: r.image_url || null, price_cents: r.price_cents,
       price_est: r.price_est_cents > 0 ? r.price_est_cents : null, price_range: r.price_range || null,

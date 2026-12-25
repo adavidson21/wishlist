@@ -68,7 +68,7 @@ export default {
     const marks = adminOfIds.map(() => "?").join(",");
     const { results } = await env.DB.prepare(
       `SELECT m.id, m.name, m.photo_at, m.is_kid, m.just_me, m.just_me_hh, m.managed_by, m.household_id, m.claim_hash IS NOT NULL AS has_link,
-              (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.removed_at IS NULL AND i.draft = 0 AND i.received_at IS NULL AND i.held_season IS NULL) AS wishes,
+              (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.removed_at IS NULL AND i.draft = 0 AND i.received_at IS NULL AND (i.held_season IS NULL OR i.held_secret = 1)) AS wishes,
               (SELECT MAX(MAX(i.created_at, COALESCE(i.updated_at, i.created_at))) FROM items i WHERE i.owner_id = m.id AND i.draft = 0) AS updated
          FROM members m
         WHERE m.managed_by IS NOT NULL AND m.id != ?1 AND (
@@ -120,7 +120,7 @@ export default {
     if (await onceOnly(env, `keeperask:${me.id}:${id}:${Math.floor(Date.now() / (7 * 86_400_000))}`)) {
       const name = await asKeeper(id, them.name);
       const { n } = await env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM items WHERE owner_id = ? AND removed_at IS NULL AND draft = 0 AND received_at IS NULL AND held_season IS NULL",
+        "SELECT COUNT(*) AS n FROM items WHERE owner_id = ? AND removed_at IS NULL AND draft = 0 AND received_at IS NULL AND (held_season IS NULL OR held_secret = 1)",
       ).bind(id).first();
       await pushTo(env, keeper.id, {
         title: `${await asKeeper(me.id, me.name)} is shopping for ${name}`,

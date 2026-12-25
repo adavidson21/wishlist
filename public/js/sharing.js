@@ -4,7 +4,7 @@
 // Brands come from public/giftcards.js (shared with the server). A gift card is never "taken":
 // anyone can give one, and the owner never learns who.
 import { $, DI } from "./base.js";
-import { CHECK, CONFETTI, GIFT_SM, OUT, PLUS, api, buzz, closeSheet, esc, lockTip, money, occPicker, occTag, occasionsOf, oops, openSheet, plural, priceIn, reduceMotion, render, setTab, state, tip, toast, wireForm, wireOccPicker } from "./core.js";
+import { CHECK, CONFETTI, GIFT_SM, OUT, PLUS, api, buzz, closeSheet, codeIn, esc, lockTip, money, occPicker, occTag, occasionsOf, oops, openSheet, plural, priceIn, reduceMotion, render, setTab, state, tip, toast, wireForm, wireOccPicker } from "./core.js";
 import { party } from "./welcome.js";
 import { STAGES, foldBody, foldHead, stageAt, viewOcc, xmasYear } from "./budget.js";
 import { swRow } from "./settings.js";
@@ -46,7 +46,31 @@ const seasonLabel = (code, whose = "", kind = null) => ((kind || (code % 10000 =
   : kind === "justbecause" ? `a just-because gift (${dayLabel(code)})` : `${whose ? `${whose} ` : ""}birthday ${Math.floor(code / 10000)}`);
 // A day code (YYYYMMDD) as "Dec 24, 2026".
 const dayLabel = (code) => new Date(Date.UTC(Math.floor(code / 10000), Math.floor(code / 100) % 100 - 1, code % 100)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-// After an occasion: wishes that were on the list for it, waiting on "Got it" or "Still want it". as: someone you look after.
+// The day after Christmas or a birthday: have they opened their gifts? Everyone with wishes is asked, marked or not, and
+// nothing about what was bought shows until they say yes. Not yet asks again in 3 days (remembered on this device).
+const OPENED_LATER = "wishlist-opened-later";
+const openedKey = (ask, as) => `${as || state.me.id}:${ask.code}`;
+const readLater = () => { try { return JSON.parse(localStorage.getItem(OPENED_LATER)) || {}; } catch { return {}; } };
+export function openedCard(ask, as = null, asName = "") {
+  if (!ask || readLater()[openedKey(ask, as)] > (state.today || 0)) return "";
+  const what = [ask.kinds.includes("birthday") && "birthday", ask.kinds.includes("christmas") && "Christmas"].filter(Boolean).join(" and ");
+  return `<section class="held-card slide" id="openedCard">
+    <h4>${as ? `Has ${esc(asName)} opened their ${what} gifts?` : `Have you opened your ${what} gifts?`}</h4>
+    <p class="sub">We ask everyone. Say yes once they're all open, and we'll help tidy ${as ? "the" : "your"} list.</p>
+    <div class="actions"><button class="btn quiet" type="button" id="openedNo">Not yet</button><button class="btn primary" type="button" id="openedYes">Yes, all opened</button></div>
+  </section>`;
+}
+export function wireOpened(v, ask, as = null) {
+  $("#openedNo", v)?.addEventListener("click", () => {
+    try { localStorage.setItem(OPENED_LATER, JSON.stringify({ ...readLater(), [openedKey(ask, as)]: codeIn(3) })); } catch {}
+    $("#openedCard", v)?.remove();
+    toast("No rush. We'll ask again in a few days.");
+  });
+  $("#openedYes", v)?.addEventListener("click", async () => {
+    try { await api("list/opened", { code: ask.code, as: as || undefined }); buzz(); toast("Thanks! Hope it was a good one."); state.stale = true; render(); } catch (e) { oops(e.message); }
+  });
+}
+// After that: wishes that were on the list for it, waiting on "Got it" or "Still want it". as: someone you look after.
 export function heldCard(held, as = null, asName = "") {
   if (!held?.length) return "";
   const seasons = [...new Set(held.map((i) => i.held))];

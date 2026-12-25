@@ -22,7 +22,8 @@ export async function ownerOnly(env, me) {
 // ---------- Dashboard (owner only): helpers for the owner/* dashboard routes ----------
 export const DASH_MINUTES = 30;
 // SQL: wish `i` is on its owner's list right now (published, not removed, received or held after an occasion).
-export const DASH_LISTED = "i.draft = 0 AND i.removed_at IS NULL AND i.received_at IS NULL AND i.held_season IS NULL";
+// One held in secret (held_secret) counts as on it, so the numbers never hint that it was bought.
+export const DASH_LISTED = "i.draft = 0 AND i.removed_at IS NULL AND i.received_at IS NULL AND (i.held_season IS NULL OR i.held_secret = 1)";
 // The unlock is kept per device (app_keys "dash:" + hash of its token), so a PIN typed on one computer opens nothing else.
 export const dashKey = async (token) => `dash:${(await sha256(`dash:${token}`)).slice(0, 40)}`;
 export async function dashboardAuth(req, env) {

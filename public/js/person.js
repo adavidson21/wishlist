@@ -9,7 +9,7 @@ import { CHECK_SM, FILTER_I, LINK_I, MINE_TOOLS_AT, ownOrder, simpleBtn, simpleT
 import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, detailChips, editItem, lkCard, lkStatus, nameBlock, rangeLabel, squarePhoto } from "./add.js";
 import { HANDOFF_I, MY_PEOPLE, SEND, forWho, markSeen, personBudget, pickedCircle, sendPersonalInvite, shareInvite } from "./circles.js";
 import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ideaRow, openBudgetFor, openHhSheet, openJustMe, openPurchase, paintGivenCard, stepPill, viewOcc, wireIdeaCards, wireIdeaRows, xmasYear } from "./budget.js";
-import { giveGiftCard, heldCard, pickGiftCards, gotSelfSection, receivedSection, shareOutside, theirGiftCards, wireReceived } from "./sharing.js";
+import { giveGiftCard, heldCard, pickGiftCards, gotSelfSection, openedCard, receivedSection, shareOutside, theirGiftCards, wireOpened, wireReceived } from "./sharing.js";
 import { SIZES_STALE_DAYS, SIZE_ALL, andList, bdayIn, bdayPick, bdayText, birthdayPill, daysSince, heroCover, hintsCard, knowCard, monthsAgo, openBdPick, sizeFieldsHtml, tagList } from "./profile.js";
 import { swRow } from "./settings.js";
 import { html, nothing, raw, show } from "./view.js";
@@ -198,7 +198,7 @@ export async function renderPerson(id) {
       <button class="add soft" type="button" id="addIdea">${raw(PLUS)} Add your own idea for ${name}</button>
     </div>`;
   show(v, html`<div class="person-layout"><div class="person-side">
-    ${manage ? html`${manageCard(list, name)}${raw(heldCard(list.held, id, name))}` : nothing}
+    ${manage ? html`${manageCard(list, name)}${raw(openedCard(list.askOpened, id, name))}${raw(heldCard(list.held, id, name))}` : nothing}
     ${offline ? html`<p class="offapp-note">${name} isn't on Hints. ${keeper} looks after ${name}'s list.${all.length && all.length < 3 ? html` <button class="linkbtn" type="button" data-ask-keeper>Ask for more wishes</button>` : nothing}</p>` : nothing}
     ${chatBar(id, name)}
     ${who?.householdId ? nothing : homeCard(who, manage)}
@@ -237,7 +237,7 @@ export async function renderPerson(id) {
     try { const r = await api("managed/ask", { memberId: id }); buzz(); toast(`We let ${r.keeper} know`); b.textContent = "Asked"; }
     catch (e) { oops(e.message); b.disabled = false; }
   }));
-  if (manage) { wireManageCard(v, list, name, id); wireReceived(v, id); }
+  if (manage) { wireManageCard(v, list, name, id); wireOpened(v, list.askOpened, id); wireReceived(v, id); }
   else if (state.fixList) v.querySelectorAll("[data-edit-wish]").forEach((b) => (b.onclick = () => {
     const item = all.find((x) => x.id === b.dataset.editWish);
     if (item) editItem(item, { as: id, fix: true });
