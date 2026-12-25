@@ -75,6 +75,8 @@ Setup, deploys, limits and backups are in [DEVELOPERS.md](DEVELOPERS.md).
   - **How many:** the wish form has How many? (1 to 10, or "As many as I like", stored as `items.quantity`, 0 = no limit). Cards show "Wants 3", and others see "1 of 3 still needed".
   - **Several buyers:** `claims` is keyed by `(item_id, season, buyer_id)`, so a wish can have several buyers, each with a `qty`. Buying asks how many (up to what's left).
   - **Group gifts:** "Go in on it together" (single wishes only) starts one. Its rows are `claims.chip_in = 1`, they count as one of the wish together, and `price_cents` is each person's share. Others see "Group gift · Ann and Bob · $70 of $120 so far" with Chip in. A group gift is never shown as taken, and everyone in it shares its occasion.
+  - **Mark history:** every mark, unmark, group gift join or leave and blocked try is a line in `claim_log` (migration 0069, `src/lib/claim-log.js`). The owner dashboard shows it per person (`GET owner/marks`, "Mark history"), with names, never for your own list. Taking a mark back asks "Did you already buy it?" first (`askTakeBack()`).
+  - **I bought this too:** on a wish someone else has marked, `POST claim/also` says you bought one as well. Whoever has it gets a notification (Group gifts kind) and both see it on the wish; nobody else does. If the first buyer takes theirs back, the mark passes to the other person.
   - **What the API sends:** `GET list` sends `gift` (`giftOut()` in `src/lib/wishes.js`) plus `claim`, which is your own mark or a summary once nothing is left, so "still available" is still `!claim`.
   - **Budget:** a share counts as your amount ($0 until entered), and several of one wish count each. The owner never sees any of it.
 - **Received wishes:** migration 0034.

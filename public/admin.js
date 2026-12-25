@@ -362,7 +362,7 @@ function render() {
             <label>Find <input id="filter" type="search" value="${esc(state.filter)}" placeholder="Name, #ID or circle"></label>
           </div>
           <div class="scroll"><table id="people"></table></div>
-          <div class="note">Taken counts are hidden on your own list, so your surprises stay safe. They show only for people you share a circle with, the same lists where the app already shows you marks. Never who bought what. Maybe wishes show as counts only.</div>
+          <div class="note">Taken counts are hidden on your own list, so your surprises stay safe. They show only for people you share a circle with, the same lists where the app already shows you marks. Open someone to see the history of marks on their wishes, with who made them. Maybe wishes show as counts only.</div>
         </div>
         <div class="card section">
           <h2>Circles <span class="muted">pick one to organize it</span></h2>
@@ -508,8 +508,31 @@ async function openPerson(id) {
     ${d.marksShown ? "" : `<div class="note">${d.member.you ? "Taken marks are hidden on your own list." : "Taken marks are hidden: you don't share a circle with them."}</div>`}
     <h2 class="section">On their list <span class="muted">(${d.wishes.length})</span></h2>
     ${d.wishes.length ? d.wishes.map((i) => itemHtml(i, d.marksShown, true)).join("") : `<p class="muted">Nothing on their list yet.</p>`}
+    ${d.marksShown ? `<h2 class="section">Mark history</h2><div id="markHist"><button class="small" data-hist="${esc(id)}">Show who marked what</button></div>` : ""}
     <h2 class="section">Maybe</h2>
     ${maybe}`;
+}
+
+// Every mark, unmark and blocked try on their wishes (owner/marks), loaded only when asked for.
+const HIST = {
+  mark: "marked it", unmark: "took the mark back", join: "joined the group gift", leave: "left the group gift",
+  blocked: "tried to mark it, but it was taken", also: "said they bought it too", returned: "doesn't have the extra one anymore",
+};
+async function showMarks(id) {
+  const box = $("#markHist");
+  box.innerHTML = `<p class="muted">Loading...</p>`;
+  try {
+    const { marks } = await api(`owner/marks?member=${encodeURIComponent(id)}`);
+    if (state.selected !== id) return;
+    const when = (iso) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+    // One block per wish, the one that changed last first, each oldest to newest.
+    const wishes = new Map();
+    for (const m of marks) wishes.set(m.itemId, [m, ...(wishes.get(m.itemId) || [])]);
+    box.innerHTML = [...wishes.values()].map((list) => `<div class="item"><div><div class="t">${esc(list.at(-1).title)}</div>
+      ${list.map((m) => `<div class="muted" style="font-size:13px">${esc(when(m.at))}: <strong>${esc(m.by)}</strong> ${HIST[m.action] || esc(m.action)}</div>`).join("")}</div></div>`).join("")
+      || `<p class="muted">Nobody has marked anything on their list yet.</p>`;
+    box.insertAdjacentHTML("beforeend", `<div class="note">Marks someone took back before this history was added aren't here.</div>`);
+  } catch (x) { box.innerHTML = `<p class="err">${esc(x.message)}</p>`; }
 }
 
 // ---------- cleanup actions on one person (owner/trust, owner/delete) ----------
@@ -535,6 +558,8 @@ document.addEventListener("click", async (e) => {
   const go = e.target.closest("[data-go]");
   if (go) { e.preventDefault(); state.view = go.dataset.go; return show(); }
   if (e.target.closest("[data-dupes]")) { e.preventDefault(); state.dupesOnly = true; state.view = "people"; return show(); }
+  const hist = e.target.closest("[data-hist]");
+  if (hist) return showMarks(hist.dataset.hist);
   const pick = e.target.closest("[data-open]");
   if (pick) { e.preventDefault(); return openPerson(pick.dataset.open); }
   const oc = e.target.closest("[data-open-circle]");

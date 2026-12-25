@@ -12,6 +12,7 @@ import {
   newId, newToken, nicknamesFor, now, rateLimit, renameRow, text, today, underLimit, wishPhotoRows,
   wishPhotoValue,
 } from "../lib/core.js";
+import { alsoOut, alsoPush, closeAlso, logClaim, openAlso } from "../lib/claim-log.js";
 import { kindOfCode, pickOccasion } from "../lib/occasions.js";
 import { canManage, fixerFor, ownerFor, sha256, surpriseIdea, surpriseModes, surpriseRows } from "../lib/looked-after.js";
 import {
@@ -118,6 +119,8 @@ export default {
         WHERE i.owner_id = ? AND c.season >= ? ORDER BY c.created_at, c.buyer_id`,
     ).bind(memberId, t).all();
     const marks = surpriseRows(allMarks, surprise, me.id);
+    // Anyone who bought a wish someone else has marked. Only the people who bought it get to see that.
+    const also = await openAlso(env, memberId);
     // Suggestions shared by others (with everyone, or with your household), plus your own ideas for this person.
     const { results: ideas } = await env.DB.prepare(
       `${IDEA_SELECT}
@@ -157,6 +160,7 @@ export default {
           removed: !!(r.removed_at || r.got_self_at),
           ...(r.got_self_at ? { gotSelf: true } : {}),
           ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, surprise ? new Map() : nicks, !surprise),
+          ...alsoOut(marks.filter((c) => c.item_id === r.id), hideStrangers(surpriseRows(also.filter((c) => c.item_id === r.id), surprise && "peek", me.id), known), me.id, surprise ? new Map() : nicks),
           goesWith: link.links.get(r.id) || [],
         })),
       suggestions: visible.filter((i) => !i.mine),
@@ -458,6 +462,7 @@ export default {
       const need = wantChip ? (groupOthers.length ? 0 : 1) : n;
       if (quantity !== 0 && usedByOthers + need > quantity) {
         const left = Math.max(0, quantity - usedByOthers);
+        await logClaim(env, item, me.id, "blocked", others[0]?.season ?? null).run();
         fail(409, left ? `Only ${left} left to get.` : "Someone already marked this as purchased.");
       }
       if (!existing && item.removed_at) fail(400, "This item was removed from the list.");
@@ -476,7 +481,10 @@ export default {
           .bind(...roomArgs, paid, s, n, wantChip ? 1 : 0, existing.season).run()
         : await env.DB.prepare(`INSERT INTO claims (item_id, season, buyer_id, price_cents, created_at, qty, chip_in) SELECT ?2, ?6, ?4, ?7, ?8, ?9, ?10 WHERE ${room}`)
           .bind(...roomArgs, s, paid, now(), n, wantChip ? 1 : 0).run();
+      if (!wrote.meta?.changes) await logClaim(env, item, me.id, "blocked", s).run();
       if (!wrote.meta?.changes) fail(409, quantity === 1 ? "Someone already marked this as purchased." : "Someone just got some of these. Check how many are left.");
+      // The history (claim_log): a new mark, or switching between your own and the group gift. Not price changes.
+      if (!existing || !!existing.chip_in !== wantChip) await env.DB.batch([logClaim(env, item, me.id, wantChip ? "join" : "mark", s), closeAlso(env, item, me.id)]);
       await fixGroupBuyer(env, itemId);
       const started = wantChip && !groupOthers.length && !existing?.chip_in;
       if (started) ctx?.waitUntil(groupGiftStarted(env, me, item).catch((err) => console.error("group push", err)));
@@ -486,8 +494,19 @@ export default {
       if (existing.chip_in && existing.lead && existing.bought_at && rows.some((r) => r.chip_in && r.buyer_id !== me.id)) {
         fail(400, "You bought this for the group. Mark it not bought first, or hand it to someone else.");
       }
-      await env.DB.prepare("DELETE FROM claims WHERE item_id = ? AND season = ? AND buyer_id = ?").bind(itemId, existing.season, me.id).run();
+      // Someone who said they bought it too gets the mark, so it doesn't open up for a third person.
+      const next = existing.chip_in ? null : (await openAlso(env, item.owner_id, itemId)).find((r) => !rows.some((c) => c.buyer_id === r.buyer_id));
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM claims WHERE item_id = ? AND season = ? AND buyer_id = ?").bind(itemId, existing.season, me.id),
+        logClaim(env, item, me.id, existing.chip_in ? "leave" : "unmark", existing.season),
+        ...(next ? [
+          env.DB.prepare("INSERT OR IGNORE INTO claims (item_id, season, buyer_id, created_at) VALUES (?, ?, ?, ?)").bind(itemId, existing.season, next.buyer_id, now()),
+          closeAlso(env, item, next.buyer_id),
+          logClaim(env, item, next.buyer_id, "mark", existing.season),
+        ] : []),
+      ]);
       await fixGroupBuyer(env, itemId);
+      if (next) return { ok: true, passedOn: true };
       // An item the owner already removed disappears once nobody has bought it.
       if (item.removed_at && rows.length === 1 && !(await env.DB.prepare("SELECT 1 FROM claims WHERE item_id = ?").bind(itemId).first())) {
         await env.DB.batch([
@@ -498,6 +517,33 @@ export default {
         ]);
       }
     }
+    return { ok: true };
+  },
+
+  // You bought a wish someone else already has marked (on: true), or you don't have the extra one anymore (on: false).
+  // It stays theirs. Whoever has it hears about it, and you both see it on the list, so one of you can return it.
+  async "POST claim/also"(req, env, url, ctx) {
+    const me = await auth(req, env);
+    const { itemId, on } = await body(req);
+    const item = await env.DB.prepare(`SELECT i.id, i.owner_id, i.title, i.quantity, ${ITEM_VISIBLE} AS visible FROM items i WHERE i.id = ?`)
+      .bind(me.id, String(itemId || "")).first();
+    // One answer for your own wishes, marked or not, removed or not.
+    if (!item || item.owner_id === me.id) fail(404, "Item not found.");
+    if (!on) {
+      const closed = await closeAlso(env, item, me.id).run();
+      if (closed.meta?.changes) await logClaim(env, item, me.id, "returned").run();
+      return { ok: true };
+    }
+    if (!item.visible) fail(404, "Item not found.");
+    const { results: rows } = await env.DB.prepare("SELECT buyer_id, season, qty, chip_in FROM claims WHERE item_id = ? AND season >= ? ORDER BY created_at, buyer_id")
+      .bind(item.id, today()).all();
+    if (rows.some((r) => r.buyer_id === me.id)) fail(400, "You already have this one marked.");
+    const taken = rows.filter((r) => !r.chip_in).reduce((n, r) => n + (r.qty || 1), 0) + (rows.some((r) => r.chip_in) ? 1 : 0);
+    if (!rows.length || item.quantity === 0 || taken < (item.quantity ?? 1)) fail(409, "Nobody has this one yet. Tap I'll get this to mark it.");
+    const added = await env.DB.prepare(
+      "INSERT OR IGNORE INTO claim_log (owner_id, item_id, title, actor_id, action, season, open, created_at) VALUES (?, ?, ?, ?, 'also', ?, 1, ?)",
+    ).bind(item.owner_id, item.id, item.title, me.id, rows[0].season, now()).run();
+    if (added.meta?.changes) ctx?.waitUntil(alsoPush(env, me, item, rows.map((r) => r.buyer_id)).catch((err) => console.error("also push", err)));
     return { ok: true };
   },
 

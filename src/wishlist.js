@@ -57,7 +57,7 @@ export const handlers = { ...account, ...social, ...wishes, ...gifts, ...circles
 const NO_SYNC = new Set([
   "POST chat/send", "POST chat/edit", "POST chat/delete", "POST feed/post", "POST feed/edit", "POST feed/delete", "POST feed/react",
   "POST feed/comment", "POST feed/comment/delete", "POST item/save", "POST item/link", "POST item/publish", "POST item/order",
-  "POST item/unpublish", "POST item/got", "POST item/thanked", "POST item/unreceive", "POST item/remove", "POST claim", "POST group/buyer",
+  "POST item/unpublish", "POST item/got", "POST item/thanked", "POST item/unreceive", "POST item/remove", "POST claim", "POST claim/also", "POST group/buyer",
   "POST group/bought", "POST group/paid", "POST me/pay", "POST giftcards/save", "POST giftcard/give", "POST idea/save", "POST idea/remove",
   "POST idea/claim", "POST purchase/progress", "POST purchase/copy", "POST budget/skip", "POST done", "POST done/share", "POST budget/split",
   "POST budget", "POST refresh", "POST estimate", "POST image", "POST prices", "POST preview", "POST name", "POST identify", "POST recommend",

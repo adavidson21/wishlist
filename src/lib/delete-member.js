@@ -49,6 +49,7 @@ export async function deleteMember(env, id) {
   q("DELETE FROM idea_photos WHERE idea_id IN (SELECT id FROM private_ideas WHERE author_id = ?1 OR subject_id = ?1)");
   q("DELETE FROM private_ideas WHERE author_id = ?1 OR subject_id = ?1");
   q("DELETE FROM claims WHERE buyer_id = ?1 OR item_id IN (SELECT id FROM items WHERE owner_id = ?1)");
+  q("DELETE FROM claim_log WHERE owner_id = ?1 OR actor_id = ?1");
   q("DELETE FROM item_hidden WHERE item_id IN (SELECT id FROM items WHERE owner_id = ?1)");
   q("DELETE FROM item_photos WHERE item_id IN (SELECT id FROM items WHERE owner_id = ?1)");
   q("DELETE FROM items WHERE owner_id = ?1");

@@ -9,7 +9,7 @@ import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tou
 import { CHECK_SM } from "./my-list.js";
 import { EXT_I, IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, editItem, ideaKind, imageFor, linkField, photoField, rangeLabel, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireSizeColor, wireWhoChips } from "./add.js";
 import { budgetPrivacy, dedupeBuys, doneLabel, forWho, hhOf, openDoneShare, peopleNames, setDoneTap, sharedNames, toggleDone, wireDone } from "./circles.js";
-import { addManaged, markPurchased } from "./person.js";
+import { addManaged, askTakeBack, markPurchased, takenBack } from "./person.js";
 import { gcChips } from "./sharing.js";
 import { CHECK_I, CHEV_R, GIFT_I, NOPE_I, andList } from "./profile.js";
 import { hhAsks, seg, swRow, wireSeg } from "./settings.js";
@@ -1168,8 +1168,8 @@ function editPurchase(x, p, o) {
       $("#copyBuy", el)?.addEventListener("click", () => copyPurchase(x, p, o));
       $("#gpDone", el).onclick = () => closeSheet();
       $("#unbuy", el)?.addEventListener("click", async () => {
-        if (!(await ask(`Take back "${x.title}"? It won't count as purchased anymore.`, { yes: "Take back", danger: true }))) return;
-        try { await setPurchase(x, p, o, false); closeSheet(); toast("Taken back"); render(); } catch (e) { oops(e.message); }
+        if (!(await askTakeBack(x.title))) return;
+        try { const r = await setPurchase(x, p, o, false); closeSheet(); toast(takenBack(r)); render(); } catch (e) { oops(e.message); }
       });
     });
 }

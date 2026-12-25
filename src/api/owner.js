@@ -10,7 +10,8 @@ import {
 } from "../lib/core.js";
 import { deleteMember } from "../lib/delete-member.js";
 import { dropViaHousehold, householdLabel, joinHousehold, leaveHousehold, nameClash } from "../lib/households.js";
-import { auth, body, cents, checkPin, pinValue, profileOut } from "../lib/members.js";
+import { surpriseModes, surpriseRows } from "../lib/looked-after.js";
+import { auth, body, cents, checkPin, hideStrangers, knownPeople, pinValue, profileOut } from "../lib/members.js";
 import { pushTo } from "../lib/notify.js";
 import {
   DASH_LISTED, DASH_MINUTES, appOwner, clip, dashKey, dashMarks, dashSeen, dashboardAuth, memberNums, ownerOnly,
@@ -244,6 +245,26 @@ export default {
       maybeCount: drafts?.n || 0,
       oldestMaybe: drafts?.oldest || null,
       maybes: member.id === me.id ? results.filter((r) => r.draft).map((r) => { const o = out(r); delete o.taken; return o; }) : null,
+    };
+  },
+  // Every mark, unmark and blocked try on one person's wishes, newest first (claim_log), with who did it. ?member=
+  // Only for lists whose marks the dashboard shows: never your own. Names follow the app's rules for you.
+  async "GET owner/marks"(req, env, url) {
+    const { me } = await dashboardAuth(req, env);
+    const memberId = String(url.searchParams.get("member") || "");
+    if (!dashMarks(memberId, me.id, await dashSeen(env, me.id))) return { shown: false, marks: [] };
+    const [{ results }, known, modes, nicks] = await Promise.all([
+      env.DB.prepare(
+        `SELECT l.id, l.item_id, l.title, l.action, l.created_at, l.actor_id AS buyer_id, m.name, m.last_name FROM claim_log l JOIN members m ON m.id = l.actor_id
+          WHERE l.owner_id = ? ORDER BY l.created_at DESC, l.id DESC LIMIT 500`,
+      ).bind(memberId).all(),
+      knownPeople(env, me.id), surpriseModes(env, me.id), nicknamesFor(env, me.id),
+    ]);
+    const mode = modes.get(memberId) || null;
+    const named = results.map((r) => ({ ...r, buyer_name: nicks.get(r.buyer_id) || (r.last_name ? `${r.name} ${r.last_name}` : r.name) }));
+    return {
+      shown: true,
+      marks: surpriseRows(hideStrangers(named, known), mode, me.id).map((r) => ({ itemId: r.item_id, title: r.title, action: r.action, at: r.created_at, by: r.buyer_name })),
     };
   },
   // App-wide numbers for the Metrics tab: who's active, wishes added, gifts bought, what's popular. Same rules as

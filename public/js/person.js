@@ -284,6 +284,8 @@ export async function renderPerson(id) {
     if (x.claim?.mine && !x.claim.chipIn && (kind === "idea" || (x.gift?.quantity ?? 1) === 1) && openPurchase(kind, x.id)) return;
     markPurchased(kind, x, name, id, { list: all });
   }));
+  v.querySelectorAll("[data-also-got]").forEach((b) => (b.onclick = () => boughtToo(all.find((x) => x.id === b.dataset.alsoGot))));
+  v.querySelectorAll("[data-also-back]").forEach((b) => (b.onclick = () => notMineToo(all.find((x) => x.id === b.dataset.alsoBack))));
   v.querySelectorAll("[data-chip]").forEach((b) => (b.onclick = () => {
     const itemId = b.dataset.chip.split(":")[1];
     markPurchased("item", all.find((x) => x.id === itemId), name, id, { chip: true });
@@ -1226,6 +1228,9 @@ function personRow(i, kind, n = 0, simple = false) {
     if (!foot.includes(spacer)) foot.push(spacer);
     foot.push(html`<button class="btn small quiet ask-btn" type="button" data-ask=${key} aria-label=${`${c ? `${c} ${c === 1 ? "message" : "messages"} about this. ` : ""}Ask the circle about this`}>${raw(MSG)}${c ? html`<span>${c}</span>` : nothing}</button>`);
   }
+  // Two people bought the same thing: only they see this, so one of them can return it.
+  if (kind === "item" && i.also) sub.push(alsoLine(i));
+  else if (kind === "item" && !i.removed && i.claim && !i.claim.mine && !i.claim.many) sub.push(html`<button class="linkbtn" type="button" data-also-got=${i.id}>I bought this too</button>`);
   if (i.removed) foot = [html`<span class="taken-line">${i.gotSelf ? `${personName(state.person)} got this themselves` : `Removed by ${personName(state.person)}`}</span>`, spacer, ...foot];
   else if (kind === "item" && (state.manageList || state.fixList)) foot.push(html`<button class="btn small quiet" type="button" data-edit-wish=${i.id} aria-label="Edit this wish">${raw(PENCIL)}</button>`);
   const hasSub = sub.some((x) => x !== nothing);
@@ -1275,6 +1280,28 @@ function personRow(i, kind, n = 0, simple = false) {
   </article>`;
 }
 
+// "Sam bought this too", for the people who both bought a wish (also: { mine, names }, src/lib/claim-log.js).
+function alsoLine(i) {
+  const names = andList([...new Set(i.also.names)]);
+  if (!i.also.mine) return html`<p class="also-line">${names} bought this too. Check with each other so one of you can return it.</p>`;
+  return html`<p class="also-line">You bought this too. Check with ${i.claim?.buyerName || "whoever has it"} so one of you can return it.
+    <button class="linkbtn" type="button" data-also-back=${i.id}>I don't have mine anymore</button></p>`;
+}
+// You bought a wish someone else has marked: checks first, then tells them.
+async function boughtToo(i) {
+  const who = i.claim?.buyerName;
+  if (!(await ask(`Did you already buy it? ${who ? `${who} already has it marked.` : "Someone already has it marked."} We'll let them know you bought one too, so one of you can return it.`, { yes: "Yes, I bought it", no: "No" }))) return false;
+  try { await api("claim/also", { itemId: i.id, on: true }); closeSheet(); toast("We let them know"); render(); return true; }
+  catch (e) { oops(e.message); return false; }
+}
+async function notMineToo(i) {
+  try { await api("claim/also", { itemId: i.id, on: false }); closeSheet(); toast("Got it. Only one now."); render(); }
+  catch (e) { oops(e.message); }
+}
+// Asked before taking a mark back, here and in the gift's own sheet (budget.js). True = take it back.
+export const takenBack = (r) => (r?.passedOn ? "Taken back. The other person who bought it has it now." : "Taken back");
+export const askTakeBack = (title) => ask(`Did you already buy it? If you did, keep it marked so nobody buys a second one. Taking back "${title}" lets someone else get it.`, { yes: "Take it back", no: "Keep it marked", danger: true });
+
 // Full details for a wish or suggestion on someone else's list, read only. The card's own buttons (I'll get this,
 // chip in, ask the circle, edit for lists you manage) are repeated at the bottom and do exactly what they do there.
 function wishDetails(card, kind, i, name) {
@@ -1315,6 +1342,8 @@ function wishDetails(card, kind, i, name) {
       ${linked.length ? html`<div class="wd-links"><h4 class="fsec-h">${raw(LINK_I)} Goes with</h4>
         ${linked.map(({ l, p }) => raw(lkCard(p, { tag: LINK_TAGS[l.kind], sub: lkStatus(p), attrs: `data-wd-link="${esc(p.id)}" aria-label="Open ${esc(p.title)}"` })))}</div>` : nothing}
       ${meta ? html`<p class="wd-meta">${meta}</p>` : nothing}
+      ${kind !== "item" ? nothing : i.also ? alsoLine(i)
+        : i.claim && !i.claim.mine && !i.removed ? html`<p class="wd-meta"><button class="linkbtn" type="button" data-also-got=${i.id}>I bought this too</button></p>` : nothing}
       ${btns.length ? html`<div class="wd-actions">
         ${btns.map((b, n) => html`<button type="button" class=${b.className} data-wd=${n} aria-label=${b.getAttribute("aria-label") || nothing}>${raw(b.innerHTML)}</button>`)}
       </div>` : nothing}
@@ -1322,6 +1351,8 @@ function wishDetails(card, kind, i, name) {
     const live = el.querySelector("[data-live]");
     if (live && liveSeen.get(key)) paintLive(live, liveSeen.get(key));
     el.querySelectorAll("[data-wd]").forEach((b) => (b.onclick = () => { closeSheet(); btns[+b.dataset.wd].click(); }));
+    el.querySelector("[data-also-got]")?.addEventListener("click", () => boughtToo(i));
+    el.querySelector("[data-also-back]")?.addEventListener("click", () => notMineToo(i));
     el.querySelectorAll("[data-wd-link]").forEach((b) => {
       const go = () => {
         const p = state.personItems.find((o) => o.id === b.dataset.wdLink);
@@ -1495,7 +1526,13 @@ export function markPurchased(kind, x, name, personId, opts = {}) {
       wireForm($("#markForm", el), async ({ price, qty }) => {
         const payload = { [key]: x.id, on: true, price, occasion: occasion() };
         if (kind === "item") { payload.chipIn = chip; if (!chip) payload.qty = Number(qty || 1); }
-        const res = await api(path, payload);
+        let res;
+        try { res = await api(path, payload); }
+        catch (e) {
+          // Someone got there first. If this person already bought it, both of them should know.
+          if (kind === "item" && !editing && !chip && e.status === 409 && maxQty === 1 && (await boughtToo({ ...x, claim: null }))) return;
+          throw e;
+        }
         // The linked wishes they ticked, for the same occasion. If one fails (someone just took it), say so.
         const also = [...el.querySelectorAll("[data-also]:checked")].map((b) => linked.find(({ p }) => p.id === b.dataset.also).p);
         const got = [];
@@ -1515,7 +1552,8 @@ export function markPurchased(kind, x, name, personId, opts = {}) {
         render();
       });
       $("#unmark", el)?.addEventListener("click", async () => {
-        try { await api(path, { [key]: x.id, on: false }); closeSheet(); toast(chip ? "You left the group gift" : "Taken back"); render(); }
+        if (!chip && !(await askTakeBack(x.title))) return;
+        try { const r = await api(path, { [key]: x.id, on: false }); closeSheet(); toast(chip ? "You left the group gift" : takenBack(r)); render(); }
         catch (e) { oops(e.message); }
       });
     });
