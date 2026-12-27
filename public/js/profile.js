@@ -15,7 +15,7 @@ export const MONTHS = ["January", "February", "March", "April", "May", "June", "
 // read them like before. Wired once for the whole app by the click handler below. clear: show a Clear link.
 const MON3 = MONTHS.map((m) => m.slice(0, 3));
 const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-const bdLabel = (m, d) => (m && d ? `${MONTHS[m - 1]} ${d}` : m ? `${MONTHS[m - 1]}, pick a day` : d ? `Day ${d}, pick a month` : "");
+export const bdLabel = (m, d) => (m && d ? `${MONTHS[m - 1]} ${d}` : m ? `${MONTHS[m - 1]}, pick a day` : d ? `Day ${d}, pick a month` : "");
 export function bdayPick(mName, dName, m = 0, d = 0, { label = "Birthday", placeholder = "Pick a date", clear = true, icon = "cake" } = {}) {
   m = +m || 0; d = +d || 0;
   const max = m ? MONTH_DAYS[m - 1] : 31;

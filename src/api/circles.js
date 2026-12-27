@@ -8,7 +8,7 @@ import { askedToJoin, auth, body, newLookalikeJoined, waitingDetail, waitingLook
 import { pushTo } from "../lib/notify.js";
 import { appOwner } from "../lib/owner.js";
 import { JOIN_DIRECT, myGroupIds } from "../lib/social.js";
-import { newCircleHolidays } from "../lib/occasions.js";
+import { CUSTOM_HOLIDAYS_MAX, HOLIDAYS, newCircleHolidays } from "../lib/occasions.js";
 
 export default {
 
@@ -84,6 +84,36 @@ export default {
     if (b.askToJoin !== undefined) rows.push(env.DB.prepare("UPDATE groups SET ask_to_join = ? WHERE id = ?").bind(b.askToJoin ? 1 : 0, g.id));
     if (rows.length) await env.DB.batch(rows);
     return { ok: true };
+  },
+
+  // Turn a holiday on or off for a circle (circle_occasions). Admins only.
+  // { groupId, kind, on }: a built-in (HOLIDAYS) or an existing "custom:<id>" (on: false removes it).
+  // { groupId, custom: { name, month, day } }: add a day of the circle's own. -> { ok, kind }
+  async "POST family/holiday"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const groupId = String(b.groupId || "");
+    if (!(await myGroupIds(env, me.id)).includes(groupId)) fail(404, "Circle not found.");
+    if (!(await isAdmin(env, groupId, me.id))) fail(403, "Only the circle's admin can change its holidays.");
+    if (b.custom) {
+      const name = text(b.custom.name, LIMITS.holiday, "Name", true);
+      const month = Number(b.custom.month), day = Number(b.custom.day);
+      const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(day) || day < 1 || day > days[month - 1]) fail(400, "Pick a day.");
+      const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM circle_occasions WHERE group_id = ? AND kind LIKE 'custom:%'").bind(groupId).first("n");
+      if (n >= CUSTOM_HOLIDAYS_MAX) fail(400, `A circle can have ${CUSTOM_HOLIDAYS_MAX} days of its own.`);
+      const kind = `custom:${newId()}`;
+      await env.DB.prepare("INSERT INTO circle_occasions (group_id, kind, name, month, day, created_at) VALUES (?, ?, ?, ?, ?, ?)").bind(groupId, kind, name, month, day, now()).run();
+      return { ok: true, kind };
+    }
+    const kind = String(b.kind || "");
+    if (!HOLIDAYS[kind] && !/^custom:[\w-]+$/.test(kind)) fail(400, "Pick a holiday.");
+    if (b.on && HOLIDAYS[kind]) {
+      await env.DB.prepare("INSERT OR IGNORE INTO circle_occasions (group_id, kind, created_at) VALUES (?, ?, ?)").bind(groupId, kind, now()).run();
+    } else if (!b.on) {
+      await env.DB.prepare("DELETE FROM circle_occasions WHERE group_id = ? AND kind = ?").bind(groupId, kind).run();
+    }
+    return { ok: true, kind };
   },
 
   // Who runs a circle. on: true makes them an admin too (co-admin), on: false takes it away (yourself included, as
