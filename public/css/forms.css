@@ -141,6 +141,39 @@
   .quick-more button:hover { color: var(--ink); background: var(--panel); }
   .quick-more button:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
   .quick-more svg { width: 17px; height: 17px; flex: none; }
+  .quick .find-store { margin: 0 0 12px; min-height: 44px; }
+  .quick .words-name { margin: 4px 0 8px; }
+  .quick .words-name strong { font-size: var(--fs-lg); line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+  [data-words]:has(.words-name) { margin-bottom: 8px; }
+  .quick-many ul { list-style: none; margin: 10px 0 16px; padding: 0; display: grid; gap: 8px; }
+  .quick-many li { padding: 10px 14px; border-radius: var(--r-md); background: var(--card); overflow-wrap: anywhere; }
+  .quick-many li small { display: block; color: var(--muted); font-size: var(--fs-sm); }
+  .hint.again { margin: 0 0 12px; }
+  /* The small card a link or a photo opens (js/add-card.js). It's a view of the same form, so everything else hides. */
+  form[data-quick]:not([data-card]) .acard, form[data-quick]:not([data-card]) :is(.acard-more, .acard-picks), form[data-quick][data-kind=""] > .actions { display: none !important; }
+  form[data-quick][data-card] > :not(.err, .acard, .acard-picks, .nope-warn, .what, .actions, [data-c-field]), form[data-quick][data-card]:not([data-c-open]) > [data-c-field] { display: none !important; }
+  form[data-quick][data-card][data-c-open] > [data-c-field] { display: block !important; }
+  form[data-quick][data-card][data-c-open] > .name-row[data-c-field] { display: flex !important; }
+  .acard { margin: 4px 0 16px; }
+  .acard-top { display: flex; align-items: center; gap: 14px; }
+  .acard-pic { flex: none; width: 104px; height: 104px; border-radius: var(--r-lg); overflow: hidden; background: var(--t1); display: grid; }
+  .acard-pic > * { min-width: 0; min-height: 0; }
+  .acard-pic img { width: 104px; height: 104px; object-fit: cover; display: block; }
+  .acard-blank { display: grid; place-items: center; width: 104px; height: 104px; color: var(--muted); }
+  .acard-txt { min-width: 0; display: grid; justify-items: start; gap: 2px; }
+  .acard-txt strong { font-size: var(--fs-lg); line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .acard-txt strong.is-busy { color: var(--muted); }
+  .acard-txt > span { color: var(--muted); }
+  .acard-txt .linkbtn { min-height: 44px; }
+  .acard-picks { margin-bottom: 16px; }
+  .acard-opts + .acard-opts { margin-top: 16px; }
+  .acard-opts > span { display: block; margin-bottom: 8px; font-weight: 700; color: var(--muted); }
+  .acard-opts .chip, [data-words] .chip { white-space: normal; text-align: left; }
+  .acard-more { grid-column: 1 / -1; }
+  .pick.has-pic { display: flex; align-items: center; gap: 12px; }
+  .pick.has-pic img { flex: none; width: 56px; height: 56px; object-fit: contain; border-radius: var(--r-sm); background: #FFFFFF; }
+  .pick .pick-txt { display: grid; gap: 2px; min-width: 0; }
+  .gsub.is-filling { font-style: italic; }
   #itemForm .actions.sticky:has([data-save]) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   #itemForm .actions.sticky [data-save] { padding: 0 8px; gap: 6px; }
   [data-cats].chips, [data-range].chips { margin: 0; }

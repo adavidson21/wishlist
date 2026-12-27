@@ -215,7 +215,7 @@ export async function renderPerson(id) {
   $("#backBtn").onclick = () => setTab("family");
   $("#editBtn").onclick = () => editPerson(list.member);
   $("#heroBudget")?.addEventListener("click", () => openBudgetFor(t, plan, next));
-  $("#addIdea")?.addEventListener("click", () => addThing(id));
+  $("#addIdea")?.addEventListener("click", () => addThing(id, { idea: true }));
   v.querySelectorAll("[data-iwho]").forEach((b) => (b.onclick = () => { state.personTab.who = b.dataset.iwho; render(); }));
   v.querySelectorAll("[data-oidea]").forEach((el) => {
     const open = () => { const x = sugg.find((r) => r.id === el.dataset.oidea); if (x) wishDetails(el, "idea", x, name); };
@@ -241,7 +241,7 @@ export async function renderPerson(id) {
     if (item) editItem(item, { as: id, fix: true });
   }));
   paintGivenCard($("#givenSlot", v), id, name);
-  wireGiftBox(v, () => { state.personTab.tab = "ideas"; addThing(id); });
+  wireGiftBox(v, () => { state.personTab.tab = "ideas"; addThing(id, { idea: true }); });
   const redo = () => render();
   $("#pSimple", v)?.addEventListener("click", () => { peopleSimple(!simple); redo(); });
   $("#hero").querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
@@ -534,7 +534,7 @@ export async function renderHousehold(id) {
     wireIdeaRows(v, ideas);
     $("#hhIdea", v)?.addEventListener("click", () => {
       const first = others.find((m) => plan.has(m.id)) || others[0];
-      editIdea(null, first.id, { chooser: true, alsoFor: others.filter((m) => m !== first).map((m) => m.id) });
+      editIdea(null, first.id, { chooser: true, idea: true, alsoFor: others.filter((m) => m !== first).map((m) => m.id) });
     });
     $("#hhAnniv", v)?.addEventListener("click", () => editHh(true));
   };
@@ -669,7 +669,7 @@ function manageCard(list, name) {
   </section>`;
 }
 function wireManageCard(v, list, name, id) {
-  const add = () => editItem(null, { as: id });
+  const add = () => addThing(id);
   $("#mgAdd", v)?.addEventListener("click", add);
   $("#firstWish", v)?.addEventListener("click", add);
   $("#mgProfile", v).onclick = () => editManagedProfile(list.member, name);
@@ -793,7 +793,7 @@ export async function renderLooked(box) {
     <button class="add soft" type="button" id="lkAdd">${raw(PLUS)} Add a person who isn't on Hints</button>`);
   const byId = (id) => people.find((p) => p.id === id);
   box.querySelectorAll("[data-lk-open]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.lkOpen)));
-  box.querySelectorAll("[data-lk-add]").forEach((b) => (b.onclick = () => editItem(null, { as: b.dataset.lkAdd })));
+  box.querySelectorAll("[data-lk-add]").forEach((b) => (b.onclick = () => addThing(b.dataset.lkAdd)));
   $("#lkAdd", box).onclick = () => addManaged(pickedCircle() === MY_PEOPLE ? "" : pickedCircle());
   box.querySelectorAll("[data-lk-more]").forEach((b) => (b.onclick = () => {
     const p = byId(b.dataset.lkMore);

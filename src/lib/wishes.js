@@ -152,6 +152,7 @@ export const itemOut = (r) => ({
   quantity: r.quantity ?? 1, // how many they want; 0 = as many as you like
   held: r.held_season || null, // waiting on "Did you get this?" for this occasion (owner only sees it)
   draft: !!r.draft,
+  ...(r.details_v < 0 ? { filling: true } : {}), // saved before the store gave its name; the refresh fills it in
   created_at: r.created_at,
   updated_at: r.updated_at,
   image_url: r.image_url || null,

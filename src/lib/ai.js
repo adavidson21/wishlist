@@ -243,6 +243,8 @@ export async function markUnfilled(env, table, id, b, url) {
   if (b.unfilled === true && url) await env.DB.prepare(`UPDATE ${table} SET details_v = ? WHERE id = ?`).bind(b.nameGuess === true ? -1 : 0, id).run();
 }
 export const REFRESH_BATCH = 3;
+// A wish saved before its name came in counts as new once it has one, so "Sam added a wish" (wishDigest) waits for it.
+const NEW_NOW = ", created_at = CASE WHEN details_v = -1 THEN ?3 ELSE created_at END";
 export async function refreshRow(env, table, row) {
   const p = await previewLink(env, row.url, { ai: true }).catch(() => null);
   const ok = p && p.found && !p.guessed;
@@ -255,7 +257,7 @@ export async function refreshRow(env, table, row) {
   const stmt = env.DB.prepare(
     `UPDATE ${table} SET details_v = ?1, image_url = COALESCE(image_url, ?2), image_checked_at = ?3, price_checked_at = ?3,
        price_cents = COALESCE(?4, price_cents), price_auto = CASE WHEN ?4 IS NOT NULL THEN ?10 ELSE price_auto END${extra},
-       title = CASE WHEN details_v = -1 AND ?11 IS NOT NULL THEN ?11 ELSE title END
+       title = CASE WHEN details_v = -1 AND ?11 IS NOT NULL THEN ?11 ELSE title END${table === "items" ? NEW_NOW : ""}
       WHERE id = ?5 AND url IS ?6`,
   );
   const args = [DETAILS_V, image, t, price, row.id, row.url];

@@ -157,7 +157,7 @@ async function wishDigest(env, budget, hour) {
   if (isQuiet(hour)) return 0;
   // Most hours nobody adds anything. One look (items_created index, migration 0066) instead of a scan of every wish
   // per person. The cursor stays put, so nothing is lost; the next run just looks over a longer stretch.
-  const any = await env.DB.prepare("SELECT 1 FROM items WHERE created_at > ? AND created_at <= ? AND removed_at IS NULL AND draft = 0 LIMIT 1")
+  const any = await env.DB.prepare("SELECT 1 FROM items WHERE created_at > ? AND created_at <= ? AND removed_at IS NULL AND draft = 0 AND details_v >= 0 LIMIT 1")
     .bind(cur.value, t).first();
   if (!any) return 0;
   let sent = 0, finished = true;
@@ -165,7 +165,7 @@ async function wishDigest(env, budget, hour) {
     if (budget.left <= 0) { finished = false; break; }
     const { results } = await env.DB.prepare(
       `SELECT i.owner_id, m.name, COUNT(*) AS n FROM items i JOIN members m ON m.id = i.owner_id
-        WHERE i.created_at > ? AND i.created_at <= ? AND i.removed_at IS NULL AND i.owner_id != ? AND ${ITEM_VISIBLE.replace("?", "?4")}
+        WHERE i.created_at > ? AND i.created_at <= ? AND i.removed_at IS NULL AND i.details_v >= 0 AND i.owner_id != ? AND ${ITEM_VISIBLE.replace("?", "?4")}
         GROUP BY i.owner_id, m.name ORDER BY MAX(i.created_at) DESC`,
     ).bind(cur.value, t, r.id, r.id).all();
     const rows = [];

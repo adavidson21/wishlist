@@ -757,13 +757,17 @@ export function openSheet(body, onReady) {
     box.append(host);
     draw(body, host);
   }
+  sheetSlip.fn = null;
   $("#sheetBody .sheet-close").onclick = closeSheet;
   if (!sheet.open) sheet.showModal();
   onReady?.($("#sheetBody"));
 }
 export function closeSheet() { if (sheet.open && !sheet.dataset.locked) sheet.close(); }
-sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
-sheet.addEventListener("cancel", (e) => { if (sheet.dataset.locked) e.preventDefault(); });
+// fn: runs when a sheet closes by a tap outside it, Escape or the phone's back button (not the ×, not saving). The
+// add form uses it to keep what was typed.
+export const sheetSlip = { fn: null };
+sheet.addEventListener("click", (e) => { if (e.target === sheet) { sheetSlip.fn?.(); closeSheet(); } });
+sheet.addEventListener("cancel", (e) => { if (sheet.dataset.locked) e.preventDefault(); else if (e.target === sheet) sheetSlip.fn?.(); });
 
 // A 4-digit PIN box. Everyone has a PIN: it's what stops someone with the circle link from signing in as you.
 export const pinField = (label = "Pick a 4-digit PIN", hint = "You'll use it to sign in on a new phone. Nobody else ever sees it.") =>
@@ -1049,7 +1053,11 @@ export async function refreshMe() {
 // a few at a time, after sign-in. Quiet: nothing shows while it runs; the screen redraws if anything changed.
 let detailsRefreshing = false;
 // After saving a wish the lookup hadn't finished: fill in its photo, price and name shortly, then once more later.
-export function refreshSoon() { setTimeout(refreshDetails, 5000); setTimeout(refreshDetails, 30000); }
+// looking: the lookup that was still going; its answer is kept on the server, so the refresh right after it is quick.
+export function refreshSoon(looking) {
+  if (looking) looking.finally(() => setTimeout(refreshDetails, 1000)); else setTimeout(refreshDetails, 5000);
+  setTimeout(refreshDetails, 30000);
+}
 async function refreshDetails() {
   if (detailsRefreshing || !getToken()) return;
   detailsRefreshing = true;
@@ -1057,7 +1065,7 @@ async function refreshDetails() {
   try {
     for (let i = 0; i < 40; i++) {
       const r = await api("refresh", {});
-      changed += r.updated || 0;
+      changed += r.checked || 0; // even with nothing found, "Getting the details" comes off
       if (!r.remaining || !r.checked) break;
     }
   } catch {} finally {
