@@ -85,7 +85,7 @@ export async function renderWelcome(step = "code", info = {}) {
     v.innerHTML = '<div class="loading">Opening your invite...</div>';
     let res;
     try { res = await api("claim/lookup", { token: invite.hi }); }
-    catch (e) { invite.hi = ""; oops(e.message); return renderWelcome(invite.code ? "invite" : "code"); }
+    catch (e) { invite.hi = ""; oops(e); return renderWelcome(invite.code ? "invite" : "code"); }
     const circle = res.circles[0];
     if (res.returning) {
       // Their own sign-in link, used again (a new phone): sign in, with their PIN if they set one.
@@ -200,7 +200,7 @@ export async function renderWelcome(step = "code", info = {}) {
       catch (e) {
         if (e.status === 428) return renderWelcome("firstpin", { ...info, member: m });
         if (e.status === 423) return renderWelcome("elsewhere", { ...info, member: m, message: e.message });
-        oops(e.message);
+        oops(e);
       }
     }));
     return;
@@ -551,7 +551,7 @@ export async function offerJoin(inv) {
   if (inv.hi) {
     // Someone's personal invite opened on a phone that's already signed in (often your own, testing it).
     let res;
-    try { res = await api("claim/lookup", { token: inv.hi }); } catch (e) { return oops(e.message); }
+    try { res = await api("claim/lookup", { token: inv.hi }); } catch (e) { return oops(e); }
     if (res.id === state.me.id) return toast(`You're signed in, ${state.me.name}`);
     return openSheet(html`<h3>This link is for ${res.name}</h3>
       <p>It signs ${res.name} in as themselves, on any phone. Send it to ${res.name} to open on their own. You're signed in as ${state.me.name} here, so nothing changed.</p>
@@ -884,7 +884,7 @@ export function openTour() {
     try {
       if (await createPasskey()) { b.textContent = "Passkey saved"; party(); go(idx + 1 < slides.length ? idx + 1 : idx); }
       else b.disabled = false;
-    } catch (err) { oops(err.message); b.disabled = false; }
+    } catch (err) { oops(err); b.disabled = false; }
   });
   $("#tourPush", tourEl)?.addEventListener("click", async (e) => {
     const b = e.currentTarget;
@@ -910,7 +910,7 @@ export function openTour() {
       } catch (e) {
         const pd = $("#pinDots", tourEl);
         pd.classList.remove("shake"); void pd.offsetWidth; pd.classList.add("shake");
-        oops(e.message);
+        oops(e);
         return;
       } finally { next.disabled = false; }
     }

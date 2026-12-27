@@ -3,14 +3,11 @@
 // pet details show as typed, and "You both love" names the loves you share; at phone and desktop.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 let browser;
-before(async () => {
-  try { browser = await chromium.launch(); }
-  catch { browser = await chromium.launch({ channel: "chrome" }); }
-});
+before(async () => { browser = await launch(); });
 after(() => browser?.close());
 
 const SAM = "Sam <u>S</u>";

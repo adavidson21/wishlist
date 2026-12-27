@@ -73,7 +73,7 @@ export function wireOpened(v, ask, as = null) {
     toast(wait === 1 ? "No rush. We'll ask again tomorrow." : "No rush. We'll ask again in a few days.");
   });
   $("#openedYes", v)?.addEventListener("click", async () => {
-    try { await api("list/opened", { code: ask.code, as: as || undefined }); buzz(); toast("Thanks! Hope it was a good one."); state.stale = true; render(); } catch (e) { oops(e.message); }
+    try { await api("list/opened", { code: ask.code, as: as || undefined }); buzz(); toast("Thanks! Hope it was a good one."); state.stale = true; render(); } catch (e) { oops(e); }
   });
 }
 // After that: wishes that were on the list for it, waiting on "Got it" or "Still want it". as: someone you look after.
@@ -107,23 +107,23 @@ export function receivedSection(received, as = null, share = null) {
   </details>`;
 }
 export function wireReceived(v, as = null) {
-  const done = async (body, msg) => { try { await api("item/got", { ...body, as: as || undefined }); toast(msg); state.stale = true; render(); } catch (e) { oops(e.message); } };
+  const done = async (body, msg) => { try { await api("item/got", { ...body, as: as || undefined }); toast(msg); state.stale = true; render(); } catch (e) { oops(e); } };
   v.querySelectorAll("[data-got]").forEach((b) => (b.onclick = () => { buzz(); done({ id: b.dataset.got, got: true }, "Nice! It's in Received."); }));
   v.querySelectorAll("[data-got-no]").forEach((b) => (b.onclick = () => done({ id: b.dataset.gotNo, got: false }, "Back on the list")));
   $("#gotAll", v)?.addEventListener("click", () => { buzz(); done({ all: true, got: true }, "All moved to Received"); });
   $("#receivedBox", v)?.addEventListener("toggle", (e) => { state.receivedOpen = e.target.open; });
   v.querySelectorAll("[data-thanked]").forEach((c) => (c.onchange = async () => {
     try { await api("item/thanked", { id: c.dataset.thanked, on: c.checked, as: as || undefined }); if (c.checked) buzz(); }
-    catch (e) { c.checked = !c.checked; oops(e.message); }
+    catch (e) { c.checked = !c.checked; oops(e); }
   }));
   $("#gotSelfShare", v)?.addEventListener("click", async (e) => {
     const b = e.currentTarget, on = b.getAttribute("aria-checked") !== "true";
     b.setAttribute("aria-checked", String(on));
     try { await api("gotself/share", { on }); buzz(); toast(on ? "Your household sees what you got yourself" : "Only you see what you got yourself"); }
-    catch (err) { b.setAttribute("aria-checked", String(!on)); oops(err.message); }
+    catch (err) { b.setAttribute("aria-checked", String(!on)); oops(err); }
   });
   v.querySelectorAll("[data-unreceive]").forEach((b) => (b.onclick = async () => {
-    try { await api("item/unreceive", { id: b.dataset.unreceive, as: as || undefined }); toast("Back on the list"); state.stale = true; render(); } catch (e) { oops(e.message); }
+    try { await api("item/unreceive", { id: b.dataset.unreceive, as: as || undefined }); toast("Back on the list"); state.stale = true; render(); } catch (e) { oops(e); }
   }));
 }
 
@@ -308,7 +308,7 @@ export function giveGiftCard(c, member, name, personId) {
           : html`<button class="btn primary wide" type="submit">${raw(GIFT_SM)} Yes, I'm giving one</button>`);
         $("#ungive", el)?.addEventListener("click", async () => {
           try { await send(false, undefined, have.occasion); closeSheet(); toast("Taken back"); render(); }
-          catch (e) { oops(e.message); }
+          catch (e) { oops(e); }
         });
       };
       paint();
@@ -323,7 +323,7 @@ export function giveGiftCard(c, member, name, personId) {
         const n = parseFloat(String(amount).replace(/[$,\s]/g, ""));
         const filed = code ?? occ[0]?.code;
         toast(n > 0 ? `Added ${money(Math.round(n * 100))} to ${who}'s budget` : `You're giving ${who} a ${g.name} gift card`,
-          () => send(false, undefined, filed).then(render, (e) => oops(e.message)));
+          () => send(false, undefined, filed).then(render, (e) => oops(e)));
         state.burst = `gc:${c.brand}`;
         render();
       });
@@ -389,6 +389,6 @@ export async function exportExcel(t, view) {
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  } catch (e) { oops(e.message); }
+  } catch (e) { oops(e); }
 }
 

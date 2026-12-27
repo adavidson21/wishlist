@@ -189,17 +189,17 @@ async function paintPush(card) {
     b.setAttribute("aria-checked", String(on));
     buzz();
     try { const r = await api("push/prefs", { [b.dataset.pushKind]: on }); state.me.notify = r.notify; }
-    catch (err) { b.setAttribute("aria-checked", String(!on)); oops(err.message); }
+    catch (err) { b.setAttribute("aria-checked", String(!on)); oops(err); }
   }));
   $("#pushTest", card).onclick = async (e) => {
     const b = e.currentTarget;
     b.disabled = true;
-    try { await api("push/test", {}); toast("Sent. It should pop up in a moment."); } catch (err) { oops(err.message); }
+    try { await api("push/test", {}); toast("Sent. It should pop up in a moment."); } catch (err) { oops(err); }
     finally { b.disabled = false; }
   };
   $("#pushOff", card).onclick = async () => {
     try { await api("push/unsubscribe", { endpoint: sub.endpoint }); await sub.unsubscribe(); toast("Notifications are off on this device"); }
-    catch (err) { oops(err.message); }
+    catch (err) { oops(err); }
     paintPush(card);
   };
 }
@@ -554,7 +554,7 @@ export async function renderSettings() {
     v.querySelectorAll("[data-export]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
       try { await exportExcel(await load("tracker"), b.dataset.export); }
-      catch (e) { oops(e.message); }
+      catch (e) { oops(e); }
       finally { b.disabled = false; }
     }));
   }
@@ -575,7 +575,7 @@ export async function renderSettings() {
       if (!(await ask("Sign out everywhere else? Every other phone and computer signed in as you will need your PIN to sign in again. This one stays signed in.", { yes: "Sign them out" }))) return;
       btn.disabled = true;
       try { const { signedOut } = await api("signout/others", {}); toast(signedOut ? `Signed out ${plural(signedOut, "other device", "other devices")}` : "You weren't signed in anywhere else"); }
-      catch (err) { oops(err.message); }
+      catch (err) { oops(err); }
       btn.disabled = false;
     };
   }
@@ -603,7 +603,7 @@ export async function renderSettings() {
       const admin = isAdmin(state.groups.find((g) => g.id === b.dataset.leave)) ? " You're its admin, so that passes to whoever has been in it longest. To pick who, use Manage first." : "";
       const rest = multi() ? "Your list stays the same for your other circles." : "You keep your list, and can still share it with a link.";
       if (!(await ask(`Leave ${name}? They won't see your list anymore. ${rest}${admin}`, { yes: "Leave", danger: true }))) return;
-      try { await api("family/leave", { groupId: b.dataset.leave }); reload(`Left ${name}`); } catch (e) { oops(e.message); }
+      try { await api("family/leave", { groupId: b.dataset.leave }); reload(`Left ${name}`); } catch (e) { oops(e); }
     }));
     wireForm($("#joinForm", v), async ({ code }) => {
       const r = await joinCircle(code);
@@ -654,7 +654,7 @@ async function paintInbox(box) {
   const act = async (b, path, data, msg) => {
     b.disabled = true;
     try { await api(path, data); toast(msg); paintInbox(box); }
-    catch (e) { oops(e.message); b.disabled = false; }
+    catch (e) { oops(e); b.disabled = false; }
   };
   box.querySelectorAll("[data-rdone]").forEach((b) => (b.onclick = () => act(b, "reports/done", { id: b.dataset.rdone, done: !!b.dataset.on }, b.dataset.on ? "Marked done" : "Reopened")));
   box.querySelectorAll("[data-rdel]").forEach((b) => (b.onclick = async () => {
@@ -674,14 +674,14 @@ async function paintInbox(box) {
       if (p.trusted && !(await ask(`Put ${p.name} back on the normal AI limits?`, { yes: "Lower it" }))) return;
       b.disabled = true;
       try { p.trusted = (await api("owner/trust", { memberId: p.id, on: !p.trusted })).trusted; toast(p.trusted ? `${p.name}'s AI limit is raised` : `${p.name} is back on normal limits`); showFound(people); }
-      catch (e) { oops(e.message); b.disabled = false; }
+      catch (e) { oops(e); b.disabled = false; }
     }));
     found.querySelectorAll("[data-odel]").forEach((b) => (b.onclick = async () => {
       const p = people.find((x) => x.id === b.dataset.odel);
       if (!(await ask(`Delete ${p.name} and everything of theirs? This can't be undone.`, { yes: "Delete", danger: true }))) return;
       b.disabled = true;
       try { await api("owner/delete", { memberId: p.id }); toast(`${p.name} is deleted`); showFound(people.filter((x) => x.id !== p.id)); }
-      catch (e) { oops(e.message); b.disabled = false; }
+      catch (e) { oops(e); b.disabled = false; }
     }));
   };
   wireForm($("#ownerFind", box), async ({ q }) => showFound((await api("owner/find", { q })).people));
@@ -691,7 +691,7 @@ async function paintInbox(box) {
 async function resetInvite(g, reload) {
   if (!(await ask(`Reset ${g.name}'s invite link? Old links and the old code stop working right away. Everyone already in stays in, and personal links keep working.`, { yes: "Reset link" }))) return;
   try { await api("family/code", { groupId: g.id }); await reload("New invite link ready. Send it with Invite."); }
-  catch (e) { oops(e.message); }
+  catch (e) { oops(e); }
 }
 
 // Manage a circle (Circles tab, admin only; the API checks too): photo, name, its households, and who's admin.
@@ -705,7 +705,7 @@ function wireClearPin(el, reload) {
     if (!(await ask(`Clear ${who}'s PIN? Only do this if they forgot it. Anyone could then sign in as them until they set a new one, and they'll see that you cleared it.`, { yes: "Clear PIN", danger: true }))) return;
     b.disabled = true;
     try { await api("pin/clear", { memberId: b.dataset.clearPin }); await reload(`${who}'s PIN is cleared. They can sign in and set a new one.`); }
-    catch (e) { oops(e.message); b.disabled = false; }
+    catch (e) { oops(e); b.disabled = false; }
   }));
 }
 // Holidays a circle can keep (src/lib/occasions.js HOLIDAYS), in the order Manage shows them, with when they fall.
@@ -737,13 +737,13 @@ function wireHolidays(el, gid, reload) {
       const on = btn.getAttribute("aria-checked") !== "true";
       btn.disabled = true;
       try { await api("family/holiday", { groupId: gid, kind: k, on }); await reload(on ? `${name} is on` : `${name} is off`); }
-      catch (err) { oops(err.message); btn.disabled = false; }
+      catch (err) { oops(err); btn.disabled = false; }
     };
   }
   el.querySelectorAll("[data-hol-remove]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     try { await api("family/holiday", { groupId: gid, kind: b.dataset.holRemove, on: false }); await reload("Day removed"); }
-    catch (err) { oops(err.message); b.disabled = false; }
+    catch (err) { oops(err); b.disabled = false; }
   }));
   wireForm($("#holidayForm", el), async ({ name, month, day }) => {
     if (!month || !day) throw new Error("Pick a day.");
@@ -810,7 +810,7 @@ export function openCircleManage(gid) {
       const btn = e.currentTarget;
       btn.disabled = true;
       try { await api("family/edit", { groupId: gid, askToJoin: on }); await reload(on ? "New people will ask to join" : "Anyone with the link can join"); }
-      catch (err) { oops(err.message); btn.disabled = false; }
+      catch (err) { oops(err); btn.disabled = false; }
     };
     $("#cmReset", el).onclick = () => resetInvite(g, reload);
     wireHolidays(el, gid, reload);
@@ -821,10 +821,10 @@ export function openCircleManage(gid) {
       if (!(await ask(`Take ${who} out of ${g.name}? They won't see anyone's lists here, and nobody here will see theirs.`, { yes: "Take out", danger: true }))) return;
       b.disabled = true;
       try { await api("family/remove", { groupId: gid, memberId: b.dataset.kick }); }
-      catch (e) { oops(e.message); b.disabled = false; return; }
+      catch (e) { oops(e); b.disabled = false; return; }
       // The old link would let them straight back in.
       if (await ask(`Reset the invite link too? ${who} could rejoin with the old one. Everyone else stays in; new people will need the new link.`, { yes: "Reset link", no: "Not now" })) {
-        try { await api("family/code", { groupId: gid }); return reload(`${who} is out, and ${g.name} has a new invite link`); } catch (e) { oops(e.message); }
+        try { await api("family/code", { groupId: gid }); return reload(`${who} is out, and ${g.name} has a new invite link`); } catch (e) { oops(e); }
       }
       await reload(`${who} is out of ${g.name}`);
     }));
@@ -992,7 +992,7 @@ export function hhAskRows(hhId) {
 export function wireHhAsks(root, reload) {
   root.querySelectorAll("[data-hh-unask]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
-    try { await api("household/uninvite", { id: b.dataset.hhUnask }); reload("Request taken back"); } catch (e) { oops(e.message); b.disabled = false; }
+    try { await api("household/uninvite", { id: b.dataset.hhUnask }); reload("Request taken back"); } catch (e) { oops(e); b.disabled = false; }
   }));
 }
 // After household/add or household/create: what to say.
@@ -1102,7 +1102,7 @@ function wireHousehold(v, reload) {
   v.querySelectorAll("[data-hh-out]").forEach((b) => (b.onclick = async () => {
     const name = hh.members.find((m) => m.id === b.dataset.hhOut)?.name || "them";
     if (!(await ask(`Take ${name} out of your household? They'll leave any circle they were only in through it.`, { yes: "Take out", danger: true }))) return;
-    try { await api("household/remove", { memberId: b.dataset.hhOut }); reload(`${name} is out of your household`); } catch (e) { oops(e.message); }
+    try { await api("household/remove", { memberId: b.dataset.hhOut }); reload(`${name} is out of your household`); } catch (e) { oops(e); }
   }));
   wireForm($("#hhNameForm", v), async ({ name }) => { await api("household/rename", { name }); reload("Household name saved"); });
   v.querySelectorAll("[data-hh-circle]").forEach((b) => (b.onclick = async () => {
@@ -1116,11 +1116,11 @@ function wireHousehold(v, reload) {
       // In a circle you don't run, the admin lets them in (they wait under Waiting to join).
       reload(res?.asked?.length ? `Asked ${g}'s admin to let ${res.asked.join(" and ")} in` : on ? `Your household is in ${g}` : `Your household is out of ${g}`);
     }
-    catch (e) { oops(e.message); b.disabled = false; }
+    catch (e) { oops(e); b.disabled = false; }
   }));
   $("#hhLeave", v).onclick = async () => {
     if (!(await ask("Leave your household? You'll leave any circle you were only in through it. Your list stays the same.", { yes: "Leave", danger: true }))) return;
-    try { await api("household/remove", { memberId: state.me.id }); reload("You left your household"); } catch (e) { oops(e.message); }
+    try { await api("household/remove", { memberId: state.me.id }); reload("You left your household"); } catch (e) { oops(e); }
   };
 }
 

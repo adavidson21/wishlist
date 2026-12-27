@@ -76,9 +76,9 @@ export function wirePhotoRow(el, save, { tile = true } = {}) {
     if (!f) return;
     pick.disabled = true;
     try { const photo = await squarePhoto(f, { tile }); if (photo) await save(photo); else pick.disabled = false; }
-    catch (e) { oops(e.message); pick.disabled = false; }
+    catch (e) { oops(e); pick.disabled = false; }
   };
-  el.querySelector("[data-drop-photo]")?.addEventListener("click", async () => { try { await save(""); } catch (e) { oops(e.message); } });
+  el.querySelector("[data-drop-photo]")?.addEventListener("click", async () => { try { await save(""); } catch (e) { oops(e); } });
 }
 export function avatar(name, id, size) {
   const pic = id && PHOTOS.has(id) ? `<img src="${esc(photoUrl(id))}" alt="" loading="lazy" data-gone="remove">` : "";
@@ -594,6 +594,16 @@ function reportProblem(message, { stack = "", where = "" } = {}) {
     }).catch(() => {});
   } catch {}
 }
+// The words to show someone for a caught error. Offline, API answers and the app's own new Error("...") are already
+// written for people. The browser's own kinds ("Cannot read properties of undefined") are a bug in the app: catching
+// one hides it from the listeners below, so report it here and say something plain instead.
+const BUGS = [TypeError, ReferenceError, RangeError, SyntaxError];
+function sayError(e) {
+  if (!BUGS.some((B) => e instanceof B)) return e?.message || "Something went wrong. Try again.";
+  console.error(e);
+  reportProblem(e.message, { stack: e.stack });
+  return "Something went wrong. Try again.";
+}
 addEventListener("error", (e) => {
   // No message: an image or file didn't load. "Script error.": another site's script, nothing to see.
   if (!e.message || e.message === "Script error.") return;
@@ -719,7 +729,8 @@ function toastAway(el) {
   clearTimeout(el._out);
   el._out = setTimeout(() => { el.classList.remove("out"); showToastEl(el, false); }, 200);
 }
-export const oops = (msg) => toast(msg, null, "Undo", true);
+// Takes the error itself (oops(e)) or your own words. Prefer the error: a bug in the app then gets reported too.
+export const oops = (e) => toast(typeof e === "string" ? e : sayError(e), null, "Undo", true);
 
 
 export function buzz() { try { navigator.vibrate?.(12); } catch {} }
@@ -1096,7 +1107,7 @@ export async function render() {
     if (changed) enter($("#view"), $("#hero"));
   } catch (e) {
     if (!getToken() || seq !== renderSeq) return;
-    show($("#view"), html`<div class="err">${e.message}</div><button class="btn" type="button" id="retry">Try again</button>`);
+    show($("#view"), html`<div class="err">${sayError(e)}</div><button class="btn" type="button" id="retry">Try again</button>`);
     $("#retry").onclick = () => { state.stale = true; render(); };
   }
   state.flash = state.burst = state.pop = state.gcNew = null;

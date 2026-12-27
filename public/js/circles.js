@@ -537,7 +537,7 @@ export async function renderFamily() {
     if (!allow && !(await ask(`Turn ${who} away? They won't be able to see ${groupName(groupId)}.`, { yes: "Decline", danger: true }))) return;
     b.disabled = true;
     try { await api("family/request", { groupId, memberId, allow }); toast(allow ? `${who} is in ${groupName(groupId)}` : "Request declined"); state.stale = true; render(); }
-    catch (e) { oops(e.message); b.disabled = false; }
+    catch (e) { oops(e); b.disabled = false; }
   }));
   v.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
   v.querySelectorAll("[data-who-change]").forEach((b) => (b.onclick = () => t && openBudgetWho(t, () => renderFamily())));
@@ -805,7 +805,7 @@ export async function toggleDone(t, rows, name) {
         setTimeout(() => party(r.left + r.width / 2, r.top + 20, 30), 120);
       }
     }
-  } catch (e) { oops(e.message); }
+  } catch (e) { oops(e); }
 }
 // Everyone you're buying for is checked off for this occasion (people you turned off don't count).
 const allDoneFor = (t, code) => {
@@ -829,7 +829,7 @@ export function openDoneShare(t) {
       btn.disabled = true;
       try { await api("done/share", { on }); t.doneShared = on; btn.setAttribute("aria-checked", String(on)); buzz();
         const line = $("#doneShare"); if (line) line.lastChild.textContent = line.lastChild.textContent.replace(/·.*$/, `· ${on ? "Your household sees your checks" : "Only you see your checks"}`); toast(on ? "Your household sees your checks now" : "Your checks are just yours now"); }
-      catch (err) { oops(err.message); }
+      catch (err) { oops(err); }
       btn.disabled = false;
     });
   });
@@ -919,7 +919,7 @@ export function wireInviteCard(root, g) {
   const qrBtn = $("[data-qr]", card), qrBox = $(".qr", card);
   qrBtn.onclick = async () => {
     if (!qrBox.hidden) { qrBox.hidden = true; qrBtn.innerHTML = `${QR_ICON} Show QR code`; return; }
-    try { await loadQr(); } catch (e) { return oops(e.message); }
+    try { await loadQr(); } catch (e) { return oops(e); }
     qrBox.innerHTML = window.qrSvg(link, { dark: "#4A0E22", light: "#FFFFFF", label: `QR code to join ${g.name}` }) + "<small>Point a phone camera here to join</small>";
     qrBox.hidden = false;
     qrBtn.innerHTML = `${QR_ICON} Hide QR code`;
@@ -989,7 +989,7 @@ export function sendPersonalInvite(id) {
     if (!m.inviteSent) return make(el);
     $("#hiNew", el).onclick = () => make(el);
     $("#hiOff", el).onclick = async () => {
-      try { await api("managed/uninvite", { memberId: id }); closeSheet(); toast(`${name}'s link is off`); await refreshMe(); render(); } catch (e) { oops(e.message); }
+      try { await api("managed/uninvite", { memberId: id }); closeSheet(); toast(`${name}'s link is off`); await refreshMe(); render(); } catch (e) { oops(e); }
     };
   });
 }

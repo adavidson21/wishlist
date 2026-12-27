@@ -118,9 +118,9 @@ const plannedCents = (p, o) => plannedCards(p, o).reduce((n, i) => n + (i.price_
 // Bought a planned card (or any idea) at the store: it starts at Bought, with Undo. Refreshes the tab after.
 async function buyPlanned(i, p, o) {
   try { await api("idea/claim", { ideaId: i.id, on: true, price: i.price_cents != null ? priceIn(i.price_cents) : "", occasion: o.code, status: "home" }); }
-  catch (e) { oops(e.message); return false; }
+  catch (e) { oops(e); return false; }
   buzz();
-  toast(`${i.title} for ${p.name}: Bought`, async () => { try { await api("idea/claim", { ideaId: i.id, on: false }); } catch (e) { oops(e.message); } renderTracker().catch(() => {}); });
+  toast(`${i.title} for ${p.name}: Bought`, async () => { try { await api("idea/claim", { ideaId: i.id, on: false }); } catch (e) { oops(e); } renderTracker().catch(() => {}); });
   await renderTracker().catch(() => {});
   return true;
 }
@@ -638,11 +638,11 @@ async function openSetBudgets(t, view, draft = new Map(), changed = { any: false
       const mates = (t.sharedWith || []).map((x) => x.name);
       if (!(await ask(`Not shopping for ${l.name}? They come off your budget totals and gift reminders${mates.length ? ` for you and ${peopleNames(mates)}` : ""}. Gifts and ideas you already have stay, and you can add them back here anytime.`, { yes: "Not shopping", danger: true }))) return;
       b.disabled = true;
-      try { await setSkip(l.target, true); } catch (e) { b.disabled = false; oops(e.message); }
+      try { await setSkip(l.target, true); } catch (e) { b.disabled = false; oops(e); }
     }));
     el.querySelectorAll("[data-back]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
-      try { await setSkip(off[+b.dataset.back].target, false); } catch (e) { b.disabled = false; oops(e.message); }
+      try { await setSkip(off[+b.dataset.back].target, false); } catch (e) { b.disabled = false; oops(e); }
     }));
     $("#sbLast", el)?.addEventListener("click", () => {
       let n = 0;
@@ -692,7 +692,7 @@ export function openJustMe(p) {
       const btn = e.currentTarget, on = btn.getAttribute("aria-checked") !== "true";
       btn.disabled = true;
       try { await api("justme/share", { memberId: p.id, on }); await afterJustMe(on ? `Your household can see ${p.name} now` : `${p.name} is just yours now`); }
-      catch (err) { oops(err.message); btn.disabled = false; }
+      catch (err) { oops(err); btn.disabled = false; }
     });
     $("#jmCircle", el)?.addEventListener("click", () => {
       const one = state.groups.length === 1;
@@ -716,7 +716,7 @@ export function openJustMe(p) {
     $("#jmDel", el)?.addEventListener("click", async () => {
       if (!(await ask(`Remove ${p.name}? Their budget, ideas and purchases go too.`, { yes: "Remove", danger: true }))) return;
       try { await api("justme/remove", { memberId: p.id }); await afterJustMe(`${p.name} is removed`); }
-      catch (err) { oops(err.message); }
+      catch (err) { oops(err); }
     });
   });
 }
@@ -779,7 +779,7 @@ export function openBudgetWho(t, after = () => { state.lastLeft = null; renderTr
         t.skips = [...skips];
         changed = true;
         buzz();
-      } catch (e) { box.checked = !box.checked; oops(e.message); }
+      } catch (e) { box.checked = !box.checked; oops(e); }
       box.disabled = false;
       if (target.startsWith("h:")) syncHh(target.slice(2));
     }));
@@ -913,7 +913,7 @@ async function moveBuy(x, p, o, n, { redraw, undoable = true } = {}) {
   const justBought = was === "tobuy" && n === ORDERED;
   try {
     await api("purchase/progress", { kind: x.kind, id: x.id, subjectId: p.id, occasion: o.code, status: status || "", buyerId: x.mine === false ? x.buyerId : undefined });
-  } catch (e) { oops(e.message); return false; }
+  } catch (e) { oops(e); return false; }
   const t = state.tracker;
   const stamp = new Date().toISOString();
   for (const y of t ? sameBuy(t, x) : [x]) { y.status = status; y.stageAt = { ...(y.stageAt || {}), ...(status ? { [status]: stamp } : justBought ? { ordered: stamp } : {}) }; }
@@ -1216,7 +1216,7 @@ function editPurchase(x, p, o) {
       $("#gpDone", el).onclick = () => closeSheet();
       $("#unbuy", el)?.addEventListener("click", async () => {
         if (!(await askTakeBack(x.title))) return;
-        try { const r = await setPurchase(x, p, o, false); closeSheet(); toast(takenBack(r)); render(); } catch (e) { oops(e.message); }
+        try { const r = await setPurchase(x, p, o, false); closeSheet(); toast(takenBack(r)); render(); } catch (e) { oops(e); }
       });
     });
 }
@@ -1654,7 +1654,7 @@ function editSplitBudget(p, o, members) {
       const btn = e.currentTarget;
       btn.disabled = true;
       try { await api("budget/split", { subjectId: p.id, occasion: o.code, on: false }); closeSheet(); toast(`One budget for ${h.label} again`); render(); }
-      catch (err) { oops(err.message); btn.disabled = false; }
+      catch (err) { oops(err); btn.disabled = false; }
     };
     wireForm($("#splitForm", el), async () => {
       // Only the amounts you changed are sent, each checked against what this sheet showed.
@@ -1683,7 +1683,7 @@ function editBudget(p, o, members = null, perPerson = false) {
   // A household's Christmas you plan together can be split per person.
   const canSplit = !!(h && o.shared && members?.length > 1);
   if (canSplit && o.split) return editSplitBudget(p, o, members);
-  if (canSplit && perPerson) return startSplit(p, o, members).catch((e) => oops(e.message));
+  if (canSplit && perPerson) return startSplit(p, o, members).catch((e) => oops(e));
   const forWhat = xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} (${occDay(o)})`;
   openSheet(html`
     <h3>Budget for ${h ? h.label : p.name}${raw(lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, h ? " They never see it." : ` ${p.name} never sees it.`)} Resets after ${xmasOnly(o) ? "Christmas" : "the big day"}.`))}</h3>
@@ -1703,13 +1703,13 @@ function editBudget(p, o, members = null, perPerson = false) {
       $("#splitSw", el)?.addEventListener("click", async (e) => {
         const btn = e.currentTarget;
         btn.disabled = true;
-        try { await startSplit(p, o, members); } catch (err) { oops(err.message); btn.disabled = false; }
+        try { await startSplit(p, o, members); } catch (err) { oops(err); btn.disabled = false; }
       });
       // was: what this sheet showed. If someone else in your household changed it meanwhile, ask before replacing it.
       const save = async (amount) => { const ok = await saveBudget(p.id, amount, o.code, o.budget_cents ?? null); if (!ok) render(); return ok; };
       wireForm($("#budgetForm", el), async ({ amount }) => { if (await save(amount)) { closeSheet(); toast("Budget saved"); render(); } });
       $("#clearBudget", el)?.addEventListener("click", async () => {
-        try { if (await save("")) { closeSheet(); toast("Budget cleared"); render(); } } catch (e) { oops(e.message); }
+        try { if (await save("")) { closeSheet(); toast("Budget cleared"); render(); } } catch (e) { oops(e); }
       });
     });
 }
@@ -2082,7 +2082,7 @@ export function editIdea(idea, subjectId, opts = {}) {
       $("#removeIdea", el)?.addEventListener("click", async () => {
         if (!(await ask("Delete this idea?", { yes: "Delete", danger: true }))) return;
         try { await api("idea/remove", { id: idea.id }); closeSheet(); toast("Deleted"); render(); }
-        catch (e) { oops(e.message); }
+        catch (e) { oops(e); }
       });
     });
 }

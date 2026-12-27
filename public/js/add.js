@@ -815,7 +815,7 @@ export function editItem(item, opts = {}) {
           const { id } = await api("item/save", payload);
           await saveLink(d, id);
           closeSheet();
-          if (isNew) toast(`Added to ${asName}'s list`, () => api("item/remove", { id, as: asId }).then(() => render(), (e) => oops(e.message)), "Undo", false,
+          if (isNew) toast(`Added to ${asName}'s list`, () => api("item/remove", { id, as: asId }).then(() => render(), (e) => oops(e)), "Undo", false,
             { label: "Add another", fn: () => editItem(null, { as: asId, list: opts.list }) });
           else toast("Saved");
           state.flash = isNew ? id : null;
@@ -835,7 +835,7 @@ export function editItem(item, opts = {}) {
           if (state.tab === "mine" && !state.person) { state.mineView = published ? "list" : "maybe"; state.mineViewPinned = true; state.bumpCount = state.mineView; }
           return render();
         }
-        if (isNew) toast(published ? "Hint dropped!" : "Saved to Maybe", () => api("item/remove", { id }).then(() => { state.stale = true; render(); }, (e) => oops(e.message)), "Undo", false,
+        if (isNew) toast(published ? "Hint dropped!" : "Saved to Maybe", () => api("item/remove", { id }).then(() => { state.stale = true; render(); }, (e) => oops(e)), "Undo", false,
           { label: "Add another", fn: () => addThing() });
         else toast("Saved");
         if (published) state.burst = "pub:" + id;
@@ -850,13 +850,13 @@ export function editItem(item, opts = {}) {
       const toMaybe = async () => {
         await api("item/unpublish", { id: item.id });
         closeSheet();
-        toast("Moved to Maybe", () => api("item/publish", { id: item.id }).then(() => { state.stale = true; render(); }, (e) => oops(e.message)));
+        toast("Moved to Maybe", () => api("item/publish", { id: item.id }).then(() => { state.stale = true; render(); }, (e) => oops(e)));
         state.stale = true;
         state.flash = item.id;
         if (state.tab === "mine" && !state.person) { state.mineView = "maybe"; state.mineViewPinned = true; state.bumpCount = "maybe"; }
         render();
       };
-      $("#toMaybe", el)?.addEventListener("click", () => toMaybe().catch((e) => oops(e.message)));
+      $("#toMaybe", el)?.addEventListener("click", () => toMaybe().catch((e) => oops(e)));
       $("#gotSelf", el)?.addEventListener("click", () => { closeSheet(); gotSelf(item, asId); });
       $("#removeItem", el)?.addEventListener("click", async () => {
         const pick = await (canMaybe ? confirmRemoveOrMaybe() : confirmRemove());
@@ -866,16 +866,16 @@ export function editItem(item, opts = {}) {
           await api("item/remove", { id: item.id, as: asId || undefined }); closeSheet(); toast("Removed"); state.stale = true;
           await poofOut(item.id); render();
         }
-        catch (e) { oops(e.message); }
+        catch (e) { oops(e); }
       });
     });
 }
 // Got it myself (or, for someone you look after, got it already): off everyone's list and into Received, with Undo.
 export async function gotSelf(item, as = null) {
-  try { await api("item/gotself", { id: item.id, as: as || undefined }); } catch (e) { return oops(e.message); }
+  try { await api("item/gotself", { id: item.id, as: as || undefined }); } catch (e) { return oops(e); }
   buzz();
   await poofOut(item.id);
-  toast("Nice! It's in Received.", () => api("item/unreceive", { id: item.id, as: as || undefined }).then(() => { state.stale = true; render(); }, (e) => oops(e.message)), "Undo");
+  toast("Nice! It's in Received.", () => api("item/unreceive", { id: item.id, as: as || undefined }).then(() => { state.stale = true; render(); }, (e) => oops(e)), "Undo");
   state.stale = true;
   render();
 }

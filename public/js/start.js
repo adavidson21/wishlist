@@ -37,3 +37,5 @@ sharedSignIn().finally(() => {
 });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 $("#update button").onclick = hardRefresh;
+// Everything loaded and ran: boot.js can stop watching for a start that failed.
+window.hintsReady?.();

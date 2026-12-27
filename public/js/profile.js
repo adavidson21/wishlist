@@ -706,12 +706,12 @@ function openProfileSection(focus) {
       const photo = await squarePhoto(f);
       if (!photo) { btn.disabled = false; return; }
       await api("profile", { photo }); changed = true; toast("Photo saved"); $("#mePhoto", v).innerHTML = avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"'); }
-    catch (e) { oops(e.message); }
+    catch (e) { oops(e); }
     btn.disabled = false;
   };
   $("#removePhoto", v)?.addEventListener("click", async () => {
     try { await api("profile", { photo: "" }); PHOTOS.delete(state.me.id); changed = true; toast("Photo removed"); $("#mePhoto", v).innerHTML = avatar(state.me.name, state.me.id).replace('class="avatar"', 'class="avatar huge"'); }
-    catch (e) { oops(e.message); }
+    catch (e) { oops(e); }
   });
 
   // Cover photo saves right away too, cropped wide (3:1). Removing it brings back the favorite-colors cover.
@@ -738,12 +738,12 @@ function openProfileSection(focus) {
         state.me.profile = { ...state.me.profile, cover: String(Date.now()) }; changed = true;
         toast("Cover saved"); showCover(cover);
       }
-    } catch (e) { oops(e.message); }
+    } catch (e) { oops(e); }
     pickCover.disabled = false;
   };
   removeCover.onclick = async () => {
     try { await api("profile", { cover: "" }); state.me.profile = { ...state.me.profile, cover: null }; changed = true; toast("Cover removed"); showCover(); }
-    catch (e) { oops(e.message); }
+    catch (e) { oops(e); }
   };
 
   // Bio counter.
