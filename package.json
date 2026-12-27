@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "wrangler dev",
     "build": "vite build",
-    "check": "npm run lint && npm run typecheck && node scripts/check-scripts.mjs && node scripts/check-style.mjs && node scripts/check-routes.mjs && node scripts/check-delete.mjs && node scripts/check-accounts-client.mjs && npm test && npm run test:no-accounts && npm run test:browser && wrangler deploy --dry-run --outdir .wrangler/dry-run && wrangler deploy --dry-run --env preview --outdir .wrangler/dry-run-preview",
+    "check": "npm run lint && npm run typecheck && node scripts/check-scripts.mjs && node scripts/check-style.mjs && node scripts/check-routes.mjs && node scripts/check-delete.mjs && node scripts/check-accounts-client.mjs && npm test && npm run test:no-accounts && npm run test:browser && node scripts/check-size.mjs && wrangler deploy --dry-run --outdir .wrangler/dry-run && wrangler deploy --dry-run --env preview --outdir .wrangler/dry-run-preview",
     "deploy": "wrangler deploy",
     "migrate": "wrangler d1 migrations apply wishlist --remote",
     "backup": "node scripts/backup.mjs",
@@ -13,13 +13,15 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --no-warnings --test test/*.test.mjs",
     "test:no-accounts": "HINTS_ACCOUNTS=off node --no-warnings --test test/*.test.mjs",
-    "test:browser": "vite build --mode test && node --no-warnings --test --test-timeout=60000 test/browser/*.test.mjs",
+    "test:browser": "vite build --mode test && node --no-warnings --test --test-force-exit --test-timeout=60000 test/browser/*.test.mjs",
+    "explain-stack": "node --no-warnings scripts/explain-stack.mjs",
     "compare-budgets": "node --no-warnings scripts/compare-budgets.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261216.1",
     "@eslint/js": "^10.0.1",
     "acorn": "^8.19.2",
+    "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",

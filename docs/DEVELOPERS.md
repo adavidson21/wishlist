@@ -137,7 +137,19 @@ To try passkeys locally, run `npx wrangler dev --local-upstream localhost:8787` 
 
 **Screen checks** (`test/browser/screens.test.mjs`, part of the browser tests): every main screen at phone (390px) and desktop (1280px) width fails on a page error, a page that scrolls sideways, or anything past the right edge that isn't inside something that scrolls or clips. Each screen is saved to `test/browser/screens/` (not committed), and CI keeps them with each run (Actions > the run > Artifacts > screens). A new screen goes in `screens()` there. No pixel-by-pixel comparisons: fonts differ between machines, so they fail for no reason.
 
-**House rules for changes:** every screen or feature change ships with automated tests. Check the layout on a phone-sized screen. Keep the backend modular: routes in `src/api/`, shared logic in `src/lib/`. Keep queries few and indexed, and keep the existing caching. Don't over-engineer the database: reuse columns and routes before adding tables. The app's scripts share one global scope, and ESLint doesn't catch two files defining the same top-level function, so grep `public/js/` before naming a new one.
+Screen checks also run each screen through axe (accessibility: faint text, unnamed buttons, and the other WCAG A and AA rules a machine can check), in light and dark.
+
+**Safari** (the `safari` job in `checks.yml`): the same browser tests in WebKit, the engine in Safari and every iPhone browser. To run them yourself: `npx playwright-core install webkit`, then `BROWSER=webkit npm run test:browser`. It isn't part of `deploy.yml`, so it never holds up a release. Every browser test gets its browser from `launch()` in `test/browser/browser.mjs`.
+
+**Size** (`scripts/check-size.mjs`): the check fails if the app's script or styles, compressed, go over a limit. Load big parts only when they're needed instead (the way `js/sharing.js` loads `xlsx.js`), or raise the limit on purpose.
+
+**When the app breaks for someone** it goes to Settings > Inbox (`POST report`), with no names or anything typed:
+- Uncaught errors, failed promises and anything the security policy blocks (`reportProblem()` in `js/core.js`, up to 5 a page load).
+- Bugs that get caught: a screen that fails to draw, or a button that shows the error with `oops(e)`. `sayError()` reports the browser's own kinds of error (`TypeError` and friends) and shows plain words; offline and API answers show their own message.
+- An app that never starts: `public/boot.js` shows "Hints didn't load" with a Refresh button.
+- Live code is squeezed, so a report says `index-GIvMvF_o.js:1:48213`. `npm run explain-stack` turns that into the real file and line (steps at the top of the script). `test/browser/crash.test.mjs` covers all of this.
+
+**House rules for changes:** every screen or feature change ships with automated tests. Check the layout on a phone-sized screen. Keep the backend modular: routes in `src/api/`, shared logic in `src/lib/`. Keep queries few and indexed, and keep the existing caching. Don't over-engineer the database: reuse columns and routes before adding tables. In the app, pass a caught error itself to `oops(e)`, not `e.message`, so bugs get reported.
 
 Before a risky budget change, `npm run compare-budgets -- backups/<file>.sql` loads a backup twice and prints how every person's Budget page changes with this checkout's code and pending migrations.
 

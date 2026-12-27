@@ -76,9 +76,9 @@ export function wirePhotoRow(el, save, { tile = true } = {}) {
     if (!f) return;
     pick.disabled = true;
     try { const photo = await squarePhoto(f, { tile }); if (photo) await save(photo); else pick.disabled = false; }
-    catch (e) { oops(e.message); pick.disabled = false; }
+    catch (e) { oops(e); pick.disabled = false; }
   };
-  el.querySelector("[data-drop-photo]")?.addEventListener("click", async () => { try { await save(""); } catch (e) { oops(e.message); } });
+  el.querySelector("[data-drop-photo]")?.addEventListener("click", async () => { try { await save(""); } catch (e) { oops(e); } });
 }
 export function avatar(name, id, size) {
   const pic = id && PHOTOS.has(id) ? `<img src="${esc(photoUrl(id))}" alt="" loading="lazy" data-gone="remove">` : "";
@@ -562,7 +562,7 @@ export async function passkeySignIn() {
     } }), { returning: true });
   } catch (e) {
     if (credCancelled(e)) return;
-    oops(e.message || "That passkey didn't work. Try again.");
+    oops(e);
   }
 }
 export const passkeyBtn = () => (passkeyOk() ? '<p style="text-align:center;margin:12px 0 0"><button class="btn quiet" type="button" id="passkeyIn">Sign in with a passkey</button></p>' : "");
@@ -593,6 +593,16 @@ function reportProblem(message, { stack = "", where = "" } = {}) {
       body: JSON.stringify({ message, where, stack: String(stack || "").slice(0, 3000), page: location.hash.split("/")[0] || "#", version: appVersion }),
     }).catch(() => {});
   } catch {}
+}
+// The words to show someone for a caught error. Offline, API answers and the app's own new Error("...") are already
+// written for people. The browser's own kinds ("Cannot read properties of undefined") are a bug in the app: catching
+// one hides it from the listeners below, so report it here and say something plain instead.
+const BUGS = [TypeError, ReferenceError, RangeError, SyntaxError];
+export function sayError(e) {
+  if (!BUGS.some((B) => e instanceof B)) return e?.message || "Something went wrong. Try again.";
+  console.error(e);
+  reportProblem(e.message, { stack: e.stack });
+  return "Something went wrong. Try again.";
 }
 addEventListener("error", (e) => {
   // No message: an image or file didn't load. "Script error.": another site's script, nothing to see.
@@ -719,7 +729,8 @@ function toastAway(el) {
   clearTimeout(el._out);
   el._out = setTimeout(() => { el.classList.remove("out"); showToastEl(el, false); }, 200);
 }
-export const oops = (msg) => toast(msg, null, "Undo", true);
+// Takes the error itself (oops(e)) or your own words. Prefer the error: a bug in the app then gets reported too.
+export const oops = (e) => toast(typeof e === "string" ? e : sayError(e), null, "Undo", true);
 
 
 export function buzz() { try { navigator.vibrate?.(12); } catch {} }
@@ -781,6 +792,15 @@ export function ask(msg, { yes = "OK", no = "Cancel", danger = false, alt = "" }
   });
 }
 
+// Changes a button's label (the app's own markup), leaving it alone when it already says that. Safari drops a tap when
+// the words under the finger are swapped mid-tap, and a form's "change" event fires right then (tapping Save leaves the
+// box you were typing in), so relabeling Save with the same words made the first tap do nothing.
+export function relabel(btn, markup) {
+  if (btn._says === markup || btn.innerHTML === markup) return;
+  btn._says = markup;
+  btn.innerHTML = markup;
+}
+
 // Wires a form: collects named fields, runs submit, shows errors inline.
 export function wireForm(form, submit) {
   form.addEventListener("submit", async (e) => {
@@ -799,7 +819,7 @@ export function wireForm(form, submit) {
       data[el.name] = el.type === "checkbox" ? el.checked : el.value;
     }
     try { await submit(data); }
-    catch (err) { errEl.textContent = err.message; errEl.hidden = false; }
+    catch (err) { errEl.textContent = sayError(err); errEl.hidden = false; }
     finally { btns.forEach((b) => (b.disabled = false)); busyOff(by); }
   });
 }
@@ -1096,7 +1116,7 @@ export async function render() {
     if (changed) enter($("#view"), $("#hero"));
   } catch (e) {
     if (!getToken() || seq !== renderSeq) return;
-    show($("#view"), html`<div class="err">${e.message}</div><button class="btn" type="button" id="retry">Try again</button>`);
+    show($("#view"), html`<div class="err">${sayError(e)}</div><button class="btn" type="button" id="retry">Try again</button>`);
     $("#retry").onclick = () => { state.stale = true; render(); };
   }
   state.flash = state.burst = state.pop = state.gcNew = null;

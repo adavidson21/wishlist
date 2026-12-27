@@ -1,14 +1,11 @@
 // "Have you opened your Christmas gifts?" on My list: nothing about what was bought until Yes, and Not yet puts it off.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 let browser;
-before(async () => {
-  try { browser = await chromium.launch(); }
-  catch { browser = await chromium.launch({ channel: "chrome" }); }
-});
+before(async () => { browser = await launch(); });
 after(() => browser?.close());
 
 for (const [width, day, next] of [[390, 20261225, 20261226], [1280, 20261226, 20261229]]) {

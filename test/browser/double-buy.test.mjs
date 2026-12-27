@@ -2,15 +2,12 @@
 // already bought it, and someone who bought a taken wish can say so, at phone and desktop.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 import { dashKey } from "../../src/lib/owner.js";
 
 let browser;
-before(async () => {
-  try { browser = await chromium.launch(); }
-  catch { browser = await chromium.launch({ channel: "chrome" }); }
-});
+before(async () => { browser = await launch(); });
 after(() => browser?.close());
 
 async function open(app, who, width) {

@@ -35,4 +35,9 @@ export default [
     files: ["test/**/*.{js,mjs}", "scripts/**/*.mjs", "*.mjs"],
     languageOptions: { sourceType: "module", globals: { ...globals.node } },
   },
+  {
+    // So the Safari run in CI really runs every browser test in WebKit.
+    files: ["test/browser/*.test.mjs"],
+    rules: { "no-restricted-imports": ["error", { name: "playwright-core", message: "Use launch() from ./browser.mjs, so the test also runs in Safari's engine." }] },
+  },
 ];

@@ -3,12 +3,15 @@
 // something that scrolls or clips, like a row of cards). Each screen is also saved as a picture in
 // test/browser/screens/ (not committed); CI keeps them with the run (Actions > the run > Artifacts > screens),
 // so a PR's screens can be looked at without running the app.
+// Each screen also goes through axe, light and dark: text that's too faint to read, buttons and pictures with no name
+// for a screen reader, and other WCAG A and AA rules a machine can check.
 // Pixel-by-pixel comparisons aren't used on purpose: fonts and anti-aliasing differ between machines, so they
 // fail for no reason. These checks are about layout, which is the same everywhere.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { chromium } from "playwright-core";
+import axe from "axe-core";
+import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 const OUT = new URL("./screens/", import.meta.url).pathname;
@@ -17,8 +20,7 @@ const SIZES = [["phone", 390, 844], ["desktop", 1280, 900]];
 let browser, app;
 before(async () => {
   mkdirSync(OUT, { recursive: true });
-  try { browser = await chromium.launch(); }
-  catch { browser = await chromium.launch({ channel: "chrome" }); }
+  browser = await launch();
   app = await serve((w) => {
     w.today(20261201);
     const crew = w.circle("Holiday Crew");
@@ -54,6 +56,12 @@ function poking() {
   return { sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth, poking: [...new Set(out)].slice(0, 5) };
 }
 
+// Known and left out: rows on My list and Gifts are buttons that hold smaller buttons (nested-interactive).
+async function hardToUse(page) {
+  const { violations } = await page.evaluate(() => globalThis.axe.run({ runOnly: ["wcag2a", "wcag2aa"], rules: { "nested-interactive": { enabled: false } } }));
+  return violations.map((v) => `${v.help}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`);
+}
+
 for (const [size, width, height] of SIZES) {
   test(`every main screen fits a ${size} (${width}px) with no errors`, async () => {
     const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: "reduce" });
@@ -67,6 +75,7 @@ for (const [size, width, height] of SIZES) {
     await page.goto(app.url + "/");
     await page.locator("#view .loading").waitFor({ state: "detached" });
     const problems = [];
+    await page.evaluate(axe.source);
     // theme.js adds its own light/dark button to the page; Hints hides it (Settings > Appearance has the choice).
     assert.equal(await page.locator(".theme-toggle:visible").count(), 0, "the floating theme button shows");
     for (const [name, hash] of screens()) {
@@ -77,6 +86,10 @@ for (const [size, width, height] of SIZES) {
       if (r.sideways) problems.push(`${name}: the page scrolls sideways`);
       if (r.poking.length) problems.push(`${name}: past the edge: ${r.poking.join(", ")}`);
       await page.screenshot({ path: `${OUT}${size}-${name}.png`, fullPage: true });
+      for (const scheme of ["dark", "light"]) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const p of await hardToUse(page)) problems.push(`${name}, ${scheme}: ${p}`);
+      }
     }
     await ctx.close();
     assert.deepEqual(errors, [], "errors on the page");

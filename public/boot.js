@@ -13,3 +13,47 @@ try {
   var mo = new Date().getMonth() + 1;
   document.documentElement.dataset.season = mo === 12 || mo <= 2 ? "winter" : mo <= 5 ? "spring" : mo <= 8 ? "summer" : "fall";
 } catch (e) {}
+
+// If the app never starts (its script didn't download, broke while loading, or the browser is too old for it), the
+// page would say "Loading..." forever, and nobody would hear about it, since the problem reports in js/core.js never
+// loaded either. So: remember the first thing that went wrong, and if js/start.js hasn't said it's ready by the time
+// the page has finished loading, say so with a Refresh button and send it to Settings > Inbox.
+// Plain old JavaScript on purpose, so it runs in browsers that can't run the rest.
+(function () {
+  var ready = false, why = null, stack = "", where = "";
+  window.hintsReady = function () { ready = true; };
+  addEventListener("error", function (e) {
+    if (ready || why) return;
+    var t = e.target;
+    if (t && t.tagName === "SCRIPT") { if (t.src.indexOf(location.origin) === 0) { why = "a script didn't load"; where = t.src; } }
+    // Only Hints' own files: a browser extension's error isn't why the app didn't start.
+    else if (e.message && String(e.filename).indexOf(location.origin) === 0) {
+      why = e.message; where = e.filename + ":" + e.lineno + ":" + e.colno; stack = (e.error && e.error.stack) || "";
+    }
+  }, true);
+  addEventListener("load", function () {
+    if (ready) return;
+    var view = document.getElementById("view");
+    if (!view) return;
+    var box = document.createElement("div"), btn = document.createElement("button");
+    box.className = "err";
+    box.textContent = "Hints didn't load. Check your connection, then refresh.";
+    btn.className = "btn"; btn.type = "button"; btn.textContent = "Refresh";
+    // Drop the saved offline copy first, in case that's what is broken (same as hardRefresh in js/core.js).
+    btn.onclick = function () {
+      btn.disabled = true;
+      var again = function () { location.reload(); };
+      if (!window.caches) return again();
+      caches.keys().then(function (keys) {
+        return Promise.all(keys.filter(function (k) { return k.indexOf("wishlist-") === 0; }).map(function (k) { return caches.delete(k); }));
+      }).then(again, again);
+    };
+    view.textContent = "";
+    view.appendChild(box); view.appendChild(btn);
+    if (!window.fetch) return;
+    fetch("/api/report", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message: "The app didn't start: " + (why || "no error given"), where: where.replace(location.origin, ""), stack: String(stack).slice(0, 3000), page: location.hash.split("/")[0] || "#" }),
+    }).catch(function () {});
+  });
+})();

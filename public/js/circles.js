@@ -5,7 +5,7 @@
 // "seen", POST seen) so it's the same on every device. This device's old local copy is sent up once
 // (copySeenOnce) so nobody's badges reset, and still fills in for anyone the server doesn't have yet.
 import { $, DI, LOCK } from "./base.js";
-import { BACK, CHECK, CHEV, DOODLE, ME_FRESH_MS, PLUS, STAR, api, ask, avatar, buzz, closeSheet, daysUntil, dupeHtml, dupeTag, esc, everyone, group, groupName, helpQ, heroTitle, householdAuto, householdLabel, iconTile, inDays, justMePeople, loadTracker, meAt, money, multi, myHouseholdId, occName, offAppTag, oops, openSheet, others, personName, photoRowHtml, photoTile, plural, reduceMotion, refreshMe, render, renderLive, setHero, sidePrice, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
+import { BACK, CHECK, CHEV, DOODLE, ME_FRESH_MS, PLUS, STAR, api, ask, avatar, buzz, closeSheet, daysUntil, dupeHtml, dupeTag, esc, everyone, group, groupName, helpQ, heroTitle, householdAuto, householdLabel, iconTile, inDays, justMePeople, loadTracker, meAt, money, multi, myHouseholdId, occName, offAppTag, oops, openSheet, others, personName, photoRowHtml, photoTile, plural, reduceMotion, refreshMe, render, sayError, renderLive, setHero, sidePrice, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
 import { giftBox, party, readPasted, wireGiftBox } from "./welcome.js";
 import { CHECK_SM, CLOSE_I, SEARCH_I, onPhone } from "./my-list.js";
 import { gotoLinked } from "./add.js";
@@ -537,7 +537,7 @@ export async function renderFamily() {
     if (!allow && !(await ask(`Turn ${who} away? They won't be able to see ${groupName(groupId)}.`, { yes: "Decline", danger: true }))) return;
     b.disabled = true;
     try { await api("family/request", { groupId, memberId, allow }); toast(allow ? `${who} is in ${groupName(groupId)}` : "Request declined"); state.stale = true; render(); }
-    catch (e) { oops(e.message); b.disabled = false; }
+    catch (e) { oops(e); b.disabled = false; }
   }));
   v.querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
   v.querySelectorAll("[data-who-change]").forEach((b) => (b.onclick = () => t && openBudgetWho(t, () => renderFamily())));
@@ -596,7 +596,7 @@ export function openHouseholds(gid) {
     render();
     openHouseholds(gid);
   };
-  const showErr = (el, e) => { const err = $(".err", el); err.textContent = e.message; err.hidden = false; };
+  const showErr = (el, e) => { const err = $(".err", el); err.textContent = sayError(e); err.hidden = false; };
   openSheet(html`<button class="back" type="button" id="hhToManage" style="margin-bottom:6px">${raw(BACK)} Manage ${g.name}</button>
     <h3>Households in ${g.name}${raw(tip("People who live or gift together, like Mom & Dad. As admin you can set these up for everyone in the circle."))}</h3>
     <div class="err" hidden></div>
@@ -805,7 +805,7 @@ export async function toggleDone(t, rows, name) {
         setTimeout(() => party(r.left + r.width / 2, r.top + 20, 30), 120);
       }
     }
-  } catch (e) { oops(e.message); }
+  } catch (e) { oops(e); }
 }
 // Everyone you're buying for is checked off for this occasion (people you turned off don't count).
 const allDoneFor = (t, code) => {
@@ -829,7 +829,7 @@ export function openDoneShare(t) {
       btn.disabled = true;
       try { await api("done/share", { on }); t.doneShared = on; btn.setAttribute("aria-checked", String(on)); buzz();
         const line = $("#doneShare"); if (line) line.lastChild.textContent = line.lastChild.textContent.replace(/·.*$/, `· ${on ? "Your household sees your checks" : "Only you see your checks"}`); toast(on ? "Your household sees your checks now" : "Your checks are just yours now"); }
-      catch (err) { oops(err.message); }
+      catch (err) { oops(err); }
       btn.disabled = false;
     });
   });
@@ -919,7 +919,7 @@ export function wireInviteCard(root, g) {
   const qrBtn = $("[data-qr]", card), qrBox = $(".qr", card);
   qrBtn.onclick = async () => {
     if (!qrBox.hidden) { qrBox.hidden = true; qrBtn.innerHTML = `${QR_ICON} Show QR code`; return; }
-    try { await loadQr(); } catch (e) { return oops(e.message); }
+    try { await loadQr(); } catch (e) { return oops(e); }
     qrBox.innerHTML = window.qrSvg(link, { dark: "#4A0E22", light: "#FFFFFF", label: `QR code to join ${g.name}` }) + "<small>Point a phone camera here to join</small>";
     qrBox.hidden = false;
     qrBtn.innerHTML = `${QR_ICON} Hide QR code`;
@@ -962,7 +962,7 @@ export function sendPersonalInvite(id) {
     const err = $(".err", el);
     err.hidden = true;
     let res;
-    try { res = await api("managed/invite", { memberId: id }); } catch (e) { err.textContent = e.message; err.hidden = false; return; }
+    try { res = await api("managed/invite", { memberId: id }); } catch (e) { err.textContent = sayError(e); err.hidden = false; return; }
     mark();
     state.stale = true;
     const link = `${location.origin}/join/${encodeURIComponent(g.code)}?from=${encodeURIComponent(state.me.id)}&hi=${encodeURIComponent(res.token)}`;
@@ -989,7 +989,7 @@ export function sendPersonalInvite(id) {
     if (!m.inviteSent) return make(el);
     $("#hiNew", el).onclick = () => make(el);
     $("#hiOff", el).onclick = async () => {
-      try { await api("managed/uninvite", { memberId: id }); closeSheet(); toast(`${name}'s link is off`); await refreshMe(); render(); } catch (e) { oops(e.message); }
+      try { await api("managed/uninvite", { memberId: id }); closeSheet(); toast(`${name}'s link is off`); await refreshMe(); render(); } catch (e) { oops(e); }
     };
   });
 }

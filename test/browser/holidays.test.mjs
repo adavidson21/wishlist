@@ -1,14 +1,11 @@
 // Holidays per circle in Manage circle (public/js/settings.js holidaysPart): switches, and days of the circle's own.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 let browser;
-before(async () => {
-  try { browser = await chromium.launch(); }
-  catch { browser = await chromium.launch({ channel: "chrome" }); }
-});
+before(async () => { browser = await launch(); });
 after(() => browser?.close());
 
 async function world() {

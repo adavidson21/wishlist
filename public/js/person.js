@@ -233,7 +233,7 @@ export async function renderPerson(id) {
   document.querySelectorAll("[data-ask-keeper]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
     try { const r = await api("managed/ask", { memberId: id }); buzz(); toast(`We let ${r.keeper} know`); b.textContent = "Asked"; }
-    catch (e) { oops(e.message); b.disabled = false; }
+    catch (e) { oops(e); b.disabled = false; }
   }));
   if (manage) { wireManageCard(v, list, name, id); wireOpened(v, list.askOpened, id); wireReceived(v, id); }
   else if (state.fixList) v.querySelectorAll("[data-edit-wish]").forEach((b) => (b.onclick = () => {
@@ -398,7 +398,7 @@ export function editPet(pet, owner) {
       const f = file.files[0];
       if (!f) return;
       file.value = "";
-      try { const picked = await squarePhoto(f); if (picked) { photo = picked; wireRow(); } } catch (e) { oops(e.message); }
+      try { const picked = await squarePhoto(f); if (picked) { photo = picked; wireRow(); } } catch (e) { oops(e); }
     };
     el.querySelectorAll("[data-kind]").forEach((b) => (b.onclick = () => {
       kind = b.dataset.kind;
@@ -416,7 +416,7 @@ export function editPet(pet, owner) {
     });
     $("#petDel", el)?.addEventListener("click", async () => {
       if (!(await ask(`Remove ${pet.name}?`, { yes: "Remove", danger: true }))) return;
-      try { await api("pet/delete", { id: pet.id }); done(`${pet.name} removed`); } catch (e) { oops(e.message); }
+      try { await api("pet/delete", { id: pet.id }); done(`${pet.name} removed`); } catch (e) { oops(e); }
     });
   });
 }
@@ -677,7 +677,7 @@ function wireManageCard(v, list, name, id) {
   // Purchases by others stay hidden from a kid's parents unless they turn this on (never who bought it).
   $("#mgPeek", v)?.addEventListener("click", async () => {
     const show = !list.surprise.show;
-    try { await api("managed/peek", { memberId: id, show }); toast(show ? "Showing what's been bought" : "Purchases hidden"); render(); } catch (e) { oops(e.message); }
+    try { await api("managed/peek", { memberId: id, show }); toast(show ? "Showing what's been bought" : "Purchases hidden"); render(); } catch (e) { oops(e); }
   });
   $("#mgWho", v)?.addEventListener("click", () => openJustMe({ id, name }));
   $("#mgCards", v)?.addEventListener("click", () => pickGiftCards((list.giftCards || []).filter((c) => !c.removed), id, name));
@@ -702,11 +702,11 @@ function wireManageCard(v, list, name, id) {
   };
   const out = async () => {
     if (!(await ask(`Take ${name} out of your household? They stay in the same circles, and you still look after their list.`, { yes: "Take out", danger: true }))) return;
-    try { await api("household/remove", { memberId: id }); toast(`${name} is out of your household`); state.stale = true; render(); } catch (e) { oops(e.message); }
+    try { await api("household/remove", { memberId: id }); toast(`${name} is out of your household`); state.stale = true; render(); } catch (e) { oops(e); }
   };
   const remove = async () => {
     if (!(await ask(`Remove ${name}? They'll leave every circle and nobody will see their list anymore.`, { yes: "Remove", danger: true }))) return;
-    try { await api("managed/remove", { memberId: id }); toast(`Removed ${name}`); state.stale = true; setTab("family"); } catch (e) { oops(e.message); }
+    try { await api("managed/remove", { memberId: id }); toast(`Removed ${name}`); state.stale = true; setTab("family"); } catch (e) { oops(e); }
   };
 }
 // Give someone you look after to another person in their circles (a cousin takes over her baby's list). They
@@ -749,7 +749,7 @@ const baby = everyone().find((m) => m.id === id);
         toast(`${r.name} looks after ${name} now`);
         state.stale = true;
         render();
-      } catch (e) { oops(e.message); b.disabled = false; }
+      } catch (e) { oops(e); b.disabled = false; }
     }));
   });
 }
@@ -1109,7 +1109,7 @@ export function openThinking(personId) {
 async function toggleThinking(i) {
   const on = !i.thinking?.mine;
   try { await api("claim/thinking", { itemId: i.id, on }); }
-  catch (e) { return oops(e.message); }
+  catch (e) { return oops(e); }
   buzz();
   await render();
   if (on) toast(`Saved to Gifts, To do. Other shoppers can see it, ${personName(state.person)} can't.`);
@@ -1126,11 +1126,11 @@ async function boughtToo(i) {
   const who = i.claim?.buyerName;
   if (!(await ask(`Did you already buy it? ${who ? `${who} already has it marked.` : "Someone already has it marked."} We'll let them know you bought one too, so one of you can return it.`, { yes: "Yes, I bought it", no: "No" }))) return false;
   try { await api("claim/also", { itemId: i.id, on: true }); closeSheet(); toast("We let them know"); render(); return true; }
-  catch (e) { oops(e.message); return false; }
+  catch (e) { oops(e); return false; }
 }
 async function notMineToo(i) {
   try { await api("claim/also", { itemId: i.id, on: false }); closeSheet(); toast("Got it. Only one now."); render(); }
-  catch (e) { oops(e.message); }
+  catch (e) { oops(e); }
 }
 // Asked before taking a mark back, here and in the gift's own sheet (budget.js). True = take it back.
 export const takenBack = (r) => (r?.passedOn ? "Taken back. The other person who bought it has it now." : "Taken back");
@@ -1213,13 +1213,13 @@ export async function getThis(kind, x, name, personId, opts = {}) {
   catch (e) {
     // Someone got there first. If this person already bought it, both of them should know.
     if (kind === "item" && e.status === 409) { await boughtToo({ ...x, claim: null }); return render(); }
-    return oops(e.message);
+    return oops(e);
   }
   buzz();
   state.burst = `${kind}:${x.id}`;
   if (state.person) (state.view.keep ||= new Set()).add(x.id);
   await render();
-  toast(`You're getting this${occTag(personId, occ?.code)}`, () => api(path, { [key]: x.id, on: false }).then(render, (e) => oops(e.message)), "Undo", false,
+  toast(`You're getting this${occTag(personId, occ?.code)}`, () => api(path, { [key]: x.id, on: false }).then(render, (e) => oops(e)), "Undo", false,
     { label: "Edit", fn: () => openPurchase(kind, x.id) });
 }
 
@@ -1316,11 +1316,11 @@ function groupSheet(x, name, personId) {
     f("#ggShare", async ({ price }) => { await api("claim", { itemId: x.id, on: true, chipIn: true, price }); await again("Saved"); });
     el.querySelectorAll("[data-paid]").forEach((b) => (b.onchange = async () => {
       try { await api("group/paid", { itemId: x.id, memberId: b.dataset.paid, on: b.checked }); await again(); }
-      catch (e) { b.checked = !b.checked; oops(e.message); }
+      catch (e) { b.checked = !b.checked; oops(e); }
     }));
     $("#ggLeave", el)?.addEventListener("click", async () => {
       try { await api("claim", { itemId: x.id, on: false }); closeSheet(); toast("You left the group gift"); render(); }
-      catch (e) { oops(e.message); }
+      catch (e) { oops(e); }
     });
   });
 }
@@ -1400,7 +1400,7 @@ export function markPurchased(kind, x, name, personId, opts = {}) {
         if (editing) { toast("Saved"); return render(); }
         buzz();
         const amount = price && parseFloat(price) > 0 ? money(Math.round(parseFloat(price) * 100)) : "";
-        const undo = () => Promise.all([x, ...got].map((p) => api(path, { [key]: p.id, on: false }))).then(render, (e) => oops(e.message));
+        const undo = () => Promise.all([x, ...got].map((p) => api(path, { [key]: p.id, on: false }))).then(render, (e) => oops(e));
         if (got.length) { toast(`You're getting ${got.length === 1 ? "both" : `all ${got.length + 1}`}. Nobody else will.`, undo); state.burst = `${kind}:${x.id}`; return render(); }
         if (chip) toast(res.started ? "Group gift started. You're the buyer." : `You're in${amount ? ` for ${amount}` : ""}`, undo);
         else toast(amount ? `Added ${amount} to ${who}'s budget` : x.gift && x.gift.quantity !== 1 ? "Marked so nobody doubles up." : "It's yours. Nobody else will get it.", undo);
@@ -1410,7 +1410,7 @@ export function markPurchased(kind, x, name, personId, opts = {}) {
       $("#unmark", el)?.addEventListener("click", async () => {
         if (!chip && !(await askTakeBack(x.title))) return;
         try { const r = await api(path, { [key]: x.id, on: false }); closeSheet(); toast(chip ? "You left the group gift" : takenBack(r)); render(); }
-        catch (e) { oops(e.message); }
+        catch (e) { oops(e); }
       });
     });
 }
