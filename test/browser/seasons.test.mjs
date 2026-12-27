@@ -6,7 +6,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 const OUT = new URL("./screens/", import.meta.url).pathname;
@@ -23,8 +23,7 @@ const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 1
 let browser;
 before(async () => {
   mkdirSync(OUT, { recursive: true });
-  try { browser = await chromium.launch(); }
-  catch { browser = await chromium.launch({ channel: "chrome" }); }
+  browser = await launch();
 });
 after(() => browser?.close());
 

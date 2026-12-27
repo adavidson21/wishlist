@@ -2,13 +2,12 @@
 // Holidays section on a profile you look after. Mother's, Father's and Valentine's Day start off for everyone.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 let browser;
 before(async () => {
-  try { browser = await chromium.launch(); }
-  catch { browser = await chromium.launch({ channel: "chrome" }); }
+  browser = await launch();
 });
 after(() => browser?.close());
 

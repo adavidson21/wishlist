@@ -11,7 +11,7 @@ import {
   newToken, nicknamesFor, now, rateLimit, renameRow, startStage, text, today, underLimit, wishPhotoRows, wishPhotoValue,
 } from "../lib/core.js";
 import { alsoOut, alsoPush, closeAlso, logClaim, openAlso } from "../lib/claim-log.js";
-import { HOLIDAYS_SQL, holidayChoices, holidaysOf, lastOccasion, occasionLabel, pickOccasion } from "../lib/occasions.js";
+import { HOLIDAYS_SQL, holidayChoices, holidaysOf, lastOccasion, lifeDatesOf, occasionLabel, pickOccasion } from "../lib/occasions.js";
 import { canManage, fixerFor, ownerFor, sha256, surpriseIdea, surpriseModes, surpriseRows } from "../lib/looked-after.js";
 import {
   IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, ITEM_VISIBLE_SECRET, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,
@@ -48,16 +48,16 @@ export default {
     if (!member) fail(404, "List not found.");
     member.lastName = member.last_name || null;
     const bday = bdayOf(member);
-    const openedRow = { birthday: member.birthday, opened_season: member.opened_season, holidays: member.holidays, circle_n: member.circle_n, mine: member.mine, hol_hh: member.hol_hh, holidays_asked: member.holidays_asked };
+    const openedRow = { birthday: member.birthday, opened_season: member.opened_season, holidays: member.holidays, circle_n: member.circle_n, mine: member.mine, hol_hh: member.hol_hh, holidays_asked: member.holidays_asked, life: member.life };
     const hols = holidaysOf(openedRow);
-    for (const k of ["holidays", "circle_n", "mine", "hol_hh", "holidays_asked"]) delete member[k];
+    for (const k of ["holidays", "circle_n", "mine", "hol_hh", "holidays_asked", "life"]) delete member[k];
     delete member.last_name;
     delete member.birthday;
     delete member.opened_season;
     const own = memberId === me.id;
     const manage = !own && (await canManage(env, me.id, memberId));
     // Someone you look after: the holidays you can turn on for them (their profile's Holidays).
-    if (manage) member.holidays = holidayChoices(openedRow);
+    if (manage) { member.holidays = holidayChoices(openedRow); member.dates = lifeDatesOf(openedRow); }
     const nicks = own ? new Map() : await nicknamesFor(env, me.id);
     member.fullName = member.name;
     member.name = nicks.get(member.id) || member.name;

@@ -346,7 +346,7 @@ function wirePasskeyNudge(root) {
   const hide = () => { try { localStorage.setItem(PK_NUDGE, "1"); } catch {} card.remove(); };
   $("#pkNudgeNo", card).onclick = hide;
   $("#pkNudgeGo", card).onclick = async () => {
-    try { if (await createPasskey()) { toast("Passkey saved"); hide(); } } catch (e) { toast(e.message); }
+    try { if (await createPasskey()) { toast("Passkey saved"); hide(); } } catch (e) { oops(e); }
   };
 }
 const shareRow = () => !state.groups.length ? `${passkeyNudge()}<div class="starter slide" style="margin:22px 0 6px"><strong>Share your list</strong>
@@ -466,7 +466,7 @@ function saveOrder(box, all) {
   const ids = [...box.children].map((n) => n.dataset.id).filter(Boolean);
   ids.forEach((id, k) => { const i = all.find((x) => x.id === id); if (i) i.pos = k; });
   clearTimeout(orderSave);
-  orderSave = setTimeout(() => api("item/order", { ids }).catch((e) => { oops(e.message); state.stale = true; render(); }), 300);
+  orderSave = setTimeout(() => api("item/order", { ids }).catch((e) => { oops(e); state.stale = true; render(); }), 300);
 }
 
 // When a row was last let go, so the tap that ends a drag doesn't also open the wish.
@@ -638,21 +638,21 @@ function wishMenu(item, all) {
         if (btn) return toggleTopPick(item, btn);
         state.stale = true;
         api("item/save", { id: item.id, title: item.title, url: item.url, price: priceIn(item.price_cents), priceAuto: item.price_auto && item.price_guess ? "guess" : item.price_auto, notes: item.notes, priority: top ? null : "must" })
-          .then(render, (e) => oops(e.message));
+          .then(render, (e) => oops(e));
       },
       first: async () => {
         const ids = [item.id, ...[...live].sort(ownOrder).map((i) => i.id).filter((id) => id !== item.id)];
         ids.forEach((id, k) => { const i = all.find((x) => x.id === id); if (i) i.pos = k; });
-        try { await api("item/order", { ids }); } catch (e) { return oops(e.message); }
+        try { await api("item/order", { ids }); } catch (e) { return oops(e); }
         const f = mineFilter();
         toast(f.sort === "mine" ? "Moved to the top" : "Moved to the top of My order");
         state.flash = item.id;
         render();
       },
       maybe: async () => {
-        try { await api("item/unpublish", { id: item.id }); } catch (e) { return oops(e.message); }
+        try { await api("item/unpublish", { id: item.id }); } catch (e) { return oops(e); }
         await poofOut(item.id);
-        toast("Moved to Maybe. Only you can see it.", () => api("item/publish", { id: item.id }).then(() => { state.stale = true; render(); }, (e) => oops(e.message)), "Undo");
+        toast("Moved to Maybe. Only you can see it.", () => api("item/publish", { id: item.id }).then(() => { state.stale = true; render(); }, (e) => oops(e)), "Undo");
         state.stale = true;
         state.bumpCount = "maybe";
         render();
@@ -660,7 +660,7 @@ function wishMenu(item, all) {
       got: () => gotSelf(item),
       remove: async () => {
         if (!(await confirmRemove())) return;
-        try { await api("item/remove", { id: item.id }); } catch (e) { return oops(e.message); }
+        try { await api("item/remove", { id: item.id }); } catch (e) { return oops(e); }
         await poofOut(item.id);
         toast("Removed");
         state.stale = true;
@@ -696,7 +696,7 @@ export async function confirmPublish(item) {
     await api("item/publish", { id: item.id });
     const onMine = state.tab === "mine" && !state.person;
     if (onMine) await flyToList(item.id);
-    toast("Hint dropped! It's on your wish list", () => api("item/unpublish", { id: item.id }).then(() => { state.stale = true; render(); }, (e) => oops(e.message)), "Undo");
+    toast("Hint dropped! It's on your wish list", () => api("item/unpublish", { id: item.id }).then(() => { state.stale = true; render(); }, (e) => oops(e)), "Undo");
     state.stale = true;
     state.flash = item.id;
     state.burst = "pub:" + item.id;
@@ -705,7 +705,7 @@ export async function confirmPublish(item) {
     state.bumpCount = "list";
     if (!onMine) return setTab("mine");
     render();
-  } catch (err) { oops(err.message); }
+  } catch (err) { oops(err); }
 }
 
 // Only shown when you're in more than one family.
@@ -740,7 +740,7 @@ async function toggleTopPick(item, btn) {
   } catch (e) {
     item.priority = next ? null : "must";
     btn.setAttribute("aria-pressed", String(!next));
-    oops(e.message);
+    oops(e);
   }
 }
 

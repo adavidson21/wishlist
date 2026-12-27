@@ -4,7 +4,7 @@
 // Four tabs: People (everyone as one checklist, Christmas or Birthdays), Bought (every gift you've bought for an
 // upcoming occasion and how it's coming along), Ideas (your open ideas by person), and History.
 import { $, DI, LOCK } from "./base.js";
-import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
+import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, relabel, refreshMe, refreshSoon, render, sayError, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
 import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tourSlides, wireGiftBox } from "./welcome.js";
 import { CHECK_SM } from "./my-list.js";
 import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, quickBox, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireQuick, wireSizeColor, wireWhoChips } from "./add.js";
@@ -69,7 +69,13 @@ function foldAnimate(body, open) {
 }
 export function setBudgetTab(v) { try { v === "people" ? localStorage.removeItem(BUDGET_TAB_KEY) : localStorage.setItem(BUDGET_TAB_KEY, v); } catch {} }
 // The occasion a person's card shows in a view (null: no birthday yet).
-export const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.birthday : !o.justBecause && o.kinds.includes(view))) || null;
+// People's own life dates (kinds "date:<id>" and "us:<id>": a graduation, an anniversary) share one view, "dates".
+export const isLifeKind = (k) => /^(date|us):/.test(k);
+// Views where each person has their own date (sorted by date, the date on each row).
+const perPerson = (view) => view === "birthday" || view === "dates";
+// A life date occasion's name ("Graduation"), without their birthday if it falls the same day.
+const lifeName = (o) => (o.birthday ? (o.name || "").replace(/^Birthday & /, "") : o.name || "Special day");
+export const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.birthday : view === "dates" ? o.kinds.some(isLifeKind) : !o.justBecause && o.kinds.includes(view))) || null;
 // The year of a holiday view (its soonest date), "" when nobody has it.
 export const viewYear = (t, view = "christmas") => {
   const o = t.people.map((p) => viewOcc(p, view)).filter(Boolean).sort((a, b) => a.code - b.code)[0];
@@ -79,19 +85,21 @@ export const xmasYear = (t) => viewYear(t, "christmas");
 // A holiday kind's name: the tracker names every holiday its people have (t.holidays), else the built-ins.
 export const holidayName = (t, kind) => t?.holidays?.[kind] || { christmas: "Christmas", birthday: "Birthdays" }[kind] || "Holiday";
 // "Christmas 2026", "Mother's Day 2027", "Birthdays".
-export const viewLabel = (t, view) => (view === "birthday" ? "Birthdays" : `${holidayName(t, view)} ${viewYear(t, view)}`.trim());
+export const viewLabel = (t, view) => (view === "birthday" ? "Birthdays" : view === "dates" ? "Special days" : `${holidayName(t, view)} ${viewYear(t, view)}`.trim());
 // The views the Gifts picker offers: Christmas when anyone has it, then other holidays soonest first, then Birthdays.
 export function budgetViews(t) {
   const next = new Map();
   for (const p of t.people) for (const o of p.occasions) {
     if (o.justBecause) continue;
-    for (const k of o.kinds) if (k !== "birthday" && (!next.has(k) || o.code < next.get(k))) next.set(k, o.code);
+    for (const k of o.kinds) if (k !== "birthday" && !isLifeKind(k) && (!next.has(k) || o.code < next.get(k))) next.set(k, o.code);
   }
   const rest = [...next].filter(([k]) => k !== "christmas").sort((a, b) => a[1] - b[1]).map(([k]) => k);
-  return [...(next.has("christmas") ? ["christmas"] : []), ...rest, "birthday"];
+  const dates = t.people.some((p) => p.occasions.some((o) => o.kinds.some(isLifeKind)));
+  return [...(next.has("christmas") ? ["christmas"] : []), ...rest, "birthday", ...(dates ? ["dates"] : [])];
 }
-// The view an occasion belongs to: Christmas, else a birthday, else its holiday.
-export const viewOf = (o) => (o.christmas ? "christmas" : o.birthday ? "birthday" : o.kinds.find((k) => k !== "justbecause") || "christmas");
+// The view an occasion belongs to: Christmas, else a birthday, else its holiday, else Special days.
+export const viewOf = (o) => (o.christmas ? "christmas" : o.birthday ? "birthday"
+  : o.kinds.find((k) => k !== "justbecause" && !isLifeKind(k)) || (o.kinds.some(isLifeKind) ? "dates" : "christmas"));
 
 // How a gift you're getting is coming along, in order: [status, name]. "tobuy" = marked, not bought yet; null =
 // ordered; "home" = arrived. One name per step everywhere in the app. Must match PURCHASE_ORDER in src/lib/core.js.
@@ -123,9 +131,9 @@ const plannedCents = (p, o) => plannedCards(p, o).reduce((n, i) => n + (i.price_
 // Bought a planned card (or any idea) at the store: it starts at Bought, with Undo. Refreshes the tab after.
 async function buyPlanned(i, p, o) {
   try { await api("idea/claim", { ideaId: i.id, on: true, price: i.price_cents != null ? priceIn(i.price_cents) : "", occasion: o.code, status: "home" }); }
-  catch (e) { oops(e.message); return false; }
+  catch (e) { oops(e); return false; }
   buzz();
-  toast(`${i.title} for ${p.name}: Bought`, async () => { try { await api("idea/claim", { ideaId: i.id, on: false }); } catch (e) { oops(e.message); } renderTracker().catch(() => {}); });
+  toast(`${i.title} for ${p.name}: Bought`, async () => { try { await api("idea/claim", { ideaId: i.id, on: false }); } catch (e) { oops(e); } renderTracker().catch(() => {}); });
   await renderTracker().catch(() => {});
   return true;
 }
@@ -210,7 +218,7 @@ function glideTabInk(bar, from) {
 // ({ h, o, members: [{ p, o }] }). Skipped people stay off.
 export function budgetCards(t, view) {
   const rows = t.people.filter((p) => !p.skipped).map((p) => ({ p, o: viewOcc(p, view) })).filter((r) => r.o);
-  if (view === "birthday") rows.sort((a, b) => a.o.code - b.o.code);
+  if (perPerson(view)) rows.sort((a, b) => a.o.code - b.o.code);
   const cards = [];
   for (const r of rows) {
     const h = view === "christmas" ? hhOf(r.o) : null;
@@ -251,7 +259,7 @@ export function renderPeopleTab(t, v) {
   // One flat list of people (someone in a household gets their own row with their share). Still needs a gift comes
   // first, then Covered, then Done folded at the bottom. Christmas is by name, birthdays soonest first.
   const rows = cards.flatMap((c) => (c.h ? c.members.map((m) => ({ p: m.p, o: m.o, hh: c })) : [c]));
-  if (view !== "birthday") rows.sort((a, b) => a.p.name.localeCompare(b.p.name, undefined, { sensitivity: "base" }));
+  if (!perPerson(view)) rows.sort((a, b) => a.p.name.localeCompare(b.p.name, undefined, { sensitivity: "base" }));
   const coveredN = rows.filter(isCovered).length;
   const needN = rows.length - coveredN;
   const money1 = hasBudget ? `${money(shown)} ${left < 0 ? "over" : "left"} of ${money(totalBudget)}` : totalSpent ? `${money(totalSpent)} spent` : "";
@@ -371,7 +379,7 @@ function budgetRow(c, view, n = 0) {
   const what = buys.length ? buys.slice(0, 2).map((x) => x.title).join(", ") + (buys.length > 2 ? ` and ${buys.length - 2} more` : "")
     : planned ? plannedCards(c.p, c.o).map((i) => i.title).join(", ")
     : [budget != null ? `${money(budget)} to spend` : "", ideas ? plural(ideas, "idea", "ideas") : !budget ? "Nothing yet" : ""].filter(Boolean).join(" · ");
-  const when = view === "birthday" && !c.h ? `${occDay(o)}, ${inDays(o)} · ` : "";
+  const when = perPerson(view) && !c.h ? `${view === "dates" ? `${lifeName(o)}, ` : ""}${occDay(o)}, ${inDays(o)} · ` : "";
   const st = c.h ? null : rowStatus(c.p, c.o);
   const chip = st && !done ? html`<span class=${`stage b-st ${st[0]}`}>${st[1]}</span>` : nothing;
   const name = c.h ? c.h.label : html`<span class="b-nm" data-list role="link" tabindex="0" aria-label=${`${c.p.name}'s list`}>${c.p.name}</span>${raw(offAppTag(everyone().find((m) => m.id === c.p.id)))}${c.p.justMe ? html`<span class="jm-tag">${raw(LOCK)} ${c.p.justMeShared ? "Household" : "Just you"}</span>` : nothing}`;
@@ -586,7 +594,7 @@ async function openSetBudgets(t, view, draft = new Map(), changed = { any: false
       was: c.o.people?.[m.p.id]?.budget_cents ?? null, last: c.o.people?.[m.p.id]?.last_budget_cents ?? null, gaveIds: [m.p.id] }));
     if (c.h) return [{ id: c.members[0].p.id, name: c.h.label, face: tileAvatar(c.h.label, `h:${c.h.id}`, "sm"), sub: "One budget for all of them", code: c.o.code, target: `h:${c.h.id}`,
       was: c.o.budget_cents ?? null, last: c.o.last_budget_cents ?? null, gaveIds: c.members.map((m) => m.p.id) }];
-    return [{ id: c.p.id, name: c.p.name, face: avatar(c.p.name, c.p.id, "sm"), sub: view === "birthday" ? `${occDay(c.o)}, ${inDays(c.o)}` : "", code: c.o.code, target: `m:${c.p.id}`,
+    return [{ id: c.p.id, name: c.p.name, face: avatar(c.p.name, c.p.id, "sm"), sub: perPerson(view) ? `${view === "dates" ? `${lifeName(c.o)}, ` : ""}${occDay(c.o)}, ${inDays(c.o)}` : "", code: c.o.code, target: `m:${c.p.id}`,
       was: c.o.budget_cents ?? null, last: c.o.last_budget_cents ?? null, gaveIds: [c.p.id] }];
   });
   // Not shopping for: a whole household you left out as one row, everyone else on their own.
@@ -605,7 +613,7 @@ async function openSetBudgets(t, view, draft = new Map(), changed = { any: false
   const dkey = (l) => `${l.target}:${l.code}`;
   // l.face / o.face: the app's own avatar markup (avatar() escapes the name).
   openSheet(html`<h3>Set budgets${raw(lockTip(shared.length ? `Shared with ${peopleNames(shared)}. The people they're for never see them.` : "Only you see these."))}</h3>
-    <p class="sheet-note">${view === "birthday" ? "Upcoming birthdays" : viewLabel(t, view)}. Fill in any you like and leave the rest blank.${anyLast ? " Last year's are in grey." : ""}</p>
+    <p class="sheet-note">${view === "birthday" ? "Upcoming birthdays" : view === "dates" ? "Upcoming special days" : viewLabel(t, view)}. Fill in any you like and leave the rest blank.${anyLast ? " Last year's are in grey." : ""}</p>
     ${anyLast ? html`<p class="hint sb-last"><button class="linkbtn" type="button" id="sbLast">Use last year's budgets</button></p>` : nothing}
     <form id="sbForm" autocomplete="off"><div class="err" hidden></div>
       ${lines.map((l, k) => html`<div class="sb-row">${raw(l.face)}<label class="sb-who" for=${`sbIn${k}`}><strong>${l.name}</strong><small data-hint=${k}>${[l.sub, l.last != null ? `Last year ${money(l.last)}` : ""].filter(Boolean).join(" · ")}</small></label>
@@ -643,11 +651,11 @@ async function openSetBudgets(t, view, draft = new Map(), changed = { any: false
       const mates = (t.sharedWith || []).map((x) => x.name);
       if (!(await ask(`Not shopping for ${l.name}? They come off your budget totals and gift reminders${mates.length ? ` for you and ${peopleNames(mates)}` : ""}. Gifts and ideas you already have stay, and you can add them back here anytime.`, { yes: "Not shopping", danger: true }))) return;
       b.disabled = true;
-      try { await setSkip(l.target, true); } catch (e) { b.disabled = false; oops(e.message); }
+      try { await setSkip(l.target, true); } catch (e) { b.disabled = false; oops(e); }
     }));
     el.querySelectorAll("[data-back]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
-      try { await setSkip(off[+b.dataset.back].target, false); } catch (e) { b.disabled = false; oops(e.message); }
+      try { await setSkip(off[+b.dataset.back].target, false); } catch (e) { b.disabled = false; oops(e); }
     }));
     $("#sbLast", el)?.addEventListener("click", () => {
       let n = 0;
@@ -697,7 +705,7 @@ export function openJustMe(p) {
       const btn = e.currentTarget, on = btn.getAttribute("aria-checked") !== "true";
       btn.disabled = true;
       try { await api("justme/share", { memberId: p.id, on }); await afterJustMe(on ? `Your household can see ${p.name} now` : `${p.name} is just yours now`); }
-      catch (err) { oops(err.message); btn.disabled = false; }
+      catch (err) { oops(err); btn.disabled = false; }
     });
     $("#jmCircle", el)?.addEventListener("click", () => {
       const one = state.groups.length === 1;
@@ -721,7 +729,7 @@ export function openJustMe(p) {
     $("#jmDel", el)?.addEventListener("click", async () => {
       if (!(await ask(`Remove ${p.name}? Their budget, ideas and purchases go too.`, { yes: "Remove", danger: true }))) return;
       try { await api("justme/remove", { memberId: p.id }); await afterJustMe(`${p.name} is removed`); }
-      catch (err) { oops(err.message); }
+      catch (err) { oops(err); }
     });
   });
 }
@@ -784,7 +792,7 @@ export function openBudgetWho(t, after = () => { state.lastLeft = null; renderTr
         t.skips = [...skips];
         changed = true;
         buzz();
-      } catch (e) { box.checked = !box.checked; oops(e.message); }
+      } catch (e) { box.checked = !box.checked; oops(e); }
       box.disabled = false;
       if (target.startsWith("h:")) syncHh(target.slice(2));
     }));
@@ -940,7 +948,7 @@ async function moveBuy(x, p, o, n, { redraw, undoable = true } = {}) {
   const justBought = was === "tobuy" && n === ORDERED;
   try {
     await api("purchase/progress", { kind: x.kind, id: x.id, subjectId: p.id, occasion: o.code, status: status || "", buyerId: x.mine === false ? x.buyerId : undefined });
-  } catch (e) { oops(e.message); return false; }
+  } catch (e) { oops(e); return false; }
   const t = state.tracker;
   const stamp = new Date().toISOString();
   for (const y of t ? sameBuy(t, x) : [x]) { y.status = status; y.stageAt = { ...(y.stageAt || {}), ...(status ? { [status]: stamp } : justBought ? { ordered: stamp } : {}) }; }
@@ -1138,7 +1146,7 @@ function editPurchase(x, p, o) {
       const saved = $(".tl-saved span", el);
       const flash = () => { saved.hidden = false; clearTimeout(saved._t); saved._t = setTimeout(() => (saved.hidden = true), 1600); };
       const errEl = $(".err", form);
-      const fail = (e) => { errEl.textContent = e.message; errEl.hidden = false; errEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+      const fail = (e) => { errEl.textContent = sayError(e); errEl.hidden = false; errEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
       const everyCopy = (apply) => { const t = state.tracker; for (const y of t ? sameBuy(t, x) : [x]) apply(y); apply(x); };
       const save = async (field, value, apply) => {
         errEl.hidden = true;
@@ -1246,7 +1254,7 @@ function editPurchase(x, p, o) {
       $("#gpDone", el).onclick = () => closeSheet();
       $("#unbuy", el)?.addEventListener("click", async () => {
         if (!(await askTakeBack(x.title))) return;
-        try { const r = await setPurchase(x, p, o, false); closeSheet(); toast(takenBack(r)); render(); } catch (e) { oops(e.message); }
+        try { const r = await setPurchase(x, p, o, false); closeSheet(); toast(takenBack(r)); render(); } catch (e) { oops(e); }
       });
     });
 }
@@ -1407,9 +1415,11 @@ async function renderHistoryTab(v) {
       out.push(html`<div class="hist-year"><h3>${y}</h3><span>${yt ? money(yt) : ""}${yb ? html`<small> of ${money(yb)}</small>` : nothing}</span></div>`);
       const ofKind = (k) => inYear.filter((r) => histKind(r.season, r.gifts[0]?.occasion) === k);
       // Holidays besides Christmas each get their own group, by name, between Birthdays and Just because.
-      const others = [...new Set(inYear.map((r) => r.gifts[0]?.occasion).filter((k) => k && !HIST_KINDS.includes(k)))];
+      // People's own life dates (a graduation, an anniversary) share one group, Special days.
+      const others = [...new Set(inYear.map((r) => r.gifts[0]?.occasion).filter((k) => k && !HIST_KINDS.includes(k) && !isLifeKind(k)))];
       const otherGroups = others.map((k) => [inYear.find((r) => r.gifts[0]?.occasion === k).gifts[0].occasionName || "Holiday", ofKind(k)]);
-      for (const [label, list] of [["Christmas", ofKind("christmas")], ["Birthdays", ofKind("birthday")], ...otherGroups, ["Just because", ofKind("justbecause")]]) {
+      const special = inYear.filter((r) => isLifeKind(r.gifts[0]?.occasion || ""));
+      for (const [label, list] of [["Christmas", ofKind("christmas")], ["Birthdays", ofKind("birthday")], ...otherGroups, ["Special days", special], ["Just because", ofKind("justbecause")]]) {
         if (!list.length) continue;
         out.push(html`<div class="hist-occ">${label}</div><div class="stack">${list.map((r) => histPersonRow(r, rows.push(r) - 1))}</div>`);
       }
@@ -1684,7 +1694,7 @@ function editSplitBudget(p, o, members) {
       const btn = e.currentTarget;
       btn.disabled = true;
       try { await api("budget/split", { subjectId: p.id, occasion: o.code, on: false }); closeSheet(); toast(`One budget for ${h.label} again`); render(); }
-      catch (err) { oops(err.message); btn.disabled = false; }
+      catch (err) { oops(err); btn.disabled = false; }
     };
     wireForm($("#splitForm", el), async () => {
       // Only the amounts you changed are sent, each checked against what this sheet showed.
@@ -1713,7 +1723,7 @@ function editBudget(p, o, members = null, perPerson = false) {
   // A household's Christmas you plan together can be split per person.
   const canSplit = !!(h && o.shared && members?.length > 1);
   if (canSplit && o.split) return editSplitBudget(p, o, members);
-  if (canSplit && perPerson) return startSplit(p, o, members).catch((e) => oops(e.message));
+  if (canSplit && perPerson) return startSplit(p, o, members).catch((e) => oops(e));
   const forWhat = xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${p.name}'s ${occName(o)} (${occDay(o)})`;
   openSheet(html`
     <h3>Budget for ${h ? h.label : p.name}${raw(lockTip(`${budgetPrivacy(p).replace(` ${p.name} never sees it.`, h ? " They never see it." : ` ${p.name} never sees it.`)} Resets after ${xmasOnly(o) ? "Christmas" : "the big day"}.`))}</h3>
@@ -1733,13 +1743,13 @@ function editBudget(p, o, members = null, perPerson = false) {
       $("#splitSw", el)?.addEventListener("click", async (e) => {
         const btn = e.currentTarget;
         btn.disabled = true;
-        try { await startSplit(p, o, members); } catch (err) { oops(err.message); btn.disabled = false; }
+        try { await startSplit(p, o, members); } catch (err) { oops(err); btn.disabled = false; }
       });
       // was: what this sheet showed. If someone else in your household changed it meanwhile, ask before replacing it.
       const save = async (amount) => { const ok = await saveBudget(p.id, amount, o.code, o.budget_cents ?? null); if (!ok) render(); return ok; };
       wireForm($("#budgetForm", el), async ({ amount }) => { if (await save(amount)) { closeSheet(); toast("Budget saved"); render(); } });
       $("#clearBudget", el)?.addEventListener("click", async () => {
-        try { if (await save("")) { closeSheet(); toast("Budget cleared"); render(); } } catch (e) { oops(e.message); }
+        try { if (await save("")) { closeSheet(); toast("Budget cleared"); render(); } } catch (e) { oops(e); }
       });
     });
 }
@@ -2013,7 +2023,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         if (who === occSubject) return;
         occSubject = who;
         const occ = occasionsOf(who);
-        const want = idea.claim?.occasion ?? (opts.view === "birthday" ? occ.find((o) => o.birthday)?.code : occ.find((o) => !o.justBecause && o.kinds.includes(opts.view || "christmas"))?.code);
+        const want = idea.claim?.occasion ?? (opts.view === "birthday" ? occ.find((o) => o.birthday)?.code : opts.view === "dates" ? occ.find((o) => o.kinds.some(isLifeKind))?.code : occ.find((o) => !o.justBecause && o.kinds.includes(opts.view || "christmas"))?.code);
         box.innerHTML = who ? occPicker(who, want, { justBecause: true }) : "";
         occasion = wireOccPicker(box);
       };
@@ -2031,7 +2041,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         if (hits.length) show(box, html`${raw(nopes.length ? NOPE_I : CHECK_I)}<span><strong>Heads up:</strong>
           ${nopes.length ? html`${personName(who)} put ${bold(nopes)} in their nopes.` : nothing}
           ${owned.length ? html`${personName(who)} already has ${bold(owned)}.` : nothing}</span>`);
-        if (hits.length) saveBtns.forEach((b) => (b.textContent = "Save anyway"));
+        if (hits.length) saveBtns.forEach((b) => relabel(b, "Save anyway"));
         const was = form.dataset.nopeShown === "1";
         form.dataset.nopeShown = hits.length ? "1" : "";
         if (hits.length && !was) buzz();
@@ -2073,7 +2083,7 @@ export function editIdea(idea, subjectId, opts = {}) {
           : "Only you can see it.";
         $("[data-see-sum]", form).textContent = see === "all" ? `You and others shopping for ${them || "them"}` : see === "household" ? `You and ${mates}` : "Only you";
         const label = $("#nopeWarn", el).hidden ? `${isGetting() ? "Save gift" : "Save idea"}${them ? ` for ${them}` : ""}` : "Save anyway";
-        saveBtns.forEach((b) => (b.textContent = label));
+        saveBtns.forEach((b) => relabel(b, label));
         // When adding a gift you're getting, the price you type is what you paid.
         if (isNew && isGetting() && form.paid && document.activeElement === form.price) form.paid.value = form.price.value;
       };
@@ -2112,7 +2122,7 @@ export function editIdea(idea, subjectId, opts = {}) {
       $("#removeIdea", el)?.addEventListener("click", async () => {
         if (!(await ask("Delete this idea?", { yes: "Delete", danger: true }))) return;
         try { await api("idea/remove", { id: idea.id }); closeSheet(); toast("Deleted"); render(); }
-        catch (e) { oops(e.message); }
+        catch (e) { oops(e); }
       });
     });
 }

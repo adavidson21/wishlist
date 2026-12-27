@@ -4,14 +4,11 @@
 // (`npx playwright install chromium`), else Google Chrome.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 let browser;
-before(async () => {
-  try { browser = await chromium.launch(); }
-  catch { browser = await chromium.launch({ channel: "chrome" }); }
-});
+before(async () => { browser = await launch(); });
 after(() => browser?.close());
 
 // A phone-sized page signed in as `who` (or signed out), with the one-time walkthroughs already seen.

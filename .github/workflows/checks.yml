@@ -20,3 +20,18 @@ jobs:
           name: screens
           path: test/browser/screens/
           retention-days: 14
+  # The same browser tests in WebKit, the engine in Safari and every iPhone browser. Its own job, and not part of
+  # deploy.yml, so a WebKit download that fails can't hold up a release.
+  safari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright-core install --with-deps webkit
+      - run: npm run test:browser
+        env:
+          BROWSER: webkit

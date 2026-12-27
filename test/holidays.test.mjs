@@ -190,3 +190,17 @@ test("each person turns on Mother's, Father's and Valentine's Day for themselves
   await w.api(mom, "POST holidays/mine", { kinds: [] });
   assert.equal(w.sql("SELECT season FROM claims WHERE item_id = ?", item)[0].season, 20270509);
 });
+
+test("someone's household is their own when a single person's occasions load (not another member's)", async () => {
+  const w = world();
+  w.today(20261226);
+  const c = w.circle("Family", { holidays: ["christmas", "valentines"] });
+  const rich = w.person("Rich", { circle: c, celebrates: ["valentines"] });
+  const vicky = w.person("Vicky", { circle: c, celebrates: ["valentines"] });
+  w.household([rich, vicky]);
+  const sam = w.person("Sam", { circle: c, celebrates: ["valentines"] });
+  // Sam has no household, so no Valentine's Day, even though the first members in the table do.
+  await assert.rejects(w.api(rich, "POST budget", { subjectId: sam.id, amount: "20", occasion: 20270214 }), /Pick one of their occasions/);
+  await w.api(vicky, "POST budget", { subjectId: rich.id, amount: "20", occasion: 20270214 });
+  assert.equal((await w.api(sam, "GET list")).member.holidays, undefined);
+});

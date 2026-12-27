@@ -15,9 +15,9 @@ import "./settings.js";
 import "./holidays.js";
 import "./start.js";
 
-import { api } from "./core.js";
+import { api, oops } from "./core.js";
 import { editIdea } from "./budget.js";
 import { addThing } from "./add.js";
 
 // For the browser tests only (npm run test:browser builds with --mode test); the real build leaves this out.
-if (import.meta.env?.MODE === "test") globalThis.hintsTest = { api, addThing, editIdea };
+if (import.meta.env?.MODE === "test") globalThis.hintsTest = { api, addThing, editIdea, oops };
