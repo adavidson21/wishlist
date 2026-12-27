@@ -8,7 +8,7 @@ import {
 } from "@simplewebauthn/server";
 import { adminOf, adminsFor, groupByCode, inviteInfo, isAdmin, newUniqueJoinCode, startSolo } from "../lib/circles.js";
 import {
-  LIMITS, SAME_NAME, byName, circleRoom, fail, hashPin, lastNameOf, newId, newMemberAllowed, nicknamesFor, now,
+  ANY, LIMITS, SAME_NAME, anyOf, byName, circleRoom, fail, hashPin, lastNameOf, newId, newMemberAllowed, nicknamesFor, now,
   rateLimit, text, today,
 } from "../lib/core.js";
 import { HOLIDAYS_SQL, newCircleHolidays, occasionsFor } from "../lib/occasions.js";
@@ -215,8 +215,8 @@ export default {
         `SELECT DISTINCT gm.member_id AS id,
                 EXISTS (SELECT 1 FROM devices d WHERE d.member_id = gm.member_id) AS signed_in,
                 EXISTS (SELECT 1 FROM push_subs s WHERE s.member_id = gm.member_id AND ${LIVE_SUB}) AS push_on
-           FROM group_members gm WHERE gm.group_id IN (${[...adminCircles].map(() => "?").join(",")})`,
-      ).bind(...adminCircles).all();
+           FROM group_members gm WHERE gm.group_id IN (${ANY})`,
+      ).bind(anyOf(adminCircles)).all();
       for (const r of results) setup.set(r.id, { signedIn: !!r.signed_in, push: !!r.push_on });
     }
     const adminManaged = new Set(people.filter((p) => p.managed_by && adminCircles.has(p.group_id)).map((p) => p.id));
@@ -245,10 +245,9 @@ export default {
     const households = {};
     let myHousehold = null;
     if (hhIds.length) {
-      const marks = hhIds.map(() => "?").join(",");
       const [{ results: hhRows }, { results: inCircles }, { results: myPeople }] = await Promise.all([
-        env.DB.prepare(`SELECT id, name, photo_at, anniversary FROM households WHERE id IN (${marks})`).bind(...hhIds).all(),
-        env.DB.prepare(`SELECT group_id, household_id FROM group_households WHERE household_id IN (${marks})`).bind(...hhIds).all(),
+        env.DB.prepare(`SELECT id, name, photo_at, anniversary FROM households WHERE id IN (${ANY})`).bind(anyOf(hhIds)).all(),
+        env.DB.prepare(`SELECT group_id, household_id FROM group_households WHERE household_id IN (${ANY})`).bind(anyOf(hhIds)).all(),
         myHh
           ? env.DB.prepare("SELECT id, name, photo_at, pin_hash IS NOT NULL AS has_pin, managed_by IS NULL AS uses_app FROM members WHERE household_id = ? ORDER BY name COLLATE NOCASE").bind(myHh).all()
           : Promise.resolve({ results: [] }),
@@ -298,8 +297,8 @@ export default {
       runIds.length
         ? env.DB.prepare(
         `SELECT r.group_id, r.created_at, m.id, m.name, m.last_name FROM join_requests r JOIN members m ON m.id = r.member_id
-          WHERE r.group_id IN (${runIds.map(() => "?").join(",")}) ORDER BY r.created_at`,
-        ).bind(...runIds).all()
+          WHERE r.group_id IN (${ANY}) ORDER BY r.created_at`,
+        ).bind(anyOf(runIds)).all()
         : Promise.resolve({ results: [] }),
       // Household requests (migration 0044): ones asking you, and ones you can see waiting on someone (that you sent,
       // for your household, or for a household in a circle you run).
@@ -330,7 +329,7 @@ export default {
     const pendingAdmins = await adminsFor(env, pendingRows.map((g) => g.id));
     const adminNameIds = [...new Set([...pendingAdmins.values()].map((a) => a.main).filter(Boolean))];
     const adminNames = new Map(adminNameIds.length
-      ? (await env.DB.prepare(`SELECT id, name FROM members WHERE id IN (${adminNameIds.map(() => "?").join(",")})`).bind(...adminNameIds).all()).results.map((r) => [r.id, r.name])
+      ? (await env.DB.prepare(`SELECT id, name FROM members WHERE id IN (${ANY})`).bind(anyOf(adminNameIds)).all()).results.map((r) => [r.id, r.name])
       : []);
     const pending = pendingRows.map((g) => ({ id: g.id, name: g.name, admin: adminNames.get(pendingAdmins.get(g.id)?.main) || null }));
     const circleInvites = ciRows.map((r) => ({ id: r.id, groupId: r.group_id, name: r.name, by: nicks.get(r.invited_by) || r.by_name, people: r.people }));

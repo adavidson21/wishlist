@@ -282,6 +282,7 @@ const ROUTES = {
   "POST lookup": "probe",
   "POST join": "Signs in. Answers with a token only.",
   "POST start": "Starts a circle or a solo list. Answers with a token only.",
+  "GET health": "Whether the database answers and the hourly run is on time. Nothing about anyone.",
   "GET me": "probe",
   "GET peeks": "probe",
   "GET list": "probe",

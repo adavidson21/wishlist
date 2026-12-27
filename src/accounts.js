@@ -14,6 +14,8 @@
 // Switch: ACCOUNTS_MODE = "on" (wrangler.jsonc var) plus the ACCOUNTS service binding. Anything else = off, and Hints
 // never calls Accounts. Turning it off again needs no data change: device tokens never stopped working.
 import { callAccounts } from "./lib/accounts-client/client.js";
+import { ANY, anyOf } from "./lib/core.js";
+import { recordProblem } from "./lib/owner.js";
 /** @typedef {import("./lib/accounts-client/accounts").HintsDoor} HintsDoor */
 
 const SYNC_CHUNK = 400;
@@ -42,7 +44,6 @@ export function call(env, method, ...args) {
 
 const sha256 = async (s) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s)))),
   (b) => b.toString(16).padStart(2, "0")).join("");
-const inList = (ids) => ids.map(() => "?").join(",");
 
 // People who show up in Accounts: everyone in a circle or a household. "Just me" people (a teacher only Alexis
 // shops for) stay in Hints only: no circle sees them, so no other app should either.
@@ -55,8 +56,8 @@ async function personRows(env, ids) {
     const part = ids.slice(i, i + SYNC_CHUNK);
     const [people, memberships] = await env.DB.batch([
       env.DB.prepare(`SELECT m.id, m.name, m.last_name, m.household_id, m.managed_by, m.is_kid, m.photo_at, m.pin_hash, m.claim_hash, m.claim_expires, m.created_at
-                        FROM members m WHERE ${SHARED} AND m.id IN (${inList(part)})`).bind(...part),
-      env.DB.prepare(`SELECT member_id, group_id FROM group_members WHERE member_id IN (${inList(part)})`).bind(...part),
+                        FROM members m WHERE ${SHARED} AND m.id IN (${ANY})`).bind(anyOf(part)),
+      env.DB.prepare(`SELECT member_id, group_id FROM group_members WHERE member_id IN (${ANY})`).bind(anyOf(part)),
     ]);
     for (const m of people.results) {
       out.push({
@@ -74,17 +75,17 @@ async function personRows(env, ids) {
 
 async function homeRows(env, ids) {
   if (!ids.length) return [];
-  const { results } = await env.DB.prepare(`SELECT id, name, photo_at, created_at FROM households WHERE id IN (${inList(ids)})`).bind(...ids).all();
+  const { results } = await env.DB.prepare(`SELECT id, name, photo_at, created_at FROM households WHERE id IN (${ANY})`).bind(anyOf(ids)).all();
   return results.map((h) => ({ id: h.id, name: h.name || null, photoV: h.photo_at || null, createdAt: h.created_at }));
 }
 
 async function circleRows(env, ids) {
   if (!ids.length) return [];
   const [groups, members, admins] = await env.DB.batch([
-    env.DB.prepare(`SELECT id, name, join_code, photo_at, created_by, created_at FROM groups WHERE id IN (${inList(ids)})`).bind(...ids),
+    env.DB.prepare(`SELECT id, name, join_code, photo_at, created_by, created_at FROM groups WHERE id IN (${ANY})`).bind(anyOf(ids)),
     env.DB.prepare(`SELECT gm.group_id, gm.member_id, gm.direct, gm.joined_at FROM group_members gm JOIN members m ON m.id = gm.member_id
-                     WHERE ${SHARED} AND gm.group_id IN (${inList(ids)})`).bind(...ids),
-    env.DB.prepare(`SELECT group_id, member_id FROM group_admins WHERE group_id IN (${inList(ids)})`).bind(...ids),
+                     WHERE ${SHARED} AND gm.group_id IN (${ANY})`).bind(anyOf(ids)),
+    env.DB.prepare(`SELECT group_id, member_id FROM group_admins WHERE group_id IN (${ANY})`).bind(anyOf(ids)),
   ]);
   return Promise.all(groups.results.map(async (g) => ({
     id: g.id, name: g.name, codeHash: await sha256(String(g.join_code).toUpperCase()), photoV: g.photo_at || null,
@@ -106,7 +107,7 @@ export async function syncAround(env, memberId) {
     const homeId = home.results[0]?.household_id || null;
     const peopleIds = new Set([memberId]);
     if (circleIds.length) {
-      const { results } = await env.DB.prepare(`SELECT DISTINCT member_id FROM group_members WHERE group_id IN (${inList(circleIds)})`).bind(...circleIds).all();
+      const { results } = await env.DB.prepare(`SELECT DISTINCT member_id FROM group_members WHERE group_id IN (${ANY})`).bind(anyOf(circleIds)).all();
       for (const r of results) peopleIds.add(r.member_id);
     }
     if (homeId) {
@@ -118,6 +119,8 @@ export async function syncAround(env, memberId) {
     return call(env, "sync", { people, homes, circles: await circleRows(env, circleIds) });
   } catch (err) {
     console.error("accounts syncAround", err);
+    // The nightly full copy catches it up. Settings > Inbox says so, in case it keeps happening.
+    await recordProblem(env, { where: "Copy to Accounts", message: err?.message || String(err) }).catch(() => {});
     return null;
   }
 }

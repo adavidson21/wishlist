@@ -2,7 +2,7 @@
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
 import { json } from "../gemini.js";
 import { isAdmin } from "./circles.js";
-import { circleRoom, fail, newId, now, today } from "./core.js";
+import { ANY, anyOf, circleRoom, fail, newId, now, today } from "./core.js";
 import { ownerFor } from "./looked-after.js";
 import { householdBudgetAt } from "./occasions.js";
 import { pushTo } from "./notify.js";
@@ -360,8 +360,8 @@ export async function petsFor(env, householdIds, memberIds) {
   const run = async (col, prefix, ids) => {
     if (!ids.length) return;
     const { results } = await env.DB.prepare(
-      `SELECT id, household_id, member_id, name, kind, notes, birthday, favorites, photo_at FROM pets WHERE ${col} IN (${ids.map(() => "?").join(",")}) ORDER BY created_at`,
-    ).bind(...ids).all();
+      `SELECT id, household_id, member_id, name, kind, notes, birthday, favorites, photo_at FROM pets WHERE ${col} IN (${ANY}) ORDER BY created_at`,
+    ).bind(anyOf(ids)).all();
     for (const r of results) (out[`${prefix}:${r[col]}`] ||= []).push(petOut(r));
   };
   await Promise.all([run("household_id", "h", householdIds), run("member_id", "m", memberIds)]);

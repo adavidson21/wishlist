@@ -231,16 +231,31 @@ export const IDEA_SELECT = `SELECT p.*, a.name AS author_name, c.buyer_id, b.nam
 export async function canSeeIdea(env, viewerId, idea) {
   if (idea.author_id === viewerId) return true;
   if (idea.subject_id === viewerId) return false;
-  if (idea.hh_share && (await householdMate(env, viewerId, idea.author_id)) && (await sharesGroup(env, viewerId, idea.subject_id))) return true;
-  if (!idea.shared && idea.buyer_id !== viewerId) return false;
-  return (await sharesGroup(env, viewerId, idea.subject_id)) && (await sharesGroup(env, viewerId, idea.author_id));
+  return seesIdea(await ideaViewer(env, viewerId), idea);
 }
-// Is `viewer` in `other`'s household, using the app themselves (not someone looked after)?
-async function householdMate(env, viewerId, otherId) {
-  const row = await env.DB.prepare(
-    `SELECT 1 FROM members v JOIN members o ON o.household_id = v.household_id WHERE v.id = ? AND o.id = ? AND v.household_id IS NOT NULL AND v.managed_by IS NULL`,
-  ).bind(viewerId, otherId).first();
-  return !!row;
+// The same rule for a whole list of ideas: load the viewer once (ideaViewer), then check each idea with no more queries.
+export function seesIdea(viewer, idea) {
+  if (idea.author_id === viewer.id) return true;
+  if (idea.subject_id === viewer.id || !viewer.shares.has(idea.subject_id)) return false;
+  if (idea.hh_share && viewer.mates.has(idea.author_id)) return true;
+  return !!(idea.shared || idea.buyer_id === viewer.id) && viewer.shares.has(idea.author_id);
+}
+// shares: everyone sharesGroup() says yes to for this viewer (keep the two the same).
+// mates: their household, if they use the app themselves (not someone looked after).
+export async function ideaViewer(env, viewerId) {
+  const [shares, mates] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT y.member_id AS id FROM group_members x JOIN group_members y ON y.group_id = x.group_id WHERE x.member_id = ?1
+       UNION SELECT id FROM members WHERE just_me = 1 AND managed_by = ?1
+       UNION SELECT t.id FROM members v JOIN members t ON t.just_me = 1 AND t.just_me_hh = v.household_id WHERE v.id = ?1
+       UNION SELECT managed_by FROM members WHERE id = ?1 AND just_me = 1 AND managed_by IS NOT NULL`,
+    ).bind(viewerId),
+    env.DB.prepare(
+      "SELECT o.id FROM members v JOIN members o ON o.household_id = v.household_id WHERE v.id = ? AND v.managed_by IS NULL",
+    ).bind(viewerId),
+  ]);
+  const ids = (r) => new Set(r.results.map((x) => x.id));
+  return { id: viewerId, shares: ids(shares).add(viewerId), mates: ids(mates) };
 }
 
 // occasion: which of the person's occasions it's for (absent = keep the current one, or the soonest).

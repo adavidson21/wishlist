@@ -3,7 +3,7 @@
 import { LIMITS as ABUSE, hit } from "../limits.js";
 import { isAdmin } from "../lib/circles.js";
 import {
-  LIMITS, SAME_SLOT, circleRoom, clashMsg, fail, lastNameOf, newId, nicknamesFor, now, rateLimit, text,
+  ANY, LIMITS, SAME_SLOT, anyOf, circleRoom, clashMsg, fail, lastNameOf, newId, nicknamesFor, now, rateLimit, text,
 } from "../lib/core.js";
 import { deleteMember } from "../lib/delete-member.js";
 import { budgetsOnJoin, householdOf, leaveHousehold, manageableHousehold, nameClash, petsInto } from "../lib/households.js";
@@ -83,8 +83,8 @@ export default {
     const circles = new Map();
     if (ids.length) {
       const { results: gm } = await env.DB.prepare(
-        `SELECT gm.member_id, g.name FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id IN (${ids.map(() => "?").join(",")}) ORDER BY gm.joined_at`,
-      ).bind(...ids).all();
+        `SELECT gm.member_id, g.name FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id IN (${ANY}) ORDER BY gm.joined_at`,
+      ).bind(anyOf(ids)).all();
       for (const r of gm) circles.set(r.member_id, [...(circles.get(r.member_id) || []), r.name]);
     }
     const keepers = new Map();
