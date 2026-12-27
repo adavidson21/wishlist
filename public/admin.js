@@ -271,7 +271,7 @@ function activity() {
         <div class="card"><h2>What people wish for <span class="muted">by category, last 12 weeks</span></h2>
           ${m.wishes.categories.length ? hbars(m.wishes.categories.map((c) => [cap(c.name), c.count])) : `<p class="muted">Nothing with a category yet.</p>`}</div>
         <div class="card"><h2>Features in use</h2>
-          ${hbars([["Use budgets", m.features.budgetPeople], ["Households with budgets", m.features.budgetHouseholds], ["Notifications on", m.features.push], ["Passkeys", m.features.passkeys], ["Done shopping checks", m.features.doneShopping], ["Posts, last 30 days", m.features.posts30], ["Wish photos", m.features.photos]])}</div>
+          ${hbars([["Use budgets", m.features.budgetPeople], ["Households with budgets", m.features.budgetHouseholds], ["Notifications on", m.features.push], ["Passkeys", m.features.passkeys], ["Done shopping checks", m.features.doneShopping], ["Wish photos", m.features.photos]])}</div>
       </div>
       <div class="card"><h2>Circles</h2>
         <div class="scroll"><table>

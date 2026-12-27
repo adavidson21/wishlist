@@ -69,10 +69,7 @@ function setMotion(on) {
 const PUSH_KINDS = [["wishes", "New wishes", "When someone adds to their list (at most once an hour)"],
   ["birthdays", "Birthdays and holidays", "Two weeks and two days before, and in December if you still need gifts"],
   ["groupGifts", "Group gifts", "When someone starts one you can chip in on"],
-  ["chat", "Chats", "New messages in a chat about someone (once until you read it)"],
-  ["chatText", "Show message text", "Put what was said in chat notifications. Off, they just say \"New message about Mom\", in case they see your lock screen"],
-  ["reminders", "Your list", "Once in November if your list hasn't changed since last year"],
-  ["feed", "Comments", "When someone comments on your posts and updates in the feed"]];
+  ["reminders", "Your list", "Once in November if your list hasn't changed since last year"]];
 export const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 function keyBytes(b64) {
   const t = b64.replace(/-/g, "+").replace(/_/g, "/");
@@ -188,7 +185,7 @@ async function paintPush(card) {
   const prefs = state.me.notify || {};
   // swRow() builds a string from the app's own labels.
   show(card, html`<p class="sub">On for this device. Nothing comes between 9 pm and 8 am; anything that came up overnight arrives in the morning.</p>
-    ${PUSH_KINDS.map(([k, t, d]) => raw(swRow(`push_${k}`, t, d, k === "chatText" ? prefs[k] === true : prefs[k] !== false).replace('type="button"', `type="button" data-push-kind="${k}"`)))}
+    ${PUSH_KINDS.map(([k, t, d]) => raw(swRow(`push_${k}`, t, d, prefs[k] !== false).replace('type="button"', `type="button" data-push-kind="${k}"`)))}
     <div class="actions"><button class="btn" type="button" id="pushTest">Send a test</button><button class="btn quiet danger" type="button" id="pushOff">Turn off here</button></div>`);
   card.querySelectorAll("[data-push-kind]").forEach((b) => (b.onclick = async () => {
     const on = b.getAttribute("aria-checked") !== "true";
@@ -343,7 +340,7 @@ export async function renderSettings() {
     ]],
     ["You", [
       ["notify", "Notifications", "New wishes, birthdays, group gifts", SET_I.notify],
-      ["list", "Your list", iOS ? "Ideas for you, the Share button" : "Ideas for you", SET_I.list],
+      ...(iOS ? [["list", "Share button", "Add wishes from Safari and other apps", SET_I.list]] : []),
       ["look", "Appearance", "Light or dark, color, text size", SET_I.look],
     ]],
     ["Account", [
@@ -408,11 +405,6 @@ export async function renderSettings() {
       <button class="btn wide danger" type="button" id="signOut">Sign out on this device</button>
     </div>`,
     list: html`
-    <div class="label">Ideas for you</div>
-    <div class="set-card">
-      ${raw(swRow("ideasSw", "Show ideas on My list", "Suggestions based on the wishes on your list", !state.me.ideasOff))}
-    </div>
-
     ${iOS ? html`<div class="label">Add from the Share button${raw(tip("Share a product from Safari, Amazon or any app straight to your Maybe list."))}</div>
     <div class="set-card" id="addKeyCard"></div>` : nothing}`,
     help: html`
@@ -448,7 +440,7 @@ export async function renderSettings() {
 
     <div class="label">Delete my Hints</div>
     <div class="set-card">
-      <p class="sub">Deletes your list, ideas, budgets, chat messages and photos for good.</p>
+      <p class="sub">Deletes your list, ideas, budgets and photos for good.</p>
       <button class="btn wide danger" type="button" id="deleteMe">Delete my Hints</button>
     </div>`,
     circles: html`
@@ -548,18 +540,6 @@ export async function renderSettings() {
   }
   if (sec === "list") {
     paintAddKey($("#addKeyCard", v));
-    $("#ideasSw", v).onclick = async (e) => {
-      const b = e.currentTarget, on = b.getAttribute("aria-checked") !== "true";
-      b.setAttribute("aria-checked", String(on));
-      try {
-        await api("ideas/pref", { on });
-        state.me.ideasOff = !on;
-        toast(on ? "Ideas are back on My list" : "Ideas turned off");
-      } catch (err) {
-        b.setAttribute("aria-checked", String(!on));
-        oops(err.message);
-      }
-    };
   }
   if (sec === "help") {
     $("#replayTour", v).onclick = () => { state.welcome = null; openTour(); };
@@ -604,7 +584,7 @@ export async function renderSettings() {
   if (sec === "account") {
     $("#deleteMe", v).onclick = () => openSheet(html`<form id="delForm" autocomplete="off">
         <h3>Delete my Hints?</h3>
-        <p>This deletes your profile, your wish list, your gift ideas, budgets and purchases, your chat messages and your photos, for good. Your circles won't see your list anymore, and it can't be undone.</p>
+        <p>This deletes your profile, your wish list, your gift ideas, budgets and purchases and your photos, for good. Your circles won't see your list anymore, and it can't be undone.</p>
         <p class="subtle">Circles you run get a new admin. A circle that's just you is deleted too.</p>
         <div class="err" hidden></div>
         ${raw(pinField("Enter your PIN to confirm", ""))}

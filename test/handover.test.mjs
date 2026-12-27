@@ -1,5 +1,5 @@
 // Surprises that started before someone was on Hints. Alexis sets up Gran's list (Gran doesn't use the app yet), and
-// the circle marks Gran's wishes, chats about her and shares a suggestion. While Gran is looked after, her managers
+// the circle marks Gran's wishes and shares a suggestion. While Gran is looked after, her managers
 // can choose to see those marks. The moment Gran takes her list over, by her personal link or by
 // tapping her name on the circle link, she must see none of it.
 // Plus: a phone handed from one person to another never shows the new person a notification meant for the old one.
@@ -19,24 +19,22 @@ async function setUp(w) {
   await A.api("item/save", { as: gran, title: "Tea", url: `${SHOP}tea`, price: 12 });
   await S.api("claim", { itemId: scarf, on: true, price: 31 });
   await S.api("idea/save", { subjectId: gran, title: `${SPOILER} suggestion`, shared: true });
-  await S.api("chat/send", { group, member: gran, body: `${SPOILER} I've got the scarf` });
   await A.api("giftcards/save", { as: gran, brands: ["starbucks"] });
   await S.api("giftcard/give", { memberId: gran, brand: "starbucks", amount: 20 });
   return { A, S, group, code, gran, scarf };
 }
 
 // Everything Gran can read once she's signed in.
-async function granSees(w, G, group) {
+async function granSees(G) {
   const out = {};
-  for (const path of ["me", "list", `list?member=${G.id}`, "feed", "ideas", "tracker", "history", `chat?group=${group}&member=${G.id}`]) {
+  for (const path of ["me", "list", `list?member=${G.id}`, "peeks", "ideas", "tracker", "history"]) {
     out[path] = await G.raw(path);
   }
   return out;
 }
 
-function assertNoSpoilers(seen, granId, group) {
+function assertNoSpoilers(seen) {
   for (const [path, r] of Object.entries(seen)) assert.ok(!JSON.stringify(r.data).includes(SPOILER), `${path} shows a secret`);
-  assert.equal(seen[`chat?group=${group}&member=${granId}`].status, 404, "she can't open the chat about her");
   const list = seen.list.data;
   assert.ok(list.own, "her own list");
   assert.equal(list.items.length, 2);
@@ -46,15 +44,13 @@ function assertNoSpoilers(seen, granId, group) {
     assert.equal(item.held, null);
   }
   assert.equal(list.suggestions, undefined);
-  assert.equal(list.chatCounts, undefined);
   assert.deepEqual(list.giftCards, [{ brand: "starbucks" }], "her gift cards, never who's giving one");
-  for (const g of seen.me.data.groups) for (const m of g.members) if (m.id === granId) assert.equal(m.chatUnread, 0, "unread badge on her own thread");
 }
 
 test("a list handed over by personal link keeps its surprises", async () => {
   const w = await world();
   try {
-    const { A, S, group, gran, scarf } = await setUp(w);
+    const { A, gran, scarf } = await setUp(w);
     // While she's looked after, her manager sees the marks only after choosing to (kid-surprise.test.mjs).
     await A.api("managed/peek", { memberId: gran, show: true });
     const managed = await A.api(`list?member=${gran}`);
@@ -71,12 +67,10 @@ test("a list handed over by personal link keeps its surprises", async () => {
     const claimed = await w.request("/api/invite/claim", { body: { token, pin: "5555" } });
     assert.equal(claimed.status, 200);
     const G = { id: gran, raw: (path, body) => w.request(`/api/${path}`, { token: claimed.data.token, body }) };
-    assertNoSpoilers(await granSees(w, G, group), gran, group);
+    assertNoSpoilers(await granSees(G));
 
     // And Alexis is no longer her manager: Gran's list is a normal list to her now.
     assert.ok(!(await A.api(`list?member=${gran}`)).canManage);
-    // Gran's chat stays readable for everyone else.
-    assert.ok((await S.api(`chat?group=${group}&member=${gran}`)).messages.length);
   } finally {
     await w.close();
   }
@@ -99,7 +93,7 @@ test("a list handed over by tapping your name on the circle link (circles from b
     assert.equal(joined.status, 200);
     assert.ok(joined.data.claimed);
     const G = { id: gran, raw: (path, body) => w.request(`/api/${path}`, { token: joined.data.token, body }) };
-    assertNoSpoilers(await granSees(w, G, group), gran, group);
+    assertNoSpoilers(await granSees(G));
   } finally {
     await w.close();
   }
@@ -110,19 +104,24 @@ test("a phone passed from Mike to Alexis never shows her a notification about he
   try {
     const A = await w.start("Alexis", "1111", "Fam");
     const me = await A.api("me");
-    const group = me.groups[0].id, code = me.groups[0].code;
+    const code = me.groups[0].code;
     const M = await w.join(code, "Mike", "2222");
     const S = await w.join(code, "Sam", "3333");
-    await M.api("push/prefs", { chatText: true });
     const phone = await M.subscribe(); // Mike turns notifications on, on the shared phone
-    await S.api("chat/send", { group, member: A.id, body: "warm-up" });
-    assert.equal(w.pushes.filter((p) => p.endpoint === phone).length, 1, "Mike's phone gets chat notifications while he's signed in");
-    await M.api(`chat?group=${group}&member=${A.id}`); // he reads it, so the next message would notify him again
+    // A group gift for Alexis pings Mike.
+    const wish = async (title) => {
+      const { id } = await A.api("item/save", { title, price: 90 });
+      await A.api("item/publish", { id });
+      return id;
+    };
+    const [mixer, necklace] = [await wish("Mixer"), await wish(`${SPOILER} necklace`)];
+    await S.api("claim", { itemId: mixer, on: true, chipIn: true, price: 30 });
+    assert.equal(w.pushes.filter((p) => p.endpoint === phone).length, 1, "Mike's phone gets group gift notifications while he's signed in");
     await M.api("signout", {});
     // Alexis signs in on the same phone (and doesn't turn notifications on).
     const again = await w.request("/api/join", { body: { code, memberId: A.id, pin: "1111" } });
     assert.equal(again.status, 200);
-    await S.api("chat/send", { group, member: A.id, body: `${SPOILER} the necklace is wrapped` });
+    await S.api("claim", { itemId: necklace, on: true, chipIn: true, price: 30 });
     await w.cron();
     assert.equal(w.pushes.filter((p) => p.endpoint === phone).length, 1, "nothing more reached the shared phone");
   } finally {

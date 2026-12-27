@@ -306,7 +306,6 @@ export default {
           (SELECT COUNT(DISTINCT author_id) FROM budgets WHERE season >= ?1 AND subject_id <> ?3) AS budget_people,
           (SELECT COUNT(DISTINCT household_id) FROM household_budgets WHERE season >= ?1 AND target <> 'm:' || ?3
              AND target <> 'h:' || COALESCE((SELECT household_id FROM members WHERE id = ?3), '')) AS budget_households,
-          (SELECT COUNT(*) FROM feed WHERE deleted_at IS NULL AND created_at >= ?2) AS posts,
           (SELECT COUNT(*) FROM shopping_done WHERE season >= ?1 AND subject_id <> ?3) AS done_shopping`, t, ago(30), me.id),
       // Budgets for occasions ahead. Never ones set for the owner or the owner's household (they'd hint at plans).
       q(`SELECT b.author_id, b.subject_id, b.amount_cents FROM budgets b JOIN members s ON s.id = b.subject_id
@@ -455,7 +454,7 @@ export default {
         years: [...years.values()].sort((a, b) => (a.year < b.year ? 1 : -1)),
       },
       features: {
-        passkeys: counts.passkeys, push: counts.push, photos: counts.photos, posts30: counts.posts,
+        passkeys: counts.passkeys, push: counts.push, photos: counts.photos,
         budgetPeople: counts.budget_people, budgetHouseholds: counts.budget_households, doneShopping: counts.done_shopping,
       },
       circles: circleRows,

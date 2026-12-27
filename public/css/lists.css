@@ -1,4 +1,4 @@
-/* Wish cards, someone's list, My list (toolbar, gallery, shelves), people and empty states. Part of app.css (the order there matters). */
+/* Wish cards, someone's list, My list (toolbar, picture cards, simple list), people and empty states. Part of app.css (the order there matters). */
   /* Wish cards */
   .row { position: relative; width: 100%; text-align: left; background: var(--card); border: 0; border-radius: var(--r); padding: 14px; display: block; box-shadow: var(--shadow);
     transition: background-color .35s ease, box-shadow .35s ease, transform .14s var(--spring); }
@@ -19,7 +19,6 @@
   .row-head { display: flex; align-items: flex-start; gap: 10px; }
   .row-title { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
   .row-price { font-family: var(--display); font-weight: 600; font-size: 16px; color: var(--soft-ink); white-space: nowrap; }
-  .row-notes { color: var(--muted); font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
   .row-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
   .row-foot:empty { display: none; }
   .open { font-size: 14px; font-weight: 700; color: var(--brand); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
@@ -28,7 +27,6 @@
   .price-tag { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px 0 9px; border-radius: 6px 14px 14px 6px;
     background: var(--soft); color: var(--soft-ink); font-family: var(--display); font-size: 15px; font-weight: 600; transform: rotate(-3deg); transform-origin: 10px 50%; }
   .price-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--card); }
-  .anyprice { font-size: 14px; color: var(--muted); }
   .hid-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--muted); background: var(--panel);
     border-radius: 999px; padding: 3px 10px; margin-top: 6px; width: fit-content; }
   .fam { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -37,7 +35,6 @@
   .fam strong { display: block; color: var(--ink); font-size: 17px; overflow-wrap: anywhere; }
   .fam small { color: var(--muted); font-size: 14px; }
   .fam .code-sm { font-weight: 800; letter-spacing: .1em; color: var(--ink); }
-  .fam-label > .btns, .fam-label > .btn { margin-left: auto; }
   .star-btn { position: relative; min-height: 44px; border: 0; border-radius: 999px; padding: 0 13px; background: var(--panel); color: var(--muted);
     font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
   .star-btn svg { transform: rotate(-6deg); }
@@ -46,9 +43,6 @@
   .star-btn[aria-pressed="true"] svg path { fill: var(--gold); stroke: var(--gold-ink); }
   .star-btn.pop svg { animation: pop .5s ease both; }
   .spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); pointer-events: none; animation: spark .55s ease-out both; }
-  .toppick { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 700; color: var(--gold-ink); }
-  .toppick svg { transform: rotate(-6deg); }
-  .toppick path { fill: var(--gold); stroke: var(--gold-ink); }
 
   /* Someone else's list */
   .row.mine { background: var(--ok-soft); box-shadow: none; }
@@ -86,9 +80,6 @@
   .maybe-head strong { font-size: 14px; font-weight: 600; }
   .maybe-empty { text-align: center; padding: 18px 8px 8px; color: var(--muted); }
   .maybe-empty strong { display: block; margin-bottom: 16px; }
-  .maybe-hint { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border-radius: 14px; padding: 12px 14px; margin: 0 0 16px; }
-  .maybe-hint span { color: var(--muted); font-size: 14px; }
-  .maybe-hint button { border: 0; background: none; color: var(--brand); font-weight: 700; font-size: 15px; min-height: 44px; padding: 0 4px; }
   /* Publishing: the card flies to the Wish list side of the switch */
   .fly { position: fixed; z-index: 60; pointer-events: none; transition: transform .55s cubic-bezier(.5,-.2,.6,1), opacity .55s ease-in; transform-origin: center; }
   .row.taken { background: var(--panel); box-shadow: none; }
@@ -157,29 +148,23 @@
   .lk-card .lk-x { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--panel); color: var(--muted); display: grid; place-items: center; font-size: 18px; }
   .wd-links { margin-top: 16px; }
   .wd-links h4 { display: flex; align-items: center; gap: 6px; }
-  .goes-add { width: 100%; border: 1.5px dashed var(--line); border-radius: 14px; background: none; padding: 14px; font: inherit; font-weight: 700; color: var(--brand); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
   .goes-pick { margin-top: 10px; animation: open .25s ease both; }
   .goes-pick .input { margin-bottom: 8px; }
   .goes-list { max-height: 300px; overflow-y: auto; display: grid; gap: 8px; padding: 2px; }
   .goes-list .lk-card + .lk-card { margin-top: 0; }
   .goes-kind { margin-top: 12px; }
   .goes-kind .hint { margin: 2px 0 0; }
-  .mrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   body.lk-dragging, body.lk-dragging * { user-select: none; -webkit-user-select: none; cursor: grabbing; }
-  .lk-ghost { position: fixed !important; z-index: 1000; margin: 0 !important; pointer-events: none; rotate: -2deg; scale: 1.03; box-shadow: 0 18px 40px rgba(0,0,0,.25); opacity: .96; }
-  .lk-lifted { opacity: .35; }
   /* Drag to reorder (My order, List and Simple): a grip on the right. touch-action: none so a finger on it drags instead of scrolling. */
   .grip { flex: none; display: inline-grid; place-items: center; width: 36px; height: 44px; padding: 0; margin: 0 -6px 0 0; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
   .grip:hover { color: var(--ink); background: color-mix(in srgb, var(--panel) 70%, transparent); }
   .grip:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; }
-  .mrow-act:has(.grip) { display: flex; align-items: center; gap: 2px; }
   .ro-hole { opacity: .3; }
   /* ••• on each wish (My list) and the menu it opens. */
   .more-btn { flex: none; width: 40px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); display: inline-grid; place-items: center; }
   .more-btn:hover { color: var(--ink); }
   .more-btn .ico-in { color: inherit; vertical-align: 0; margin: 0; }
   .more-btn:focus-visible { outline: 3px solid var(--brand); outline-offset: -3px; border-radius: 10px; }
-  .mrow-act { display: flex; align-items: center; gap: 0; }
   .gbody { position: relative; }
   .gbody .more-btn { position: absolute; top: 2px; right: 0; width: 36px; height: 40px; }
   .gbody .gtitle { padding-right: 24px; }
@@ -209,10 +194,6 @@
   #mReorder svg { width: 16px; height: 16px; }
   .ro-ghost { position: fixed !important; z-index: 1000; margin: 0 !important; pointer-events: none; scale: 1.02; box-shadow: 0 16px 36px rgba(0,0,0,.22); opacity: .97; }
   .ro-ghost { border-radius: var(--r); }
-  .lk-over { outline: 3px dashed var(--gold, #C9A227); outline-offset: 3px; scale: 1.02; transition: scale .15s ease; }
-  .lk-pair { display: grid; gap: 0; justify-items: center; margin: 4px 0 14px; }
-  .lk-pair .lk-card { cursor: default; }
-  .lk-join { width: 34px; height: 34px; margin: -6px 0; z-index: 1; border-radius: 50%; background: var(--gold, #C9A227); color: #fff; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
   .goes-box { margin: 12px 0 4px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--gold, #C9A227) 14%, transparent); font-size: 14px; }
   .goes-box p { margin: 0 0 6px; }
   .goes-box .check { margin: 0; }
@@ -228,8 +209,6 @@
   .chip[aria-pressed="true"] .chip-n { background: color-mix(in srgb, var(--brand-ink) 22%, transparent); color: var(--brand-ink); }
 
   /* My list: compact cards, a toolbar (search, layout, sort, filters), gallery and shelves */
-  .mrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 12px; }
-  .mrow .tile { width: 64px; height: 64px; }
   .row .side { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
   .side-price { display: inline-flex; align-items: center; justify-content: center; min-height: 24px; max-width: 100%; padding: 0 9px; border-radius: 999px;
     background: var(--soft); color: var(--soft-ink); font-family: var(--display); font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -261,26 +240,13 @@
   .wd-meta { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
   .wd-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .wd-actions .btn { min-height: 44px; }
-  .mrow .row-main { gap: 1px; }
-  .mrow .row-title { font-size: 16px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  /* List rows: at least as tall as the picture and its price, so short wishes don't make short rows. */
-  .mrow { min-height: 118px; }
-  .mrow .dchips { gap: 5px; margin: 6px 0 0; }
   /* One line of details and one line of note, so list rows stay the same height. */
-  .mrow .dchips { flex-wrap: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
-  .mrow .dchip { flex: none; }
-  .mrow .row-notes.clamp { -webkit-line-clamp: 1; line-clamp: 1; }
-  .mrow .dchip { min-height: 22px; padding: 0 8px; font-size: 12px; gap: 4px; }
-  .mrow .dchip small { font-size: 10px; }
   .dchip.price { background: var(--soft); color: var(--soft-ink); font-family: var(--display); font-weight: 600; font-size: 13px; }
-  .mrow .row-notes { font-size: 14px; margin-top: 4px; }
   .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
-  .mrow .hid-tag { margin-top: 5px; font-size: 12px; padding: 2px 8px; }
-  .mrow-act { align-self: center; }
   .star-btn.icon { width: 44px; height: 44px; padding: 0; justify-content: center; background: transparent; }
   .star-btn.icon[aria-pressed="true"] { background: var(--gold-soft); }
   .publish-btn.sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
-  .row.mrow.is-top, .row.gcard.is-top { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent), var(--shadow); }
+  .row.gcard.is-top { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent), var(--shadow); }
   .stack.mlist > * + * { margin-top: 10px; }
   .mtools { margin: 0 0 12px; }
   .mtools-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -315,7 +281,6 @@
   .mchips .chip svg { width: 15px; height: 15px; }
   .mchips .chip:is([data-mtop], [data-pq="top"]) svg path { fill: var(--gold); stroke: var(--gold-ink); }
   .mchips .chip-n { min-width: 18px; height: 18px; font-size: 11px; padding: 0 5px; }
-  .chip-sep { width: 1.5px; margin: 8px 2px; background: var(--line); flex: none; }
   .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; }
   .gcard { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
   /* Same-size cards: the picture is always a square (own photos fill it, store photos fit inside it), the name always
@@ -397,13 +362,6 @@
   .gshop:hover { color: var(--brand); }
   .gshop svg { width: 11px; height: 11px; margin-left: 2px; vertical-align: -1px; }
   .shelf + .shelf { margin-top: 18px; }
-  .shelf-h { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-family: var(--display); font-size: 17px; font-weight: 600; }
-  .shelf-h svg { color: var(--brand); }
-  .shelf-h small { color: var(--muted); font-family: var(--sans); font-weight: 600; font-size: 13px; }
-  .shelf-row { display: grid; grid-auto-flow: column; grid-auto-columns: 148px; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory;
-    margin: 0 -18px; padding: 8px 18px 10px; scroll-padding-inline: 18px; scrollbar-width: none; }
-  .shelf-row::-webkit-scrollbar { display: none; }
-  .shelf-row > * { scroll-snap-align: start; }
 
   /* Someone's list: summary, filters, wish cards */
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
@@ -420,7 +378,6 @@
   button.stat.ok[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ok); }
   .toolbar { margin-bottom: 16px; }
   .toolbar .chips { margin: 0 -18px 10px; padding: 2px 18px; }
-  .toolbar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .toggle { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--ink); cursor: pointer; }
   .toggle input { width: 22px; height: 22px; accent-color: var(--brand); margin: 0; }
   .sort { position: relative; display: inline-flex; align-items: center; }
@@ -449,9 +406,6 @@
   .wish-meta a { color: inherit; }
   .wish-meta:empty { display: none; }
   .wish-meta .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--faint); }
-  .cat-tag { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--ink); }
-  .cat-tag svg { color: var(--brand); }
-  .from .cat-tag { margin-right: 2px; }
   .wish-note { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--panel); font-size: 15px; line-height: 1.45; color: var(--ink);
     white-space: pre-wrap; overflow-wrap: anywhere; }
   .wish-note span { display: block; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
@@ -497,8 +451,7 @@
   .avatar.split { display: flex; background: var(--panel); }
   .avatar.split .half { position: relative; flex: 1; height: 100%; display: grid; place-items: center; overflow: hidden; font-size: .78em; }
   .avatar.split .half + .half { box-shadow: -1px 0 0 1px var(--card); }
-  .hh-name .avatar, .fam-label .avatar, .fam .avatar { width: 30px; height: 30px; font-size: 13px; }
-  .fam-label > span:first-child { display: inline-flex; align-items: center; gap: 10px; }
+  .hh-name .avatar, .fam .avatar { width: 30px; height: 30px; font-size: 13px; }
   .fam .avatar { width: 40px; height: 40px; font-size: 16px; }
   .avatar.big { width: 56px; height: 56px; font-size: 24px; }
   .member .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -531,7 +484,6 @@
   .pick-person .tick-box { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: transparent; flex: none; }
   .pick-person[aria-pressed="true"] .tick-box { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
   .hh-name .btn { margin-left: auto; }
-  .fam-label .btns { display: flex; gap: 6px; }
   .pick-person small { display: block; color: var(--muted); font-weight: 600; font-size: 14px; }
   .code { font-size: 26px; font-weight: 800; letter-spacing: .14em; }
 

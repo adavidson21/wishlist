@@ -62,7 +62,7 @@ export function coverValue(v) {
   if (cover && (cover.length > MAX_COVER || !PHOTO_RE.test(cover))) fail(400, "That cover photo didn't work. Try another one.");
   return cover;
 }
-export const LIMITS = { chat: 500, tag: 40, tags: 30, bio: 100, stash: 80, color: 40, household: 40, loves: 200, nickname: 40, name: 40, lastName: 40, size: 30, avoid: 300, brand: 40, brands: 20, giftCards: 60, group: 60, petName: 40, petNotes: 200, petFavorites: 120, title: 200, url: 2000, notes: 1000, extraLabel: 24 };
+export const LIMITS = { tag: 40, tags: 30, bio: 100, stash: 80, color: 40, household: 40, loves: 200, nickname: 40, name: 40, lastName: 40, size: 30, avoid: 300, brand: 40, brands: 20, giftCards: 60, group: 60, petName: 40, petNotes: 200, petFavorites: 120, title: 200, url: 2000, notes: 1000, extraLabel: 24 };
 // Wish categories. Must match CATS in public/js/core.js. NULL means "guess from the title" (done in the app).
 export const CATEGORIES = new Set(["beauty", "tech", "clothing", "shoes", "accessories", "home", "kitchen", "books", "toys", "outdoors", "treats", "experiences", "other"]);
 export const category = (v) => (typeof v === "string" && CATEGORIES.has(v) ? v : null);

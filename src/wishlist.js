@@ -22,9 +22,6 @@
 //     already swapped for the viewer's nickname; fullName is sent alongside where the UI needs it.
 //   - Gift card gifts ("I'm giving one") are never returned to the person they're for. Any number of people
 //     can give the same brand, so gift cards never show as taken.
-//   - Chat about a person (chat_messages, one thread per circle) goes to everyone in that circle except the
-//     person it's about. They never get a message, a count or an unread badge about their own thread.
-//     Tags only point at wishes visible in that circle or at shared suggestions, so a tag can't leak a private idea.
 //   - A person can be in several families. An item hidden from a family (item_hidden) is never shown through
 //     that family: you see it only if you share some other family with the owner where it isn't hidden.
 // Sets globalThis.GIFT_CARDS first, before any module that reads it loads.
@@ -52,16 +49,15 @@ export { runSchedule } from "./lib/notify.js";
 export const handlers = { ...account, ...social, ...wishes, ...gifts, ...circles, ...households, ...lookedAfter, ...notifications, ...profile, ...owner };
 
 // Actions that never change a person, household or circle, so there is nothing new to copy to Accounts after them.
-// These are most of what people do (wishes, gifts, chat), and each copy costs D1 work in both apps. Anything left
+// These are most of what people do (wishes, gifts), and each copy costs D1 work in both apps. Anything left
 // out of this list still copies, and the hourly syncAll catches anything a change missed.
 const NO_SYNC = new Set([
-  "POST chat/send", "POST chat/edit", "POST chat/delete", "POST feed/post", "POST feed/edit", "POST feed/delete", "POST feed/react",
-  "POST feed/comment", "POST feed/comment/delete", "POST item/save", "POST item/link", "POST item/publish", "POST item/order",
+  "POST item/save", "POST item/link", "POST item/publish", "POST item/order",
   "POST item/unpublish", "POST list/opened", "POST item/got", "POST item/thanked", "POST item/unreceive", "POST item/remove", "POST claim", "POST claim/also", "POST group/buyer",
   "POST group/bought", "POST group/paid", "POST me/pay", "POST giftcards/save", "POST giftcard/give", "POST idea/save", "POST idea/remove",
   "POST idea/claim", "POST purchase/progress", "POST purchase/copy", "POST budget/skip", "POST done", "POST done/share", "POST budget/split",
-  "POST budget", "POST refresh", "POST estimate", "POST image", "POST prices", "POST preview", "POST name", "POST identify", "POST recommend",
-  "POST recommend/photo", "POST ideas/pref", "POST nickname", "POST push/subscribe", "POST push/unsubscribe", "POST push/prefs", "POST push/test",
+  "POST budget", "POST refresh", "POST estimate", "POST image", "POST prices", "POST preview", "POST name", "POST identify",
+  "POST nickname", "POST push/subscribe", "POST push/unsubscribe", "POST push/prefs", "POST push/test",
   "POST seen", "POST stale/ok", "POST managed/peek", "POST pin/seen", "POST onboarded", "POST share/link", "POST addkey", "POST quickadd",
   "POST report", "POST note", "POST reports/done", "POST reports/delete", "POST owner/find", "POST owner/trust", "POST owner/unlock",
   "POST owner/lock", "POST owner/wish", "POST pet/save", "POST pet/delete",

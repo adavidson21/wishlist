@@ -1,10 +1,5 @@
-/* The Activity feed on Circles. Part of app.css (the order there matters). */
-  /* Activity feed (Circles tab) */
+/* The circle switcher, small touches and doodles. Part of app.css (the order there matters). */
   /* Circle switcher (2+ circles): one tab per circle in its own colour, plus All circles. */
-  .circle-tabs { display: flex; gap: 8px; margin: 0 -16px 6px; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
-  .circle-tabs::-webkit-scrollbar { display: none; }
-  .ctab-new { padding: 0 12px; color: var(--brand); }
-  .ctab-new svg { width: 18px; height: 18px; }
   .c-dots { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: middle; }
   .c-dots .avatar.xs { width: 18px; height: 18px; font-size: 8px; border-radius: 6px; }
   .c-headcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 16px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
@@ -32,7 +27,6 @@
   .ctab[aria-selected="true"] { border-color: var(--cc, var(--brand)); background: color-mix(in srgb, var(--cc, var(--brand)) 14%, var(--card)); box-shadow: inset 0 -3px 0 var(--cc, var(--brand)); }
   .ctab .avatar { flex: none; }
   .ctab-all { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--soft); color: var(--brand); font-size: 14px; }
-  .c-howto { margin: 0 0 18px; color: var(--muted); font-size: 14px; font-weight: 600; }
   /* How circles work (first time in a second circle). */
   .ci-tiles { display: flex; gap: 8px; margin: 4px 0 10px; }
   .ci-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); }
@@ -45,55 +39,6 @@
   .jm-tag svg { width: 12px; height: 12px; }
   .af-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 6px; font-weight: 800; font-size: 16px; color: var(--ink); }
   .af-head span { display: inline-flex; align-items: center; gap: 8px; }
-  .fc-compose { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: var(--r); background: var(--card);
-    box-shadow: var(--shadow); color: var(--muted); font-size: 16px; text-align: left; margin-bottom: 14px; }
-  .fc-compose .avatar { width: 40px; height: 40px; font-size: 17px; }
-  .fc-compose .fc-ph { flex: 1; padding: 10px 14px; border-radius: 999px; background: var(--panel); }
-  .fc-list > * + * { margin-top: 14px; }
-  .fcard { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 16px 6px; animation: rise .35s var(--spring) both; }
-  .fc-head { display: flex; align-items: center; gap: 12px; }
-  .fc-who { border: 0; background: none; padding: 0; border-radius: 50%; }
-  .fc-who .avatar { width: 44px; height: 44px; font-size: 19px; }
-  .fc-txt { flex: 1; min-width: 0; }
-  .fc-txt p { margin: 0; font-size: 16px; line-height: 1.3; }
-  .fc-txt small { color: var(--muted); font-size: 13px; }
-  .fc-menu { width: 36px; height: 36px; border: 0; background: none; color: var(--muted); }
-  .fc-body { margin: 12px 0 0; font-size: 17px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .fc-wishes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 12px; }
-  .fc-wish { border: 0; background: var(--panel); border-radius: 14px; padding: 8px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; text-align: left; color: var(--ink); min-width: 0; }
-  .fc-wish .tile { width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; }
-  .fc-wish span { font-weight: 600; font-size: 14px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .fc-wish small { color: var(--muted); font-size: 13px; font-weight: 700; }
-  .fc-more { border: 1.5px dashed var(--line); background: none; border-radius: 14px; font-weight: 700; color: var(--brand); min-height: 60px; }
-  .fc-fields { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; padding: 10px 12px; border: 0; border-radius: 14px; background: var(--panel); text-align: left; color: var(--ink); }
-  .fc-see { margin-left: auto; display: inline-flex; align-items: center; color: var(--brand); font-weight: 700; font-size: 14px; }
-  .fc-see .chev { width: 16px; height: 16px; }
-  .fc-shared { margin-top: 12px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); }
-  .fc-shared.gone { color: var(--muted); font-style: italic; }
-  .fc-shared .fc-wish, .fc-shared .fc-fields { background: var(--bg); }
-  .fc-shead { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-  .fc-shead .avatar { width: 26px; height: 26px; font-size: 12px; }
-  .fc-stats { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; min-height: 32px; }
-  .fc-rx { border: 0; background: none; padding: 0; font-size: 16px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; min-height: 32px; }
-  .fc-rx span { font-size: 14px; font-weight: 700; }
-  .fc-bar { display: flex; border-top: 1px solid var(--line); margin-top: 8px; }
-  .fc-bar button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 0; background: none; color: var(--muted); font-weight: 700; font-size: 15px; border-radius: 10px; }
-  .fc-bar button.on { color: var(--brand); }
-  .fc-emo { font-size: 18px; line-height: 1; }
-  .fc-pick { display: flex; justify-content: space-around; gap: 4px; padding: 6px; margin: 2px 0 6px; border-radius: 999px; background: var(--panel); animation: rise .25s var(--spring) both; }
-  .fc-pick button { border: 0; background: none; font-size: 26px; width: 48px; height: 48px; border-radius: 50%; transition: transform .15s var(--spring); }
-  .fc-pick button:active { transform: scale(1.3); }
-  .fc-pick button[aria-pressed="true"] { background: var(--gold-soft); box-shadow: inset 0 0 0 2px var(--gold); }
-  .fc-cmts { border-top: 1px solid var(--line); padding: 10px 0 6px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-  .fc-cmt { display: flex; gap: 8px; align-items: flex-start; }
-  .fc-cmt .avatar { width: 28px; height: 28px; font-size: 12px; }
-  .fc-cmt p { margin: 0; padding: 6px 12px; border-radius: 16px; background: var(--panel); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
-  .fc-cdel { font-size: 12px; min-height: 24px; padding: 0; }
-  .fc-rxrow { display: flex; align-items: center; gap: 12px; }
-  .fc-rxrow strong { flex: 1; }
-  .fc-rxrow .fc-emo { font-size: 24px; }
-  .fc-circles { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-  @keyframes chatFlash { 0%, 60% { box-shadow: 0 0 0 4px var(--gold); } 100% { box-shadow: var(--shadow); } }
   /* Small touches (animations review, Nov 30 2026). All of it turns off with Reduce Motion, like the rest. */
   /* Done shopping: the check pops with a green ripple, the row dims, then the list re-sorts and the Done check nods. */
   .done-tog.just, .kid.just .kid-check { position: relative; animation: checkpop .45s var(--spring) both; }

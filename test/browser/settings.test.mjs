@@ -49,7 +49,7 @@ test("phone: the menu opens each section, and Back returns to it", async () => {
   // The circle card shows the name as typed.
   await menu.locator(".pc-circle strong").getByText(EVIL, { exact: true }).waitFor();
   assert.equal(await page.locator("#view img[src='x']").count(), 0);
-  for (const [key, text] of [["notify", "Turned on separately"], ["look", "Light or dark"], ["signin", "Sign-in PIN"], ["list", "Ideas for you"],
+  for (const [key, text] of [["notify", "Turned on separately"], ["look", "Light or dark"], ["signin", "Sign-in PIN"],
     ["account", "Delete my Hints"], ["help", "Replay the welcome tour"], ["circles", "Join a"], ["household", "Your household"], ["looked", "Kids, grandparents"]]) {
     await page.locator(`.set-menu [data-sec="${key}"]`).first().click();
     await page.locator(".set-body").getByText(text).first().waitFor();

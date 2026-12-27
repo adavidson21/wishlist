@@ -48,7 +48,7 @@ export default {
     const b = await body(req);
     const row = await env.DB.prepare("SELECT notify FROM members WHERE id = ?").bind(me.id).first();
     const prefs = notifyPrefs(row?.notify);
-    for (const k of [...NOTIFY_KINDS, "chatText"]) if (b[k] !== undefined) prefs[k] = !!b[k];
+    for (const k of NOTIFY_KINDS) if (b[k] !== undefined) prefs[k] = !!b[k];
     await env.DB.prepare("UPDATE members SET notify = ? WHERE id = ?").bind(JSON.stringify(prefs), me.id).run();
     return { notify: prefs };
   },
