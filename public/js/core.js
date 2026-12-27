@@ -898,7 +898,9 @@ async function openPendingShare() {
   // A link says more than a picture of it. A screenshot alone goes to "Is it one of these?".
   if (photo) {
     const box = await caches.open("hints-share").catch(() => null), hit = await box?.match("/shared-photo");
-    const file = await hit?.blob();
+    // Copied out before the cache lets go of it: a blob can still point at the entry that's about to be deleted.
+    const type = hit?.headers.get("content-type") || "image/jpeg", bytes = await hit?.arrayBuffer();
+    const file = bytes?.byteLength ? new Blob([bytes], { type }) : null;
     await box?.delete("/shared-photo");
     if (file && !/https?:\/\/\S/i.test(raw)) return addThing(undefined, { photo: file });
     // The picture didn't make it: still open the add box, so sharing never looks like it did nothing.

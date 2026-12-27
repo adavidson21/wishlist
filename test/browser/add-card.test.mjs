@@ -2,7 +2,7 @@
 // draft closed by accident, and someone whose list you look after. On phone and computer.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { WEBKIT, launch } from "./browser.mjs";
+import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 let browser;
@@ -184,9 +184,7 @@ test("two links pasted at once: Add both saves each; a tap outside keeps what wa
   await done();
 });
 
-// Chromium only: pictures come in through Android's Share menu and the service worker, which no iPhone browser has (and
-// the WebKit run blocks service workers, see browser.mjs).
-test("a picture shared from another app opens the add card with it", { skip: WEBKIT && "Android only" }, async () => {
+test("a picture shared from another app opens the add card with it", async () => {
   const { page, go, done, form } = await start(390);
   await page.route("**/api/identify", (r) => r.fulfill({ json: { suggestions: [] } }));
   await go("mine");
