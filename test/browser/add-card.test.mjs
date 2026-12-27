@@ -188,11 +188,14 @@ test("a picture shared from another app opens the add card with it", async () =>
   const { page, go, done, form } = await start(390);
   await page.route("**/api/identify", (r) => r.fulfill({ json: { suggestions: [] } }));
   await go("mine");
-  // What the service worker leaves behind (takeShare in public/sw.js).
-  await page.evaluate(async (b64) => {
+  // What the service worker leaves behind (takeShare in public/sw.js). Put there as the page opens, not before: a test
+  // browser's private session in WebKit can drop its caches when the only page using them goes away.
+  await page.addInitScript((b64) => {
+    if (!globalThis.location.search.includes("share_photo")) return;
     const bytes = Uint8Array.from(globalThis.atob(b64), (c) => c.charCodeAt(0));
-    await (await globalThis.caches.open("hints-share")).put("/shared-photo", new Response(bytes, { headers: { "content-type": "image/png" } }));
+    globalThis.stashed = globalThis.caches.open("hints-share").then((c) => c.put("/shared-photo", new Response(bytes, { headers: { "content-type": "image/png" } })));
   }, PNG.toString("base64"));
+  await page.route("**/api/**", async (r) => { await page.evaluate(() => globalThis.stashed); await r.fallback(); });
   await page.goto(`${page.url().split("#")[0]}?share_photo=1`);
   await page.locator(".acard-pic img").waitFor();
   await form.locator("[name=title]").waitFor(); // nothing matched, so it asks for the name
