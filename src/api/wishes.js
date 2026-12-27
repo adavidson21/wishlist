@@ -3,7 +3,7 @@
 import { callGemini } from "../gemini.js";
 import { LIMITS as ABUSE } from "../limits.js";
 import {
-  DETAILS_V, IDENTIFY_PROMPT, IDENTIFY_SCHEMA, NAME_PROMPT, NAME_SCHEMA, REFRESH_BATCH, bestLink, estimatePrice,
+  DETAILS_V, IDENTIFY_PROMPT, IDENTIFY_SCHEMA, REFRESH_BATCH, bestLink, estimatePrice,
   groundedUrls, guessCategorySoon, markUnfilled, quickAdd, refreshRow,
 } from "../lib/ai.js";
 import {
@@ -18,7 +18,9 @@ import {
   knownPeople, link, linkInfo, openedAsk, priceAuto, profileOf, settleReceived, sharesGroup, snapshotGifts, unsecret,
 } from "../lib/members.js";
 import { groupGiftStarted } from "../lib/notify.js";
-import { decode, livePrice, previewLink, savedLivePrice } from "../lib/products.js";
+import { NAME_PROMPT, NAME_SCHEMA } from "../lib/name-prompt.js";
+import { decode } from "../lib/product-page.js";
+import { livePrice, previewLink, savedLivePrice } from "../lib/products.js";
 import { shareToken } from "../lib/share.js";
 import { setThinking, thinkingOut, thinkingRows } from "../lib/thinking.js";
 import { myGroupIds } from "../lib/social.js";

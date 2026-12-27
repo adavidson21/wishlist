@@ -1158,6 +1158,7 @@ function shareHint(t) {
 
 // A name from the link's own words ("/p/cozy-knit-throw/-/A-123" -> "Cozy knit throw"), for when the store can't be
 // read at all. Same idea as titleFromPath() in src/lib/products.js.
+const dropCodes = (t) => t.replace(/\b(?:[a-z]{1,3}\d{5,}|\d{6,})\b/gi, " ").replace(/\s+/g, " ").trim();
 function nameFromLink(raw) {
   let u;
   try { u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return ""; }
@@ -1166,7 +1167,7 @@ function nameFromLink(raw) {
   let words = "";
   if (slug && slug.length >= 6 && !/^\d+$/.test(slug)) {
     try { words = decodeURIComponent(slug); } catch { words = slug; }
-    words = words.replace(/\.\w+$/, "").replace(/[-_+]+/g, " ").trim();
+    words = dropCodes(words.replace(/\.\w+$/, "").replace(/[-_+]+/g, " "));
   }
   const site = u.hostname.replace(/^www\./, "");
   return (words ? words.charAt(0).toUpperCase() + words.slice(1) : `Something from ${site}`).slice(0, 200);
@@ -1176,7 +1177,9 @@ function linkKey(raw) {
   try {
     const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
     const asin = /amazon\./i.test(u.hostname) && u.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i)?.[1];
-    return (u.hostname.replace(/^www\./, "") + (asin ? `/dp/${asin}` : u.pathname.replace(/\/+$/, ""))).toLowerCase();
+    // Some stores put the product in the query (item?id=2), so those are part of which thing it is. Sizes and colors aren't.
+    const id = [...u.searchParams].filter(([k]) => /^(id|pid|prod|product_?id|item_?id|itm|goods_?id|p)$/i.test(k)).map(([k, v]) => `${k}=${v}`).sort().join("&");
+    return (u.hostname.replace(/^www\./, "") + (asin ? `/dp/${asin}` : u.pathname.replace(/\/+$/, "") + (id ? `?${id}` : ""))).toLowerCase();
   } catch { return ""; }
 }
 
@@ -1364,7 +1367,7 @@ export function wireAutofill(form) {
         return { site: "the store", title: g, guessed: !hint };
       });
       if (mine !== seq) return;
-      if (failed || r.guessed || !r.found) form.dataset.unfilled = "1";
+      if (failed || r.guessed || (!r.found && !r.many)) form.dataset.unfilled = "1";
       // Swap in the tidied link (no tracking junk) if the box still holds what we looked up.
       if (r.clean && r.clean !== v && url.value.trim() === v) { url.value = r.clean; last = r.clean; }
       // The store app's share text names the product better than words guessed from the link.
@@ -1386,6 +1389,7 @@ export function wireAutofill(form) {
       const dupe = form.id === "itemForm" && !form.dataset.editing && (state.myItems || []).find((i) => i.url && linkKey(i.url) === linkKey(url.value.trim()));
       if (dupe) return say(`Heads up: "${dupe.title}" is already ${dupe.draft ? "in your Maybe list" : "on your wish list"} with this link.`, false, r.image);
       const later = "The photo and price will fill in later.";
+      if (r.many) return say(`That's a page of many things. Open the one you want at ${r.site} and paste that link.${filled.includes("name") ? " Or save this as an idea." : ""}`);
       say(failed ? (!filled.includes("name") ? `Couldn't look that up right now. ${later}`
           : failed.offline ? `You're offline, so we named it from the link. ${later}`
           : `Couldn't look that up right now, so we named it from the link. ${later}`)
