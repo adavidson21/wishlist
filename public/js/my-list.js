@@ -4,9 +4,9 @@
 // Two sides behind a switch: Wish list (published, what your circles see; opens by default) and Maybe
 // (drafts only you can see; new wishes start here). A published wish can go back with Move to Maybe.
 import { $, DI, LOCK } from "./base.js";
-import { CAT, CATS, PENCIL, PLUS, PUBLISH_ICON, SPARKS, STAR, api, buzz, catIcon, catOf, closeSheet, createPasskey, esc, estFound, everyone, fetchImages, groupName, guessTip, helpQ, heroTitle, host, isGuess, load, money, multi, oops, openSheet, passkeyOk, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sidePrice, state, tile, tip, toast, wireForm } from "./core.js";
+import { CAT, CATS, PENCIL, PLUS, PUBLISH_ICON, SPARKS, STAR, api, buzz, catIcon, catOf, closeSheet, createPasskey, esc, everyone, fetchImages, groupName, helpQ, heroTitle, host, load, money, multi, oops, openSheet, passkeyOk, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sidePrice, state, tile, tip, toast, wireForm } from "./core.js";
 import { BDAY_NUDGE_KEY, DOTS, STALE_NUDGE_KEY, STARTER_IDEAS, giftBox, oneNudge, openTour, paintInstallCard, party, quickBirthday, readStarter, showBdayNudge, showStaleNudge, wireGiftBox, writeStarter } from "./welcome.js";
-import { EXT_I, addThing, brandOf, confirmRemove, gotSelf, editItem, linkBadge, rangeLabel } from "./add.js";
+import { addThing, brandOf, cardSub, cardTitle, confirmRemove, gotSelf, editItem, linkBadge, rangeLabel } from "./add.js";
 import { SHARE_IC, startCircleSheet } from "./circles.js";
 import { PRICE_BUCKETS, inBucket } from "./person.js";
 import { CHECK_I } from "./profile.js";
@@ -217,7 +217,7 @@ export async function renderMine() {
   }
   const bump = state.bumpCount;
   state.bumpCount = null;
-  const switcher = html`<div class="mswitch" role="tablist" aria-label="My list" data-on=${view}><span class="mind" aria-hidden="true"></span>
+  const switcher = html`<div class="ptabs" role="tablist" aria-label="My list">
     <button type="button" role="tab" id="msList" data-mview="list" aria-selected=${String(view === "list")} aria-controls="mPanel">Wish list<span class=${`chip-n${bump === "list" ? " bump" : ""}`}>${n}</span></button>
     <button type="button" role="tab" id="msMaybe" data-mview="maybe" aria-selected=${String(view === "maybe")} aria-controls="mPanel">${raw(LOCK)} Maybe<span class=${`chip-n${bump === "maybe" ? " bump" : ""}`}>${drafts.length}</span></button>
   </div>`;
@@ -285,7 +285,7 @@ export async function renderMine() {
   $("#listAdd")?.addEventListener("click", () => addThing());
   $("#maybeAdd")?.addEventListener("click", () => addThing());
   v.querySelectorAll("[data-mview]").forEach((b) => (b.onclick = () => setMineView(b.dataset.mview)));
-  $(".mswitch", v)?.addEventListener("keydown", (e) => {
+  $(".ptabs", v)?.addEventListener("keydown", (e) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     setMineView(view === "list" ? "maybe" : "list");
@@ -668,30 +668,20 @@ function wishMenu(item, all) {
     el.querySelectorAll("[data-wm]").forEach((b) => (b.onclick = () => { closeSheet(); setTimeout(go[b.dataset.wm], 200); }));
   });
 }
-// Gallery and shelf card: the photo leads, like a storefront.
+// The picture card: a big picture with the price on it, then the name and one quiet line.
 function galleryCard(i, n = 0) {
   const top = i.priority === "must";
   const anim = cardAnim(i, n);
-  const brand = brandOf(i);
-  let title = i.title;
-  if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
-  // One quiet line under the name, like the Simple list: the store (a link that opens it without opening Edit), size, color.
-  const dot = html`<span class="gdot" aria-hidden="true"> · </span>`;
-  const sub = [i.url ? html`<a class="gshop" href=${i.url} target="_blank" rel="noopener" aria-label=${`Open at ${host(i.url)}`}>${host(i.url)}${raw(EXT_I)}</a>` : "", i.size || "", i.color || ""]
-    .filter(Boolean).flatMap((x, k) => (k ? [dot, x] : [x]));
-  const est = i.price_est || estFound.get(`item:${i.id}`);
   return html`<div class=${`row gcard${i.draft ? " draft" : ""}${top && !i.draft ? " is-top" : ""}${anim}`} style=${cardDelay(anim, n, 0.03)} role="button" tabindex="0" data-id=${i.id} aria-label=${`Edit ${i.title}`}>
     <div class="gimg">${raw(tile(i, "item"))}
-      ${i.price_cents != null ? (isGuess(i) ? raw(`<span class="gprice guess"${guessTip}>~${money(i.price_cents)}</span>`) : html`<span class="gprice">${money(i.price_cents)}</span>`)
-        : i.price_range ? html`<span class="gprice">${rangeLabel(i.price_range)}</span>`
-        : est ? html`<span class="gprice est" title="Estimated price">~${money(Math.max(100, Math.round(est / 100) * 100))}</span>` : nothing}
+      ${raw(sidePrice(i, "item"))}
       ${i.draft ? nothing : starBtn(i)}
       ${raw(linkBadge(i))}
     </div>
     <div class="gbody">
       ${moreBtn(i)}
-      <span class="gtitle">${brand ? html`<b>${brand}</b> ` : nothing}${title}</span>
-      ${sub.length ? html`<span class="gsub">${sub}</span>` : nothing}
+      ${cardTitle(i)}
+      ${cardSub(i)}
       ${i.draft ? publishBtn(i) : hiddenTag(i)}
     </div>
   </div>`;

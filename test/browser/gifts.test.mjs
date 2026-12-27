@@ -36,7 +36,7 @@ async function open(app, width, hash = "#budget") {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${app.url}/${hash}`);
-  await page.locator("#view .btabs").waitFor();
+  await page.locator("#view .ptabs").waitFor();
   page.done = async () => {
     assert.equal(await page.evaluate(() => globalThis.pwned), undefined, "typed text ran as markup");
     assert.equal(await page.locator("#view img[src='x'], #view .brow-who u, #view .brow-who i:not(.meter i), #view .td-for u").count(), 0, "typed markup became elements");

@@ -2,7 +2,7 @@
 // An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- profile (birthday, sizes, please no) ----------
 import { $, DI } from "./base.js";
-import { API, BACK, CHEV, CHEV_D, PENCIL, PHOTOS, PLUS, SQUIGGLE, api, avatar, buzz, closeSheet, esc, everyone, heroTitle, householdLabel, load, myHouseholdId, nameFields, oops, openSheet, picTap, plural, render, ruleCat, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm } from "./core.js";
+import { API, BACK, CHEV, CHEV_D, PENCIL, PHOTOS, PLUS, api, avatar, buzz, closeSheet, esc, everyone, heroTitle, householdLabel, load, myHouseholdId, nameFields, oops, openSheet, picTap, plural, render, ruleCat, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm } from "./core.js";
 import { squarePhoto } from "./add.js";
 import { circleNewSheet, openInvite, pickCircle } from "./circles.js";
 import { PET_KIND, editManagedProfile, editPet, homeCard, openHousehold, petAvatar, petBdayPill, petFavs, petsCard, petsOf, wirePetsCard } from "./person.js";
@@ -267,13 +267,11 @@ function coverHtml(p, src, memberId = state.me?.id) {
   const [c1, c2, c3] = cols.length ? [cols[0], cols[1] || cols[0], cols[2] || cols[1] || cols[0]] : ["#B23A5B", "#D9A94A", "#7A1B36"];
   return `<div class="pf-cover" style="--c1:${c1};--c2:${c2};--c3:${c3}"></div>`;
 }
-// The header on someone's page: their cover photo, or their favorite colors. Nothing extra when they have neither.
+// The header on someone's page: their cover photo, if they added one.
 export function heroCover(member) {
   const p = member?.profile;
   if (p?.cover) return `<div class="hero-cover has-img" aria-hidden="true"><img src="${esc(coverUrl(member.id, p.cover))}" alt="" data-gone="parent"></div>`;
-  const cols = (p?.colors || []).map((k) => COLOR_OF[k]?.c).filter(Boolean);
-  if (!cols.length) return "";
-  return `<div class="hero-cover" style="--c2:${cols[1] || cols[0]};--c3:${cols[2] || cols[0]}" aria-hidden="true"></div>`;
+  return "";
 }
 // Its own tab: your page, exactly as your people see it, and an Edit profile mode. The gear opens Settings.
 const GEAR = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -359,7 +357,7 @@ function wireProfileStrip(v) {
 function profileHero(strip, title) {
   const hh = myHouseholdId();
   const kicker = hh ? `<button class="kicker pf-hh-k" type="button" id="pfHhBtn"><span>${esc(householdLabel(hh))}</span>${CHEV}</button>` : `<p class="kicker">Hi ${esc(state.me.name)}</p>`;
-  setHero(`${kicker}<h1>${esc(title)}</h1>${SQUIGGLE}${strip}`);
+  setHero(`${kicker}<h1>${esc(title)}</h1>${strip}`);
   if (hh) $("#pfHhBtn").onclick = () => openHousehold(hh);
   wireProfileStrip($("#hero"));
 }
@@ -660,8 +658,8 @@ function openProfileSection(focus) {
 
     <div class="set-card" id="ed-sizes" ?hidden=${sec !== "sizes"}>
       <h4>Sizes</h4>
-      ${raw(sizeFieldsHtml(prof.sizes || {}, "font-size:14px;color:var(--muted);margin-bottom:4px"))}
-      <label class="field" style="margin-top:10px"><span style="font-size:14px;color:var(--muted);margin-bottom:4px">Already have <em style="font-weight:600">(commas between)</em></span><input class="input" name="owns" maxlength="400" value=${(prof.owns || []).join(", ")} placeholder="So nobody buys you a second one"></label>
+      ${raw(sizeFieldsHtml(prof.sizes || {}, "font-size:var(--fs-md);color:var(--muted);margin-bottom:4px"))}
+      <label class="field" style="margin-top:10px"><span style="font-size:var(--fs-md);color:var(--muted);margin-bottom:4px">Already have <em style="font-weight:600">(commas between)</em></span><input class="input" name="owns" maxlength="400" value=${(prof.owns || []).join(", ")} placeholder="So nobody buys you a second one"></label>
     </div>
 
     <div class="set-card" id="ed-style" ?hidden=${sec !== "style"}>

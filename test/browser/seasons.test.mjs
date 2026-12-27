@@ -1,6 +1,7 @@
 /* global document, getComputedStyle -- look() runs in the page */
-// The header band follows the season (index.html sets data-season; colors in app.css), with the phone's status bar
-// to match, in light and dark mode. Each season's Circles screen is saved as a picture in test/browser/screens/
+// The action color follows the season in light mode (boot.js sets data-season; colors in css/base.css), a jewel picked in
+// Settings wins, and the page and the phone's status bar are the same color. Each season's Circles screen is saved as a
+// picture in test/browser/screens/
 // (CI keeps them: Actions > the run > Artifacts > screens).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -9,13 +10,14 @@ import { chromium } from "playwright-core";
 import { serve } from "./server.mjs";
 
 const OUT = new URL("./screens/", import.meta.url).pathname;
-// [season, a day in it, band light, band dark]
+// [season, a day in it, action color in light mode]
 const SEASONS = [
-  ["winter", "2027-01-15", "#4A0E22", "#2B0D18"],
-  ["spring", "2026-04-15", "#8E2F4F", "#5A1A30"],
-  ["summer", "2026-07-15", "#B4475F", "#6E2438"],
-  ["fall", "2026-10-15", "#6A2318", "#3E150F"],
+  ["winter", "2027-01-15", "#7A1B36"],
+  ["spring", "2026-04-15", "#8E2F4F"],
+  ["summer", "2026-07-15", "#B4475F"],
+  ["fall", "2026-10-15", "#8A2A1C"],
 ];
+const DARK = "#E59AAE";
 const rgb = (hex) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 
 let browser;
@@ -53,25 +55,22 @@ async function open(app, day, scheme, opts = {}) {
   page.done = async () => { await ctx.close(); assert.deepEqual(errors, [], "errors on the page"); };
   return page;
 }
-const look = (page) => page.evaluate(() => ({
-  season: document.documentElement.dataset.season,
-  // The band is drawn with gradients of --hero, so read the color itself off a probe.
-  band: (() => { const d = document.createElement("div"); d.style.background = "var(--hero)"; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })(),
-  painted: getComputedStyle(document.querySelector("#hero")).backgroundImage,
-  bar: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content),
-  doodles: document.querySelector("#hero .snow")?.className || null,
-}));
+const look = (page) => page.evaluate(() => {
+  const read = (v) => { const d = document.createElement("div"); d.style.background = v; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; };
+  return { season: document.documentElement.dataset.season, action: read("var(--brand)"), page: getComputedStyle(document.body).backgroundColor,
+    bar: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content) };
+});
 
-for (const [season, day, light, dark] of SEASONS) {
-  test(`${season}: the band and status bar follow the season, in light and dark mode`, async () => {
+for (const [season, day, light] of SEASONS) {
+  test(`${season}: buttons take the season's color in light mode, and the status bar matches the page`, async () => {
     const app = await family(day);
-    for (const [scheme, color] of [["light", light], ["dark", dark]]) {
+    for (const [scheme, color, k] of [["light", light, 0], ["dark", DARK, 1]]) {
       const page = await open(app, day, scheme);
       const got = await look(page);
       assert.equal(got.season, season);
-      assert.equal(got.band, rgb(color), `${scheme} band`);
-      assert.ok(got.painted.includes(rgb(color)), `${scheme} band is painted with it`);
-      assert.deepEqual(got.bar, [light, dark]);
+      assert.equal(got.action, rgb(color), `${scheme} action color`);
+      assert.deepEqual(got.bar, ["#FFFFFF", "#1A1517"]);
+      assert.equal(got.page, rgb(got.bar[k]), `${scheme} page matches the status bar`);
       await page.screenshot({ path: `${OUT}season-${season}-${scheme}.png`, fullPage: true });
       await page.done();
     }
@@ -79,24 +78,13 @@ for (const [season, day, light, dark] of SEASONS) {
   });
 }
 
-test("each season has its own doodles drifting down the band, and none with motion off", async () => {
+test("a color picked in Settings wins over the season", async () => {
   const app = await family("2026-07-15");
-  let page = await open(app, "2026-07-15", "light", { motion: true });
-  assert.equal((await look(page)).doodles, "snow summer");
-  await page.done();
-  page = await open(app, "2026-07-15", "light");
-  assert.equal((await look(page)).doodles, null);
-  await page.done();
-  await app.close();
-});
-
-test("Black & white keeps its own band and status bar in any season", async () => {
-  const app = await family("2026-07-15");
-  const page = await open(app, "2026-07-15", "light", { accent: "mono" });
-  const got = await look(page);
-  assert.equal(got.band, rgb("#161314"));
-  assert.deepEqual(got.bar, ["#161314", "#0E0E0E"]);
-  await page.done();
+  for (const [accent, color] of [["sapphire", "#33407A"], ["mono", "#1F1B1C"]]) {
+    const page = await open(app, "2026-07-15", "light", { accent });
+    assert.equal((await look(page)).action, rgb(color));
+    await page.done();
+  }
   await app.close();
 });
 

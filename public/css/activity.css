@@ -1,43 +1,41 @@
 /* The circle switcher, small touches and doodles. Part of app.css (the order there matters). */
   /* Circle switcher (2+ circles): one tab per circle in its own colour, plus All circles. */
   .c-dots { display: inline-flex; gap: 3px; margin-left: 8px; vertical-align: middle; }
-  .c-dots .avatar.xs { width: 18px; height: 18px; font-size: 8px; border-radius: 6px; }
+  .c-dots .avatar.xs { width: 18px; height: 18px; font-size: var(--fs-xs); border-radius: var(--r-xs); }
   .c-headcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 16px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
-  .c-headcard > .avatar { width: 40px; height: 40px; font-size: 15px; flex: none; }
+  .c-headcard > .avatar { width: 40px; height: 40px; font-size: var(--fs-md); flex: none; }
   .c-hc-txt { flex: 1; min-width: 0; }
-  .c-hc-txt small { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .c-hc-txt small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-md); font-weight: 600; }
   .c-headcard .btns { display: flex; gap: 6px; flex: none; }
   /* Profile > Your circles */
   .my-circles { display: grid; gap: 8px; }
   .my-circles { min-width: 0; }
-  .mc-row { min-width: 0; padding: 10px 12px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); }
+  .mc-row { min-width: 0; padding: 10px 12px; border-radius: var(--r-lg); border: 1.5px solid var(--line); background: var(--card); }
   .mc-open { width: 100%; min-width: 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; padding: 0; text-align: left; color: var(--ink); }
-  .mc-open > .avatar { width: 40px; height: 40px; font-size: 15px; flex: none; }
+  .mc-open > .avatar { width: 40px; height: 40px; font-size: var(--fs-md); flex: none; }
   .mc-txt { flex: 1; min-width: 0; }
   .mc-txt strong { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
-  .mc-txt small { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .mc-txt small { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
   .mc-faces { display: inline-flex; }
-  .mc-faces .avatar.xs { width: 20px; height: 20px; font-size: 9px; box-shadow: 0 0 0 2px var(--card); }
+  .mc-faces .avatar.xs { width: 20px; height: 20px; font-size: var(--fs-xs); box-shadow: 0 0 0 2px var(--card); }
   .mc-faces .avatar.xs + .avatar.xs { margin-left: -6px; }
-  .mc-btns { display: flex; gap: 16px; margin: 6px 0 0 52px; font-size: 14px; }
-  .mc-admin { padding: 1px 7px; border-radius: 999px; background: var(--soft); color: var(--brand); font-size: 12px; font-weight: 800; }
-  .my-circles .hh-link { box-shadow: none; border: 1.5px solid var(--line); border-radius: 16px; }
-  .ctab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px 0 8px; border-radius: 16px;
-    border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: 15px; color: var(--ink); white-space: nowrap; }
-  .ctab[aria-selected="true"] { border-color: var(--cc, var(--brand)); background: color-mix(in srgb, var(--cc, var(--brand)) 14%, var(--card)); box-shadow: inset 0 -3px 0 var(--cc, var(--brand)); }
-  .ctab .avatar { flex: none; }
-  .ctab-all { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--soft); color: var(--brand); font-size: 14px; }
+  .mc-btns { display: flex; gap: 16px; margin: 6px 0 0 52px; font-size: var(--fs-md); }
+  .mc-admin { padding: 1px 7px; border-radius: var(--r-pill); background: var(--soft); color: var(--brand); font-size: var(--fs-xs); font-weight: 800; }
+  .my-circles .hh-link { box-shadow: none; border: 1.5px solid var(--line); border-radius: var(--r-lg); }
+  .ctab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px 0 8px; border-radius: var(--r-lg);
+    border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: var(--fs-md); color: var(--ink); white-space: nowrap; }
+  .ctab-all { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--soft); color: var(--brand); font-size: var(--fs-md); }
   /* How circles work (first time in a second circle). */
   .ci-tiles { display: flex; gap: 8px; margin: 4px 0 10px; }
-  .ci-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1.5px solid var(--line); }
+  .ci-step { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-lg); background: var(--card); border: 1.5px solid var(--line); }
   .ci-step + .ci-step { margin-top: 8px; }
-  .ci-step p { margin: 2px 0 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
-  .ci-ico { font-size: 22px; line-height: 1.2; flex: none; }
+  .ci-step p { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-md); line-height: 1.4; }
+  .ci-ico { font-size: var(--fs-xl); line-height: 1.2; flex: none; }
   /* Add from your other circles: one card per household, like the Circles tab. */
   .af-hh { margin-top: 14px; }
-  .jm-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; vertical-align: middle; }
+  .jm-tag { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 2px 8px; border-radius: var(--r-pill); background: var(--soft); color: var(--muted); font-size: var(--fs-xs); font-weight: 700; vertical-align: middle; }
   .jm-tag svg { width: 12px; height: 12px; }
-  .af-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 6px; font-weight: 800; font-size: 16px; color: var(--ink); }
+  .af-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 6px; font-weight: 800; font-size: var(--fs-base); color: var(--ink); }
   .af-head span { display: inline-flex; align-items: center; gap: 8px; }
   /* Small touches (animations review, Nov 30 2026). All of it turns off with Reduce Motion, like the rest. */
   /* Done shopping: the check pops with a green ripple, the row dims, then the list re-sorts and the Done check nods. */
@@ -48,15 +46,10 @@
   .brow.leaving > :not(.done-tog) { opacity: .62; transition: opacity .3s ease; }
   .brow.landed, #view.still .brow.landed { animation: landed 1.2s ease both; }
   @keyframes landed { 0%, 100% { background-color: transparent; } 20%, 45% { background-color: var(--ok-soft); } }
-  /* Budget tabs: the underline glides to the tab you picked. */
-  .btabs { position: relative; }
-  .btab-ink { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--brand); pointer-events: none;
-    transition: transform .38s var(--spring), width .38s var(--spring); }
-  .btabs.inking button[aria-selected="true"] { border-bottom-color: transparent; }
   /* Segmented controls: the white pill slides over instead of jumping. */
   .seg { position: relative; }
   .seg > button { position: relative; z-index: 1; }
-  .seg-pill { position: absolute; left: 0; top: 0; border-radius: 10px; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12); pointer-events: none;
+  .seg-pill { position: absolute; left: 0; top: 0; border-radius: var(--r-sm); background: var(--raised); box-shadow: 0 1px 3px rgba(0,0,0,.12); pointer-events: none;
     transition: transform .34s var(--spring), width .34s var(--spring), height .34s var(--spring); }
   .seg.gliding > button[aria-checked="true"] { background: none; box-shadow: none; }
   /* Folding sections open with a soft drop and close with a quick fade. */
@@ -77,17 +70,6 @@
   /* A link lookup's spinner keeps turning with motion off: a still one looks like it's stuck. */
   @media (prefers-reduced-motion: reduce) { .lookup-spin { animation: spin 1.2s linear infinite !important; } }
   :root[data-motion="off"] .lookup-spin { animation: spin 1.2s linear infinite !important; }
-  /* Gold accents: the hero's squiggle, carried into headings across the app. */
-  :root { --squig: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 10'%3E%3Cpath d='M2 6c6-5 11 3 17 0s11-5 17 0 11 3 17 0 5-2 5-2' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"); }
-  .sheet h3::after, .empty strong::after, .pf-name::after, .slide-card h2::after {
-    content: ""; display: block; width: 52px; height: 9px; margin-top: 6px; background: var(--gold);
-    -webkit-mask: var(--squig) center / 100% 100% no-repeat; mask: var(--squig) center / 100% 100% no-repeat; }
-  .empty strong::after, .pf-name::after, .slide-card h2::after { margin-left: auto; margin-right: auto; }
-  .label::before { content: ""; flex: none; width: 4px; height: 18px; border-radius: 2px; background: var(--gold); }
-  @media (max-width: 1023px) {
-    .tab[data-tab] { position: relative; }
-    .tab[data-tab][aria-current="page"]::after { content: ""; position: absolute; bottom: -5px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--gold); }
-  }
   ::selection { background: color-mix(in srgb, var(--gold) 40%, transparent); }
   .pk-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
   .pk-row > span:first-child { min-width: 0; }

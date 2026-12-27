@@ -5,9 +5,9 @@
 // "seen", POST seen) so it's the same on every device. This device's old local copy is sent up once
 // (copySeenOnce) so nobody's badges reset, and still fills in for anyone the server doesn't have yet.
 import { $, DI, LOCK } from "./base.js";
-import { BACK, CHECK, CHEV, DOODLE, ME_FRESH_MS, PLUS, SQUIGGLE, STAR, api, ask, avatar, buzz, circleColor, closeSheet, daysUntil, dupeHtml, dupeTag, esc, everyone, group, groupName, helpQ, heroTitle, householdAuto, householdLabel, iconTile, inDays, justMePeople, loadTracker, meAt, money, multi, myHouseholdId, occName, offAppTag, oops, openSheet, others, personName, photoRowHtml, photoTile, plural, reduceMotion, refreshMe, render, renderLive, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
+import { BACK, CHECK, CHEV, DOODLE, ME_FRESH_MS, PLUS, STAR, api, ask, avatar, buzz, closeSheet, daysUntil, dupeHtml, dupeTag, esc, everyone, group, groupName, helpQ, heroTitle, householdAuto, householdLabel, iconTile, inDays, justMePeople, loadTracker, meAt, money, multi, myHouseholdId, occName, offAppTag, oops, openSheet, others, personName, photoRowHtml, photoTile, plural, reduceMotion, refreshMe, render, renderLive, setHero, sidePrice, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
 import { giftBox, party, readPasted, wireGiftBox } from "./welcome.js";
-import { CHECK_SM, CLOSE_I, SEARCH_I } from "./my-list.js";
+import { CHECK_SM, CLOSE_I, SEARCH_I, onPhone } from "./my-list.js";
 import { gotoLinked } from "./add.js";
 import { addManaged, chatDay, openHousehold, petCount, petsOf } from "./person.js";
 import { addJustMe, openBudgetWho, renderPeopleTab } from "./budget.js";
@@ -310,15 +310,11 @@ async function renderMyPeople() {
   const kicker = hasPicker()
     ? `<button class="kicker c-hpick" type="button" data-circle-pick aria-haspopup="dialog" aria-label="Pick a circle"><span>Private</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`
     : solo ? "" : `<p class="kicker">Private</p>`;
-  setHero(`${kicker}<h1>My people</h1>${SQUIGGLE}<p class="c-hero-size">${plural(jm.length, "person", "people")}</p>`);
+  setHero(`${kicker}<h1>My people</h1><p class="c-hero-size">${plural(jm.length, "person", "people")}</p>`);
   const v = $("#view");
   const who = shared ? "Only you and your household see these people." : "Only you see these people.";
   const headHtml = html`<div class="c-headcard">${raw(myPeopleTile())}<span class="c-hc-txt"><strong>${who}</strong><small>${solo ? "They don't need Hints. Plan budgets, ideas and gifts for them here." : "Nobody in your circles does. They don't need Hints."}</small></span></div>`;
-  const lbl = (name) => html`<div class="c-lbl c-home"><span>${name}</span></div>`;
   if (t) state.tracker = t;
-  const need = jm.filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; }).sort(byMostLeft(plan));
-  const needHtml = need.length && jm.length > 1 ? html`${lbl("Still need a gift for")}
-    <div class="c-need c-home">${need.map((m) => html`<button class="cn" type="button" data-jm=${m.id}>${raw(avatar(m.name, m.id))}<strong>${m.name}</strong><small>Nothing yet</small></button>`)}</div>` : nothing;
   const on = jm.filter((m) => !plan.get(m.id)?.skipped), off = jm.filter((m) => plan.get(m.id)?.skipped);
   const order = (list) => [...list].sort((a, b) => isDoneFor(plan.get(a.id)) - isDoneFor(plan.get(b.id)) || a.name.localeCompare(b.name));
   const listHtml = jm.length ? html`<div class="c-lbl c-everyone"><span>Everyone</span></div>
@@ -329,7 +325,7 @@ async function renderMyPeople() {
       <p>Start a circle and everyone keeps a list, quietly marks what they're getting, and never sees what's for them.</p>
       <div class="btns" style="margin-top:10px"><button class="btn primary small" type="button" data-start-circle>${raw(PLUS)} Start a circle</button><button class="btn quiet small" type="button" data-circle-new>Join with a code</button></div></div>` : nothing;
   // The countdown is the app's own markup (built with esc()), so it goes in raw().
-  show(v, html`${headHtml}${raw(xmasCountdown(t, (id) => ids.has(id)))}${needHtml}${listHtml}
+  show(v, html`${headHtml}${raw(xmasCountdown(t, (id) => ids.has(id)))}${listHtml}
     <button class="add soft c-add" type="button" data-add-jm>${raw(PLUS)} Add a person</button>${circleHtml}`);
   wireGiftBox(v, () => addJustMe());
   wireJmRows(v);
@@ -373,7 +369,7 @@ export async function renderFamily() {
   // one) it opens that circle's invite; on All circles it asks which circle first.
   const menuFam = cg || (!multi() ? g : null);
   const menuBtn = state.groups.length ? `<button class="hero-gear hero-circ" type="button" data-circle-menu aria-label="${menuFam ? `Invite people to ${esc(menuFam.name)}` : "Invite people to a circle"}">${PLUS}<span>Invite</span></button>` : "";
-  setHero(`${menuBtn}${helpQ("circlesHelp")}${kicker}<h1>${esc(cg ? cg.name : "Circles")}</h1>${SQUIGGLE}`, "", cg ? circleColor(cg.id) : "");
+  setHero(`${menuBtn}${helpQ("circlesHelp")}${kicker}<h1>${esc(cg ? cg.name : "Circles")}</h1>`);
   $("#circlesHelp").onclick = openCirclesIntro;
   const mineHh = myHouseholdId();
   const hhName = (id) => (id === mineHh ? "My household" : householdLabel(id));
@@ -402,22 +398,18 @@ export async function renderFamily() {
   const onList = (id) => ids.has(id) || jmIds.has(id);
   const countHtml = xmasCountdown(t, onList);
   const wishTile = (x) => (x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id));
-  const priceOf = (x) => (x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "");
   // Fresh wishes first (Circles home option B): the newest open wishes as picture cards, the newest one big.
-  const fresh = (state.peeks?.fresh || []).filter((x) => ids.has(x.owner)).slice(0, 7);
+  const fresh = (state.peeks?.fresh || []).filter((x) => ids.has(x.owner)).slice(0, onPhone() ? 6 : 8);
   const freshHtml = fresh.length ? html`${lbl("New from your people", " c-home")}
-    <div class="c-fresh c-home">${fresh.map((x) => html`<button class="fw" type="button" data-fw=${`${x.owner}:${x.id}`}>
-      <span class="fw-pic">${raw(wishTile(x))}${raw(avatar(byId.get(x.owner)?.name || "", x.owner))}${x.must ? html`<span class="fw-top">${raw(STAR)} Top pick</span>` : nothing}</span>
-      <strong>${x.title}</strong><small>${byId.get(x.owner)?.name || ""}${x.created_at ? ` · ${feedTime(x.created_at)}` : ""}${priceOf(x) ? ` · ${priceOf(x)}` : ""}</small></button>`)}</div>` : nothing;
+    <div class="mgrid c-fresh c-home">${fresh.map((x) => html`<button class="gcard fw" type="button" data-fw=${`${x.owner}:${x.id}`}>
+      <span class="gimg">${raw(wishTile(x))}${raw(sidePrice(x))}${x.must ? html`<span class="gtop" role="img" aria-label="Top pick">${raw(STAR)}</span>` : nothing}</span>
+      <span class="gbody"><strong class="gtitle">${x.title}</strong><small class="gsub">${byId.get(x.owner)?.name || ""}${x.created_at ? ` · ${feedTime(x.created_at)}` : ""}</small></span></button>`)}</div>` : nothing;
   // The next date on your gift list, as one slim line (a birthday, or Christmas when the countdown isn't showing).
   const nextHtml = nextDateLine(t, [...all, ...justMePeople().filter((m) => jmIds.has(m.id))], onList, !!countHtml);
-  const need = [...all, ...justMePeople().filter((m) => jmIds.has(m.id))].filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; }).sort(byMostLeft(plan));
-  const needHtml = need.length ? html`${lbl("Still need a gift for", " c-home")}
-    <div class="c-need c-home">${need.map((m) => jmIds.has(m.id)
-      ? html`<button class="cn" type="button" data-jm=${m.id}>${raw(avatar(m.name, m.id))}<strong>${m.name}</strong><small>${raw(LOCK)} My people</small></button>`
-      : html`<button class="cn" type="button" data-cu=${m.id}>${raw(avatar(m.name, m.id))}<strong>${m.name}</strong>
-      <small>${m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No list yet"}</small></button>`)}</div>` : nothing;
-  const catchUpHtml = html`${raw(countHtml)}${nextHtml}${freshHtml}${needHtml}`;
+  // Everyone's faces, one tap from their list. A gold ring means new wishes since you last looked; those come first.
+  const faces = all.filter((m) => !off(m)).sort((a, b) => (newCount(b) > 0) - (newCount(a) > 0) || a.name.localeCompare(b.name));
+  const facesHtml = faces.length > 1 ? html`<div class="c-faces c-home" role="group" aria-label="People">${faces.map((m) => html`<button class=${`cn${newCount(m) ? " has-new" : ""}`} type="button" data-cu=${m.id}>${raw(avatar(m.name, m.id))}<strong>${m.name}</strong>${newCount(m) ? html`<small>${newCount(m)} new</small>` : nothing}</button>`)}</div>` : nothing;
+  const catchUpHtml = html`${facesHtml}${raw(countHtml)}${nextHtml}${freshHtml}`;
 
   // One card per person: name and badges, then wishes and what you're getting, Kid and birthday chips, budget bar.
   // Inside a household card the card's header names the household, so the row doesn't repeat it.
@@ -611,7 +603,7 @@ export function openHouseholds(gid) {
     ${waiting.length ? html`<p class="subtle">${plural(waiting.length, "person isn't", "people aren't")} on Hints yet. Add wishes for them now, then tap Invite to send each one their own sign-in link.</p>` : nothing}
     ${[...by].map(([id, ppl]) => html`<div class="hh" style="margin-bottom:12px">
       <div class="hh-name">${raw(tileAvatar(householdLabel(id), `h:${id}`))} ${householdLabel(id)}<button class="btn quiet small" type="button" data-rename=${id}>Edit</button></div>
-      <div style="background:var(--card);border-radius:14px;padding:4px 12px">${ppl.map((m) => row(m, html`<button class="btn small quiet danger" type="button" data-out=${m.id} data-hh=${id}>Remove</button>`))}${raw(hhAskRows(id))}</div>
+      <div style="background:var(--card);border-radius:var(--r-md);padding:4px 12px">${ppl.map((m) => row(m, html`<button class="btn small quiet danger" type="button" data-out=${m.id} data-hh=${id}>Remove</button>`))}${raw(hhAskRows(id))}</div>
       ${notHere(id).length ? html`<p class="footnote" style="margin:6px 2px 0">${andList(notHere(id).map((m) => m.name))} ${notHere(id).length > 1 ? "are" : "is"} in this household but not in ${g.name}.</p>` : nothing}
       <button class="btn small wide" type="button" data-addto=${id} style="margin-top:8px">${raw(PLUS)} Add someone</button></div>`)}
     ${by.size ? nothing : html`<p class="subtle">No households yet.</p>`}
@@ -749,14 +741,6 @@ export function personBudget(p, o) {
   // the others count toward theirs, not an even slice of everyone's).
   const n = Math.max(1, h.members?.length || 1);
   return { budget: Math.round(o.budget_cents / n), spent: o.own_spent_cents ?? 0, ofHousehold: n > 1 ? h : null };
-}
-
-// "Still need a gift for" order: most budget left to spend first (each person's share, as above), then people with no
-// budget, each by soonest occasion, then name.
-function byMostLeft(plan) {
-  const left = (m) => { const p = plan.get(m.id); const o = p?.occasions[0]; if (!o) return null; const { budget, spent } = personBudget(p, o); return budget == null ? null : budget - spent; };
-  const when = (m) => plan.get(m.id)?.occasions[0]?.code ?? Infinity;
-  return (a, b) => { const x = left(a), y = left(b); return (x == null) - (y == null) || (y ?? 0) - (x ?? 0) || when(a) - when(b) || a.name.localeCompare(b.name); };
 }
 
 // Budget bar for someone's next occasion (if you set a budget for it): just their share, no household name.
@@ -984,7 +968,7 @@ export function sendPersonalInvite(id) {
     const link = `${location.origin}/join/${encodeURIComponent(g.code)}?from=${encodeURIComponent(state.me.id)}&hi=${encodeURIComponent(res.token)}`;
     const msg = `Hi ${m.fullName || name}! I set up your wish list on Hints 🎁 Tap this link and it signs you right in as you. Keep it: it works again on a new phone too.`;
     show($("#hiBody", el), html`
-      <div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all">${link}</div>
+      <div class="input" style="font-size:var(--fs-md);overflow-wrap:anywhere;user-select:all">${link}</div>
       <div class="actions" style="margin-top:12px">
         <button class="btn" type="button" id="hiCopy">${raw(COPY)} Copy</button>
         ${navigator.share ? html`<button class="btn primary" type="button" id="hiShare">Send to ${name}</button>` : nothing}
