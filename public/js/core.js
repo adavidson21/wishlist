@@ -949,9 +949,10 @@ export const daysUntil = (o) => {
 export const inDays = (o) => { const n = daysUntil(o); return n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; };
 export const occasionsOf = (id) => everyone().find((m) => m.id === id)?.occasions || [];
 // "Christmas", "birthday", "birthday & Christmas" or "just because", for "for ___" phrases.
-export const occName = (o) => (o.justBecause ? "just because" : o.christmas && o.birthday ? "birthday & Christmas" : o.christmas ? "Christmas" : "birthday");
+export const occName = (o) => (o.justBecause ? "just because" : o.christmas && o.birthday ? "birthday & Christmas" : o.christmas ? "Christmas" : o.birthday ? "birthday" : o.name);
+const isHoliday = (o) => !o.justBecause && !o.christmas && !o.birthday; // Mother's Day, Hanukkah, a circle's own day
 // "Christmas 2026", "Sam's birthday · Mar 5", "Just because · Jan 7": one occasion of a person's, on its own.
-export const occTitle = (name, o) => (o.justBecause ? `Just because · ${occDay(o)}` : xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${name}'s ${occName(o)} · ${occDay(o)}`);
+export const occTitle = (name, o) => (o.justBecause ? `Just because · ${occDay(o)}` : xmasOnly(o) ? `Christmas ${occParts(o)[0]}` : `${isHoliday(o) ? "" : `${name}'s `}${occName(o)} · ${occDay(o)}`);
 const occFind = (id, code) => occasionsOf(id).find((o) => o.code === code);
 // A date code that isn't one of the person's upcoming occasions is a just-because gift (src/lib/occasions.js).
 const isJustBecause = (personId, code) => !!code && code % 10000 !== 1225 && !occFind(personId, code);
@@ -961,7 +962,7 @@ export function occTag(personId, code) {
   if (isJustBecause(personId, code)) return " just because";
   if (occasionsOf(personId).length < 2 || !code) return "";
   const o = occFind(personId, code);
-  return o ? ` for ${xmasOnly(o) ? "Christmas" : `their ${occName(o)}`}` : "";
+  return o ? ` for ${xmasOnly(o) || isHoliday(o) ? occName(o) : `their ${occName(o)}`}` : "";
 }
 // A day code n days from today, and as YYYY-MM-DD for a date box.
 export const codeIn = (n) => { const t = state.today || 0, d = new Date(Date.UTC(Math.floor(t / 10000), Math.floor(t / 100) % 100 - 1, t % 100 + n)); return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
@@ -982,12 +983,15 @@ export function occPicker(personId, current, { justBecause = false } = {}) {
       <input class="input" type="date" data-jb value="${isoDay(jb ? current : codeIn(14))}" min="${isoDay(codeIn(0))}" max="${isoDay(codeIn(365))}"></label>
       <small class="hint jb-note"${jb ? "" : " hidden"}>No budget. It stays a surprise until that day.</small>` : ""}</div>`;
 }
-export function wireOccPicker(root) {
+// onChange: called when the occasion or the just-because day changes.
+export function wireOccPicker(root, onChange = () => {}) {
   const el = root.querySelector("[data-occ]");
   const day = root.querySelector("[data-jb]");
   if (el) wireSeg(el, (v) => {
     for (const x of [day?.closest(".jb-day"), root.querySelector(".jb-note")]) if (x) x.hidden = v !== "jb";
+    onChange();
   });
+  day?.addEventListener("change", onChange);
   return () => {
     const v = el?.querySelector('[aria-checked="true"]')?.dataset.v;
     return v === "jb" ? Number((day?.value || "").replaceAll("-", "")) || undefined : v;

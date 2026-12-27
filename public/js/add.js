@@ -64,7 +64,8 @@ export function wireWhoChips(root) {
     const form = root.querySelector("form"), f = form.elements;
     if (id && id !== state.me.id) lastWho = id;
     const purchase = !!root.querySelector("#ideaForm") && form.elements.bought?.value === "1";
-    const carry = { kind: form.dataset.kind || "", status: purchase ? "getting" : "", title: f.title.value, url: f.url.value, price: f.price?.value, priceAuto: autoPrice(form), notes: (f.notes || f.note)?.value, image: form.dataset.image, imageFor: form.dataset.imageFor };
+    // quick: still in the one box, so the next form opens on it too, with the words kept.
+    const carry = { kind: form.dataset.kind || "", quick: !form.dataset.kind && !!form.querySelector("[data-quick-in]"), status: purchase ? "getting" : "", title: f.title.value, url: f.url.value, price: f.price?.value, priceAuto: autoPrice(form), notes: (f.notes || f.note)?.value, image: form.dataset.image, imageFor: form.dataset.imageFor };
     addThing(id, { carry });
   };
   const search = fs.querySelector(".for-search");
@@ -432,6 +433,61 @@ function seeSummary(form) {
 }
 // item: a wish to edit, or nothing for a new one. opts.title / opts.placeholder start a new one off (starter ideas).
 // opts.as: someone you look after. Their wishes skip Maybe and go straight on their list.
+// A new wish or idea starts with one box: paste a link or type what it is. A name can be saved right there (saves:
+// [data-save value, label, primary]) or opened up for a price, size or note; a link or photo opens the form and
+// fills it in. The other ways to add show until you type.
+export const quickBox = (text, saves) => html`<div class="quick">
+  <div class="linkrow"><div class="inwrap"><input class="input" data-quick-in type="text" enterkeyhint="done" maxlength="2000" placeholder="Paste a link or type what it is" aria-label="Paste a link or type what it is" autocomplete="off" value=${text}></div>
+    <button class="btn small" type="button" data-quick-paste>${raw(PASTE_I)} Paste</button></div>
+  <div class="quick-more" role="group" aria-label="Or add another way">
+    <button type="button" data-quick-photo="cam">${raw(CAMERA)} Camera</button><button type="button" data-quick-photo="lib">${raw(GALLERY_I)} Library</button>
+    <button type="button" data-kind-pick="experience">${raw(DI(WISH_KINDS.find(([k]) => k === "experience")[1], "1.1em"))} Experience</button>
+    <button type="button" data-kind-pick="giftcard">${raw(DI(WISH_KINDS.find(([k]) => k === "giftcard")[1], "1.1em"))} Gift card</button></div>
+  <div class="quick-done" hidden>
+    <div class=${`quick-saves${saves.length > 1 ? " two" : ""}`}>${saves.map(([k, label, primary]) => html`<button class=${`btn wide${primary ? " primary" : ""}`} type="submit" data-save=${k}>${label}</button>`)}</div>
+    <p class="end-link"><button class="linkbtn" type="button" data-quick-go>Add a price, size or note first</button></p></div>
+</div>`;
+// pickKind: the form's own, which shows the fields for that kind.
+export function wireQuick(form, pickKind) {
+  const qIn = form.querySelector("[data-quick-in]");
+  if (!qIn) return;
+  const title = form.elements.title, primary = form.querySelector(".quick-saves .primary");
+  const isLink = (v) => /https?:\/\/\S+/i.test(v) || looksLikeLink(v);
+  const asLink = (v) => { title.value = ""; pickKind("thing", false); form.elements.url.value = v.trim(); form.elements.url.dispatchEvent(new Event("change")); };
+  // The name is kept in step with the box, so saving from here is the same save as the full form's.
+  const paint = () => {
+    const v = qIn.value.trim();
+    title.value = isLink(v) ? "" : v.slice(0, 200);
+    form.querySelector("[data-quick-paste]").hidden = !!v;
+    form.querySelector(".quick-more").hidden = !!v;
+    form.querySelector(".quick-done").hidden = !v || isLink(v);
+    return v;
+  };
+  const open = () => { pickKind("idea", false); title.dispatchEvent(new Event("input", { bubbles: true })); };
+  qIn.addEventListener("input", () => {
+    const v = paint();
+    if (isLink(v)) setTimeout(() => qIn.value.trim() === v && !form.dataset.kind && asLink(v), 400);
+  });
+  qIn.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const v = qIn.value.trim();
+    if (v) isLink(v) ? asLink(v) : primary.click();
+  });
+  form.querySelector("[data-quick-go]").onclick = open;
+  form.querySelector("[data-quick-paste]").onclick = async () => {
+    let v = "";
+    try { v = await navigator.clipboard.readText(); } catch {}
+    if (!v.trim()) return qIn.focus();
+    if (/https?:\/\/\S+/i.test(v)) return asLink(v);
+    qIn.value = v.trim(); qIn.dispatchEvent(new Event("input", { bubbles: true })); qIn.focus();
+  };
+  form.querySelectorAll("[data-quick-photo]").forEach((b) => (b.onclick = () => {
+    pickKind("thing", false);
+    form.querySelector(b.dataset.quickPhoto === "cam" ? "[data-photo-btn]" : "[data-photo-lib]")?.click();
+  }));
+  paint();
+}
 export function editItem(item, opts = {}) {
   const isNew = !item?.id;
   const c = opts.carry;
@@ -446,7 +502,7 @@ export function editItem(item, opts = {}) {
   const pick = !fix;
   // quick: a new wish of your own starts with one box (paste a link or type what it is) instead of the four kinds.
   const quick = isNew && pick && !asId && !!opts.chooser;
-  const kind = !pick ? "" : !isNew ? wishKind(item) : opts.kind || c?.kind || (c?.url || opts.fill ? "thing" : c?.title || opts.title || opts.placeholder ? "idea" : "");
+  const kind = !pick || (isNew && c?.quick) ? "" : !isNew ? wishKind(item) : opts.kind || c?.kind || (c?.url || opts.fill ? "thing" : c?.title || opts.title || opts.placeholder ? "idea" : "");
   // Maybe from Who sees this: a Maybe wish starts with it on. Held and received wishes can't go back to Maybe.
   const maybeOk = isNew || draft || (!item.held && !item.received_at);
   // Starts on Maybe for a Maybe wish, or a new one added while looking at your Maybe list.
@@ -505,15 +561,7 @@ export function editItem(item, opts = {}) {
     ${draft && !isNew ? raw(MAYBE_NOTE) : nothing}
     <form id="itemForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} ?data-quick=${quick} data-editing=${isNew ? nothing : "1"} data-had-photo=${item.own_photo ? "1" : nothing} data-price-auto=${item.price_auto ? priceIn(item.price_cents) : nothing} data-price-guess=${item.price_auto && item.price_guess ? "1" : nothing}>
       <div class="err" hidden></div>
-      ${quick ? html`<div class="quick">
-        <div class="linkrow"><div class="inwrap"><input class="input" data-quick-in type="text" enterkeyhint="next" placeholder="Paste a link or type what it is" aria-label="Paste a link or type what it is" autocomplete="off"></div>
-          <button class="btn small primary" type="button" data-quick-paste>${raw(PASTE_I)} Paste</button>
-          <button class="btn small primary" type="button" data-quick-go hidden>Next</button></div>
-        <div class="quick-more" role="group" aria-label="Or add another way">
-          <button type="button" data-quick-photo="cam">${raw(CAMERA)} Camera</button><button type="button" data-quick-photo="lib">${raw(GALLERY_I)} Library</button>
-          ${WISH_KINDS.filter(([k]) => k === "experience" || k === "giftcard").map(([k, icon]) =>
-            html`<button type="button" data-kind-pick=${k}>${raw(DI(icon, "1.1em"))} ${k === "giftcard" ? "Gift card" : "Experience"}</button>`)}</div>
-      </div>` : nothing}
+      ${quick ? quickBox(c?.quick ? c.title : "", [["maybe", html`${raw(LOCK)} Save to Maybe`, startMaybe], ["list", html`${raw(PUBLISH_ICON)} Add to wish list`, !startMaybe]]) : nothing}
       ${pick ? html`<div class=${`kinds${isNew && !asId ? "" : " three"}`} role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => (isNew && !asId) || k !== "giftcard").map(([k, icon, label, sub]) =>
         html`<button type="button" class="kind" role="radio" data-kind-pick=${k} aria-checked=${String(k === kind)}><i aria-hidden="true">${raw(DI(icon, "1.2em"))}</i><b>${label}</b><small>${sub}</small></button>`)}</div>` : nothing}
       ${isNew ? html`<div class="k-thing">${raw(linkField(item.url, true))}</div>` : nothing}
@@ -691,41 +739,9 @@ export function editItem(item, opts = {}) {
           const box = form.elements.keepPrivate;
           if (box) { box.checked = b.dataset.save === "maybe"; syncPrivate(); }
         }));
-        // The one box: a link (typed, pasted or from the clipboard) makes it a specific thing and fills in the rest;
-        // a name makes it an idea; a photo makes it a specific thing and opens the camera or library.
-        const qIn = $("[data-quick-in]", form);
-        if (qIn) {
-          const qGo = $("[data-quick-go]", form), qPaste = $("[data-quick-paste]", form);
-          const asLink = (raw) => { pickKind("thing", false); form.elements.url.value = raw.trim(); form.elements.url.dispatchEvent(new Event("change")); };
-          const go = () => {
-            const v = qIn.value.trim();
-            if (!v) return qIn.focus();
-            if (/https?:\/\/\S+/i.test(v) || looksLikeLink(v)) return asLink(v);
-            form.elements.title.value = v;
-            form.elements.title.dispatchEvent(new Event("input", { bubbles: true }));
-            pickKind("idea", false);
-          };
-          qIn.addEventListener("input", () => {
-            const v = qIn.value.trim();
-            qGo.hidden = !v; qPaste.hidden = !!v;
-            if (/^https?:\/\/\S+$/i.test(v)) setTimeout(() => qIn.value.trim() === v && asLink(v), 400);
-          });
-          qIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
-          qGo.onclick = go;
-          qPaste.onclick = async () => {
-            let raw = "";
-            try { raw = await navigator.clipboard.readText(); } catch {}
-            if (!raw.trim()) { qIn.focus(); return; }
-            if (/https?:\/\/\S+/i.test(raw)) return asLink(raw);
-            qIn.value = raw.trim(); qIn.dispatchEvent(new Event("input"));
-          };
-          form.querySelectorAll("[data-quick-photo]").forEach((b) => (b.onclick = () => {
-            pickKind("thing", false);
-            form.querySelector(b.dataset.quickPhoto === "cam" ? "[data-photo-btn]" : "[data-photo-lib]")?.click();
-          }));
-        }
+        wireQuick(form, pickKind);
         paintSums();
-        $("#toPurchase", el)?.addEventListener("click", () => editIdea(null, lastWho && others().some((p) => p.id === lastWho) ? lastWho : null, { purchase: true }));
+        $("#toPurchase", el)?.addEventListener("click", () => editIdea(null, lastWho && others().some((p) => p.id === lastWho) ? lastWho : null, { purchase: true, ...(form.elements.title.value ? { carry: { title: form.elements.title.value } } : {}) }));
       }
       if (isNew && (!pick || form.dataset.kind)) setTimeout(() => {
         // On a phone the keyboard would cover Paste and Add, so only a starter idea (something to type) opens it.

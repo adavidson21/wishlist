@@ -20,6 +20,7 @@ import {
 import { groupGiftStarted } from "../lib/notify.js";
 import { decode, livePrice, previewLink, savedLivePrice } from "../lib/products.js";
 import { shareToken } from "../lib/share.js";
+import { setThinking, thinkingOut, thinkingRows } from "../lib/thinking.js";
 import { myGroupIds } from "../lib/social.js";
 import {
   IDEA_SELECT, canSeeIdea, fixGroupBuyer, giftCardsFor, giftOut, groupGiftPush, ideaOut, itemOut, myGroup,
@@ -128,7 +129,8 @@ export default {
     ).bind(memberId, t).all();
     const marks = surpriseRows(allMarks, surprise, me.id);
     // Anyone who bought a wish someone else has marked. Only the people who bought it get to see that.
-    const also = await openAlso(env, memberId);
+    // And anyone thinking about one, for everyone shopping for them.
+    const [also, thinking] = await Promise.all([openAlso(env, memberId), thinkingRows(env, memberId)]);
     // Suggestions shared by others (with everyone, or with your household), plus your own ideas for this person.
     const { results: ideas } = await env.DB.prepare(
       `${IDEA_SELECT}
@@ -170,6 +172,7 @@ export default {
           ...(r.got_self_at ? { gotSelf: true } : {}),
           ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, surprise ? new Map() : nicks, !surprise),
           ...alsoOut(marks.filter((c) => c.item_id === r.id), hideStrangers(surpriseRows(also.filter((c) => c.item_id === r.id), surprise && "peek", me.id), known), me.id, surprise ? new Map() : nicks),
+          ...thinkingOut(hideStrangers(surpriseRows(thinking.filter((c) => c.item_id === r.id), surprise, me.id), known), me.id, surprise ? new Map() : nicks),
           goesWith: link.links.get(r.id) || [],
         })),
       suggestions: visible.filter((i) => !i.mine),
@@ -507,7 +510,7 @@ export default {
       if (!wrote.meta?.changes) await logClaim(env, item, me.id, "blocked", s).run();
       if (!wrote.meta?.changes) fail(409, quantity === 1 ? "Someone already marked this as purchased." : "Someone just got some of these. Check how many are left.");
       // The history (claim_log): a new mark, or switching between your own and the group gift. Not price changes.
-      if (!existing || !!existing.chip_in !== wantChip) await env.DB.batch([logClaim(env, item, me.id, wantChip ? "join" : "mark", s), closeAlso(env, item, me.id)]);
+      if (!existing || !!existing.chip_in !== wantChip) await env.DB.batch([logClaim(env, item, me.id, wantChip ? "join" : "mark", s), closeAlso(env, item, me.id), setThinking(env, itemId, me.id, false)]);
       await fixGroupBuyer(env, itemId);
       const started = wantChip && !groupOthers.length && !existing?.chip_in;
       if (started) ctx?.waitUntil(groupGiftStarted(env, me, item).catch((err) => console.error("group push", err)));
@@ -540,6 +543,20 @@ export default {
         ]);
       }
     }
+    return { ok: true };
+  },
+
+  // Thinking about a wish (on: true) or not anymore (on: false). It stays open for anyone to get.
+  async "POST claim/thinking"(req, env) {
+    const me = await auth(req, env);
+    const { itemId, on } = await body(req);
+    const item = await env.DB.prepare(`SELECT i.id, i.owner_id, i.removed_at, ${ITEM_VISIBLE} AS visible,
+        EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.buyer_id = ?1 AND c.season >= ?3) AS mine FROM items i WHERE i.id = ?2`)
+      .bind(me.id, String(itemId || ""), today()).first();
+    // One answer for your own wishes and ones you can't see.
+    if (!item || item.owner_id === me.id || (on && (!item.visible || item.removed_at))) fail(404, "Item not found.");
+    if (on && item.mine) fail(400, "You're already getting this one.");
+    await setThinking(env, item.id, me.id, !!on).run();
     return { ok: true };
   },
 

@@ -80,7 +80,7 @@ test("a new wish saves to Maybe", async () => {
   const form = page.locator("#itemForm");
   await form.locator('[data-kind-pick="experience"]').first().click();
   await form.locator('[name="title"]').fill("<u>Pottery</u> class");
-  await form.locator('[data-save="maybe"]').click();
+  await form.locator('.actions [data-save="maybe"]').click();
   await page.locator("#itemForm").waitFor({ state: "hidden" });
   const rows = app.w.sql("SELECT title, draft FROM items WHERE owner_id = ? AND title LIKE '%Pottery%'", app.w.alexis.id);
   assert.deepEqual(rows, [{ title: "<u>Pottery</u> class", draft: 1 }]);

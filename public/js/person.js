@@ -3,7 +3,7 @@
 // ---------- someone else's list ----------
 // Filters and sort for someone's list. Reset when you open a different person.
 import { $, DI, LOCK } from "./base.js";
-import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, STAR, addedOn, hash, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
+import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, STAR, addedOn, hash, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, occasionsOf, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
 import { DOTS, giftBox, guidedThisVisit, party, tourEl, wireGiftBox } from "./welcome.js";
 import { CHECK_SM, FILTER_I, LINK_I, MINE_TOOLS_AT, ownOrder, simpleBtn, simpleText } from "./my-list.js";
 import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, cardSub, cardTitle, detailChips, editItem, lkCard, linkBadge, lkStatus, rangeLabel, squarePhoto } from "./add.js";
@@ -22,7 +22,9 @@ function peopleSimple(set) {
   return state.peopleSimple;
 }
 const SORTS = [["top", "Their order"], ["must", "Top picks first"], ["low", "Lowest price"], ["high", "Highest price"], ["new", "Newest"]];
-const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, top: false, bought: false });
+// A wish you said you're thinking about, still open to get.
+const isMaybe = (i) => !!i.thinking?.mine && !i.claim && !i.removed;
+const freshView = () => ({ cat: "all", price: "all", sort: "top", open: false, mine: false, think: false, top: false, bought: false });
 export const inBucket = (c, k) => { const b = PRICE_BUCKETS.find((x) => x[0] === k); return c != null && c >= b[2] && c < b[3]; };
 
 // "Holiday Crew · Fam Squad", one short line under their name, when you're in 2+ circles.
@@ -86,6 +88,8 @@ export async function renderPerson(id) {
   if (view.cat !== "all" && !catCount[view.cat]) view.cat = "all";
   if (view.price !== "all" && !buckets.some(([k]) => k === view.price)) view.price = "all";
 
+  if (view.think && !all.some(isMaybe)) view.think = false; // the last one was taken off
+
   const rank = (i) => (!i.claim ? 0 : i.claim.mine ? 1 : 2);
   const byPrice = (dir) => (a, b) => (a.price_cents == null) - (b.price_cents == null) || dir * ((a.price_cents ?? 0) - (b.price_cents ?? 0));
   const sorter = {
@@ -101,9 +105,10 @@ export async function renderPerson(id) {
     .filter((i) => !view.open || (!i.claim && !i.removed))
     .filter((i) => !view.mine || i.claim?.mine)
     .filter((i) => !view.bought || i.claim)
+    .filter((i) => !view.think || isMaybe(i))
     .filter((i) => !view.top || (i.priority === "must" && !i.removed))
     .slice().sort(sorter);
-  const filtering = view.cat !== "all" || view.price !== "all" || view.open || view.mine || view.top || view.bought;
+  const filtering = view.cat !== "all" || view.price !== "all" || view.open || view.mine || view.think || view.top || view.bought;
 
   // Budget for their next occasion (Christmas or their birthday, whichever comes first), preferring one with a budget.
   let meter = "";
@@ -142,10 +147,11 @@ export async function renderPerson(id) {
     html`<button class="chip" type="button" data-pq=${attr === "pq" ? k : nothing} data-cat=${attr === "cat" ? k : nothing} aria-pressed=${String(on)}>${raw(icon)}${label}${count != null ? html`<span class="chip-n">${count}</span>` : nothing}</button>`;
   const quick = [
     view.price !== "all" ? html`<button class="chip on-chip" type="button" data-poff="price">${PRICE_BUCKETS.find(([k]) => k === view.price)[1]}${xI}</button>` : null,
-    qchip("pq", "all", "All", !filtering || (view.price !== "all" && view.cat === "all" && !view.open && !view.mine && !view.top && !view.bought), all.length),
+    qchip("pq", "all", "All", !filtering || (view.price !== "all" && view.cat === "all" && !view.open && !view.mine && !view.think && !view.top && !view.bought), all.length),
     open.length && open.length < all.length ? qchip("pq", "open", "Still available", view.open, open.length) : null,
     boughtN ? qchip("pq", "bought", "Already bought", view.bought, boughtN, CHECK) : null,
     gettingN && gettingN < boughtN ? qchip("pq", "mine", "You're getting", view.mine, gettingN) : null,
+    all.some(isMaybe) ? qchip("pq", "think", "You're thinking about", view.think, all.filter(isMaybe).length) : null,
     topN ? qchip("pq", "top", "Top picks", view.top, topN, STAR) : null,
     ...(tools && cats.length > 1 ? cats.map(([k, label]) => qchip("cat", k, label, view.cat === k, catCount[k], catIcon(k))) : []),
   ].filter(Boolean);
@@ -242,7 +248,7 @@ export async function renderPerson(id) {
   // All clears every filter; the others switch one on (or off again), one at a time.
   v.querySelectorAll("[data-pq]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.pq, was = k !== "all" && view[k];
-    view.open = view.mine = view.top = view.bought = false;
+    view.open = view.mine = view.think = view.top = view.bought = false;
     if (k === "all") { view.cat = "all"; view.price = "all"; }
     else if (!was) view[k] = true;
     redo();
@@ -272,8 +278,9 @@ export async function renderPerson(id) {
     // A gift you're getting opens its own card, the same one as on Gifts (price, occasion, steps, tracking).
     // A wish that wants several keeps the short sheet, which has How many.
     if (x.claim?.mine && !x.claim.chipIn && (kind === "idea" || (x.gift?.quantity ?? 1) === 1) && openPurchase(kind, x.id)) return;
-    markPurchased(kind, x, name, id, { list: all });
+    getThis(kind, x, name, id, { list: all });
   }));
+  v.querySelectorAll("[data-think]").forEach((b) => (b.onclick = () => toggleThinking(all.find((x) => x.id === b.dataset.think))));
   v.querySelectorAll("[data-also-got]").forEach((b) => (b.onclick = () => boughtToo(all.find((x) => x.id === b.dataset.alsoGot))));
   v.querySelectorAll("[data-also-back]").forEach((b) => (b.onclick = () => notMineToo(all.find((x) => x.id === b.dataset.alsoBack))));
   v.querySelectorAll("[data-chip]").forEach((b) => (b.onclick = () => {
@@ -1013,6 +1020,12 @@ function personRow(i, kind, n = 0, simple = false) {
     foot = [visit, html`<button class="btn small soft" type="button" data-mark=${key}>${raw(GIFT_SM)} I'll get this</button>`,
       kind === "item" && g?.quantity === 1 ? html`<button class="btn small" type="button" data-chip=${key} hidden>${raw(DI("people", 18))} Go in on it together</button>` : nothing];
   }
+  // Thinking about it works like a like: a bubble with a count on the picture, one tap to add or take off yours.
+  // Everyone shopping for them sees it, the wish stays open, and who it is shows in the details.
+  const thinks = kind === "item" && !i.claim && !i.removed && !grp;
+  const thinkN = thinks && i.thinking ? i.thinking.names.length + (i.thinking.mine ? 1 : 0) : 0;
+  const thinkBtn = thinks ? html`<button class="gthink" type="button" data-think=${i.id} aria-pressed=${String(!!i.thinking?.mine)} aria-label=${thinkN ? `${thinkWho(i.thinking)} thinking about it` : "Thinking about it"} title=${thinkN ? `${thinkWho(i.thinking)} thinking about it` : "Thinking about it"}><span>${raw(DI("thought", 18))}${thinkN || nothing}</span></button>` : nothing;
+  if (thinks) foot.splice(2, 0, html`<button class="btn small" type="button" data-think=${i.id} aria-pressed=${String(!!i.thinking?.mine)} hidden>${i.thinking?.mine ? "Stop thinking about it" : "Thinking about it"}</button>`);
   // Two people bought the same thing: only they see this, so one of them can return it.
   if (kind === "item" && i.also) sub.push(alsoLine(i));
   if (i.removed) foot = [html`<span class="taken-line">${i.gotSelf ? `${personName(state.person)} got this themselves` : `Removed by ${personName(state.person)}`}</span>`, ...foot.filter((x) => x !== visit)];
@@ -1031,6 +1044,7 @@ function personRow(i, kind, n = 0, simple = false) {
         : i.claim?.mine ? html`<span class="cbadge ok">${raw(CHECK)}You're getting this</span>`
         : i.claim ? html`<span class="cbadge">${i.claim.buyerName} ${i.claim.many ? "are" : "is"} getting this</span>`
         : grp ? html`<span class="cbadge">Group gift</span>` : null,
+      thinkN ? html`<span class="cbadge">${raw(DI("thought", 15))}${thinkN} thinking about it</span>` : null,
       top ? html`<span class="cbadge gold">${raw(STAR)}Top pick</span>` : null,
       i.url && !i.claim && !i.removed ? live(true) : null,
     ].filter(Boolean);
@@ -1045,7 +1059,7 @@ function personRow(i, kind, n = 0, simple = false) {
   const band = i.claim || i.removed ? html`<span class=${`iband${i.claim?.mine && !i.removed ? "" : " other"}`}>${foot[0]}</span>` : nothing;
   const buttons = i.claim || i.removed ? foot.slice(1) : foot.filter((x) => x !== visit);
   return html`<article class=${`row wish gcard${cls}${band === nothing ? "" : " has-band"} ${fresh ? "" : "slide"}`} data-key=${key} tabindex="0" aria-label=${`Details for ${i.title}`} style=${`animation-delay:${Math.min(n, 12) * 0.03}s`}>
-    <div class="gimg">${raw(tile(i, kind))}${raw(sidePrice(i, kind, paid))}${top ? html`<span class="gtop" role="img" aria-label="Top pick" title="Top pick">${raw(STAR)}</span>` : nothing}${raw(linkBadge(i))}${band}</div>
+    <div class="gimg">${raw(tile(i, kind))}${raw(sidePrice(i, kind, paid))}${top ? html`<span class="gtop" role="img" aria-label="Top pick" title="Top pick">${raw(STAR)}</span>` : nothing}${raw(linkBadge(i))}${thinkBtn}${band}</div>
     <div class="gbody">
       ${cardTitle(i)}
       ${cardSub(i)}
@@ -1058,6 +1072,16 @@ function personRow(i, kind, n = 0, simple = false) {
   </article>`;
 }
 
+// "You're", "Sam is", "You and Sam are".
+const thinkWho = (t) => (t.mine && !t.names.length ? "You're" : `${andList([...(t.mine ? ["You"] : []), ...new Set(t.names)])} ${t.mine || new Set(t.names).size > 1 ? "are" : "is"}`);
+async function toggleThinking(i) {
+  const on = !i.thinking?.mine;
+  try { await api("claim/thinking", { itemId: i.id, on }); }
+  catch (e) { return oops(e.message); }
+  buzz();
+  await render();
+  if (on) toast(`Other shoppers can see you're thinking about it. ${personName(state.person)} can't.`);
+}
 // "Sam bought this too", for the people who both bought a wish (also: { mine, names }, src/lib/claim-log.js).
 function alsoLine(i) {
   const names = andList([...new Set(i.also.names)]);
@@ -1120,6 +1144,7 @@ function wishDetails(card, kind, i, name) {
       ${linked.length ? html`<div class="wd-links"><h4 class="fsec-h">${raw(LINK_I)} Goes with</h4>
         ${linked.map(({ l, p }) => raw(lkCard(p, { tag: LINK_TAGS[l.kind], sub: lkStatus(p), attrs: `data-wd-link="${esc(p.id)}" aria-label="Open ${esc(p.title)}"` })))}</div>` : nothing}
       ${meta ? html`<p class="wd-meta">${meta}</p>` : nothing}
+      ${kind === "item" && i.thinking && !i.claim && !i.removed ? html`<p class="think-line">${raw(DI("thought", 18))}<span>${thinkWho(i.thinking)} thinking about it. Anyone can still get it.</span></p>` : nothing}
       ${kind !== "item" ? nothing : i.also ? alsoLine(i)
         : i.claim && !i.claim.mine && !i.removed ? html`<p class="wd-meta"><button class="linkbtn" type="button" data-also-got=${i.id}>I bought this too</button></p>` : nothing}
       ${btns.length ? html`<div class="wd-actions">
@@ -1143,6 +1168,26 @@ function wishDetails(card, kind, i, name) {
     });
     el.querySelector(".wd-img img")?.addEventListener("error", (e) => { const box = e.target.parentElement; box.classList.remove("photo"); box.innerHTML = iconTile(i.title, i.id); });
   });
+}
+
+// "I'll get this" is one tap: marked for their next occasion at the listed price, with Undo, and Edit for the price,
+// occasion and steps. The sheet still opens when there's something to choose: how many, or wishes that go together.
+export async function getThis(kind, x, name, personId, opts = {}) {
+  const goes = (x.goesWith || []).some((l) => (opts.list || []).some((o) => o.id === l.id && !o.removed));
+  if (x.claim?.mine || goes || (kind === "item" && (x.gift?.quantity ?? 1) !== 1)) return markPurchased(kind, x, name, personId, opts);
+  const path = kind === "item" ? "claim" : "idea/claim", key = kind === "item" ? "itemId" : "ideaId";
+  const occ = occasionsOf(personId)[0];
+  try { await api(path, { [key]: x.id, on: true, price: priceIn(x.price_cents), occasion: occ?.code, ...(kind === "item" ? { chipIn: false, qty: 1 } : {}) }); }
+  catch (e) {
+    // Someone got there first. If this person already bought it, both of them should know.
+    if (kind === "item" && e.status === 409) { await boughtToo({ ...x, claim: null }); return render(); }
+    return oops(e.message);
+  }
+  buzz();
+  state.burst = `${kind}:${x.id}`;
+  await render();
+  toast(`You're getting this${occTag(personId, occ?.code)}`, () => api(path, { [key]: x.id, on: false }).then(render, (e) => oops(e.message)), "Undo", false,
+    { label: "Edit", fn: () => openPurchase(kind, x.id) });
 }
 
 // Group gift sheet, for someone in it: who's buying, everyone's share, and settling up. The buyer marks it bought,

@@ -97,6 +97,9 @@
   .group-line .gbar { flex: 0 0 64px; height: 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--gold, #C9A227) 25%, transparent); overflow: hidden; }
   .group-line .gbar i { display: block; height: 100%; background: var(--gold, #C9A227); border-radius: inherit; }
   .row-sub .linkbtn { align-self: flex-start; padding: 0; }
+  .think-line { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: var(--fs-md); font-weight: 600; line-height: 1.35; }
+  .think-line svg { flex: none; }
+  .wd .think-line { margin: 12px 0 0; }
   .also-line { margin: 0; padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--gold) 16%, transparent); font-size: var(--fs-md); line-height: 1.4; }
   .also-line .linkbtn { display: block; margin-top: 6px; padding: 0; }
   /* Group gift sheet: who's buying, who's in, settling up. */
@@ -307,6 +310,13 @@
   .gtop { top: 11px; right: 11px; }
   .gtop svg { width: 18px; height: 18px; } .gtop svg path { fill: var(--gold); stroke: var(--gold-ink); }
   /* Who's getting it, across the bottom of the picture. */
+  /* Thinking about it: a bubble with a count, bottom right. The button is a full 44px to tap; the pill is what shows. */
+  .gthink { position: absolute; right: 4px; bottom: 2px; z-index: 1; min-width: var(--tap); height: var(--tap); padding: 0 6px; border: 0; background: none; cursor: pointer; display: grid; place-items: center end; }
+  .gthink > span { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 32px; height: 28px; padding: 0 7px; border-radius: var(--r-pill); background: var(--raised); color: var(--ink); font-size: var(--fs-md); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .gthink[aria-pressed="true"] > span { background: var(--brand); color: var(--brand-ink); }
+  .gthink:focus-visible { outline: 0; }
+  .gthink:focus-visible > span { outline: 3px solid var(--brand); outline-offset: 2px; }
+  .gimg:has(.gthink) > .side-price { max-width: calc(100% - 72px); }
   .iband { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; min-height: 34px; padding: 6px 12px; display: flex; gap: 6px; align-items: center; font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; background: var(--ok); color: var(--bg); }
   .iband :is(.mine-line, .taken-line) { color: inherit; font-size: inherit; font-weight: inherit; gap: 6px; }
   .iband .chk { width: auto; height: auto; background: none; color: inherit; }
