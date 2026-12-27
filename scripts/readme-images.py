@@ -112,7 +112,6 @@ rows = [
     ("What you’re getting someone", "Others see “taken” so no doubles", "✓", "✓", "✗"),
     ("Your private gift ideas", "Notes to yourself", "✓", "✗", "✗"),
     ("Suggestions you share", "Ideas for the rest of the circle", "✓", "✓", "✗"),
-    ("The chat about someone", "The back channel", "✓", "✓", "✗"),
 ]
 rh, top = 72, 150
 W, H = 1200, top + len(rows) * rh + 70

@@ -1,18 +1,18 @@
-// The My list tab: your wishes (cards, list and simple views, reorder, filters) and "Ideas for you".
+// The My list tab: your wishes (pictures or a simple list, reorder, filters).
 // An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- my list ----------
 // Two sides behind a switch: Wish list (published, what your circles see; opens by default) and Maybe
 // (drafts only you can see; new wishes start here). A published wish can go back with Move to Maybe.
 import { $, DI, LOCK } from "./base.js";
-import { CAT, CATS, CONFETTI, GIFTBOX, ICON_PATHS, PENCIL, PLUS, PUBLISH_ICON, SPARKS, STAR, api, buzz, catIcon, catOf, closeSheet, createPasskey, esc, estFound, everyone, fetchImages, groupName, guessTip, hash, helpQ, heroTitle, host, iconFor, isGuess, load, money, multi, oops, openSheet, passkeyOk, photoTile, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sidePrice, state, tile, tip, toast, wireForm } from "./core.js";
+import { CAT, CATS, PENCIL, PLUS, PUBLISH_ICON, SPARKS, STAR, api, buzz, catIcon, catOf, closeSheet, createPasskey, esc, estFound, everyone, fetchImages, groupName, guessTip, helpQ, heroTitle, host, isGuess, load, money, multi, oops, openSheet, passkeyOk, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sidePrice, state, tile, tip, toast, wireForm } from "./core.js";
 import { BDAY_NUDGE_KEY, DOTS, STALE_NUDGE_KEY, STARTER_IDEAS, giftBox, oneNudge, openTour, paintInstallCard, party, quickBirthday, readStarter, showBdayNudge, showStaleNudge, wireGiftBox, writeStarter } from "./welcome.js";
-import { EXT_I, addThing, brandOf, confirmRemove, gotSelf, detailChips, editItem, linkBadge, lkCard, nameBlock, range, rangeLabel } from "./add.js";
+import { EXT_I, addThing, brandOf, confirmRemove, gotSelf, editItem, linkBadge, rangeLabel } from "./add.js";
 import { SHARE_IC, startCircleSheet } from "./circles.js";
 import { PRICE_BUCKETS, inBucket } from "./person.js";
 import { CHECK_I } from "./profile.js";
 import { wireFolds } from "./budget.js";
 import { GC, heldCard, myGiftCards, openedCard, pickGiftCards, receivedSection, shareOutside, wireOpened, wireReceived } from "./sharing.js";
-import { circleInviteCards, hhInviteCards, paintPushNudge, seg, wireCircleInvites, wireHhInvites, wireSeg } from "./settings.js";
+import { circleInviteCards, hhInviteCards, paintPushNudge, wireCircleInvites, wireHhInvites } from "./settings.js";
 import { frag, html, nothing, raw, show } from "./view.js";
 export const LINK_I = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
 export const MAYBE_NOTE = `<p class="maybe-note">${LOCK}<span><strong>Only you can see this.</strong></span></p>`;
@@ -22,10 +22,8 @@ const SIMPLE_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" st
 const MINE_PREFS_KEY = "wishlist-mine-view";
 const MINE_SORTS = [["mine", "My order"], ["top", "Top picks first"], ["new", "Newest"], ["low", "Lowest price"], ["high", "Highest price"], ["az", "A to Z"], ["store", "By store"]];
 const MINE_LAYOUTS = [
-  ["list", "List", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><rect x="3" y="4.5" width="3" height="3" rx="1"/><rect x="3" y="10.5" width="3" height="3" rx="1"/><rect x="3" y="16.5" width="3" height="3" rx="1"/></svg>'],
-  ["grid", "Gallery", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>'],
-  ["shelves", "Shelves", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18M3 20h18"/><rect x="5" y="3" width="4" height="6" rx="1"/><rect x="11" y="5" width="3" height="4" rx="1"/><rect x="6" y="13" width="5" height="7" rx="1"/><rect x="14" y="14" width="4" height="6" rx="1"/></svg>'],
-  ["compact", "Simple", SIMPLE_I],
+  ["grid", "Pictures", '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>'],
+  ["compact", "Simple list", SIMPLE_I],
 ];
 // The small "Simple list" switch: one icon button that swaps pictures for plain text rows (name, store, price).
 // pressed: the simple list is showing. Used on My list and on other people's lists.
@@ -43,23 +41,20 @@ function mineFilter() {
       // My order by default (what everyone else sees first). Kept as sortV3 so a sort saved before this became the
       // default doesn't stick. Until you drag, My order is top picks first, then newest.
       sort: MINE_SORTS.some(([k]) => k === saved.sortV3) ? saved.sortV3 : "mine",
-      layout: MINE_LAYOUTS.some(([k]) => k === saved[layoutPref()]) ? saved[layoutPref()] : picDefault(),
-      // The picture layout the Simple list switch goes back to.
-      pics: MINE_LAYOUTS.some(([k]) => k !== "compact" && k === saved[layoutPref() + "Pics"]) ? saved[layoutPref() + "Pics"] : picDefault(),
+      // "list" and "shelves" were layouts once: anyone still on one gets pictures.
+      layout: MINE_LAYOUTS.some(([k]) => k === saved[layoutPref()]) ? saved[layoutPref()] : "grid",
     };
   }
   return state.mineF;
 }
-// Phones and tablets start on Gallery, computers on List. Each remembers its own choice; phones use a new key
-// so everyone's phone starts on Gallery once, whatever it was set to before.
+// Phones and computers each remember their own choice.
 export const onPhone = () => !matchMedia("(min-width: 1024px)").matches;
 const layoutPref = () => (onPhone() ? "layoutPhone" : "layout");
-const picDefault = () => (onPhone() ? "grid" : "list");
 function saveMinePrefs() {
   const f = mineFilter();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(MINE_PREFS_KEY) || "{}"); } catch {}
-  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sortV3: f.sort, [layoutPref()]: f.layout, [layoutPref() + "Pics"]: f.pics })); } catch {}
+  try { localStorage.setItem(MINE_PREFS_KEY, JSON.stringify({ ...saved, sortV3: f.sort, [layoutPref()]: f.layout })); } catch {}
 }
 // The owner's own order (drag to reorder). Wishes not placed yet come first: top picks, then newest.
 // Others see the same order by default (Their order).
@@ -171,7 +166,7 @@ function openMineFilter(items, side, apply) {
   const wire = (el) => {
     const redo = () => { apply(); $("#sheetBody").querySelectorAll(":scope > :not(.grab):not(.sheet-close)").forEach((n) => n.remove()); $("#sheetBody").insertAdjacentHTML("beforeend", body()); wire($("#sheetBody")); };
     el.querySelectorAll("[data-fsort]").forEach((b) => (b.onclick = () => { f.sort = b.dataset.fsort; saveMinePrefs(); redo(); }));
-    el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; if (f.layout !== "compact") f.pics = f.layout; saveMinePrefs(); redo(); }));
+    el.querySelectorAll("[data-flayout]").forEach((b) => (b.onclick = () => { f.layout = b.dataset.flayout; saveMinePrefs(); redo(); }));
     el.querySelectorAll("[data-fprice]").forEach((b) => (b.onclick = () => { f.price = f.price === b.dataset.fprice ? "all" : b.dataset.fprice; redo(); }));
     $("#mfReset", el).onclick = () => { Object.assign(f, { price: "all", sort: "mine" }); saveMinePrefs(); redo(); };
     $("#mfDone", el).onclick = closeSheet;
@@ -185,21 +180,8 @@ function mineItems(items, all, anim) {
   state.mineReorder = mineCanReorder(all);
   if (state.mineReorder) return html`<div class="stack mlist rolist">${[...all].sort(ownOrder).map(reorderRow)}</div>`;
   if (!items.length) return html`<div class="nomatch"><strong>Nothing matches</strong><p>Try another filter or search.</p><button class="btn small" type="button" data-mclear>Show everything</button></div>`;
-  if (f.layout === "grid") return html`<div class="mgrid">${items.map((i, k) => galleryCard(i, anim ? k : -1))}</div>`;
-  if (f.layout === "shelves") {
-    const groups = new Map();
-    for (const i of items) { const k = catOf(i); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(i); }
-    const order = CATS.map(([k]) => k).filter((k) => groups.has(k)).sort((a, b) => groups.get(b).length - groups.get(a).length);
-    let n = 0;
-    return order.map((k) => {
-      const g = groups.get(k);
-      const total = g.reduce((s, i) => s + (i.price_cents || 0), 0);
-      return html`<section class="shelf"><h3 class="shelf-h">${raw(catIcon(k, 17))}<span>${CAT[k].label}</span><small>${g.length}${total ? ` · ${money(total)}` : ""}</small></h3>
-        <div class="shelf-row">${g.map((i) => galleryCard(i, anim ? n++ : -1))}</div></section>`;
-    });
-  }
   if (f.layout === "compact") return html`<div class="clist">${items.map((i, k) => simpleRow(i, anim ? k : -1))}</div>`;
-  return html`<div class="stack mlist">${items.map((i, k) => itemRow(i, anim ? k : -1))}</div>`;
+  return html`<div class="mgrid">${items.map((i, k) => galleryCard(i, anim ? k : -1))}</div>`;
 }
 
 export async function renderMine() {
@@ -250,7 +232,7 @@ export async function renderMine() {
       <strong>No maybes right now</strong>
       <button class="add" type="button" id="maybeAdd">${raw(PLUS)} Add a maybe</button></div>`}
   </div>
-  ${raw(ideasCard(data.items))}`;
+`;
   // Gift cards sit below the wishes, so the list starts with what you'd love. With none yet, a quiet "Add gift cards" shows there instead.
   // Strings in raw() are the app's own cards, built with esc() on every typed value.
   const hasGc = (data.giftCards || []).some((c) => GC[c.brand]);
@@ -260,7 +242,7 @@ export async function renderMine() {
     ${starter}
     ${showStaleNudge(live) ? html`<div class="starter slide" id="staleNudge" style="margin:0 0 14px"><strong>Your list hasn't changed since last year</strong>
       <p>Everyone's starting to shop. Tap a wish to update or remove it, and add anything new you'd love.</p>
-      <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="staleOk">Looks good</button><button class="btn primary" type="button" id="staleAdd">${raw(PLUS)} Drop a hint</button></div></div>` : nothing}
+      <div class="actions" style="margin:0"><button class="btn quiet" type="button" id="staleOk">Looks good</button><button class="btn primary" type="button" id="staleAdd">${raw(PLUS)} Add a wish</button></div></div>` : nothing}
     ${mineToolbar(live, "list")}
     ${itemsBlock}
     ${gcTop}
@@ -270,10 +252,10 @@ export async function renderMine() {
     ${learning ? html`<p class="footnote">Surprises stay hidden from you.</p>` : nothing}` : html`
     ${raw(openedCard(data.askOpened))}${raw(heldCard(held))}
     <div class="maybe-empty slide">
-      ${raw(giftBox("Drop a hint"))}
+      ${raw(giftBox("Add a wish"))}
       <strong>Nothing on your wish list yet</strong>
-      <p>${drafts.length ? `You have ${plural(drafts.length, "maybe", "maybes")}. Publish one when you're ready ${state.groups.length ? "for your circles to see it" : "to share it"}.` : "Drop a hint about something you'd love."}</p>
-      ${drafts.length ? html`<button class="add" type="button" data-mview="maybe">${raw(LOCK)} See my maybes</button>` : html`<button class="add" type="button" id="listAdd">${raw(PLUS)} Drop a hint</button>`}
+      <p>${drafts.length ? `You have ${plural(drafts.length, "maybe", "maybes")}. Publish one when you're ready ${state.groups.length ? "for your circles to see it" : "to share it"}.` : "Add something you'd love."}</p>
+      ${drafts.length ? html`<button class="add" type="button" data-mview="maybe">${raw(LOCK)} See my maybes</button>` : html`<button class="add" type="button" id="listAdd">${raw(PLUS)} Add a wish</button>`}
     </div>
     ${gcTop}`;
   const nameTwin = !state.me.lastName && everyone().some((x) => x.id !== state.me.id && x.name.toLowerCase() === state.me.name.toLowerCase());
@@ -285,11 +267,11 @@ export async function renderMine() {
     ? html`${switcher}<div id="mPanel" role="tabpanel" aria-labelledby=${view === "maybe" ? "msMaybe" : "msList"}>${view === "maybe" ? maybeSection
       : html`${liveSection}${hasGc ? nothing : raw(myGiftCards([]))}${raw(receivedSection(data.received, null, data.gotSelfShared ?? null))}${raw(shareRow())}`}</div>`
     : html`<div class="empty">
-      ${raw(giftBox("Drop your first hint"))}
+      ${raw(giftBox("Add your first wish"))}
       <strong>Let's start your list</strong>
       <p>A name is all you need.${raw(tip("New wishes start in Maybe, where only you see them, until you publish."))}</p>
       <div class="idea-chips">${STARTER_IDEAS.map(([e, l], k) => html`<button class="chip" type="button" data-idea=${k} style=${`animation-delay:${0.2 + k * 0.07}s`}>${raw(DI(e, 18))} ${l}</button>`)}</div>
-      <button class="add big shine" type="button" id="addFirst">${raw(PLUS)} Drop your first hint</button>
+      <button class="add big shine" type="button" id="addFirst">${raw(PLUS)} Add your first wish</button>
       <p class="footnote">Surprises stay hidden from you.</p>
     </div>
     ${data.giftCards?.length ? raw(myGiftCards(data.giftCards)) : nothing}
@@ -337,176 +319,13 @@ export async function renderMine() {
   wireGiftBox(v, () => addThing());
   wireMineItems(v, data.items);
   wireMineTools(v, sideItems, data.items);
-  wireIdeas(v, data.items);
   wireOpened(v, data.askOpened);
   wireReceived(v);
   $("#shareOut", v)?.addEventListener("click", () => shareOutside(state.me.shareToken || null));
   $("#soloCircle", v)?.addEventListener("click", () => startCircleSheet());
   wirePasskeyNudge(v);
 }
-// ---------- "Ideas for you" on My list ----------
-// Gemini suggests new wishes from the names and brands already on your list (POST recommend). Loads when tapped,
-// to keep AI use low, and the last batch is kept on this device for a few days. Tapping a row opens the store;
-// the + saves it to Maybe. Off in Settings (members.ideas_off) hides the card everywhere.
-const IDEAS_KEY = "wishlist-ideas";
-const IDEAS_KEEP_MS = 3 * 86_400_000;
-const IDEAS_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>';
-const ideaKey = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-function ideasState() {
-  if (!state.ideas || state.ideas.who !== state.me.id) {
-    let saved = null;
-    try { saved = JSON.parse(localStorage.getItem(IDEAS_KEY) || "null"); } catch {}
-    const fresh = saved && saved.who === state.me.id && Date.now() - saved.at < IDEAS_KEEP_MS;
-    state.ideas = fresh ? { ...saved, status: saved.list.length ? "shown" : "idle" } : { who: state.me.id, at: 0, list: [], seen: [], status: "idle" };
-  }
-  return state.ideas;
-}
-function saveIdeas() {
-  const s = state.ideas;
-  try { localStorage.setItem(IDEAS_KEY, JSON.stringify({ who: s.who, at: s.at, list: s.list, seen: s.seen.slice(-24) })); } catch {}
-}
-const ideasOn = (items) => !state.me.ideasOff && items.length >= 2;
-function ideasCard(items) {
-  if (!ideasOn(items)) return "";
-  return `<section class="ideas slide" id="ideasCard" aria-labelledby="ideasH">${ideasInner(items)}</section>`;
-}
-function ideasInner(items) {
-  const s = ideasState();
-  const have = new Set(items.map((i) => ideaKey(i.title)));
-  const head = `<div class="ideas-h"><span class="ideas-ic">${IDEAS_I}</span>
-    <span class="ideas-t"><strong id="ideasH">Ideas for you</strong><small>Based on your list</small></span>
-    ${s.status === "shown" ? `<button class="btn small quiet" type="button" data-ideas-more>More ideas</button>` : ""}</div>`;
-  if (s.status === "loading") return head + `<div class="ideas-load">
-      <div class="ideas-stage" aria-hidden="true"><span class="ideas-box">${GIFTBOX}</span>
-        ${IDEAS_POPS.map((ic, k) => `<i class="pop t${k % 4}" style="--k:${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON_PATHS[ic]}"/></svg></i>`).join("")}</div>
-      <p class="ideas-say" role="status" aria-live="polite">${IDEAS_SAYS[0]}</p>
-      <div class="ideas-bar" aria-hidden="true"><i></i></div>
-    </div>
-    <div class="ideas-grid" aria-hidden="true">${"<div class=\"itile ghost\"><span class=\"itile-pic\"></span><span class=\"itile-txt\"><b></b><b></b></span></div>".repeat(3)}</div>`;
-  if (s.status === "error") return head + `<p class="ideas-msg">${esc(s.error)}</p><button class="btn wide" type="button" data-ideas-go>Try again</button>`;
-  if (s.status === "shown" && s.list.length) {
-    // Compact rows: a small photo of the product (looked up after the ideas show when it came back without one), the
-    // name and why it fits, price and store. Tap opens the store; + saves it to Maybe; × hides it.
-    return head + `<div class="ideas-grid">${s.list.map((x, i) => {
-      const got = have.has(ideaKey(x.title));
-      const price = x.price ? money(Math.round(x.price * 100)) : range(x.price_low, x.price_high).replace("Usually ", "").replace(" to ", "-");
-      const looking = !x.image && !x.looked;
-      const meta = [price, x.link === "product" ? x.store : `Search ${x.store}`].filter(Boolean).join(" · ");
-      return `<div class="itile${got ? " got" : ""}">
-        <div class="itile-pic${looking ? " looking" : ""}">${x.image ? `<img class="ipic" src="${esc(x.image)}" alt="" loading="lazy" data-t="${esc(x.title)}">` : ideaTile({ ...x, image: null })}</div>
-        <a class="itile-txt" href="${esc(x.url)}" target="_blank" rel="noopener"><strong>${esc(x.title)}</strong>${x.detail ? `<small>${esc(x.detail)}</small>` : ""}<span class="where">${esc(meta)}</span></a>
-        ${got ? `<span class="idea-got">${CHECK_SM} Added</span>`
-          : `<button class="idea-add" type="button" data-idea-add="${i}" aria-label="Add to Maybe: ${esc(x.title)}" title="Add to Maybe">${PLUS}</button>
-             <button class="idea-x" type="button" data-idea-x="${i}" aria-label="Not for me: ${esc(x.title)}" title="Not for me">×</button>`}
-      </div>`;
-    }).join("")}</div>`;
-  }
-  const none = s.status === "shown" ? `<p class="ideas-msg">No new ideas right now. Add a few more wishes, then try again.</p>` : "";
-  return head + none + `<button class="btn wide" type="button" data-ideas-go>${IDEAS_I} Show ideas</button>`;
-}
-// The wait can be 10 to 30 seconds (Gemini plus checking stores), so it gets a little show: the gift box hops and
-// ideas pop out, a line of chatter changes every couple of seconds, and a bar creeps along.
-// The small picture on an idea: its photo (falls back to the drawing if it won't load, like wishes), or the drawing
-// for its name, or for the category Gemini picked when the name doesn't say.
-export function ideaTile(x) {
-  if (x.image) return photoTile(x.image, x.title, x.title);
-  const byName = iconFor(x.title);
-  const icon = byName !== "gift" ? byName : CAT[x.category]?.icon || "gift";
-  return `<span class="tile t${hash(x.title) % 4}" data-tile-title="${esc(x.title)}" data-tile-id="${esc(x.title)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON_PATHS[icon]}"/></svg></span>`;
-}
-const IDEAS_POPS = ["toy", "book", "headphones", "shirt", "candle", "mug", "gem", "treat"]; // drawings from ICON_PATHS
-const IDEAS_SAYS = ["Peeking at your list...", "Figuring out your vibe...", "Asking the elves for ideas...", "Skipping anything you already have...",
-  "Checking store shelves...", "Comparing prices...", "Finding the photos...", "Wrapping them up...", "Almost there, tying the bows..."];
 export const CHECK_SM = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-function wireIdeas(v, items) {
-  const card = $("#ideasCard", v);
-  if (!card) return;
-  const paint = () => { card.innerHTML = ideasInner(items); wire(); };
-  async function fetchIdeas(more) {
-    const s = ideasState();
-    s.status = "loading";
-    paint();
-    let say = 0;
-    const talk = setInterval(() => {
-      const el = $(".ideas-say", card);
-      if (!el) return clearInterval(talk);
-      say = Math.min(say + 1, IDEAS_SAYS.length - 1);
-      el.classList.remove("in");
-      void el.offsetWidth;
-      el.textContent = IDEAS_SAYS[say];
-      el.classList.add("in");
-    }, 2600);
-    try {
-      const avoid = more ? s.seen : [];
-      const { suggestions } = await api("recommend", { avoid });
-      s.list = suggestions;
-      s.seen = [...new Set([...(more ? s.seen : []), ...suggestions.map((x) => x.title)])];
-      s.at = Date.now();
-      s.status = "shown";
-      saveIdeas();
-    } catch (e) {
-      if (e.detail) console.warn("Ideas:", e.detail);
-      if (e.status === 403) { clearInterval(talk); state.me.ideasOff = true; card.remove(); return; }
-      s.status = "error";
-      s.error = e.message;
-    }
-    clearInterval(talk);
-    if (card.isConnected) paint();
-  }
-  // Ideas that came back without a photo: look each one up once (it can also turn a store search into the product page).
-  function findPhotos() {
-    const s = ideasState();
-    if (s.status !== "shown") return;
-    for (const x of s.list) {
-      if (x.image || x.looked) continue;
-      x.looked = true;
-      api("recommend/photo", { title: x.title, url: x.url, link: x.link }).then((r) => {
-        if (r?.image) x.image = r.image;
-        if (r?.link === "product" && x.link !== "product") Object.assign(x, { url: r.url, store: r.store, link: "product", ...(r.price ? { price: r.price } : {}) });
-      }, () => {}).finally(() => { saveIdeas(); if (card.isConnected && ideasState() === s) paint(); });
-    }
-  }
-  function wire() {
-    findPhotos();
-    card.querySelectorAll("[data-ideas-go]").forEach((b) => (b.onclick = () => fetchIdeas(false)));
-    card.querySelector("[data-ideas-more]")?.addEventListener("click", () => fetchIdeas(true));
-    card.querySelectorAll("[data-idea-x]").forEach((b) => (b.onclick = () => {
-      const s = ideasState();
-      s.list.splice(+b.dataset.ideaX, 1);
-      saveIdeas();
-      paint();
-    }));
-    card.querySelectorAll("[data-idea-add]").forEach((b) => (b.onclick = async () => {
-      const x = ideasState().list[+b.dataset.ideaAdd];
-      if (!x) return;
-      b.disabled = true;
-      try {
-        const product = x.link === "product";
-        // Saved to Maybe (a new wish of your own starts there). A store link fills its photo in the background.
-        const { id } = await api("item/save", { title: x.title, url: x.url || "", image: x.image || undefined, price: product && x.price ? String(x.price) : "",
-          priceAuto: product && x.price ? true : undefined, unfilled: product || undefined });
-        items.push({ id, title: x.title, draft: 1 });
-        // Ideas live on the Maybe side, so the new maybe shows up right above them.
-        if (state.mineView === "maybe") { state.stale = true; state.flash = id; state.bumpCount = "maybe"; buzz(); render(); toast("Saved to Maybe", () => api("item/remove", { id }).then(() => { state.stale = true; render(); }, (e) => oops(e.message))); return; }
-        state.myItems = items;
-        const chip = $("#msMaybe .chip-n", v);
-        if (chip) chip.textContent = String(items.filter((i) => i.draft).length);
-        buzz();
-        paint();
-        toast("Saved to Maybe", () => api("item/remove", { id }).then(() => {
-          const k = items.findIndex((i) => i.id === id);
-          if (k >= 0) items.splice(k, 1);
-          if (chip) chip.textContent = String(items.filter((i) => i.draft).length);
-          if (card.isConnected) paint();
-        }, (e) => oops(e.message)));
-      } catch (e) {
-        b.disabled = false;
-        oops(e.message);
-      }
-    }));
-  }
-  wire();
-}
 // The small "share outside your circles" link at the end of My list.
 // Solo, signed in on just this device for a week, no passkey: one card to save one, until it's done or dismissed.
 const PK_NUDGE = "wishlist-pk-nudge";
@@ -541,7 +360,6 @@ function wireMineItems(root, all) {
     el.onclick = (e) => { if (!e.target.closest("a, button") && Date.now() - dragDoneAt > 400) editItem(item); };
     el.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); editItem(item); } };
   });
-  wireLinkDrag(root, all);
   wireReorder(root, all);
   root.querySelectorAll("[data-star]").forEach((b) => (b.onclick = () => toggleTopPick(all.find((i) => i.id === b.dataset.star), b)));
   root.querySelectorAll("[data-publish]").forEach((b) => (b.onclick = () => confirmPublish(all.find((i) => i.id === b.dataset.publish))));
@@ -649,101 +467,8 @@ function saveOrder(box, all) {
   orderSave = setTimeout(() => api("item/order", { ids }).catch((e) => { oops(e.message); state.stale = true; render(); }), 300);
 }
 
-// Drag to link: press and hold a wish on My list, drag it onto another, and drop to link them (Goes with).
-// Works with touch and a mouse. Scrolling is blocked only while something is lifted.
+// When a row was last let go, so the tap that ends a drag doesn't also open the wish.
 let dragDoneAt = 0;
-function wireLinkDrag(root, all) {
-  const cards = [...root.querySelectorAll(".row.mrow[data-id]")];
-  if (cards.length < 2) return;
-  cards.forEach((card) => {
-    card.addEventListener("contextmenu", (e) => { if (card.dataset.pressing) e.preventDefault(); });
-    card.addEventListener("pointerdown", (e) => {
-      if (e.button > 0 || e.target.closest("a, button")) return;
-      const x0 = e.clientX, y0 = e.clientY;
-      card.dataset.pressing = "1";
-      const stop = () => { clearTimeout(t); delete card.dataset.pressing; card.removeEventListener("pointermove", far); };
-      const far = (ev) => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) stop(); };
-      const t = setTimeout(() => { stop(); liftCard(card, x0, y0, all); }, 380);
-      card.addEventListener("pointermove", far);
-      card.addEventListener("pointerup", stop, { once: true });
-      card.addEventListener("pointercancel", stop, { once: true });
-    });
-  });
-}
-function liftCard(card, x0, y0, all) {
-  const r = card.getBoundingClientRect();
-  const ghost = card.cloneNode(true);
-  ghost.className += " lk-ghost";
-  Object.assign(ghost.style, { width: r.width + "px", left: r.left + "px", top: r.top + "px", animation: "none" });
-  document.body.append(ghost);
-  card.classList.add("lk-lifted");
-  document.body.classList.add("lk-dragging");
-  buzz();
-  let over = null, x = x0, y = y0, raf = 0;
-  const at = (cx, cy) => {
-    x = cx; y = cy;
-    ghost.style.translate = `${x - x0}px ${y - y0}px`;
-    const hit = document.elementFromPoint(x, y)?.closest(".row.mrow[data-id]");
-    const next = hit && hit !== card ? hit : null;
-    if (next !== over) { over?.classList.remove("lk-over"); next?.classList.add("lk-over"); if (next) buzz(); over = next; }
-  };
-  // Scroll the page when the card is held near the top or bottom.
-  const edge = () => {
-    const d = y < 90 ? -10 : y > innerHeight - 110 ? 10 : 0;
-    if (d) { scrollBy(0, d); at(x, y); }
-    raf = requestAnimationFrame(edge);
-  };
-  raf = requestAnimationFrame(edge);
-  const onPointer = (e) => at(e.clientX, e.clientY);
-  const onTouch = (e) => { e.preventDefault(); const t = e.touches[0]; if (t) at(t.clientX, t.clientY); };
-  const done = () => {
-    cancelAnimationFrame(raf);
-    removeEventListener("pointermove", onPointer);
-    removeEventListener("touchmove", onTouch);
-    removeEventListener("pointerup", done);
-    removeEventListener("touchend", done);
-    removeEventListener("pointercancel", onCancel);
-    ghost.remove();
-    card.classList.remove("lk-lifted");
-    over?.classList.remove("lk-over");
-    document.body.classList.remove("lk-dragging");
-    dragDoneAt = Date.now();
-    const a = all.find((i) => i.id === card.dataset.id), b = over && all.find((i) => i.id === over.dataset.id);
-    if (a && b) linkSheet(a, b);
-  };
-  // A touch drag can't scroll the page (touchmove is cancelled), so pointercancel only comes from the system.
-  const onCancel = (e) => { if (e.pointerType !== "touch") done(); };
-  addEventListener("pointermove", onPointer);
-  addEventListener("touchmove", onTouch, { passive: false });
-  addEventListener("pointerup", done);
-  addEventListener("touchend", done);
-  addEventListener("pointercancel", onCancel);
-}
-// After a drop: pick how the two go together, then link them.
-function linkSheet(a, b) {
-  const sub = (o) => (o.draft ? "In Maybe" : o.price_cents != null ? money(o.price_cents) : "");
-  const why = (k) => (k === "needs" ? `You only want ${a.title} if you get ${b.title}. ${b.title} is fine on its own.` : "Nobody gets one without the other.");
-  // lkCard and seg are the app's own markup (lkCard escapes the titles it draws).
-  openSheet(html`
-    <h3>Link these?</h3>
-    <div class="lk-pair">${raw(lkCard(a, { sub: sub(a), extra: " " }))}<span class="lk-join">${raw(LINK_I.replace('width="13" height="13"', 'width="18" height="18"'))}</span>${raw(lkCard(b, { sub: sub(b), extra: " " }))}</div>
-    <div class="goes-kind">${raw(seg("How they go together", [["together", "Both or neither"], ["needs", "Only with it"]], "together", "two"))}<p class="hint" data-why>${why("together")}</p></div>
-    <button class="btn primary wide" type="button" id="lkGo">${raw(LINK_I)} Link them</button>`, (el) => {
-    let kind = "together";
-    wireSeg($(".seg", el), (v) => { kind = v; $("[data-why]", el).textContent = why(v); });
-    $("#lkGo", el).onclick = async () => {
-      try {
-        await api("item/link", { id: a.id, with: b.id, kind });
-        closeSheet();
-        buzz();
-        toast(kind === "needs" ? `Linked. ${a.title} only comes with ${b.title}.` : "Linked. Both or neither.", () => api("item/link", { id: a.id, kind: null }).then(() => { state.stale = true; render(); }, (e) => oops(e.message)));
-        state.stale = true;
-        render();
-      } catch (e) { oops(e.message); }
-    };
-  });
-}
-
 // Filters repaint just the cards (no refetch, no re-animating the page), so typing in search keeps focus.
 function wireMineTools(v, sideItems, all) {
   const f = mineFilter();
@@ -778,7 +503,7 @@ function wireMineTools(v, sideItems, all) {
       repaint();
     });
     $("#mSimple", v)?.addEventListener("click", () => {
-      f.layout = f.layout === "compact" ? f.pics || picDefault() : "compact";
+      f.layout = f.layout === "compact" ? "grid" : "compact";
       saveMinePrefs();
       repaint();
     });
@@ -858,21 +583,6 @@ const publishBtn = (i) => html`<button class="publish-btn sm" type="button" data
 // How a card comes in: drops in when it's the one you just added, else slides in, one after another.
 const cardAnim = (i, n) => state.flash === i.id ? " drop" : n < 0 ? "" : " slide";
 const cardDelay = (anim, n, step) => anim === " slide" ? `animation-delay:${Math.min(n, 12) * step}s` : "";
-function itemRow(i, n = 0) {
-  const top = i.priority === "must";
-  const anim = cardAnim(i, n);
-  return html`<div class=${`row mrow${i.draft ? " draft" : ""}${top && !i.draft ? " is-top" : ""}${anim}`} style=${cardDelay(anim, n, 0.035)} role="button" tabindex="0" data-id=${i.id} aria-label=${`Edit ${i.title}`}>
-    <div class="side">${raw(tile(i, "item"))}${raw(sidePrice(i, "item"))}</div>
-    <div class="row-main">
-      ${nameBlock(i)}
-      ${raw(detailChips(i, { store: true }))}
-      ${i.notes ? html`<span class="row-notes clamp">${i.notes}</span>` : nothing}
-      ${i.draft ? nothing : hiddenTag(i)}
-    </div>
-    <div class="mrow-act">${i.draft ? publishBtn(i) : starBtn(i)}${moreBtn(i)}</div>
-    ${state.burst === "pub:" + i.id && !reduceMotion() ? html`<span class="burst" aria-hidden="true">${raw(CONFETTI)}</span>` : nothing}
-  </div>`;
-}
 // Simple list row for My list: no picture, just the name, store and details on one quiet line, the price, and the
 // same small action as the card (Top pick star, or Publish in Maybe). Tapping it edits, like a card.
 function simpleRow(i, n = 0) {
@@ -982,7 +692,7 @@ function galleryCard(i, n = 0) {
       ${moreBtn(i)}
       <span class="gtitle">${brand ? html`<b>${brand}</b> ` : nothing}${title}</span>
       ${sub.length ? html`<span class="gsub">${sub}</span>` : nothing}
-      ${i.draft ? publishBtn(i) : nothing}
+      ${i.draft ? publishBtn(i) : hiddenTag(i)}
     </div>
   </div>`;
 }

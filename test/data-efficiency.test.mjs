@@ -1,5 +1,5 @@
 // Database work the app skips when there's nothing to do (D1 bills every row read and written): rate-limit counts
-// only when a store or Gemini is really asked, chat polls with nothing new, and the hourly wish digest on a quiet hour.
+// only when a store or Gemini is really asked, and the hourly wish digest on a quiet hour.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { world } from "./harness.mjs";
@@ -23,17 +23,19 @@ test("background lookups with a saved answer don't count against limits (no data
   assert.equal(counts(w), before);
 });
 
-test("a chat poll with nothing new writes nothing", async () => {
+test("the nightly run deletes chat messages and feed posts older than six months and keeps newer ones", async () => {
+  // The chat and the activity feed are gone from the app; the privacy page promises what's left goes too.
   const w = world();
   const c = w.circle();
-  const ann = w.person("Ann", { circle: c });
-  const bea = w.person("Bea", { circle: c });
-  w.person("Cy", { circle: c });
-  const first = await w.api(ann, "GET chat", { member: bea.id, group: c });
-  w.run("DELETE FROM chat_reads");
-  const poll = await w.api(ann, "GET chat", { member: bea.id, group: c, after: first.now });
-  assert.deepEqual(poll.messages, []);
-  assert.equal(w.sql("SELECT COUNT(*) AS n FROM chat_reads")[0].n, 0);
+  const ann = w.person("Ann", { circle: c }), bea = w.person("Bea", { circle: c });
+  const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+  for (const [id, days] of [["old", 200], ["new", 100]]) {
+    w.run("INSERT INTO chat_messages (id, group_id, subject_id, author_id, body, created_at) VALUES (?, ?, ?, ?, 'hi', ?)", id, c, bea.id, ann.id, ago(days));
+    w.run("INSERT INTO feed (id, kind, actor_id, created_at, updated_at) VALUES (?, 'post', ?, ?, ?)", id, ann.id, ago(days), ago(days));
+  }
+  await runSchedule({ ...w.env, PUSH_DEV_HOUR: "3" });
+  assert.deepEqual(w.sql("SELECT id FROM chat_messages").map((r) => r.id), ["new"]);
+  assert.deepEqual(w.sql("SELECT id FROM feed").map((r) => r.id), ["new"]);
 });
 
 test("the wish digest leaves its cursor alone on an hour with no new wishes, and moves it once there are", async () => {

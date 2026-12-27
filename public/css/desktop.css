@@ -65,7 +65,6 @@
     .hero h1 { font-size: 46px; }
     .hero.tall h1 { font-size: 44px; }
     .kicker { font-size: 16px; }
-    .big-num { font-size: 76px; }
     .hero-meter { max-width: 620px; }
     .hero-row .avatar.big { width: 68px; height: 68px; font-size: 30px; }
     .p-head .avatar.big { width: 56px; height: 56px; font-size: 24px; }
@@ -97,7 +96,7 @@
     .hh { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
     .hh-name { grid-column: 1 / -1; margin-bottom: 2px; }
     .hh .member + .member { margin-top: 0; }
-    .maybe-note, .count-line, .subtle { max-width: 720px; }
+    .maybe-note, .subtle { max-width: 720px; }
     .add.soft { max-width: 520px; justify-self: start; }
     .gc-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 18px 16px; }
     .gc-row { grid-template-columns: none; grid-auto-columns: 170px; gap: 16px; margin: 6px -8px 4px; padding: 6px 8px 12px; scroll-padding-inline: 8px; }
@@ -108,7 +107,6 @@
     .toolbar .chips { flex-wrap: wrap; overflow: visible; margin: 0 0 10px; padding: 0; }
     #view .stack.mlist { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; align-items: start; }
     .mgrid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
-    .shelf-row { grid-auto-columns: 190px; gap: 16px; margin: 0 -8px; padding: 8px 8px 12px; scroll-padding-inline: 8px; }
     .mchips { flex-wrap: wrap; overflow: visible; margin: 12px 0 0; padding: 0; }
     .msearch { max-width: 420px; }
     .mswitch { max-width: 440px; }
@@ -122,15 +120,12 @@
     .person-side .chip { min-height: 38px; padding: 0 12px; font-size: 14px; gap: 6px; }
     .person-side .chip-n { min-width: 20px; height: 20px; font-size: 12px; }
     .person-side .stat { padding: 12px 10px 10px; }
-    .person-side .toolbar-row { flex-direction: column; align-items: stretch; gap: 6px; }
     .person-side .sort select { width: 100%; }
-    .person-side .toolbar-row .spacer { display: none; }
     #view .person-main .stack { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
     .person-main > .label:first-child, .person-main > .stack:first-child { margin-top: 0; }
 
     /* Budget: one readable column of people */
     .b-people { max-width: 760px; }
-    #view .b-main .stack { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; }
 
     /* Settings: section nav on the left, the picked section on the right */
     body[data-view="settings"] #view { max-width: 980px; }

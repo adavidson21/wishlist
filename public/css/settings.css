@@ -24,7 +24,6 @@
   .pc-faces .avatar + .avatar { margin-left: -8px; }
   .pc-more { margin-left: 6px; color: var(--muted); font-size: 13px; font-weight: 700; }
   .pc-sub { color: var(--muted); font-size: 14px; }
-  .pc-look { color: var(--ink); font-weight: 600; }
   .pc-circles { cursor: default; }
   .hh-kid { margin: -4px 0 14px; font-size: 15px; }
   /* Settings > People you look after: one row per person, grouped, with the next thing to do. */
@@ -127,11 +126,6 @@
   .kind-field { display: block; margin-bottom: 16px; }
   .kind-field > span { display: block; font-size: 16px; font-weight: 700; margin-bottom: 7px; }
   .kind-pick { display: flex; flex-wrap: wrap; gap: 8px; }
-  .mg-hh { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 14px; color: var(--muted); font-size: 15px; }
-  .mg-hh strong { color: var(--ink); }
-  .mg-hh .avatar { width: 32px; height: 32px; font-size: 14px; }
-  .mg-hh .mg-txt { flex: 1; min-width: 0; }
-  .mg-hh .linkbtn { display: block; padding: 0; margin-top: 2px; font-size: 14px; }
   .mg-peek { margin: 14px 0 0; }
   .mg-top { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
   .mg-top > div { flex: 1; min-width: 0; }
@@ -161,7 +155,6 @@
   .pchip.off-chip { background: transparent; border: 1px dashed var(--line, currentColor); color: var(--muted); font-weight: 600; }
   .offapp-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--line, currentColor); color: var(--muted); font-size: 14px; }
   /* Circles tab: catch-up tiles, filter row and search under the heading, household cards. */
-  .c-controls { display: grid; gap: 10px; margin-top: 10px; }
   /* Circles tab: the circle picker is the header's kicker line and search is a header pill (see renderFamily).
      The search box shows as a row under the header only while it's open. */
   .c-toprow { display: flex; }
@@ -178,16 +171,9 @@
   .c-lbl { display: flex; align-items: center; justify-content: space-between; margin: 18px 2px 8px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   #view > .c-lbl:first-child, #view > .lit-host > .c-lbl:first-child { margin-top: 0; }
   .c-evlbl + .c-toprow { margin-bottom: 10px; }
-  .c-lbl-acts { display: flex; align-items: center; gap: 6px; }
   .c-lbl .c-stoggle { width: 36px; height: 36px; margin: -8px -8px -8px 0; display: grid; place-items: center; color: var(--brand); }
   .c-lbl .linkbtn { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0; letter-spacing: 0; text-transform: none; font-size: 15px; }
   .c-lbl .linkbtn .chev { width: 14px; height: 14px; color: currentColor; }
-  .cnew { margin-top: 0; gap: 12px; padding: 4px 2px 2px; }
-  .cnew .cu { width: 64px; padding: 0; background: none; box-shadow: none; gap: 4px; }
-  .cnew .cu .avatar { width: 54px; height: 54px; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4.5px var(--brand); }
-  .cnew .cu > strong { font-size: 13px; }
-  .cnew .cu-why { font-size: 12px; font-weight: 800; color: var(--brand); white-space: nowrap; }
-  .cnew .cu-post .avatar { background: var(--soft); color: var(--brand); box-shadow: none; }
   /* Circles home: countdown, Fresh wishes, Your gift pile, Still need a gift for, Featured gift, then Everyone (rows show up to 3 wish previews). */
   .c-count { width: 100%; display: flex; align-items: center; gap: 12px; margin-top: 0; padding: 10px 12px 10px 10px; border: 0; border-radius: var(--r); text-align: left;
     background: linear-gradient(120deg, color-mix(in srgb, var(--hero) 80%, #c2385a), var(--hero)); color: var(--hero-ink); box-shadow: var(--shadow); }
@@ -210,39 +196,6 @@
   .snow.summer i { background: var(--c, #F1D08A); box-shadow: 0 0 6px var(--c, #F1D08A); }
   .snow.fall i { background: var(--c, #F2C27A); border-radius: 0 80% 0 80%; width: calc(var(--s) * 1.8); height: calc(var(--s) * 1.2); }
   @keyframes snowFall { to { transform: translate(var(--x), 260px); } }
-  .gp { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 10px 6px; border: 0; border-radius: var(--r); background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
-  .gp-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 2px 0; border-radius: 12px; }
-  .gp-cell b { font-family: var(--display); font-size: 19px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .gp-cell small { color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
-  .gp-stack { display: flex; height: 22px; align-items: flex-end; }
-  .gp-stack > * + * { margin-left: -5px; }
-  .gp-none .gp-stack { opacity: .35; filter: grayscale(1); }
-  .gp-hot { background: color-mix(in srgb, var(--gold) 16%, transparent); }
-  .gp-hot small { color: color-mix(in srgb, var(--gold) 55%, var(--ink)); }
-  .c-recent { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 8px -18px 0; padding: 2px 18px 4px; }
-  .c-recent::-webkit-scrollbar { display: none; }
-  .rb { flex: none; display: flex; align-items: center; gap: 8px; max-width: 200px; padding: 6px 12px 6px 6px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); text-align: left; }
-  .rb .tile { width: 36px; height: 36px; border-radius: 10px; flex: none; padding: 0; box-shadow: none; }
-  .rb .tile svg { width: 18px; height: 18px; }
-  .rb .tile.photo { padding: 2px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
-  .rb .tile.photo img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
-  .rb-txt { min-width: 0; display: flex; flex-direction: column; }
-  .rb-txt strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rb-txt small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gotd { display: flex; gap: 14px; align-items: center; padding: 12px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
-  .gotd > .tile { width: 96px; height: 96px; border-radius: 16px; flex: none; }
-  .gotd > .tile svg { width: 40px; height: 40px; }
-  .gotd-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .gotd-who { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 700; }
-  .gotd-who .avatar { width: 22px; height: 22px; font-size: 10px; }
-  .gotd-txt strong { font-family: var(--display); font-size: 18px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .gotd-txt small { color: var(--muted); font-size: 13.5px; }
-  .gotd-fav { display: inline-flex; align-items: center; gap: 3px; color: color-mix(in srgb, var(--gold) 60%, var(--ink)); font-weight: 700; }
-  .gotd-fav svg { width: 14px; height: 14px; fill: var(--gold); stroke: var(--gold); }
-  .gotd-btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-  @media (min-width: 1024px) { .gotd { max-width: 620px; }
-    .gp-wrap { display: flex; align-items: center; gap: 14px; } .gp { flex: none; width: 460px; }
-    .gp-wrap .c-recent { flex: 1; min-width: 0; margin: 0; padding: 2px; flex-wrap: wrap; overflow: visible; } }
   .c-need { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 2px 18px 4px; scroll-snap-type: x proximity; scroll-padding-inline: 18px; }
   .c-need::-webkit-scrollbar { display: none; }
   /* Fresh wishes (Circles home option B): picture cards, two across, the newest one full width. */
@@ -308,21 +261,14 @@
     .c-units .member small { font-size: 14px; }
   }
   .c-search { max-width: 520px; }
-  .c-top + .csection > .fam-label { margin-top: 24px; }
-  .catchup { display: flex; gap: 10px; margin-top: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  .catchup::-webkit-scrollbar { display: none; }
   .cu { flex: none; width: 112px; border: 0; background: var(--card); color: var(--ink); border-radius: var(--r); padding: 14px 8px 12px; font: inherit;
     display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; cursor: pointer; }
   .cu > strong { font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cu .dupe-tag { margin: -4px 0 0; font-size: 12px; }
-  .cu-why { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-  .cu-why .new-badge { margin-left: 0; vertical-align: 0; }
-  .cu-why .pchip { min-height: 22px; padding: 1px 8px; font-size: 12px; }
   .sublabel { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; font-size: 14px; font-weight: 700; color: var(--muted); }
   .sublabel .avatar { width: 22px; height: 22px; font-size: 10px; }
   .sublabel .linkbtn { margin-left: auto; min-height: 28px; }
   /* Circle > household cards (their people inside) and solo people's cards, side by side in one list. */
-  .c-size { margin: 2px 0 0 51px; color: var(--muted); font-size: 14px; font-weight: 600; }
   .c-units { margin-top: 14px; }
   .hh-card { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
   .hh-head { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; border: 0;
@@ -337,7 +283,6 @@
   .member.in-hh { border-radius: 0; box-shadow: none; background: none; border-top: 1px solid var(--line); }
   .member.in-hh:focus-visible { outline-offset: -3px; }
   .c-units + .cgroup > .sublabel { margin-top: 26px; }
-  .fam-label + .c-size + .cgroup > .sublabel, .fam-label + .cgroup > .sublabel { margin-top: 16px; }
   .member.is-off { opacity: .62; }
   .c-add { margin-top: 24px; }
   .sz-more { margin-top: 10px; }
@@ -449,8 +394,6 @@
   .flabel em { font-style: normal; font-weight: 500; color: var(--faint); }
   /* "Good to know" card on a list: birthday, sizes, please no */
   .know { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 14px 16px; margin-bottom: 16px; }
-  .know-h { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; margin-bottom: 8px; }
-  .know-h .linkbtn { margin-left: auto; }
   .know dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 15px; }
   .know dt { color: var(--muted); font-weight: 600; }
   .know dd { margin: 0; overflow-wrap: anywhere; }
@@ -463,7 +406,6 @@
   .brand-chips.edit .brand-chip { padding: 0 2px 0 12px; animation: avPop .35s var(--spring) both; }
   .brand-add { display: flex; gap: 8px; margin-bottom: 16px; }
   /* Just for fun: gift style chips, favorite color swatches, little loves */
-  .fun-h { display: flex; align-items: center; gap: 8px; margin: 22px 0 4px; font-family: var(--display); font-size: 19px; font-weight: 600; }
   .pick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
   .brand-sug { margin: -6px 0 16px; gap: 6px; }
   .brand-sug[hidden] { display: none; }
@@ -480,11 +422,5 @@
   /* Colors to skip: a slash instead of a dot when picked */
   .swatch.no[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--muted); }
   .swatch.no[aria-pressed="true"]::after { width: 3px; height: 30px; border-radius: 2px; transform: rotate(45deg); }
-  .cdot.no i { position: relative; }
-  .cdot.no i::after { content: ""; position: absolute; left: 50%; top: -2px; width: 2px; height: 18px; margin-left: -1px; border-radius: 1px;
-    background: var(--card); box-shadow: 0 0 0 1px var(--ink); transform: rotate(45deg); }
   .swatch:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
-  .cdots { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-  .cdot { display: inline-flex; align-items: center; gap: 6px; }
-  .cdot i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
   .brand-add .input { flex: 1; min-width: 0; }

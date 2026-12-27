@@ -2,9 +2,9 @@
 // An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 import { $, LOCK } from "./base.js";
 import { finishJoin, invite, openTour, renderWaiting, renderWelcome, requirePin } from "./welcome.js";
-import { ideaTile, renderMine } from "./my-list.js";
+import { renderMine } from "./my-list.js";
 import { addThing, rangeLabel, squarePhoto } from "./add.js";
-import { copySeenOnce, renderActivity, renderFamily, updateAppBadge } from "./circles.js";
+import { copySeenOnce, renderFamily, updateAppBadge } from "./circles.js";
 import { renderHousehold, renderPerson } from "./person.js";
 import { renderTracker } from "./budget.js";
 import { MONTHS, renderProfile } from "./profile.js";
@@ -205,8 +205,6 @@ export function sidePrice(i, kind, cents = i.price_cents) {
 // A store image that won't load (moved, blocked) falls back to the drawing.
 document.addEventListener("error", (e) => {
   const img = e.target;
-  // An "Ideas for you" photo that won't load: the drawing instead.
-  if (img?.matches?.("img.ipic")) { img.outerHTML = ideaTile({ title: img.dataset.t }); return; }
   if (img?.matches?.("img.thumb")) { const t = img.closest(".tile"); t.outerHTML = iconTile(t.dataset.tileTitle, t.dataset.tileId); }
 }, true);
 // Live prices on someone's list: what the linked store charges right now, and whether it's in stock.
@@ -399,7 +397,7 @@ function writeCache(key, value) { try { const c = readCache(); c[key] = value; l
 
 // Anything you tap that has to wait on the server shows it. The tapped button gets a small spinner and ignores more
 // taps until it's done (no double saves), and a thin bar slides along the top of the screen. Both wait a beat first,
-// so quick saves never flicker. Background work (photos, prices, chat checks, the refresh after coming back) stays quiet.
+// so quick saves never flicker. Background work (photos, prices, the refresh after coming back) stays quiet.
 export const SPIN = '<span class="spin" aria-hidden="true"></span>';
 const QUIET_API = /^(prices|image|estimate|refresh)$|[?&]after=/;
 const waitFor = { el: null, at: -1e9, n: 0, endAt: -1e9, bar: 0 };
@@ -857,16 +855,15 @@ export function readHash() {
   state.household = null;
   // #household/ID: a household's page (its people and pets).
   if (h.startsWith("household/")) { state.tab = "family"; state.person = null; state.household = h.slice(10); return; }
-  // #person/ID, or #person/ID/chat/CIRCLE (from a chat notification: opens that chat once the page loads).
+  // #person/ID. Anything after the id is ignored (old chat notifications linked to #person/ID/chat/CIRCLE).
   if (h.startsWith("person/")) {
-    const [pid, sub, gid] = h.slice(7).split("/");
+    const [pid] = h.slice(7).split("/");
     if (state.person !== pid) state.view = null;
     state.tab = "family"; state.person = pid;
-    if (sub === "chat") { state.chatOnLoad = gid || true; history.replaceState(null, "", `#person/${pid}`); }
   }
   else if (h === "budget" || h === "notes") { state.tab = "notes"; state.person = null; }
   else if (h.startsWith("settings/")) { state.tab = "settings"; state.person = null; state.setSec = h.slice(9); }
-  else if (h === "activity") { state.tab = "activity"; state.person = null; }
+  else if (h === "activity") { state.tab = "family"; state.person = null; } // the old Activity page (saved links)
   else if (["mine", "family", "profile", "settings"].includes(h)) { state.tab = h; state.person = null; if (h === "settings") state.setSec = "app"; }
 }
 // Tapping the tab you're already on scrolls back to the top instead of redrawing the screen. If the screen is
@@ -1083,7 +1080,7 @@ export async function render() {
   $("#hero").classList.remove("tall");
 
   // Settings lives under Profile, so the Profile tab stays lit there.
-  const lit = state.tab === "settings" ? "profile" : state.tab === "activity" ? "family" : state.tab;
+  const lit = state.tab === "settings" ? "profile" : state.tab;
   document.querySelectorAll(".tab[data-tab]").forEach((b) => b.setAttribute("aria-current", !state.person && !state.household && b.dataset.tab === lit ? "page" : "false"));
   if (state.person || state.household) $('.tab[data-tab="family"]').setAttribute("aria-current", "page");
   placeTabInd();
@@ -1108,7 +1105,6 @@ export async function render() {
     if (state.person) await renderPerson(state.person);
     else if (state.household) await renderHousehold(state.household);
     else if (state.tab === "family") await renderFamily();
-    else if (state.tab === "activity") await renderActivity();
     else if (state.tab === "notes") await renderTracker();
     else if (state.tab === "profile") await renderProfile();
     else if (state.tab === "settings") await renderSettings();

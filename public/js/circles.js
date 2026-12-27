@@ -1,20 +1,20 @@
-// The Circles tab: circles, the activity feed, done shopping, gifts for several people, household shopping and invites.
+// The Circles tab: circles, done shopping, gifts for several people, household shopping and invites.
 // An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- family ----------
 // "2 new" on a Family row: wishes added since you last opened that person's list. Kept on the server (GET me
 // "seen", POST seen) so it's the same on every device. This device's old local copy is sent up once
 // (copySeenOnce) so nobody's badges reset, and still fills in for anyone the server doesn't have yet.
 import { $, DI, LOCK } from "./base.js";
-import { BACK, CHECK, CHEV, DOODLE, ME_FRESH_MS, MSG, PLUS, SPIN, SQUIGGLE, STAR, api, ask, avatar, buzz, circleColor, closeSheet, daysUntil, dupeHtml, dupeTag, esc, everyone, group, groupName, hash, helpQ, heroTitle, householdAuto, householdLabel, iconTile, inDays, justMePeople, loadTracker, meAt, money, multi, myHouseholdId, occName, offAppTag, oops, openSheet, others, personName, photoRowHtml, photoTile, plural, reduceMotion, refreshMe, render, renderLive, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
-import { DOTS, giftBox, party, readPasted, wireGiftBox } from "./welcome.js";
+import { BACK, CHECK, CHEV, DOODLE, ME_FRESH_MS, PLUS, SQUIGGLE, STAR, api, ask, avatar, buzz, circleColor, closeSheet, daysUntil, dupeHtml, dupeTag, esc, everyone, group, groupName, helpQ, heroTitle, householdAuto, householdLabel, iconTile, inDays, justMePeople, loadTracker, meAt, money, multi, myHouseholdId, occName, offAppTag, oops, openSheet, others, personName, photoRowHtml, photoTile, plural, reduceMotion, refreshMe, render, renderLive, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
+import { giftBox, party, readPasted, wireGiftBox } from "./welcome.js";
 import { CHECK_SM, CLOSE_I, SEARCH_I } from "./my-list.js";
 import { gotoLinked } from "./add.js";
 import { addManaged, chatDay, openHousehold, petCount, petsOf } from "./person.js";
-import { addJustMe, allBuys, openBudgetWho, renderPeopleTab, setBudgetTab, stageAt } from "./budget.js";
+import { addJustMe, openBudgetWho, renderPeopleTab } from "./budget.js";
 import { shareOutside } from "./sharing.js";
 import { CHEV_R, andList } from "./profile.js";
 import { addFromCandidates, adminsOf, askedMsg, hhAskRows, isAdmin, joinCircle, openAddFrom, openCircleManage, swRow, wireHhAsks } from "./settings.js";
-import { draw, html, nothing, raw, repeat, show } from "./view.js";
+import { html, nothing, raw, show } from "./view.js";
 const SEEN_KEY = "wishlist-seen";
 const SEEN_SYNC_KEY = "wishlist-seen-synced";
 function readLocalSeen() { try { return JSON.parse(localStorage.getItem(SEEN_KEY)) || {}; } catch { return {}; } }
@@ -51,28 +51,8 @@ export function updateAppBadge() {
   (total ? navigator.setAppBadge(total) : navigator.clearAppBadge()).catch(() => {});
 }
 
-// ---------- activity feed (Circles tab) ----------
-// docs/FEATURES.md. Cards come from the server already filtered for privacy: wishes added, profile
-// updates and posts. Posts and comments are seen by everyone in the circle, including who they're about.
-const FEED_FIELD_LABELS = { photo: "New photo", cover: "New cover", bio: "Bio", likes: "Loves", dislikes: "Nopes", sizes: "Sizes",
-  colors: "Favorite colors", brands: "Brands", giftStyle: "Gift style", owns: "Already has" };
-const FEED_EMOJI = ["❤️", "😂", "😍", "🎁", "🔥"];
-// Reactions are saved as these emoji (the server checks them); the app draws each one.
-const REACT_ICON = { "❤️": "heart", "😂": "laugh", "😍": "loveeyes", "🎁": "gift", "🔥": "flame" };
-const rxIcon = (e, size = 18) => (REACT_ICON[e] ? DI(REACT_ICON[e], size) : esc(e));
-const HEART = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+// ---------- circle picker ----------
 export const SHARE_IC = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"/></svg>';
-// Activity (the feed: new wishes, profile updates, posts) is its own page under Circles, opened from the New row.
-export async function renderActivity() {
-  if (!state.groups.length) return renderNoCircle();
-  setHero(`<button class="back" type="button" id="backBtn">${BACK} Circles</button>${heroTitle("", "Activity")}`);
-  const v = $("#view");
-  v.innerHTML = `<div id="feedBox"></div>`;
-  const box = $("#feedBox", v);
-  $("#backBtn").onclick = () => setTab("family");
-  await renderFeed(box);
-  if (state.composeOnLoad) { state.composeOnLoad = false; if (document.body.contains(box)) openFeedComposer(box); }
-}
 // The circle picked in the Circles switcher ("" = all, MY_PEOPLE = My people). Remembered on this device; a circle
 // you've left falls back to all.
 const CV_KEY = "wishlist-circle-view";
@@ -107,7 +87,6 @@ function openCirclesIntro() {
     ${step(DI("gift", 24), "One list for every circle", html`Everyone in all your circles sees your wish list. To keep a wish from one circle, open the wish and untick that circle under <em>Who can see this</em>.`)}
     ${step(DI("bag", 24), "Purchases are shared too", "When someone marks a wish as bought, it shows as taken in every circle, so nobody buys the same gift twice.")}
     ${step(DI("hidden", 24), "Names stay in their circle", html`If the buyer isn't in any of your circles, you'll see <em>Someone in another circle is getting this</em> instead of their name.`)}
-    ${step(DI("chat", 24), "Each circle has its own chat", "Chats about a person stay in the circle they were started in.")}
     ${step(DI("swap", 24), "Switch circles anytime", "At the top of Circles, tap the circle names above the title to pick one circle and see just its people.")}
     <button class="btn primary wide" type="button" id="ciDone" style="margin-top:16px">Got it</button>`, (el) => {
     $("#ciDone", el).onclick = closeSheet;
@@ -122,241 +101,11 @@ function feedTime(iso) {
   if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)}h`;
   return chatDay(iso);
 }
-const openPersonOrMe = (id) => (id === state.me.id ? setTab("profile") : setTab("family", id));
 // After opening a list, flash the wish once its card has drawn.
 function flashWhenReady(itemId, tries = 0) {
   if (document.querySelector(`#view [data-key="item:${CSS.escape(itemId)}"], #view .row[data-id="${CSS.escape(itemId)}"]`)) return gotoLinked(itemId);
   if (tries < 25) setTimeout(() => flashWhenReady(itemId, tries + 1), 160);
 }
-// Avatar for someone on a card: your own shows your initial, not the "Y" of "You".
-const feedAv = (p, size) => avatar(p.id === state.me.id ? state.me.name : p.name, p.id, size);
-function feedWhat(c) {
-  if (c.kind === "wishes") return c.count === 1 ? "added a wish" : `added ${c.count} wishes`;
-  if (c.kind === "profile") return c.actor.id === state.me.id ? "updated your profile" : "updated their profile";
-  return c.shared && !c.shared.gone ? `shared ${c.shared.actor.id === c.actor.id ? (c.actor.id === state.me.id ? "your own" : "their own") : `${c.shared.actor.name}'s`} ${c.shared.kind === "wishes" ? (c.shared.count === 1 ? "wish" : "wishes") : "profile update"}` : "";
-}
-// The part of a card that shows what happened (also used for a shared card inside a post). A lit-html template:
-// titles and names are escaped by it. Strings in raw() are the app's own tiles and icons (esc() on typed values).
-function feedInner(c) {
-  if (c.kind === "wishes") {
-    return html`<div class="fc-wishes">${c.items.map((i) => html`<button class="fc-wish" type="button" data-wish=${`${c.actor.id}:${i.id}`} aria-label=${i.title}>
-      ${raw(i.image_url ? photoTile(i.image_url, i.title, i.id) : iconTile(i.title, i.id))}<span>${i.title}</span>${i.price_cents != null ? html`<small>${money(i.price_cents)}</small>` : nothing}</button>`)}
-      ${c.more ? html`<button class="fc-more" type="button" data-person=${c.actor.id}>+${c.more} more</button>` : nothing}</div>`;
-  }
-  if (c.kind === "profile") {
-    return html`<button class="fc-fields" type="button" data-person=${c.actor.id}>${c.fields.map((f) => html`<span class="pchip">${FEED_FIELD_LABELS[f] || f}</span>`)}<span class="fc-see">See profile ${raw(CHEV)}</span></button>`;
-  }
-  return nothing;
-}
-// A card someone shared, inside a post or the composer.
-const feedShared = (s) => html`<div class="fc-shared"><div class="fc-shead">${raw(feedAv(s.actor, "xs"))}<span><strong>${s.actor.name}</strong> ${feedWhat(s)}</span></div>${feedInner(s)}</div>`;
-function feedCard(c) {
-  const r = c.reactions, top = Object.entries(r.counts).sort((a, b) => b[1] - a[1]).map(([e]) => raw(rxIcon(e, 16))).slice(0, 3);
-  const shared = c.kind === "post" && c.shared ? (c.shared.gone ? html`<div class="fc-shared gone">This isn't available anymore.</div>` : feedShared(c.shared)) : nothing;
-  const latest = c.comments.latest.map((m) => html`<div class="fc-cmt">${raw(feedAv(m.author, "xs"))}<p><strong>${m.author.name}</strong> ${m.body}</p></div>`);
-  return html`<article class="fcard" data-fid=${c.id}>
-    <header class="fc-head">
-      <button class="fc-who" type="button" data-person=${c.actor.id}>${raw(feedAv(c.actor))}</button>
-      <div class="fc-txt"><p><strong>${c.actor.name}</strong> ${feedWhat(c)}</p><small>${feedTime(c.at)}${c.edited ? " · edited" : ""}${c.circle ? ` · ${c.circle.name} only` : ""}</small></div>
-      ${c.mine ? html`<button class="iconbtn fc-menu" type="button" data-menu aria-label="Post options">${raw(DOTS)}</button>` : nothing}
-    </header>
-    ${c.kind === "post" && c.body ? html`<p class="fc-body">${c.body}</p>` : nothing}
-    ${c.kind === "post" ? shared : feedInner(c)}
-    ${r.total || c.comments.count ? html`<div class="fc-stats">${r.total ? html`<button class="fc-rx" type="button" data-who>${top} <span>${r.total}</span></button>` : html`<span></span>`}${c.comments.count ? html`<button class="linkbtn" type="button" data-comments>${plural(c.comments.count, "comment", "comments")}</button>` : nothing}</div>` : nothing}
-    <div class="fc-bar">
-      <button type="button" data-react class=${r.mine ? "on" : ""} aria-expanded="false">${r.mine ? html`<span class="fc-emo">${raw(rxIcon(r.mine))}</span>` : raw(HEART)} React</button>
-      <button type="button" data-comments>${raw(MSG)} Comment</button>
-      ${c.kind !== "post" ? html`<button type="button" data-share>${raw(SHARE_IC)} Share</button>` : nothing}
-    </div>
-    <div class="fc-pick" hidden role="group" aria-label="Pick a reaction">${FEED_EMOJI.map((e) => html`<button type="button" data-emoji=${e} aria-pressed=${String(r.mine === e)}>${raw(rxIcon(e, 28))}</button>`)}</div>
-    ${latest.length ? html`<div class="fc-cmts">${latest}${c.comments.count > 2 ? html`<button class="linkbtn" type="button" data-comments>View all ${c.comments.count} comments</button>` : nothing}</div>` : nothing}
-  </article>`;
-}
-
-// Draws the feed into box from state.feed (lit-html keeps the cards that didn't change). No feed yet = loading.
-function paintFeed(box) {
-  const f = state.feed;
-  const me = state.me;
-  draw(html`<button class="fc-compose" type="button" data-compose>${raw(avatar(me.name, me.id))}<span class="fc-ph">Share something with your circle...</span></button>
-    ${!f ? html`<p class="footnote" style="text-align:center">${raw(SPIN)}Loading...</p>`
-      : f.cards.length ? html`<div class="fc-list">${repeat(f.cards, (c) => c.id, feedCard)}</div>${f.next ? html`<button class="btn wide quiet" type="button" data-feed-more>Show more</button>` : nothing}`
-      : html`<div class="empty">${raw(giftBox("Nothing yet"))}<strong>Nothing here yet</strong><p>When your people add wishes or update their profiles, it shows up here. Or share something first!</p></div>`}`, box);
-  // A reaction picker someone opened closes on a redraw (lit-html leaves `hidden` alone on a card it keeps).
-  box.querySelectorAll(".fc-pick").forEach((p) => { p.hidden = true; });
-  box.querySelectorAll("[data-react]").forEach((b) => b.setAttribute("aria-expanded", "false"));
-  wireFeed(box);
-}
-// Fetches the feed. Keeps the last answer on screen while the new one loads, so it doesn't flicker.
-async function renderFeed(box) {
-  const isLive = renderLive();
-  paintFeed(box);
-  try {
-    const r = await api("feed");
-    if (!isLive() || !document.body.contains(box)) return;
-    state.feed = { cards: r.cards, next: r.next };
-    paintFeed(box);
-  } catch (e) {
-    if (!state.feed && isLive()) box.querySelector(".footnote")?.replaceWith(Object.assign(document.createElement("p"), { className: "footnote", textContent: e.message }));
-  }
-}
-function feedReplace(box, card) {
-  const f = state.feed;
-  if (!f) return;
-  const i = f.cards.findIndex((c) => c.id === card.id);
-  if (i >= 0) f.cards[i] = card;
-  if (box.isConnected) paintFeed(box);
-}
-function wireFeed(box) {
-  const cardOf = (el) => state.feed?.cards.find((c) => c.id === el.closest("[data-fid]")?.dataset.fid);
-  box.querySelector("[data-compose]").onclick = () => openFeedComposer(box);
-  const more = box.querySelector("[data-feed-more]");
-  if (more) more.onclick = async () => {
-    more.disabled = true;
-    try {
-      const r = await api(`feed?before=${encodeURIComponent(state.feed.next)}`);
-      const have = new Set(state.feed.cards.map((c) => c.id));
-      state.feed.cards.push(...r.cards.filter((c) => !have.has(c.id)));
-      state.feed.next = r.next;
-      const y = scrollY;
-      paintFeed(box);
-      scrollTo(0, y);
-    } catch (e) { oops(e.message); more.disabled = false; }
-  };
-  box.querySelectorAll("[data-person]").forEach((b) => (b.onclick = () => openPersonOrMe(b.dataset.person)));
-  box.querySelectorAll("[data-wish]").forEach((b) => (b.onclick = () => {
-    const [owner, item] = b.dataset.wish.split(":");
-    if (owner === state.me.id) setTab("mine"); else setTab("family", owner);
-    flashWhenReady(item);
-  }));
-  box.querySelectorAll("[data-react]").forEach((b) => (b.onclick = () => {
-    const pick = b.closest(".fcard").querySelector(".fc-pick");
-    box.querySelectorAll(".fc-pick").forEach((p) => { if (p !== pick) p.hidden = true; });
-    pick.hidden = !pick.hidden;
-    b.setAttribute("aria-expanded", String(!pick.hidden));
-  }));
-  box.querySelectorAll("[data-emoji]").forEach((b) => (b.onclick = async () => {
-    const c = cardOf(b);
-    buzz();
-    try { const r = await api("feed/react", { id: c.id, emoji: b.dataset.emoji }); if (r.card) feedReplace(box, r.card); }
-    catch (e) { oops(e.message); }
-  }));
-  box.querySelectorAll("[data-who]").forEach((b) => (b.onclick = () => openFeedReactions(cardOf(b))));
-  box.querySelectorAll("[data-comments]").forEach((b) => (b.onclick = () => openFeedComments(box, cardOf(b))));
-  box.querySelectorAll("[data-share]").forEach((b) => (b.onclick = () => openFeedComposer(box, { share: cardOf(b) })));
-  box.querySelectorAll("[data-menu]").forEach((b) => (b.onclick = () => {
-    const c = cardOf(b);
-    openSheet(html`<h3>${c.kind === "post" ? "Your post" : "Your update"}</h3>
-      ${c.kind === "post" ? html`<button class="btn wide" type="button" id="fcEdit" style="margin-bottom:8px">Edit</button>` : html`<p class="subtle">Hints made this when you ${c.kind === "wishes" ? "added wishes" : "updated your profile"}. You can take it off the feed.</p>`}
-      <button class="btn wide danger" type="button" id="fcDel">Remove from the feed</button>`, (el) => {
-      $("#fcEdit", el)?.addEventListener("click", () => openFeedComposer(box, { edit: c }));
-      $("#fcDel", el).onclick = async () => {
-        try {
-          await api("feed/delete", { id: c.id });
-          state.feed.cards = state.feed.cards.filter((x) => x.id !== c.id);
-          closeSheet(); paintFeed(box); toast("Removed");
-        } catch (e) { oops(e.message); }
-      };
-    });
-  }));
-}
-// New post, sharing a card (opts.share), or editing your post (opts.edit).
-function openFeedComposer(box, opts = {}) {
-  const editing = opts.edit || null;
-  const share = editing ? (editing.shared && !editing.shared.gone ? editing.shared : null) : opts.share || null;
-  let circle = editing?.circle?.id || "";
-  openSheet(html`<h3>${editing ? "Edit your post" : share ? "Share with your circle" : "Share something"}</h3>
-    <form id="fcForm" autocomplete="off"><div class="err" hidden></div>
-      <textarea class="input fc-ta" name="body" maxlength="500" placeholder=${share ? "Say something about it (optional)" : "What's on your mind?"} .value=${editing?.body || ""}></textarea>
-      ${share ? html`<div id="fcShare">${feedShared(share)}</div>` : nothing}
-      ${multi() && !editing ? html`<div class="label" style="margin-top:14px;font-size:15px">Who sees it</div><div class="chips fc-circles" role="group" aria-label="Who sees it">
-        <button class="chip" type="button" data-c="" aria-pressed="true">All my circles</button>${state.groups.map((g) => html`<button class="chip" type="button" data-c=${g.id} aria-pressed="false">${g.name}</button>`)}</div>` : nothing}
-      <p class="hint">Everyone in the circle sees posts and comments, including anyone they're about. For surprises, use the chat on their page.</p>
-      <div class="actions"><button class="btn" type="button" id="fcCancel">Cancel</button><button class="btn primary" type="submit">${editing ? "Save" : "Post"}</button></div>
-    </form>`, (el) => {
-    el.querySelectorAll(".fc-wish, .fc-more, .fc-fields").forEach((b) => (b.disabled = true));
-    const ta = $(".fc-ta", el);
-    setTimeout(() => ta.focus(), 300);
-    $("#fcCancel", el).onclick = closeSheet;
-    el.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => {
-      circle = b.dataset.c;
-      el.querySelectorAll("[data-c]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    }));
-    wireForm($("#fcForm", el), async ({ body }) => {
-      if (!body.trim() && !share) throw new Error("Write something first.");
-      const r = editing ? await api("feed/edit", { id: editing.id, body })
-        : await api("feed/post", { body, shareId: share?.id, groupId: circle || undefined });
-      closeSheet();
-      if (editing) feedReplace(box, r.card);
-      else {
-        state.feed = state.feed || { cards: [], next: null };
-        state.feed.cards.unshift(r.card);
-        paintFeed(box);
-        toast("Posted");
-      }
-    });
-  });
-}
-
-function openFeedComments(box, c) {
-  let comments = null;
-  // lit-html templates: names and comments are escaped by them.
-  openSheet(html`<div class="chat-sheet">
-    <h3>Comments</h3>
-    <p class="chat-lock">Everyone who can see this post sees comments, including ${c.actor.id === state.me.id ? "you" : c.actor.name}.</p>
-    <div class="chat-list fc-clist" id="fcList"><p class="chat-empty">${raw(SPIN)}Loading...</p></div>
-    <div class="chat-compose"><form class="chat-form" id="fcCForm">
-      <textarea id="fcCText" rows="1" maxlength="500" placeholder="Add a comment" aria-label="Comment"></textarea>
-      <button class="btn primary" type="submit">Send</button></form><p class="err" id="fcCErr" hidden></p></div>
-  </div>`, (root) => {
-    const list = $("#fcList", root), ta = $("#fcCText", root), err = $("#fcCErr", root);
-    const showErr = (m) => { err.textContent = m; err.hidden = !m; };
-    const sync = () => {
-      // Keep the card's count and latest two in step without refetching the feed.
-      c.comments = { count: comments.length, latest: comments.slice(-2) };
-      feedReplace(box, c);
-    };
-    const paint = () => {
-      show(list, comments.length ? comments.map((m) => html`<div class=${`msg${m.mine ? " mine" : ""}`}>${m.mine ? nothing : raw(feedAv(m.author))}
-        <div class="msg-b">${m.mine ? nothing : html`<span class="msg-who">${m.author.name}</span>`}<p>${m.body}</p>
-          <span class="msg-meta">${feedTime(m.at)}${m.canDelete ? html` · <button class="linkbtn fc-cdel" type="button" data-cdel=${m.id}>Remove</button>` : nothing}</span></div></div>`)
-        : html`<div class="chat-empty"><strong>No comments yet</strong>Say something nice!</div>`);
-      list.scrollTop = list.scrollHeight;
-      list.querySelectorAll("[data-cdel]").forEach((b) => (b.onclick = async () => {
-        try { comments = (await api("feed/comment/delete", { id: b.dataset.cdel })).comments; paint(); sync(); }
-        catch (e) { showErr(e.message); }
-      }));
-    };
-    api(`feed/comments?id=${encodeURIComponent(c.id)}`).then((r) => { comments = r.comments; paint(); }, (e) => { list.replaceChildren(); showErr(e.message); });
-    const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; };
-    ta.addEventListener("input", grow);
-    ta.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); $("#fcCForm", root).requestSubmit(); }
-    });
-    $("#fcCForm", root).addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const text = ta.value.trim();
-      if (!text) return;
-      showErr("");
-      const btn = root.querySelector('#fcCForm [type="submit"]');
-      btn.disabled = true;
-      try { comments = (await api("feed/comment", { id: c.id, body: text })).comments; ta.value = ""; grow(); paint(); sync(); }
-      catch (e2) { showErr(e2.message); }
-      finally { btn.disabled = false; }
-    });
-    if (!matchMedia("(pointer: coarse)").matches) setTimeout(() => ta.focus(), 300);
-  });
-}
-
-async function openFeedReactions(c) {
-  openSheet(html`<h3>Reactions</h3><div id="fcRx"><p class="subtle">${raw(SPIN)}Loading...</p></div>`, async (el) => {
-    try {
-      const { people } = await api(`feed/reactions?id=${encodeURIComponent(c.id)}`);
-      show($("#fcRx", el), people.length ? html`<div class="stack">${people.map((p) => html`<div class="fc-rxrow">${raw(feedAv(p))}<strong>${p.name}</strong><span class="fc-emo">${raw(rxIcon(p.emoji, 22))}</span></div>`)}</div>`
-        : html`<p class="subtle">No reactions yet.</p>`);
-    } catch (e) { show($("#fcRx", el), html`<p class="err">${e.message}</p>`); }
-  });
-}
-
 // Circles tab for someone who isn't in a circle yet: what a circle is, start one, or join with a code.
 function renderNoCircle() {
   setHero(heroTitle("Bring your people in", "Circles"));
@@ -485,45 +234,6 @@ function tickCountdown(root) {
   };
   requestAnimationFrame(step);
 }
-// "Your gift pile" on Circles: your (and your household's) Christmas gifts for the people in view, by stage, as small
-// stacks of gift doodles, then the newest few you bought. Tapping it opens Budget > To do. Hidden until there's a gift.
-function giftPile(buys, lbl) {
-  if (!buys.length) return "";
-  const n = [0, 0, 0, 0];
-  for (const b of buys) n[[0, 0, 1, 2, 3][stageAt(b.x.status)]]++;
-  const icons = ["box", "gift", "gift", "tree"];
-  const cell = (i, name) => `<span class="gp-cell${i === 1 && n[1] ? " gp-hot" : ""}${n[i] ? "" : " gp-none"}">
-      <span class="gp-stack">${n[i] ? Array.from({ length: Math.min(n[i], 3) }, () => DI(icons[i], 18)).join("") : DI(icons[i], 18)}</span>
-      <b>${n[i]}</b><small>${name}</small></span>`;
-  const recent = buys.slice().sort((a, b) => String(b.x.date).localeCompare(String(a.x.date))).slice(0, 8);
-  return `${lbl("Your gift pile", "", " c-home")}
-    <div class="gp-wrap c-home"><button class="gp" type="button" data-pile aria-label="Your gift pile: ${n[0]} on the way, ${n[1]} to wrap, ${n[2]} wrapped, ${n[3]} given. Open To do">
-      ${cell(0, "On the way")}${cell(1, "To wrap")}${cell(2, "Wrapped")}${cell(3, "Given")}</button>
-    <div class="c-recent" aria-label="Recently bought">${recent.map((b) => `<button class="rb" type="button" data-pile>
-      ${b.x.image_url ? photoTile(b.x.image_url, b.x.title, `${b.x.id}`) : iconTile(b.x.title, `${b.x.id}`)}<span class="rb-txt"><strong>${esc(b.x.title)}</strong><small>for ${esc(b.p.name)}</small></span></button>`).join("")}</div></div>`;
-}
-
-// "Featured gift" on Circles: one wish from someone you still need a gift for. The pick changes each day (the same
-// all day), and Shuffle steps to the next one. Uses the wish previews Circles already loads (GET peeks).
-let gotdTurn = 0;
-function giftOfTheDay(need, byId, lbl) {
-  // Top picks (starred wishes) come first: the day's pick is a top pick whenever there is one, and Shuffle goes
-  // through every top pick before the rest. Each group starts at a different spot each day.
-  const all = need.flatMap((m) => (state.peeks?.people?.[m.id] || []).map((x) => ({ x, m })));
-  if (!all.length) return "";
-  const day = hash(new Date().toDateString());
-  const turn = (list) => list.map((_, i) => list[(i + day) % list.length]);
-  const pool = [...turn(all.filter((c) => c.x.must)), ...turn(all.filter((c) => !c.x.must))];
-  const { x, m } = pool[gotdTurn % pool.length];
-  const price = x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "";
-  return `${lbl("Featured gift", "", " c-home")}
-    <div class="gotd c-home">${x.image_url ? photoTile(x.image_url, x.title, x.id) : iconTile(x.title, x.id)}<span class="gotd-txt">
-      <span class="gotd-who">${avatar(m.name, m.id)}${esc(m.name)} would love</span>
-      <strong>${esc(x.title)}</strong>${price || x.must ? `<small>${x.must ? `<span class="gotd-fav">${STAR} Top pick</span>` : ""}${price && x.must ? " · " : ""}${price}</small>` : ""}
-      <span class="gotd-btns"><button class="btn small primary" type="button" data-fw="${esc(m.id)}:${esc(x.id)}">See it</button>
-      ${pool.length > 1 ? `<button class="btn small quiet" type="button" data-gotd-shuffle>${DI("dice", 16)} Shuffle</button>` : ""}</span></span></div>`;
-}
-
 // The slim "next date" line at the top of Circles: the soonest birthday of someone on your gift list in the next 60
 // days, or Christmas (when the December countdown card isn't already there). Taps through to them, or to Budget.
 function nextDateLine(t, people, keep, hasCountdown) {
@@ -681,9 +391,9 @@ export async function renderFamily() {
 
   // The home sections above everyone (docs/FEATURES.md, "Circles home"): a countdown to Christmas (or a birthday
   // in the next 2 weeks), Fresh wishes (the newest open wishes), and Still need a gift for. All hide while searching.
-  // These are lit-html templates (names and wish titles are escaped by them). The countdown, gift pile and gift of the
-  // day, and the small badge helpers, are the app's own markup strings built with esc(), so they go in raw().
-  const lbl = (name, link, cls = "") => html`<div class=${`c-lbl${cls}`}><span>${name}</span>${link ? html`<button class="linkbtn" type="button" data-activity>${link} ${raw(CHEV)}</button>` : nothing}</div>`;
+  // These are lit-html templates (names and wish titles are escaped by them). The countdown and the small badge
+  // helpers are the app's own markup strings built with esc(), so they go in raw().
+  const lbl = (name, cls = "") => html`<div class=${`c-lbl${cls}`}><span>${name}</span></div>`;
   const ids = new Set(all.map((m) => m.id));
   const byId = new Map(all.map((m) => [m.id, m]));
   // People only you (or your household) shop for are in no circle, but they're on your gift list. With All circles
@@ -695,24 +405,19 @@ export async function renderFamily() {
   const priceOf = (x) => (x.price_cents != null ? money(x.price_cents) : x.price_est ? `~${money(x.price_est)}` : "");
   // Fresh wishes first (Circles home option B): the newest open wishes as picture cards, the newest one big.
   const fresh = (state.peeks?.fresh || []).filter((x) => ids.has(x.owner)).slice(0, 7);
-  const freshHtml = fresh.length ? html`${lbl("New from your people", "All activity", " c-home")}
+  const freshHtml = fresh.length ? html`${lbl("New from your people", " c-home")}
     <div class="c-fresh c-home">${fresh.map((x) => html`<button class="fw" type="button" data-fw=${`${x.owner}:${x.id}`}>
       <span class="fw-pic">${raw(wishTile(x))}${raw(avatar(byId.get(x.owner)?.name || "", x.owner))}${x.must ? html`<span class="fw-top">${raw(STAR)} Top pick</span>` : nothing}</span>
       <strong>${x.title}</strong><small>${byId.get(x.owner)?.name || ""}${x.created_at ? ` · ${feedTime(x.created_at)}` : ""}${priceOf(x) ? ` · ${priceOf(x)}` : ""}</small></button>`)}</div>` : nothing;
   // The next date on your gift list, as one slim line (a birthday, or Christmas when the countdown isn't showing).
   const nextHtml = nextDateLine(t, [...all, ...justMePeople().filter((m) => jmIds.has(m.id))], onList, !!countHtml);
   const need = [...all, ...justMePeople().filter((m) => jmIds.has(m.id))].filter((m) => { const p = plan.get(m.id); return p && !p.skipped && !isDoneFor(p) && p.occasions[0] && !p.occasions[0].purchases.length; }).sort(byMostLeft(plan));
-  const needHtml = need.length ? html`${lbl("Still need a gift for", "", " c-home")}
+  const needHtml = need.length ? html`${lbl("Still need a gift for", " c-home")}
     <div class="c-need c-home">${need.map((m) => jmIds.has(m.id)
       ? html`<button class="cn" type="button" data-jm=${m.id}>${raw(avatar(m.name, m.id))}<strong>${m.name}</strong><small>${raw(LOCK)} My people</small></button>`
       : html`<button class="cn" type="button" data-cu=${m.id}>${raw(avatar(m.name, m.id))}<strong>${m.name}</strong>
       <small>${m.itemCount ? plural(m.itemCount, "wish", "wishes") : "No list yet"}</small></button>`)}</div>` : nothing;
-  const xbuys = t ? allBuys(t).filter((b) => b.o.christmas && onList(b.p.id)) : [];
-  // giftPile and giftOfTheDay build strings; their label helper stays a string too.
-  const lblStr = (name, link, cls = "") => `<div class="c-lbl${cls}"><span>${name}</span>${link ? `<button class="linkbtn" type="button" data-activity>${link} ${CHEV}</button>` : ""}</div>`;
-  const pileHtml = giftPile(xbuys, lblStr);
-  const gotdHtml = giftOfTheDay(need.filter((m) => !jmIds.has(m.id)), byId, lblStr);
-  const catchUpHtml = html`${raw(countHtml)}${nextHtml}${freshHtml}${raw(pileHtml)}${needHtml}${raw(gotdHtml)}`;
+  const catchUpHtml = html`${raw(countHtml)}${nextHtml}${freshHtml}${needHtml}`;
 
   // One card per person: name and badges, then wishes and what you're getting, Kid and birthday chips, budget bar.
   // Inside a household card the card's header names the household, so the row doesn't repeat it.
@@ -741,7 +446,7 @@ export async function renderFamily() {
     const peeks = state.peeks?.people?.[m.id] || [];
     return html`<button class=${cls} style=${delay} type="button" data-id=${m.id} data-q=${q}>
       ${raw(doneAvatar(m, done))}
-      <span class="who"><strong>${m.name}${raw(dupe)}${dots}${raw(newBadge(m))}${m.chatUnread ? html`<span class="new-badge chat-badge" aria-label=${plural(m.chatUnread, "new message", "new messages")}>${raw(DI("chat", 13))} ${m.chatUnread}</span>` : nothing}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${raw(offAppTag(m))}${done ? nothing : soon}</span>${skipped ? nothing : raw(budgetMini(p))}</span>${peeks.length ? html`<span class="m-pv" aria-hidden="true">${peeks.map((x) => raw(wishTile(x)))}</span>` : nothing}${raw(CHEV)}
+      <span class="who"><strong>${m.name}${raw(dupe)}${dots}${raw(newBadge(m))}</strong><span class="pchips"><small>${wishes}${gettingLine}</small>${petLine}${age}${raw(offAppTag(m))}${done ? nothing : soon}</span>${skipped ? nothing : raw(budgetMini(p))}</span>${peeks.length ? html`<span class="m-pv" aria-hidden="true">${peeks.map((x) => raw(wishTile(x)))}</span>` : nothing}${raw(CHEV)}
     </button>`;
   };
   // Each household is one card holding its people; someone not in a household gets their own card right alongside,
@@ -796,13 +501,11 @@ export async function renderFamily() {
       <button class="btn small primary" type="button" data-req=${`${r.g.id}:${r.id}`} data-allow="1">Let in</button></span></div>`)}</div>` : nothing;
 
   // All circles: My people at the end, so everyone on your gift list is here once.
-  const myHtml = !cg && jmIds.size ? html`${lbl("My people", "", " c-everyone")}<div class="csection"><div class="stack c-units">${justMePeople().map((m) => jmRow(m, plan.get(m.id)))}</div></div>` : nothing;
-  // People heading, with the way into Activity when the New row isn't showing it already.
+  const myHtml = !cg && jmIds.size ? html`${lbl("My people", " c-everyone")}<div class="csection"><div class="stack c-units">${justMePeople().map((m) => jmRow(m, plan.get(m.id)))}</div></div>` : nothing;
   // From 5 people, a search icon on the Everyone heading opens a search box right under it (the icon turns into an X
   // that closes and clears it). While you type, the home sections above hide, so the heading and results move up.
   const searchBtn = searching ? html`<button class="iconbtn stoggle c-stoggle" type="button" aria-label="Search people" aria-expanded="false">${raw(SEARCH_I)}</button>` : nothing;
-  const actLink = fresh.length ? nothing : html`<button class="linkbtn" type="button" data-activity>Activity ${raw(CHEV)}</button>`;
-  const peopleLbl = all.length ? html`<div class="c-lbl c-evlbl"><span>Everyone</span>${!fresh.length || searching ? html`<span class="c-lbl-acts">${actLink}${searchBtn}</span>` : nothing}</div>${topRow}` : nothing;
+  const peopleLbl = all.length ? html`<div class="c-lbl c-evlbl"><span>Everyone</span>${searchBtn}</div>${topRow}` : nothing;
   if (multi()) {
     // In more than one circle: All circles is one list with everyone once (tiles say which circles they're in).
     // A picked circle shows just its people, under a card with who runs it and Manage / Invite.
@@ -819,18 +522,14 @@ export async function renderFamily() {
       ${addRow}
       <p class="footnote">In another circle too, like friends or your partner's family? <button class="linkbtn" type="button" data-circle-new>Start or join one</button> and keep one list for both.</p>`);
   }
-  v.querySelectorAll("[data-activity]").forEach((b) => (b.onclick = () => setTab("activity")));
   v.querySelectorAll("[data-count]").forEach((b) => b.addEventListener("click", (e) => { const to = e.currentTarget.dataset.count; to === "budget" ? setTab("notes") : setTab("family", to); }));
   tickCountdown(v);
   v.querySelector("[data-next]")?.addEventListener("click", (e) => { const to = e.currentTarget.dataset.next; to === "budget" ? setTab("notes") : setTab("family", to); });
   v.querySelectorAll("[data-fw]").forEach((b) => (b.onclick = () => { const [owner, item] = b.dataset.fw.split(":"); setTab("family", owner); flashWhenReady(item); }));
-  v.querySelectorAll("[data-pile]").forEach((b) => (b.onclick = () => { setBudgetTab("bought"); setTab("notes"); }));
-  v.querySelector("[data-gotd-shuffle]")?.addEventListener("click", () => { gotdTurn++; buzz(); renderFamily(); });
   $("#hero [data-circle-pick]")?.addEventListener("click", () => openCirclePicker());
   $("#hero [data-circle-menu]")?.addEventListener("click", () => openCircleMenu(menuFam));
   v.querySelectorAll(".member[data-id]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.id)));
   v.querySelectorAll("[data-cu]").forEach((b) => (b.onclick = () => {
-    if (b.hasAttribute("data-cu-chat")) state.chatOnLoad = true;
     setTab("family", b.dataset.cu);
   }));
   v.querySelectorAll("[data-add-managed]").forEach((b) => (b.onclick = () => addManaged(pickedCircle())));

@@ -1,10 +1,9 @@
 // "Never spoil a surprise", tested end to end.
 //
-// Two identical worlds are built: the same circle, the same wishes, the same public activity (feed posts, comments,
-// reactions). In the second one, everyone else also does every secret thing Hints supports about Alexis: marks her
+// Two identical worlds are built: the same circle, the same wishes. In the second one, everyone else also does every secret thing Hints supports about Alexis: marks her
 // wishes, starts and joins a group gift, gives her a gift card, shares a suggestion and buys it, keeps a private idea,
-// chats about her (overnight too, so notifications wait for morning), sets a budget, records where a gift is hidden
-// and gives her a nickname. Then Alexis looks at everything she can reach: every screen's API, the feed, her share
+// sets a budget (overnight too, so notifications wait for morning), records where a gift is hidden
+// and gives her a nickname. Then Alexis looks at everything she can reach: every screen's API, her share
 // link, the circle's public name list, her phone's notifications (decrypted) and the badge counts on them, and a set
 // of probes that try to learn something from error messages.
 //
@@ -36,9 +35,6 @@ async function build(spoiled, worlds) {
   await (await w.db()).prepare("UPDATE groups SET ask_to_join = 0").run(); // new circles start with Ask to join on
   await S.api("family/join", { code: friends.code });
   for (const x of [A, M, S, P]) await x.subscribe();
-  // Chat notifications with the message itself in them, for Pat and (if anything ever reached her) Alexis.
-  await P.api("push/prefs", { chatText: true });
-  await A.api("push/prefs", { chatText: true });
   await A.api("profile", { birthday: nyToday(14).mmdd, bio: "Coffee and books", likes: ["coffee"] });
   await S.api("profile", { birthday: nyToday(2).mmdd });
 
@@ -62,24 +58,18 @@ async function build(spoiled, worlds) {
   await A.api("item/link", { id: ids.pencils, kind: "together", with: ids.coloring });
   await A.api("giftcards/save", { brands: ["starbucks", "panera"] });
   await A.api("share/link", { on: true });
-  await A.api("feed/post", { body: "Hi everyone" });
   await wish(S, "Scarf");
   await wish(M, "Drill");
   await wish(P, "Kite");
-  // Public on purpose: the feed is seen by the person it's about.
-  const aCard = (await P.api("feed")).cards.find((c) => c.actor.id === A.id && c.kind === "wishes");
-  await P.api("feed/react", { id: aCard.id, emoji: "❤️" });
-  await P.api("feed/comment", { id: aCard.id, body: "Great picks" });
 
   const xmas = christmas();
   const bday = (await S.api("me")).groups[0].members.find((m) => m.id === A.id).occasions.find((o) => o.birthday && !o.christmas)?.code;
-  const secret = { message: randomId(), suggestion: randomId() };
+  const secret = { suggestion: randomId() };
 
   // Overnight: notifications wait for the 8 am run.
   await w.vars({ PUSH_DEV_HOUR: "22" });
   if (spoiled) {
     await S.api("claim", { itemId: ids.mixer, on: true, chipIn: true, price: 50 });
-    secret.message = (await M.api("chat/send", { group, member: A.id, body: `${SPOILER} she wants the blue one`, itemId: ids.sweater })).message.id;
     // Mike shops for Alexis before they're a household: his purchases and budget for her must stay his once he joins.
     await M.api("claim", { itemId: ids.books, on: true, occasion: bday || xmas });
     await M.api("budget", { subjectId: A.id, amount: 75 });
@@ -110,8 +100,6 @@ async function build(spoiled, worlds) {
     secret.suggestion = (await S.api("idea/save", { subjectId: A.id, title: `${SPOILER} suggestion`, url: `${SHOP}suggestion`, price: 30, shared: true })).id;
     await S.api("idea/save", { subjectId: A.id, title: `${SPOILER} private idea`, note: SPOILER });
     await P.api("idea/claim", { ideaId: secret.suggestion, on: true, price: 30 });
-    await S.api("chat/send", { group, member: A.id, body: `${SPOILER} I'll get the suggestion`, ideaId: secret.suggestion });
-    await P.api("chat/send", { group, member: A.id, body: `${SPOILER} me too` });
     await S.api("budget", { subjectId: A.id, amount: 100 });
     await S.api("purchase/progress", { kind: "item", id: ids.sweater, occasion: xmas, status: "wrapped", stash: `${SPOILER} hall closet` });
     await S.api("nickname", { subjectId: A.id, nickname: `${SPOILER} Lex` });
@@ -123,7 +111,6 @@ async function build(spoiled, worlds) {
     const copied = (await S.api("idea/save", { subjectId: P.id, title: `${SPOILER} copied gift`, price: 15, bought: true, paid: 12 })).id;
     await S.api("purchase/copy", { kind: "idea", id: copied, occasion: xmas, toIds: [A.id] });
     await S.api("purchase/copy", { kind: "item", id: ids.sweater, occasion: xmas, toIds: [P.id] });
-    await S.api("chat/send", { group: friends.id, member: A.id, body: `${SPOILER} in the other circle` });
     // Gifts from last Christmas (the API can't backdate, so straight into the database). The next run copies them
     // into gift history: Sam's, Pat's, and one from Mike, who gives with Alexis's household.
     const last = xmas - 10000, at = new Date().toISOString(), db = await w.db();
@@ -149,7 +136,7 @@ async function build(spoiled, worlds) {
 
 // Everything Alexis can see or poke at, in a fixed order. Each entry: [what, route, status, body].
 async function aliceView(x) {
-  const { w, A, M, S, P, group, code, ids, secret, xmas } = x;
+  const { w, A, M, S, P, code, ids, secret, xmas } = x;
   const view = [];
   const add = (what, route, r) => view.push([what, route, r.status, r.data]);
   const get = async (what, route, path) => add(what, route, await A.raw(path));
@@ -160,12 +147,6 @@ async function aliceView(x) {
   await get("my list by id", "GET list", `list?member=${A.id}`);
   for (const p of [M, S, P]) await get(`${p.name}'s list`, "GET list", `list?member=${p.id}`);
   await get("circles home wish previews", "GET peeks", "peeks");
-  const feed = (await A.api("feed")).cards;
-  await get("feed", "GET feed", "feed");
-  for (const c of feed) {
-    await get(`comments on ${c.kind}`, "GET feed/comments", `feed/comments?id=${c.id}`);
-    await get(`reactions on ${c.kind}`, "GET feed/reactions", `feed/reactions?id=${c.id}`);
-  }
   await get("my ideas", "GET ideas", "ideas");
   await get("my ideas about me", "GET ideas", `ideas?subject=${A.id}`);
   await get("budget", "GET tracker", "tracker");
@@ -182,8 +163,6 @@ async function aliceView(x) {
   await get("dashboard: marks on my list", "GET owner/marks", `owner/marks?member=${A.id}`);
   await get("dashboard metrics", "GET owner/metrics", "owner/metrics");
   await post("lock the dashboard", "POST owner/lock", "owner/lock", {});
-  await get("chat about me", "GET chat", `chat?group=${group}&member=${A.id}`);
-  await get("chat about me, polling", "GET chat", `chat?group=${group}&member=${A.id}&after=2000-01-01T00:00:00.000Z`);
   const share = await w.request(`/s/${(await A.api("me")).me.shareToken}`);
   view.push(["my share page", "share page", share.status, share.data]);
   const names = await w.request("/api/lookup", { body: { code } });
@@ -201,14 +180,10 @@ async function aliceView(x) {
     await post(`move ${name} along as Mike`, "POST purchase/progress", "purchase/progress", { kind: "item", id, occasion: xmas, status: "wrapped", buyerId: M.id });
     await post(`move ${name} along as me`, "POST purchase/progress", "purchase/progress", { kind: "item", id, occasion: xmas, status: "wrapped" });
     await post(`copy ${name} as if I bought it`, "POST purchase/copy", "purchase/copy", { kind: "item", id, occasion: xmas, toIds: [P.id] });
-    await post(`tag ${name} in a chat about me`, "POST chat/send", "chat/send", { group, member: A.id, body: "hi", itemId: id });
     await post(`hand off a group gift on ${name}`, "POST group/buyer", "group/buyer", { itemId: id, to: S.id });
     await post(`mark a group gift on ${name} bought`, "POST group/bought", "group/bought", { itemId: id, on: true });
     await post(`check someone off on ${name}`, "POST group/paid", "group/paid", { itemId: id, memberId: S.id, on: true });
   }
-  await post("write in the chat about me", "POST chat/send", "chat/send", { group, member: A.id, body: "hi" });
-  await post("edit a message about me", "POST chat/edit", "chat/edit", { id: secret.message, body: "hi" });
-  await post("remove a message about me", "POST chat/delete", "chat/delete", { id: secret.message });
   await post("buy a suggestion about me", "POST idea/claim", "idea/claim", { ideaId: secret.suggestion, on: true });
   await post("unbuy a suggestion about me", "POST idea/claim", "idea/claim", { ideaId: secret.suggestion, on: false });
   await post("edit a suggestion about me", "POST idea/save", "idea/save", { id: secret.suggestion, title: "x" });
@@ -250,7 +225,7 @@ after(async () => {
 });
 
 test("the secrets really happened (so the comparison means something)", async () => {
-  const { A, M, S, P, ids } = spoiled;
+  const { A, M, S, ids } = spoiled;
   const hh = (await A.api("me")).me.household;
   assert.ok(hh?.members.some((m) => m.id === M.id), "Alexis and Mike are a household");
   const her = await S.api(`list?member=${A.id}`);
@@ -258,11 +233,8 @@ test("the secrets really happened (so the comparison means something)", async ()
   assert.ok(sweater.claim?.mine, "Sam sees his mark on the sweater");
   assert.ok(her.items.find((i) => i.id === ids.mixer).gift.group, "the group gift shows for Sam");
   assert.ok((await M.api(`list?member=${A.id}`)).suggestions.some((s) => s.title.includes(SPOILER)), "Mike sees Sam's suggestion");
-  assert.ok((await M.api(`chat?group=${spoiled.group}&member=${A.id}`)).messages.length >= 3, "Mike reads the chat about her");
   const tags = (p) => p.pushes().map((x) => x.tag);
   assert.ok(tags(M).some((t) => t.startsWith("group:")), "Mike heard about the group gift (held overnight, sent at 8)");
-  assert.ok(tags(M).some((t) => t.startsWith("chat:")), "Mike heard about the chat");
-  assert.ok(P.pushes().some((x) => x.body.includes(SPOILER)), "Pat's chat notification has the message text");
   assert.ok(tags(S).some((t) => t === `bday:${A.id}`), "Sam got Alexis's birthday reminder");
   assert.ok((await S.api("history")).gifts.some((g) => g.subjectId === A.id), "last Christmas's gift card is in Sam's gift history");
   assert.ok((await M.api("history")).gifts.some((g) => g.subjectId === A.id), "and Mike's");
@@ -289,12 +261,11 @@ test("nothing Alexis can reach contains a secret", () => {
   }
 });
 
-test("Alexis's phone never gets a chat, group gift or birthday reminder about herself", () => {
+test("Alexis's phone never gets a group gift or birthday reminder about herself", () => {
   const mine = spoiled.A.pushes();
-  assert.ok(mine.length > 0, "she does get notifications (comments, new wishes, reminders about others)");
+  assert.ok(mine.length > 0, "she does get notifications (new wishes, reminders about others)");
   for (const p of mine) {
-    assert.ok(!/^(chat|group|bday):/.test(p.tag) || !p.tag.includes(spoiled.A.id), `got ${p.tag}: ${p.title}`);
-    assert.ok(!p.url.includes(`/chat/`) || !p.url.includes(spoiled.A.id), `opens a chat about her: ${p.url}`);
+    assert.ok(!/^(group|bday):/.test(p.tag) || !p.tag.includes(spoiled.A.id), `got ${p.tag}: ${p.title}`);
     assert.ok(!/group gift/i.test(p.title), `group gift notification: ${p.title}`);
   }
 });
@@ -307,20 +278,7 @@ const ROUTES = {
   "POST join": "Signs in. Answers with a token only.",
   "POST start": "Starts a circle or a solo list. Answers with a token only.",
   "GET me": "probe",
-  "GET chat": "probe",
-  "POST chat/send": "probe",
-  "POST chat/edit": "probe",
-  "POST chat/delete": "probe",
-  "GET feed": "probe",
   "GET peeks": "probe",
-  "POST feed/post": "Answers with your own new card (same as GET feed).",
-  "POST feed/edit": "Answers with your own card (same as GET feed).",
-  "POST feed/delete": "Your own cards only. Answers ok.",
-  "POST feed/react": "Answers with the card (same as GET feed).",
-  "GET feed/reactions": "probe",
-  "GET feed/comments": "probe",
-  "POST feed/comment": "Answers with the comments (same as GET feed/comments).",
-  "POST feed/comment/delete": "Answers with the comments (same as GET feed/comments).",
   "GET list": "probe",
   "POST item/save": "Your own wishes. Answers with the id. Never reads claims.",
   "POST item/link": "Your own wishes. Answers ok. Never reads claims.",
@@ -361,9 +319,6 @@ const ROUTES = {
   "POST preview": "Reads a store link. Nothing from the database.",
   "POST name": "Tidies a wish name with Gemini. Nothing from the database.",
   "POST identify": "Photo search. Nothing from the database.",
-  "POST recommend": "Ideas for your own list. Reads only your own wishes (owner_id = you); nothing about anyone else.",
-  "POST recommend/photo": "A photo for one of your own Ideas for you. Takes only the idea's name from you and reads nothing from the database.",
-  "POST ideas/pref": "Your own on/off switch for Ideas. Returns nothing about anyone else.",
   "GET history": "probe",
   "GET tracker": "probe",
   "POST nickname": "probe",

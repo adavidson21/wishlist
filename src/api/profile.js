@@ -9,7 +9,6 @@ import {
   FAV_COLORS, GIFT_STYLES, GIFT_STYLE_MAX, METALS, SIZE_KEYS, auth, birthdayValue, body, keysIn, keysOut,
   pinValue, tagsIn,
 } from "../lib/members.js";
-import { feedProfile, feedProfileSnap } from "../lib/social.js";
 
 export default {
 
@@ -27,7 +26,6 @@ export default {
     // as: someone you look after. Their PIN is never set from here (they don't sign in).
     const who = await ownerFor(env, me, b.as);
     if (who !== me.id && b.pin !== undefined) fail(400, "Only they can set their own PIN.");
-    const feedBefore = await feedProfileSnap(env, who);
     // Name and optional last name. Nobody in their circles and their household slot may end up with the same name.
     if (b.name !== undefined || b.lastName !== undefined) {
       const row = await env.DB.prepare("SELECT name, last_name, household_id FROM members WHERE id = ?").bind(who).first();
@@ -142,7 +140,6 @@ export default {
       const cover = coverValue(b.cover);
       await env.DB.prepare("UPDATE members SET cover = ?, cover_at = ? WHERE id = ?").bind(cover, cover ? now() : null, who).run();
     }
-    await feedProfile(env, who, feedBefore, await feedProfileSnap(env, who));
     return { ok: true };
   },
 };

@@ -1,5 +1,5 @@
 // The cards beside someone's list and on the profiles you can open (public/js/profile.js hintsCard, knowCard, the
-// looked-after and pet profiles; person.js chatBar; drawn with lit-html): bios, loves, sizes, allergies, names and
+// looked-after and pet profiles; drawn with lit-html): bios, loves, sizes, allergies, names and
 // pet details show as typed, and "You both love" names the loves you share; at phone and desktop.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -67,16 +67,13 @@ async function cardsCheck(v) {
 }
 
 for (const width of [390, 1280]) {
-  test(`Someone's page shows their hints, good to know and chat as typed (${width}px)`, async () => {
+  test(`Someone's page shows their hints and good to know as typed (${width}px)`, async () => {
     const app = await world();
     const page = await open(app, width, `#person/${app.w.sam.id}`);
     const v = page.locator("#view");
     await cardsCheck(v);
     // Five loves in common: the first three by name, then "2 more".
     assert.equal(await v.locator(".both-line span").textContent(), "You both love <i>cats</i>, coffee, jazz and 2 more");
-    await v.locator(".chat-bar strong").getByText(`Chat about ${SAM}`).waitFor();
-    await v.locator(".chat-bar").click();
-    await page.locator("#sheet").getByText(`can't see`).first().waitFor();
     await page.done();
     await app.close();
   });

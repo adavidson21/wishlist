@@ -37,7 +37,7 @@ after(async () => { await browser?.close(); await app?.close(); });
 
 const screens = () => [
   ["circles", "family"], ["gifts", "notes"], ["profile", "profile"], ["my-list", "mine"],
-  ["person", `person/${app.w.sam.id}`], ["settings", "settings/app"], ["household", "settings/household"], ["activity", "activity"],
+  ["person", `person/${app.w.sam.id}`], ["settings", "settings/app"], ["household", "settings/household"],
 ];
 
 /* global document, getComputedStyle, innerWidth -- poking() runs in the page */
@@ -67,6 +67,8 @@ for (const [size, width, height] of SIZES) {
     await page.goto(app.url + "/");
     await page.locator("#view .loading").waitFor({ state: "detached" });
     const problems = [];
+    // theme.js adds its own light/dark button to the page; Hints hides it (Settings > Appearance has the choice).
+    assert.equal(await page.locator(".theme-toggle:visible").count(), 0, "the floating theme button shows");
     for (const [name, hash] of screens()) {
       await page.evaluate((h) => { globalThis.location.hash = h; }, hash);
       await page.waitForTimeout(500);

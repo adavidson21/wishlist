@@ -476,11 +476,12 @@ export function editItem(item, opts = {}) {
     ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => html`<option value=${n} ?selected=${qtyNow === n}>${n}</option>`)}
     ${qtyNow > 10 ? html`<option value=${qtyNow} selected>${qtyNow}</option>` : nothing}
     <option value="0" ?selected=${qtyNow === 0}>As many as ${asId ? "they" : "I"} like</option></select></label>`;
-  // Goes with: link this wish to another on the same list. One link per wish. New wishes have it under Add details.
+  // Goes with: linking wishes was taken out to keep things simple (a note does the job). A wish linked before still
+  // shows what it goes with here, so it can be changed or unlinked.
   const sibs = fix ? [] : ((asId ? opts.list : state.myItems) || []).filter((o) => o.id !== item.id && !o.received_at && !o.removed);
   const linkNow = (item.goesWith || []).find((x) => x.kind !== "pairs" && !x.removed) || null;
   const pairsNow = (item.goesWith || []).filter((x) => x.kind === "pairs");
-  const goesSection = () => !sibs.length ? nothing : html`<section class="fsec" data-goes><h4 class="fsec-h">Goes with</h4>
+  const goesSection = () => !linkNow && !pairsNow.length ? nothing : html`<section class="fsec" data-goes><h4 class="fsec-h">Goes with</h4>
     <input type="hidden" name="goesWith" value=${linkNow?.id || ""}><input type="hidden" name="goesKind" value=${linkNow?.kind === "needs" ? "needs" : "together"}>
     <div data-goes-now></div>
     <div class="goes-pick" data-goes-pick hidden>
@@ -528,7 +529,7 @@ export function editItem(item, opts = {}) {
         <summary>${chev} <span class="more-t">More details<span class="more-sum" data-more-sum></span></span></summary>
         <div><div class="two pq">${brandField()}${qtyField()}</div>${catField()}${notesField()}${goesSection()}</div>
       </details>` : isNew ? html`<details class="more" ?open=${hasDetails}>
-        <summary>${chev} Add details <span style="font-weight:500;color:var(--muted)">(brand, price, notes${sibs.length ? ", goes with" : ""})</span></summary>
+        <summary>${chev} Add details <span style="font-weight:500;color:var(--muted)">(brand, price, notes)</span></summary>
         <div>${brandField()}<div class="two pq">${priceField()}${qtyField()}</div>${catField()}${notesField()}${goesSection()}</div>
       </details>` : html`<section class="fsec"><h4 class="fsec-h">Details</h4>
         ${fix ? priceField() : html`<div class="two pq">${priceField()}${qtyField()}</div>`}${rangeField}${flexField}${catField()}${notesField()}</section>`}
@@ -637,7 +638,7 @@ export function editItem(item, opts = {}) {
             f.category.value && CAT[f.category.value] && k !== "idea" && k !== "experience" ? CAT[f.category.value].label : "",
             (f.notes?.value || "").trim() ? `"${(f.notes.value.trim().length > 24 ? f.notes.value.trim().slice(0, 24) + "..." : f.notes.value.trim())}"` : "",
             f.goesWith?.value ? `Goes with ${(sibs.find((o) => o.id === f.goesWith.value) || {}).title || "a wish"}` : ""].filter(Boolean);
-          more.textContent = bits.length ? bits.join(" · ") : `${thing ? "How picky, brand" : "Brand"}, how many, notes${sibs.length ? ", goes with" : ""}`;
+          more.textContent = bits.length ? bits.join(" · ") : `${thing ? "How picky, brand" : "Brand"}, how many, notes`;
         }
         // The button says what will happen: publish a Maybe wish, or move a published one back to Maybe.
         const save = $("#itemSave", form);
@@ -744,7 +745,7 @@ export function editItem(item, opts = {}) {
         $("[data-goes-now]", goes).innerHTML = p
           ? lkCard(p, { tag: "Linked", sub: p.draft ? "In Maybe" : p.price_cents != null ? money(p.price_cents) : "", on: true, attrs: "data-goes-change",
             extra: `<button type="button" class="lk-x" data-goes-off aria-label="Unlink">×</button>` })
-          : pick.hidden ? `<button type="button" class="goes-add" data-goes-open>${LINK_I} Goes with another wish</button>` : "";
+          : "";
         kindEl.hidden = !p;
         const k = form.elements.goesKind.value, name2 = p ? esc(p.title) : "";
         $("[data-goes-why]", goes).innerHTML = !p ? "" : k === "needs"
@@ -756,7 +757,7 @@ export function editItem(item, opts = {}) {
         goes.addEventListener("click", (e) => {
           const t = e.target;
           if (t.closest("[data-goes-off]")) { goesSel.value = ""; paintGoes(); return; }
-          if (t.closest("[data-goes-open], [data-goes-change]")) { $("[data-goes-pick]", goes).hidden = false; goesSel.value && ($("[data-goes-now]", goes).innerHTML = ""); paintGoes(); $("[data-goes-q]", goes)?.focus(); return; }
+          if (t.closest("[data-goes-change]")) { $("[data-goes-pick]", goes).hidden = false; goesSel.value && ($("[data-goes-now]", goes).innerHTML = ""); paintGoes(); $("[data-goes-q]", goes)?.focus(); return; }
           const c = t.closest("[data-pick]");
           if (c) { goesSel.value = c.dataset.pick; $("[data-goes-pick]", goes).hidden = true; paintGoes(); }
         });

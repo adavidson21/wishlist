@@ -1,9 +1,9 @@
-// Someone else's list, pet and household pages, the chat about a person, and people you look after.
+// Someone else's list, pet and household pages, and people you look after.
 // An ES module: imports what it uses from the other files, loaded through js/app.js (see docs/DEVELOPERS.md, "The app page").
 // ---------- someone else's list ----------
 // Filters and sort for someone's list. Reset when you open a different person.
 import { $, DI, LOCK } from "./base.js";
-import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, SPIN, STAR, addedOn, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, refreshMe, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
+import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, STAR, addedOn, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
 import { DOTS, giftBox, guidedThisVisit, party, tourEl, wireGiftBox } from "./welcome.js";
 import { CHECK_SM, FILTER_I, LINK_I, MINE_TOOLS_AT, ownOrder, simpleBtn, simpleText } from "./my-list.js";
 import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, detailChips, editItem, lkCard, lkStatus, nameBlock, rangeLabel, squarePhoto } from "./add.js";
@@ -69,7 +69,6 @@ export async function renderPerson(id) {
   state.manageList = manage;
   // Whoever runs Hints can tidy up anyone's wishes (name, photo, link, details), but not add or remove them.
   state.fixList = !manage && !!state.me.owner?.you;
-  state.chatCounts = list.chatCounts || {};
 
   // Summary numbers.
   const open = all.filter((i) => !i.claim && !i.removed);
@@ -173,7 +172,7 @@ export async function renderPerson(id) {
     .map(([k, l, c]) => html`<button class="chip" type="button" data-iwho=${k} aria-pressed=${String(iwho === k)}>${l}<span class="chip-n">${c}</span></button>`)}</div>` : nothing;
   const v = $("#view");
   (state.profileSizes ||= {})[id] = list.member.profile?.sizes || null;
-  // Strings in raw() are the app's own cards (manage, chat bar, home, hints, gift cards, ideas), built with esc().
+  // Strings in raw() are the app's own cards (manage, home, hints, gift cards, ideas), built with esc().
   const empty = html`<div class="empty">
         ${raw(giftBox(`Add your own idea for ${name}`))}
         <strong>${name} ${manage || offline ? "doesn't have any wishes yet" : "hasn't added any wishes yet"}</strong>
@@ -200,7 +199,6 @@ export async function renderPerson(id) {
   show(v, html`<div class="person-layout"><div class="person-side">
     ${manage ? html`${manageCard(list, name)}${raw(openedCard(list.askOpened, id, name))}${raw(heldCard(list.held, id, name))}` : nothing}
     ${offline ? html`<p class="offapp-note">${name} isn't on Hints. ${keeper} looks after ${name}'s list.${all.length && all.length < 3 ? html` <button class="linkbtn" type="button" data-ask-keeper>Ask for more wishes</button>` : nothing}</p>` : nothing}
-    ${chatBar(id, name)}
     ${who?.householdId ? nothing : homeCard(who, manage)}
     ${hintsCard(list.member.profile)}
     ${knowCard(list.member.profile, { noBirthday: true })}</div><div class="person-main">
@@ -221,16 +219,8 @@ export async function renderPerson(id) {
     state.personTab.tab = b.dataset.ptab;
     render();
   }));
-  $("#chatBar")?.addEventListener("click", () => openChat(id));
   wireHomeCard(v, everyone().find((m) => m.id === id), manage);
-  if (state.chatOnLoad) { const gid = state.chatOnLoad; state.chatOnLoad = null; openChat(id, typeof gid === "string" ? { group: gid } : {}); }
-  v.querySelectorAll("[data-ask]").forEach((b) => (b.onclick = () => {
-    const [kind, itemId] = b.dataset.ask.split(":");
-    const x = (kind === "item" ? all : sugg).find((r) => r.id === itemId);
-    if (x) openChat(id, { tag: { kind, id: itemId, title: x.title } });
-  }));
   $("#nudge")?.addEventListener("click", () => shareInvite(group(), name));
-  $("#askChat")?.addEventListener("click", () => openChat(id));
   // Someone not on Hints with an empty or short list: nudge whoever looks after it (once a week per person).
   document.querySelectorAll("[data-ask-keeper]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
@@ -595,32 +585,12 @@ function personTour(name, force = false) {
       text: "It's marked for everyone else so nobody doubles up, and it shows up in Gifts. Changed your mind? Tap Edit to take it back." },
     split,
     { sel: ".wish.taken", title: "Already covered", text: "Someone else is getting this one, so pick something else." },
-    { sel: `${OPEN} [data-ask]`, title: "Not sure about something?", text: `Ask the circle, like what size. ${n} can't see the chat.` },
     { sel: '[data-pq="open"]', title: "Only what's left", text: "Tap this to hide wishes someone's already getting." },
     { sel: '[data-pq="bought"]', title: "Already bought", text: `See what's already been bought for ${n}, by you or anyone else.` },
   ], `How ${name}'s list works`, !force);
 }
 
-// ---------- chat about a person ----------
-// A thread per circle about one person, which that person never sees (the API never sends it to them).
-// Opened from the bar on their page, or "Ask about this" on a wish or suggestion (tagged to it).
-// Chat checks for new messages every 20 seconds while it's open and showing, slowing to every minute once it's quiet
-// (each check is a request and a database read). A new message, or sending one, speeds it back up.
-const CHAT_POLL_MS = 20_000, CHAT_POLL_IDLE_MS = 60_000;
-// Circles you share with them: one thread each.
-const chatCircles = (personId) => state.groups.filter((g) => g.members.some((m) => m.id === personId) && g.members.some((m) => m.id === state.me.id));
-const chatUnreadFor = (personId) => chatCircles(personId).reduce((n, g) => n + (g.members.find((m) => m.id === personId)?.chatUnread || 0), 0);
-
-function chatBar(personId, name) {
-  if (!chatCircles(personId).length) return nothing;
-  const n = chatUnreadFor(personId);
-  return html`<button class="chat-bar" type="button" id="chatBar">
-    <span class="chat-ic">${raw(MSG)}</span>
-    <span class="who"><strong>Chat about ${name}${n ? html`<span class="new-badge chat-badge">${n} new</span>` : nothing}</strong>
-      <small>${raw(LOCK)} ${name} can't see this</small></span>${raw(CHEV)}
-  </button>`;
-}
-
+// ---------- times and days in words ----------
 export const chatTime = (iso) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 export function chatDay(iso) {
   const d = new Date(iso), t = new Date();
@@ -628,184 +598,6 @@ export function chatDay(iso) {
   if (d.toDateString() === t.toDateString()) return "Today";
   if (d.toDateString() === y.toDateString()) return "Yesterday";
   return d.toLocaleDateString([], { month: "short", day: "numeric", ...(d.getFullYear() !== t.getFullYear() ? { year: "numeric" } : {}) });
-}
-const tagLabel = (tag) => (tag.title ? `re: ${tag.title}` : tag.kind === "item" ? "re: a removed wish" : "re: a removed idea");
-
-function openChat(personId, opts = {}) {
-  const circles = chatCircles(personId);
-  if (!circles.length) return;
-  const name = personName(personId);
-  // Start in the circle with something unread, else the first one.
-  let gid = opts.group || (circles.find((g) => g.members.find((m) => m.id === personId)?.chatUnread) || circles[0]).id;
-  let msgs = [], admin = false, after = null, tag = opts.tag || null, editing = null, open = null, timer = null, changed = false;
-  const starters = (t) => (t
-    ? ["What size?", `Does ${name} still want this?`, "Is anyone already getting this?", "I'll get this. Can someone get something to go with it?"]
-    : [`What size is ${name} these days?`, `Any ideas for ${name}?`, "Who's getting what?", "Want to go in on something together?"]);
-
-  // The sheet and its messages are lit-html templates: names, circle names and messages are escaped by them.
-  const loading = html`<p class="chat-empty">${raw(SPIN)}Loading...</p>`;
-  openSheet(html`<div class="chat-sheet">
-    <h3>Chat about ${name}</h3>
-    <p class="chat-lock">${raw(LOCK)} ${name} can't see this</p>
-    ${circles.length > 1 ? html`<div class="chat-circles" role="group" aria-label="Which circle">${circles.map((g) => html`<button class="chip" type="button" data-circle=${g.id}>${g.name}</button>`)}</div>` : nothing}
-    <div class="chat-list" id="chatList" aria-live="polite">${loading}</div>
-    <div class="chat-compose">
-      <div id="chatPending"></div>
-      <div class="chat-starters" id="chatStarters"></div>
-      <form class="chat-form" id="chatForm">
-        <textarea id="chatText" rows="1" maxlength="500" placeholder="Message the circle" aria-label="Message"></textarea>
-        <button class="btn primary" type="submit" id="chatSend">Send</button>
-      </form>
-      <p class="err" id="chatErr" hidden></p>
-    </div>
-  </div>`, (root) => {
-    const list = $("#chatList", root), ta = $("#chatText", root), form = $("#chatForm", root), err = $("#chatErr", root);
-    const showErr = (m) => { err.textContent = m; err.hidden = !m; };
-    const circleName = () => circles.find((g) => g.id === gid)?.name || "the circle";
-
-    const paintCircles = () => root.querySelectorAll("[data-circle]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.circle === gid));
-    function paintCompose() {
-      show($("#chatPending", root), editing ? html`<div class="chat-pending">Editing your message <button class="linkbtn" type="button" data-cancel>Cancel</button></div>`
-        : tag ? html`<div class="chat-pending"><span class="msg-tag">${raw(GIFT_SM.replace(/18/g, "13"))} ${tagLabel(tag)}</span><button class="x" type="button" data-untag aria-label="Remove tag">&times;</button></div>` : nothing);
-      const startersOn = !editing && !ta.value.trim() && (tag || !msgs.some((m) => !m.deleted));
-      show($("#chatStarters", root), startersOn ? starters(tag).map((t) => html`<button class="chip" type="button" data-start=${t}>${t}</button>`) : nothing);
-      $("#chatSend", root).textContent = editing ? "Save" : "Send";
-      root.querySelector("[data-untag]")?.addEventListener("click", () => { tag = null; paintCompose(); ta.focus(); });
-      root.querySelector("[data-cancel]")?.addEventListener("click", () => { editing = null; ta.value = ""; paintCompose(); });
-      root.querySelectorAll("[data-start]").forEach((b) => (b.onclick = () => { ta.value = b.dataset.start; grow(); paintCompose(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }));
-    }
-    function grow() { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; }
-
-    function paint(stick) {
-      const nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
-      if (!msgs.length) {
-        show(list, html`<div class="chat-empty"><strong>Nothing yet</strong>Start the back channel. Everyone in ${circleName()} can see it, except ${name}.</div>`);
-      } else {
-        let day = "";
-        show(list, msgs.map((m) => {
-          const d = chatDay(m.at);
-          const divider = d !== day ? html`<div class="chat-day">${(day = d)}</div>` : nothing;
-          if (m.deleted) return html`${divider}<div class=${`msg gone${m.mine ? " mine" : ""}`}><div class="msg-b"><p>Message removed</p></div></div>`;
-          const canAct = m.mine || admin;
-          const tagBtn = m.tag ? html`<button class="msg-tag" type="button" data-goto=${`${m.tag.kind}:${m.tag.id}`} ?disabled=${!m.tag.title}>${tagLabel(m.tag)}</button>` : nothing;
-          return html`${divider}<div class=${`msg${m.mine ? " mine" : ""}`}>
-            ${m.mine ? nothing : raw(avatar(m.authorName, m.authorId))}
-            <div class="msg-b" role=${canAct ? "button" : nothing} tabindex=${canAct ? "0" : nothing} data-act=${canAct ? m.id : nothing} aria-label=${canAct ? "Message options" : nothing}>
-              ${m.mine ? nothing : html`<span class="msg-who">${m.authorName}</span>`}${tagBtn}
-              <p>${m.body}</p><span class="msg-meta">${chatTime(m.at)}${m.edited ? " · edited" : ""}</span>
-            </div></div>
-            ${open === m.id ? html`<div class=${`msg-acts${m.mine ? " mine" : ""}`}>${m.canEdit ? html`<button class="btn small" type="button" data-edit=${m.id}>Edit</button>` : nothing}<button class="btn small" type="button" data-del=${m.id}>Remove</button></div>` : nothing}`;
-        }));
-      }
-      if (stick || nearBottom) list.scrollTop = list.scrollHeight;
-      list.querySelectorAll("[data-act]").forEach((b) => {
-        const toggle = (e) => { if (e.target.closest("[data-goto]")) return; open = open === b.dataset.act ? null : b.dataset.act; paint(); };
-        b.onclick = toggle;
-        b.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } };
-      });
-      list.querySelectorAll("[data-goto]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); goTo(b.dataset.goto); }));
-      list.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => {
-        const m = msgs.find((x) => x.id === b.dataset.edit);
-        editing = m.id; open = null; ta.value = m.body; grow(); paint(); paintCompose(); ta.focus();
-      }));
-      list.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {
-        try {
-          await api("chat/delete", { id: b.dataset.del });
-          const m = msgs.find((x) => x.id === b.dataset.del);
-          if (m) Object.assign(m, { deleted: true, body: null, tag: null });
-          open = null; changed = true; paint();
-        } catch (e) { showErr(e.message); }
-      }));
-    }
-
-    function goTo(key) {
-      if (state.person !== personId) return;
-      const row = document.querySelector(`#view article[data-key="${CSS.escape(key)}"]`);
-      if (!row) return toast("That one isn't showing. Try clearing filters.");
-      closeSheet();
-      row.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "center" });
-      row.classList.remove("chat-flash"); void row.offsetWidth; row.classList.add("chat-flash");
-    }
-
-    // Adds or updates messages by id (polling also returns edits and removals).
-    function merge(list2) {
-      for (const m of list2) {
-        const i = msgs.findIndex((x) => x.id === m.id);
-        if (i >= 0) msgs[i] = m; else msgs.push(m);
-      }
-      msgs.sort((a, b) => a.at.localeCompare(b.at));
-    }
-
-    async function loadThread() {
-      showErr("");
-      msgs = []; after = null; open = null; editing = null;
-      paintCircles();
-      show(list, loading);
-      try {
-        const r = await api(`chat?member=${encodeURIComponent(personId)}&group=${encodeURIComponent(gid)}`);
-        msgs = r.messages; admin = r.admin; after = r.now;
-        const me = circles.find((g) => g.id === gid)?.members.find((m) => m.id === personId);
-        if (me?.chatUnread) { me.chatUnread = 0; changed = true; }
-        paint(true); paintCompose();
-      } catch (e) { list.replaceChildren(); showErr(e.message); }
-    }
-
-    async function poll() {
-      if (!sheet.open || !document.body.contains(list)) return stop();
-      if (document.visibilityState !== "visible" || !after) return;
-      try {
-        const r = await api(`chat?member=${encodeURIComponent(personId)}&group=${encodeURIComponent(gid)}&after=${encodeURIComponent(after)}`);
-        after = r.now;
-        if (r.messages.length) { quiet = 0; merge(r.messages); paint(); paintCompose(); } else quiet++;
-      } catch {}
-    }
-    // 20 s, then 40 s after a minute with nothing new, then every minute.
-    let quiet = 0;
-    function next() {
-      if (!timer) return;
-      timer = setTimeout(async () => { await poll(); next(); }, quiet >= 6 ? CHAT_POLL_IDLE_MS : quiet >= 3 ? 40_000 : CHAT_POLL_MS);
-    }
-    const lively = () => { quiet = 0; if (timer) { clearTimeout(timer); timer = true; next(); } };
-    function stop() { if (timer && timer !== true) clearTimeout(timer); timer = null; sheet.removeEventListener("close", onClose); }
-    function onClose() {
-      stop();
-      // Refresh unread badges and the "Ask about this" counts on their page.
-      if (changed) refreshMe().then(() => { if (state.tab === "family") render(); }).catch(() => {});
-    }
-    timer = true; next();
-    sheet.addEventListener("close", onClose);
-
-    root.querySelectorAll("[data-circle]").forEach((b) => (b.onclick = () => { if (b.dataset.circle !== gid) { gid = b.dataset.circle; loadThread(); } }));
-    ta.addEventListener("input", () => { grow(); paintCompose(); });
-    // Enter sends on a computer; on phones Enter is a new line (the Send button is right there).
-    ta.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); form.requestSubmit(); }
-    });
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const text = ta.value.trim();
-      if (!text) return;
-      showErr("");
-      const btn = $("#chatSend", root);
-      btn.disabled = true;
-      try {
-        if (editing) {
-          const r = await api("chat/edit", { id: editing, body: text });
-          merge([r.message]); editing = null;
-        } else {
-          lively();
-          const r = await api("chat/send", { group: gid, member: personId, body: text, itemId: tag?.kind === "item" ? tag.id : undefined, ideaId: tag?.kind === "idea" ? tag.id : undefined });
-          merge([r.message]); tag = null; buzz();
-        }
-        changed = true;
-        ta.value = ""; grow(); paint(true); paintCompose();
-      } catch (e2) { showErr(e2.message); }
-      finally { btn.disabled = false; }
-    });
-
-    loadThread();
-    if (tag) setTimeout(() => ta.focus(), 300);
-  });
 }
 
 // ---------- someone you look after ----------
@@ -1221,12 +1013,6 @@ function personRow(i, kind, n = 0, simple = false) {
     // Group gifts are for one bigger thing, so wishes that want several don't offer one.
     sub = [leftLine(), kind === "item" && g?.quantity === 1 ? html`<button class="linkbtn" type="button" data-chip=${key}>Go in on it together</button>` : nothing];
     foot = [visit, spacer, html`<button class="btn small primary" type="button" data-mark=${key}>${raw(GIFT_SM)} I'll get this</button>`];
-  }
-  // Ask the circle about this one (opens the hidden chat with it tagged).
-  if (!i.removed) {
-    const c = state.chatCounts?.[key] || 0;
-    if (!foot.includes(spacer)) foot.push(spacer);
-    foot.push(html`<button class="btn small quiet ask-btn" type="button" data-ask=${key} aria-label=${`${c ? `${c} ${c === 1 ? "message" : "messages"} about this. ` : ""}Ask the circle about this`}>${raw(MSG)}${c ? html`<span>${c}</span>` : nothing}</button>`);
   }
   // Two people bought the same thing: only they see this, so one of them can return it.
   if (kind === "item" && i.also) sub.push(alsoLine(i));
