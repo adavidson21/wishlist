@@ -79,8 +79,7 @@ test("add a wish from the Add button", async () => {
   const page = await open(app, app.w.alexis);
   await page.locator("#addTab").click();
   await page.locator("[data-quick-in]").fill("Board game");
-  await page.locator("[data-quick-go]").click();
-  await page.locator("#addBtn").click();
+  await page.locator(".quick-saves").getByRole("button", { name: "Add to wish list" }).click();
   await view(page).getByText("Board game").first().waitFor();
   const list = await app.w.api(app.w.alexis, "GET list", { memberId: app.w.alexis.id });
   assert.ok(JSON.stringify(list).includes("Board game"), "the wish was saved");
@@ -96,7 +95,9 @@ test("I'll get this marks a wish, and its owner's screen doesn't change", async 
 
   const page = await open(app, app.w.alexis, `/#person/${app.w.sam.id}`);
   await page.locator(`[data-mark="item:${app.w.socks}"]`).click();
-  await page.locator("#sheet[open]").getByRole("button", { name: "Yes, I'm getting it" }).click();
+  // One tap: no sheet, and Undo right there.
+  await page.locator("#toast").getByText("You're getting this").waitFor();
+  assert.equal(await page.locator("#sheet[open]").count(), 0, "nothing to fill in");
   await until(() => app.w.sql("SELECT 1 FROM claims WHERE item_id = ?", app.w.socks).length === 1, "the mark is saved");
   await page.done();
 

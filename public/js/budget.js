@@ -7,9 +7,9 @@ import { $, DI, LOCK } from "./base.js";
 import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
 import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tourSlides, wireGiftBox } from "./welcome.js";
 import { CHECK_SM } from "./my-list.js";
-import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireSizeColor, wireWhoChips } from "./add.js";
+import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, quickBox, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireQuick, wireSizeColor, wireWhoChips } from "./add.js";
 import { budgetPrivacy, dedupeBuys, doneLabel, forWho, hhOf, openDoneShare, peopleNames, setDoneTap, sharedNames, toggleDone, wireDone } from "./circles.js";
-import { addManaged, askTakeBack, markPurchased, takenBack } from "./person.js";
+import { addManaged, askTakeBack, getThis, takenBack } from "./person.js";
 import { gcChips } from "./sharing.js";
 import { CHECK_I, CHEV_R, GIFT_I, NOPE_I, andList } from "./profile.js";
 import { hhAsks, seg, swRow, wireSeg } from "./settings.js";
@@ -1054,8 +1054,8 @@ function editPurchase(x, p, o) {
   const money0 = x.total_cents ?? x.spent_cents;
   // Which occasion it counts toward (Christmas or their birthday), for someone with both coming up. A group gift
   // goes with the occasion it was started for, and a wished gift card stays where it was given.
-  // A just-because gift keeps its day (it's set when you mark it).
-  const occOk = !theirs && !x.chipIn && x.kind !== "giftcard" && occasionsOf(p.id).length > 1 && !o.justBecause;
+  // Just because is here too, with the day you'll give it.
+  const occOk = !theirs && !x.chipIn && x.kind !== "giftcard";
   // tile, lockTip, avatar, occPicker and estMoney are the app's own markup (they escape what they draw).
   openSheet(html`
     <div class="gp-head">${raw(tile(x, x.kind === "idea" ? "idea" : "item"))}
@@ -1064,7 +1064,7 @@ function editPurchase(x, p, o) {
         <small class="gp-from">${occLabel(p, o)} · ${theirs ? `${x.buyerName} got it` : x.from}${theirs && money0 ? ` · ${estMoney(x, money0)}` : ""}</small></div></div>
     <div class="gp-for"><span class="gp-lbl">For</span><span class="gp-whos">${forIds.map((id) => html`<span class="gp-who">${raw(avatar(nameOf(id), id, "xs"))}${nameOf(id)}</span>`)}</span>${own ? html`<button class="linkbtn" type="button" id="gpForChg">Change</button>` : nothing}</div>
     ${own ? html`<div class="gp-pick" id="gpPick" hidden></div>` : nothing}
-    ${occOk ? html`<div class="gp-occ">${raw(occPicker(p.id, o.code))}</div>` : nothing}
+    ${occOk ? html`<div class="gp-occ">${raw(occPicker(p.id, o.code, { justBecause: true }))}</div>` : nothing}
     <form id="buyForm" autocomplete="off" class="tl-form">
       <div class="err" hidden></div>
       ${theirs ? nothing : html`<label class="field gp-paid"><span>${isCardBuy(x) ? "Amount" : "Price you paid"}${x.for_ids?.length > 1 ? html` <em>(split ${x.for_ids.length} ways)</em>` : nothing}</span>
@@ -1139,12 +1139,14 @@ function editPurchase(x, p, o) {
       on("paid", (v) => save("paid", v, () => {}));
       for (const f of ["title", "size", "color", "note"]) on(f, (v) => saveDetail(f, v));
       // Moving it to the other occasion: the same claim, with the price you paid kept.
-      const occBox = $(".gp-occ [data-occ]", el);
-      if (occBox) wireSeg(occBox, async (code) => {
-        if (code === String(o.code)) return;
+      const occBox = $(".gp-occ", el);
+      const occMove = async () => {
+        const code = String(occVal() || "");
+        if (!code || code === String(o.code)) return;
         errEl.hidden = true;
         const same = (y) => String(y.code) === code;
-        const to = state.tracker?.people.find((q) => q.id === p.id)?.occasions.find(same) || occasionsOf(p.id).find(same);
+        const to = state.tracker?.people.find((q) => q.id === p.id)?.occasions.find(same) || occasionsOf(p.id).find(same)
+          || { code: Number(code), date: `${code.slice(0, 4)}-${code.slice(4, 6)}-${code.slice(6)}`, justBecause: true, kinds: ["justbecause"], name: "Just because", purchases: [] };
         if (!to) return;
         try {
           await setPurchase(x, p, to, true, form.elements.paid?.value ?? priceIn(x.paid_cents));
@@ -1153,7 +1155,10 @@ function editPurchase(x, p, o) {
           dirty = true;
           flash();
         } catch (e) { fail(e); }
-      });
+      };
+      // One at a time: tapping Just because saves its usual day, and picking another day follows it.
+      let moving = Promise.resolve();
+      const occVal = occBox && wireOccPicker(occBox, () => { moving = moving.then(occMove); });
       // Who it counts for: tap people to add or take them off (more than one person shares it, within one household).
       const pickBox = $("#gpPick", el);
       $("#gpForChg", el)?.addEventListener("click", () => {
@@ -1766,7 +1771,7 @@ export function wireIdeaCards(root, ideas, name, personId) {
     el.onclick = open;
     el.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); open(e); } };
   });
-  root.querySelectorAll("[data-iget]").forEach((b) => (b.onclick = () => markPurchased("idea", find(b.dataset.iget), name, personId)));
+  root.querySelectorAll("[data-iget]").forEach((b) => (b.onclick = () => getThis("idea", find(b.dataset.iget), name, personId)));
   // Add a photo: the edit sheet, scrolled to the photo buttons.
   root.querySelectorAll("[data-iphoto]").forEach((b) => (b.onclick = () => {
     editIdea(find(b.dataset.iphoto));
@@ -1819,7 +1824,10 @@ export function editIdea(idea, subjectId, opts = {}) {
   const gotVal = !getting ? "" : fresh ? (startKind === "giftcard" ? "2" : "1") : "1";
   // Editing uses the same layout, with the kind worked out from what the idea has.
   const pick = true;
-  const kind = !isNew ? ideaKind(idea) : opts.kind || c?.kind || (c?.url || opts.fill ? "thing" : c?.title ? "idea" : "");
+  // Logging a gift you bought starts on a specific thing (its name and price), the usual one.
+  const kind = !isNew ? ideaKind(idea) : opts.kind || c?.kind || (purchase ? "thing" : c?.quick ? "" : c?.url || opts.fill ? "thing" : c?.title ? "idea" : "");
+  // quick: a new idea starts with the same one box as a wish of your own.
+  const quick = isNew && !purchase && !!opts.chooser && !kind;
   const name = subjectId ? personName(subjectId) : "";
   // The sheet is a lit-html template: names, links and notes are escaped by it. Strings in raw() are the app's own
   // pieces (icons, seg(), linkField(), photoField(), sizeColorRow(), whoChips(), gcChips(), lockTip()), built with esc().
@@ -1832,11 +1840,12 @@ export function editIdea(idea, subjectId, opts = {}) {
     <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${name} like?` : "What would they like?") : "What did you get?") : idea.title}${isNew ? nothing : raw(lockTip(`${personName(idea.subject_id) || "They"} never sees this.`))}</h3>
     ${raw(chips)}
     ${isNew && subjectId && canManageId(subjectId) ? html`<p class="hint" style="margin-top:0">You look after ${name}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : nothing}
-    <form id="ideaForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} data-had-photo=${idea.own_photo ? "1" : nothing} ?data-getting=${getting} data-price-auto=${idea.price_auto ? priceIn(idea.price_cents) : nothing} data-price-guess=${idea.price_auto && idea.price_guess ? "1" : nothing}>
+    <form id="ideaForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} ?data-quick=${quick} data-had-photo=${idea.own_photo ? "1" : nothing} ?data-getting=${getting} data-price-auto=${idea.price_auto ? priceIn(idea.price_cents) : nothing} data-price-guess=${idea.price_auto && idea.price_guess ? "1" : nothing}>
       <div class="err" hidden></div>
       ${chips ? nothing : isNew && !subjectId ? html`<label class="field"><span>Who's it for?</span><select class="input" name="subjectId" required>
           <option value="">Choose someone</option>${people.map((p) => html`<option value=${p.id}>${p.name}</option>`)}</select></label>`
         : html`<p class="what">For ${personName(idea.subject_id)}</p>`}
+      ${quick ? quickBox(c?.quick ? c.title : "", [["idea", "Save idea", true]]) : nothing}
       ${pick ? html`<div class="kinds" role="radiogroup" aria-label="What kind of gift is it?">${WISH_KINDS.map(([k, icon, label, sub]) =>
         html`<button type="button" class="kind" role="radio" data-kind-pick=${k} aria-checked=${String(k === kind)}><i aria-hidden="true">${raw(DI(icon, "1.2em"))}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`)}</div>` : nothing}
       ${isNew ? html`<div class="k-thing">${raw(linkField(idea.url, true))}</div>` : nothing}
@@ -1967,7 +1976,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         occasion = wireOccPicker(box);
       };
       // Heads up when the idea matches one of their Nopes. Never blocks: the button just says Save anyway.
-      const saveBtn = form.querySelector('[type="submit"]');
+      const saveBtns = form.querySelectorAll('[type="submit"]');
       const checkNopes = () => {
         const who = form.subjectId?.value || idea.subject_id;
         const nopes = nopeHits(who, `${form.title.value} ${form.note.value}`);
@@ -1980,7 +1989,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         if (hits.length) show(box, html`${raw(nopes.length ? NOPE_I : CHECK_I)}<span><strong>Heads up:</strong>
           ${nopes.length ? html`${personName(who)} put ${bold(nopes)} in their nopes.` : nothing}
           ${owned.length ? html`${personName(who)} already has ${bold(owned)}.` : nothing}</span>`);
-        if (hits.length) saveBtn.textContent = "Save anyway";
+        if (hits.length) saveBtns.forEach((b) => (b.textContent = "Save anyway"));
         const was = form.dataset.nopeShown === "1";
         form.dataset.nopeShown = hits.length ? "1" : "";
         if (hits.length && !was) buzz();
@@ -2021,17 +2030,18 @@ export function editIdea(idea, subjectId, opts = {}) {
           : see === "household" ? `${mates} can see it${also}. ${them || "They"} never will.`
           : "Only you can see it.";
         $("[data-see-sum]", form).textContent = see === "all" ? `You and others shopping for ${them || "them"}` : see === "household" ? `You and ${mates}` : "Only you";
-        $("#ideaSave", form).textContent = $("#nopeWarn", el).hidden
-          ? `${isGetting() ? "Save gift" : "Save idea"}${them ? ` for ${them}` : ""}` : "Save anyway";
+        const label = $("#nopeWarn", el).hidden ? `${isGetting() ? "Save gift" : "Save idea"}${them ? ` for ${them}` : ""}` : "Save anyway";
+        saveBtns.forEach((b) => (b.textContent = label));
         // When adding a gift you're getting, the price you type is what you paid.
         if (isNew && isGetting() && form.paid && document.activeElement === form.price) form.paid.value = form.price.value;
       };
       form.addEventListener("change", sync);
       form.addEventListener("input", sync);
+      wireQuick(form, pickKind);
       sync();
       if (pick && kind) pickKind(kind, false, !isNew);
       wireForm(form, async (d) => {
-        if (pick && !form.dataset.kind) throw new Error("Pick what kind of gift it is.");
+        if (pick && !form.dataset.kind && !quick) throw new Error("Pick what kind of gift it is.");
         // Filled in by a link without typing: show the heads up first, save on the next tap.
         const { hits, was } = checkNopes();
         if (hits.length && !was) return $("#nopeWarn", el).scrollIntoView({ block: "center", behavior: "smooth" });

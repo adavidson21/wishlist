@@ -3,7 +3,7 @@
 // ---------- someone else's list ----------
 // Filters and sort for someone's list. Reset when you open a different person.
 import { $, DI, LOCK } from "./base.js";
-import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, STAR, addedOn, hash, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
+import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, STAR, addedOn, hash, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, occasionsOf, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
 import { DOTS, giftBox, guidedThisVisit, party, tourEl, wireGiftBox } from "./welcome.js";
 import { CHECK_SM, FILTER_I, LINK_I, MINE_TOOLS_AT, ownOrder, simpleBtn, simpleText } from "./my-list.js";
 import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, cardSub, cardTitle, detailChips, editItem, lkCard, linkBadge, lkStatus, rangeLabel, squarePhoto } from "./add.js";
@@ -272,7 +272,7 @@ export async function renderPerson(id) {
     // A gift you're getting opens its own card, the same one as on Gifts (price, occasion, steps, tracking).
     // A wish that wants several keeps the short sheet, which has How many.
     if (x.claim?.mine && !x.claim.chipIn && (kind === "idea" || (x.gift?.quantity ?? 1) === 1) && openPurchase(kind, x.id)) return;
-    markPurchased(kind, x, name, id, { list: all });
+    getThis(kind, x, name, id, { list: all });
   }));
   v.querySelectorAll("[data-also-got]").forEach((b) => (b.onclick = () => boughtToo(all.find((x) => x.id === b.dataset.alsoGot))));
   v.querySelectorAll("[data-also-back]").forEach((b) => (b.onclick = () => notMineToo(all.find((x) => x.id === b.dataset.alsoBack))));
@@ -1143,6 +1143,26 @@ function wishDetails(card, kind, i, name) {
     });
     el.querySelector(".wd-img img")?.addEventListener("error", (e) => { const box = e.target.parentElement; box.classList.remove("photo"); box.innerHTML = iconTile(i.title, i.id); });
   });
+}
+
+// "I'll get this" is one tap: marked for their next occasion at the listed price, with Undo, and Edit for the price,
+// occasion and steps. The sheet still opens when there's something to choose: how many, or wishes that go together.
+export async function getThis(kind, x, name, personId, opts = {}) {
+  const goes = (x.goesWith || []).some((l) => (opts.list || []).some((o) => o.id === l.id && !o.removed));
+  if (x.claim?.mine || goes || (kind === "item" && (x.gift?.quantity ?? 1) !== 1)) return markPurchased(kind, x, name, personId, opts);
+  const path = kind === "item" ? "claim" : "idea/claim", key = kind === "item" ? "itemId" : "ideaId";
+  const occ = occasionsOf(personId)[0];
+  try { await api(path, { [key]: x.id, on: true, price: priceIn(x.price_cents), occasion: occ?.code, ...(kind === "item" ? { chipIn: false, qty: 1 } : {}) }); }
+  catch (e) {
+    // Someone got there first. If this person already bought it, both of them should know.
+    if (kind === "item" && e.status === 409) { await boughtToo({ ...x, claim: null }); return render(); }
+    return oops(e.message);
+  }
+  buzz();
+  state.burst = `${kind}:${x.id}`;
+  await render();
+  toast(`You're getting this${occTag(personId, occ?.code)}`, () => api(path, { [key]: x.id, on: false }).then(render, (e) => oops(e.message)), "Undo", false,
+    { label: "Edit", fn: () => openPurchase(kind, x.id) });
 }
 
 // Group gift sheet, for someone in it: who's buying, everyone's share, and settling up. The buyer marks it bought,

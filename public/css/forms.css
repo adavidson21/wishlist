@@ -127,10 +127,14 @@
   form[data-pick]:not([data-kind=""]) .kind i { font-size: var(--fs-lg); }
   .chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; }
   /* New wish: one box first (paste a link or type), photo buttons, then Experience and Gift cards. The kinds row shows once it knows. */
-  form[data-quick]:not([data-kind=""]) .quick, form[data-quick][data-kind=""] .kinds { display: none !important; }
+  form[data-quick]:not([data-kind=""]) .quick, form[data-quick][data-kind=""] .kinds, form[data-quick][data-kind=""] .see { display: none !important; }
   .quick .linkrow { margin-bottom: 10px; }
   .quick .linkrow .input { min-height: 48px; font-size: var(--fs-base); }
   .quick .linkrow .btn { min-height: 48px; padding: 0 14px; }
+  .quick [hidden] { display: none !important; }
+  .quick-saves { display: grid; gap: 10px; }
+  .quick-saves.two { grid-template-columns: 1fr 1fr; }
+  .quick-done .end-link { margin: 8px 0 0; }
   .quick-more { display: flex; flex-wrap: wrap; gap: 4px 2px; margin: 0 -8px 6px; }
   .quick-more button { min-height: 44px; padding: 0 8px; border: 0; background: none; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-md); font-weight: 700; color: var(--muted);
     display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }

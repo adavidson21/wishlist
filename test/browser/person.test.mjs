@@ -79,7 +79,7 @@ for (const width of [390, 1280]) {
   });
 }
 
-test("the simple list shows names as typed, and I'll get this opens its sheet", async () => {
+test("the simple list shows names as typed, and I'll get this marks it in one tap, with Undo", async () => {
   const app = await world();
   const page = await open(app, 390, true);
   const socks = page.locator(`article.wish.crow[data-key="item:${app.w.socks}"]`);
@@ -87,8 +87,18 @@ test("the simple list shows names as typed, and I'll get this opens its sheet", 
   await page.locator(`article.wish.crow[data-key="item:${app.w.lamp}"] .cbadge`).getByText(`${BUYER} is getting this`).waitFor();
   await page.locator("#pSimple").click();
   const card = page.locator(`article.wish:not(.crow)[data-key="item:${app.w.socks}"]`);
+  const marks = () => app.w.sql("SELECT season FROM claims WHERE item_id = ?", app.w.socks).length;
   await card.locator(`[data-mark="item:${app.w.socks}"]`).click();
-  await page.locator("#sheetBody").getByText(TITLE).first().waitFor();
+  await card.locator(".mine-line").getByText("You're getting this").waitFor();
+  assert.equal(marks(), 1);
+  await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
+  await card.getByRole("button", { name: "I'll get this" }).waitFor();
+  assert.equal(marks(), 0, "Undo takes the mark back");
+  // Someone else gets there first: the mark isn't doubled, and it asks whether you already bought it.
+  app.w.buy(app.w.jo, app.w.socks);
+  await card.locator(`[data-mark="item:${app.w.socks}"]`).click();
+  await page.locator('[data-ask="no"]').click();
+  assert.equal(marks(), 1);
   await page.done();
   await app.close();
 });
@@ -103,14 +113,16 @@ test("Wish details, I'll get this and a group gift show the wish and names as ty
   await sheet.locator(".wd-title").getByText(TITLE, { exact: true }).waitFor();
   await sheet.locator(".wish-note").getByText(NOTE, { exact: false }).waitFor();
   assert.equal(await sheet.locator(".wd-title img, .wish-note b").count(), 0, "typed markup became elements");
-  // Its copy of I'll get this opens the I'll get this sheet.
+  // Its copy of I'll get this marks it too, and Edit opens the gift with the wish and names as typed.
   await sheet.locator(`.wd-actions [data-wd]`).filter({ hasText: "get this" }).first().click();
-  const form = page.locator("#markForm");
-  await form.waitFor();
-  await sheet.locator(".what").getByText(TITLE, { exact: true }).waitFor();
+  await page.locator("#toast").getByRole("button", { name: "Edit" }).click();
+  await sheet.locator("#gpTitle").getByText(TITLE, { exact: true }).waitFor();
   await sheet.locator(".gp-who").getByText("Sam <u>S</u>").waitFor();
-  await page.locator("#sheet .sheet-close").click();
+  await sheet.locator("#unbuy").click();
+  await page.locator('[data-ask="yes"]').click();
   await sheet.waitFor({ state: "hidden" });
+  await socks.getByRole("button", { name: "I'll get this" }).waitFor();
+  const form = page.locator("#markForm");
   // Go in on it together: start a group gift, then its sheet lists you and the wish.
   await socks.locator(".row-title").click();
   await sheet.locator(".wd-actions [data-wd]").filter({ hasText: "Go in on it together" }).click();
@@ -169,7 +181,8 @@ test("I'll get this, just because: pick the day you'll give it, saved and shown 
   const sheet = page.locator("#sheet");
   const socks = page.locator(`article.wish[data-key="item:${app.w.socks}"]`);
   await socks.locator("[data-mark]").click();
-  const form = page.locator("#markForm");
+  await page.locator("#toast").getByRole("button", { name: "Edit" }).click();
+  const form = sheet.locator(".gp-occ");
   await form.waitFor();
   const day = form.locator("[data-jb]");
   assert.equal(await day.isVisible(), false, "the day only shows for Just because");
@@ -182,7 +195,9 @@ test("I'll get this, just because: pick the day you'll give it, saved and shown 
   pick.setUTCDate(pick.getUTCDate() + 10);
   const iso = pick.toISOString().slice(0, 10);
   await day.fill(iso);
-  await form.locator("[type=submit]").click();
+  await day.dispatchEvent("change");
+  await sheet.locator(".gp-from").getByText("Just because").waitFor();
+  await sheet.locator("#gpDone").click();
   await sheet.waitFor({ state: "hidden" });
   await socks.locator(".mine-line").getByText("You're getting this just because").waitFor();
   const code = Number(iso.replaceAll("-", ""));
