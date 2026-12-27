@@ -108,7 +108,7 @@ async function build(spoiled, worlds) {
     await M.api("done", { subjectIds: [A.id], occasion: xmas, done: true });
     await S.api("done", { subjectIds: [A.id], occasion: xmas, done: true });
     // Sam got Pat a gift and the same one for Alexis, and the sweater he got Alexis for Pat too.
-    const copied = (await S.api("idea/save", { subjectId: P.id, title: `${SPOILER} copied gift`, price: 15, bought: true, paid: 12 })).id;
+    const copied = (await S.api("idea/save", { subjectId: P.id, title: `${SPOILER} copied gift`, price: 15, bought: true, paid: 12, occasion: xmas })).id;
     await S.api("purchase/copy", { kind: "idea", id: copied, occasion: xmas, toIds: [A.id] });
     await S.api("purchase/copy", { kind: "item", id: ids.sweater, occasion: xmas, toIds: [P.id] });
     // Gifts from last Christmas (the API can't backdate, so straight into the database). The next run copies them

@@ -51,9 +51,8 @@ export const HOLIDAYS = {
 };
 // How many days of its own a circle can add.
 export const CUSTOM_HOLIDAYS_MAX = 10;
-// What a new circle starts with. Christmas only until the app can show other holidays (then Christmas, Mother's Day
-// and Father's Day, Alexis's pick).
-export const NEW_CIRCLE_HOLIDAYS = ["christmas"];
+// What a new circle starts with (Alexis's pick). The admin changes it in Manage circle > Holidays.
+export const NEW_CIRCLE_HOLIDAYS = ["christmas", "mothers", "fathers"];
 const CHRISTMAS_ONLY = [{ kind: "christmas" }];
 // Statements that give a new circle its starting holidays.
 export const newCircleHolidays = (env, groupId, t) =>
@@ -109,6 +108,8 @@ export function kindsOfCode(code, bday, holidays = CHRISTMAS_ONLY) {
   return !bday || onBday ? ["birthday"] : ["justbecause"];
 }
 const namesOf = (holidays) => Object.fromEntries(holidays.map((h) => [h.kind, holidayName(h)]));
+// Every holiday these member rows keep, kind -> name (for the app's labels: "Mother's Day", a custom day's name).
+export const holidayNames = (rows) => Object.assign({}, ...rows.map((m) => namesOf(holidaysOf(m))));
 export const kindOfCode = (code, bday, holidays) => occasion(code, kindsOfCode(code, bday, holidays)).kind;
 // An occasion known only by its date: a mark filed under a date that isn't one of the person's upcoming occasions
 // (a just-because gift, a holiday their circles turned off, or a birthday they've since changed: that one shows as

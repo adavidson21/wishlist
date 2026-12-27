@@ -8,7 +8,7 @@ import {
   newId, nicknamesFor, now, ownPhotoRows, renameRow, text,
   today, tracking, wishPhotoValue,
 } from "../lib/core.js";
-import { HOLIDAYS_SQL, holidaysOf, householdBudgetAt, isXmasCode, kindOfCode, memberOccasions, occasionFromCode, occasionsFor, pickOccasion } from "../lib/occasions.js";
+import { HOLIDAYS_SQL, holidayNames, holidaysOf, householdBudgetAt, isXmasCode, kindOfCode, memberOccasions, occasionFromCode, occasionsFor, pickOccasion } from "../lib/occasions.js";
 import {
   budgetTarget, givers, householdLabel, householdOf, mateSees, setSplitAmount, setterName, sharedFor,
   sharesBudget, splitEvenly,
@@ -459,7 +459,7 @@ export default {
     const team = await givers(env, me, myHh);
     const ids = team.map((x) => x.id);
     const { results } = await env.DB.prepare(
-      `SELECT h.*, s.name AS subject_name, s.household_id, s.birthday, b.name AS buyer_name FROM gift_history h
+      `SELECT h.*, s.name AS subject_name, s.household_id, s.birthday, ${HOLIDAYS_SQL("s.id")}, b.name AS buyer_name FROM gift_history h
          JOIN members s ON s.id = h.subject_id JOIN members b ON b.id = h.buyer_id
         WHERE h.buyer_id IN (${ids.map(() => "?").join(",")}) ${member ? "AND h.subject_id = ?" : ""}
         ORDER BY h.season DESC, s.name COLLATE NOCASE, h.created_at`,
@@ -470,11 +470,16 @@ export default {
       "SELECT DISTINCT y.member_id AS id FROM group_members x JOIN group_members y ON y.group_id = x.group_id WHERE x.member_id = ?",
     ).bind(me.id).all();
     const mine = new Set(circle.map((r) => r.id));
+    const histOcc = (r) => {
+      const o = occasionFromCode(r.season, bdayOf(r), holidaysOf(r));
+      return { occasion: o.kind, ...(["christmas", "birthday", "justbecause"].includes(o.kind) ? {} : { occasionName: o.name }) };
+    };
     const gifts = results
       .filter((r) => r.buyer_id === me.id || (sharesBudget(myHh, r) && mine.has(r.subject_id)))
       .map((r) => ({
-        // occasion: christmas, birthday or justbecause (from the date and their birthday now).
-        kind: r.kind, id: r.ref_id, season: r.season, occasion: kindOfCode(r.season, bdayOf(r)), subjectId: r.subject_id, subjectName: nicks.get(r.subject_id) || r.subject_name,
+        // occasion: christmas, birthday, justbecause or a holiday's kind (from the date, their birthday and holidays now).
+        // occasionName: a holiday's name ("Mother's Day"), for any other occasion.
+        kind: r.kind, id: r.ref_id, season: r.season, ...histOcc(r), subjectId: r.subject_id, subjectName: nicks.get(r.subject_id) || r.subject_name,
         title: r.kind === "card" ? `${GIFT_CARD_NAMES.get(r.title) || r.title} gift card` : r.title,
         url: r.url, image_url: r.image_url, spent_cents: r.spent_cents, qty: r.qty, chipIn: !!r.chip_in,
         by: r.buyer_id === me.id ? null : nicks.get(r.buyer_id) || r.buyer_name,
@@ -710,6 +715,8 @@ export default {
       // Who shares your budgets for people outside your household (empty when you have no household).
       sharedWith: myHh ? team.filter((x) => x.id !== me.id).map((x) => ({ id: x.id, name: nicks.get(x.id) || x.name })) : [],
       households,
+      // Holiday names by kind, for the Gifts picker ("Mother's Day 2027").
+      holidays: holidayNames(people.results),
       people: people.results.map((p) => {
         const occasions = occasionsFor(p, t);
         const mine = (rows) => rows.filter((x) => x.subject_id === p.id);
