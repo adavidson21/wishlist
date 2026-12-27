@@ -119,3 +119,41 @@ test("a bought idea's sheet can change its name, size, color, note and who it's 
   await assert.rejects(w.api(alexis, "POST idea/details", { id, forIds: [cal.id, ava.id] }), /one household/);
   await assert.rejects(w.api(alexis, "POST idea/details", { id, forIds: [] }), /who it's for/);
 });
+
+test("a gift you say you'll get starts at To buy, and keeps the day it was marked and the day it was ordered", async () => {
+  const w = world();
+  const crew = w.circle("Crew");
+  const alexis = w.person("Alexis", { circle: crew }), ava = w.person("Ava", { circle: crew });
+  const boots = w.item(ava, "Rain boots");
+  const buys = async () => (await w.api(alexis, "GET tracker")).people.find((p) => p.id === ava.id).occasions.find((o) => o.code === X).purchases;
+  const move = (status) => w.api(alexis, "POST purchase/progress", { kind: "item", id: boots, occasion: X, status });
+  await w.api(alexis, "POST claim", { itemId: boots, on: true, price: "68", occasion: X, status: "tobuy" });
+  let [x] = await buys();
+  assert.equal(x.status, "tobuy");
+  assert.equal(x.spent_cents, 6800, "it counts toward the budget right away");
+  assert.ok(x.stageAt.tobuy);
+  // Saving a new price leaves the step alone.
+  await w.api(alexis, "POST claim", { itemId: boots, on: true, price: "60", occasion: X });
+  assert.equal((await buys())[0].status, "tobuy");
+  await move("");
+  [x] = await buys();
+  assert.equal(x.status, null);
+  assert.ok(x.stageAt.tobuy && x.stageAt.ordered);
+  await move("home");
+  assert.ok((await buys())[0].stageAt.ordered);
+  await move("tobuy");
+  [x] = await buys();
+  assert.equal(x.status, "tobuy");
+  assert.equal(x.stageAt.ordered, undefined);
+  // Ideas start the same way; anything unknown is ordered, and so is an app that sends nothing.
+  const { id: mug } = await w.api(alexis, "POST idea/save", { subjectId: ava.id, title: "Mug", price: "10" });
+  await w.api(alexis, "POST idea/claim", { ideaId: mug, on: true, occasion: X, status: "tobuy" });
+  assert.equal((await buys()).find((b) => b.id === mug).status, "tobuy");
+  const hat = w.item(ava, "Hat");
+  await w.api(alexis, "POST claim", { itemId: hat, on: true, occasion: X, status: "lost" });
+  assert.equal((await buys()).find((b) => b.id === hat).status, null);
+  // A group gift has its own bought step.
+  const bike = w.item(ava, "Bike");
+  await w.api(alexis, "POST claim", { itemId: bike, on: true, chipIn: true, occasion: X, status: "tobuy" });
+  assert.equal((await buys()).find((b) => b.id === bike).status, null);
+});

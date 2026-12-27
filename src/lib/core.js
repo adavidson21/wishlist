@@ -66,9 +66,15 @@ export const LIMITS = { tag: 40, tags: 30, bio: 100, stash: 80, color: 40, house
 // Wish categories. Must match CATS in public/js/core.js. NULL means "guess from the title" (done in the app).
 export const CATEGORIES = new Set(["beauty", "tech", "clothing", "shoes", "accessories", "home", "kitchen", "books", "toys", "outdoors", "treats", "experiences", "other"]);
 export const category = (v) => (typeof v === "string" && CATEGORIES.has(v) ? v : null);
-// Progress stages for a gift you bought (NULL = ordered / on the way). Must match STAGES in public/js/budget.js.
-// How far along a purchase is, in order. NULL in the database is "ordered"; "home" means it arrived.
-export const PURCHASE_ORDER = [null, "shipped", "home", "wrapped", "given"];
+// How far along a gift you're getting is, in order. "tobuy" is marked but not bought yet, NULL in the database is
+// "ordered" and "home" means it arrived. Must match STAGES in public/js/budget.js.
+export const PURCHASE_ORDER = ["tobuy", null, "shipped", "home", "wrapped", "given"];
+// Where a new mark starts: "tobuy" (I'll get this), "home" (you have it already), or anything else = ordered.
+// Returns [status, stage_at] for the new row.
+export function startStage(status, at) {
+  const start = status === "tobuy" || status === "home" ? status : null;
+  return [start, start ? JSON.stringify({ [start]: at }) : null];
+}
 export const PURCHASE_STAGES = new Set(PURCHASE_ORDER.filter(Boolean));
 // A purchase's follow-along details for the app: when it should arrive, its tracking link, and the day each step happened.
 export function tracking(r) {

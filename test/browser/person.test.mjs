@@ -91,6 +91,7 @@ test("the simple list shows names as typed, and I'll get this marks it in one ta
   await card.locator(`[data-mark="item:${app.w.socks}"]`).click();
   await card.locator(".mine-line").getByText("You're getting this").waitFor();
   assert.equal(marks(), 1);
+  await card.locator(".mine-line .stage").getByText("To buy", { exact: true }).waitFor();
   await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
   await card.getByRole("button", { name: "I'll get this" }).waitFor();
   assert.equal(marks(), 0, "Undo takes the mark back");

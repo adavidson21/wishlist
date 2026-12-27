@@ -1177,7 +1177,7 @@ export async function getThis(kind, x, name, personId, opts = {}) {
   if (x.claim?.mine || goes || (kind === "item" && (x.gift?.quantity ?? 1) !== 1)) return markPurchased(kind, x, name, personId, opts);
   const path = kind === "item" ? "claim" : "idea/claim", key = kind === "item" ? "itemId" : "ideaId";
   const occ = occasionsOf(personId)[0];
-  try { await api(path, { [key]: x.id, on: true, price: priceIn(x.price_cents), occasion: occ?.code, ...(kind === "item" ? { chipIn: false, qty: 1 } : {}) }); }
+  try { await api(path, { [key]: x.id, on: true, price: priceIn(x.price_cents), occasion: occ?.code, status: "tobuy", ...(kind === "item" ? { chipIn: false, qty: 1 } : {}) }); }
   catch (e) {
     // Someone got there first. If this person already bought it, both of them should know.
     if (kind === "item" && e.status === 409) { await boughtToo({ ...x, claim: null }); return render(); }
@@ -1347,7 +1347,7 @@ export function markPurchased(kind, x, name, personId, opts = {}) {
     </form>`, (el) => {
       const occasion = wireOccPicker(el);
       wireForm($("#markForm", el), async ({ price, qty }) => {
-        const payload = { [key]: x.id, on: true, price, occasion: occasion() };
+        const payload = { [key]: x.id, on: true, price, occasion: occasion(), status: "tobuy" };
         if (kind === "item") { payload.chipIn = chip; if (!chip) payload.qty = Number(qty || 1); }
         let res;
         try { res = await api(path, payload); }
@@ -1360,7 +1360,7 @@ export function markPurchased(kind, x, name, personId, opts = {}) {
         const also = [...el.querySelectorAll("[data-also]:checked")].map((b) => linked.find(({ p }) => p.id === b.dataset.also).p);
         const got = [];
         for (const p of also) {
-          try { await api("claim", { itemId: p.id, on: true, price: priceIn(p.price_cents), occasion: payload.occasion, chipIn: false, qty: 1 }); got.push(p); }
+          try { await api("claim", { itemId: p.id, on: true, price: priceIn(p.price_cents), occasion: payload.occasion, status: "tobuy", chipIn: false, qty: 1 }); got.push(p); }
           catch (e) { oops(`${p.title}: ${e.message}`); }
         }
         closeSheet();
