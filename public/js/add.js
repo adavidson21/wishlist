@@ -5,7 +5,7 @@
 // gift idea for them. Switching swaps in the other form and keeps what you've typed.
 // target: a member id, null for "not picked yet", or leave it out for you.
 import { $, DI, LOCK } from "./base.js";
-import { CAMERA, CAT, CATS, CHECK, CHEV, CHEV_D, CLEAR_I, PASTE_I, PLUS, PUBLISH_ICON, SPIN, STAR, api, ask, avatar, buyFor, buzz, catIcon, catOf, closeSheet, esc, guessTip, host, iconTile, imageFound, isGuess, money, multi, oops, openSheet, others, personName, photoTile, priceIn, reduceMotion, refreshSoon, render, setTab, state, tile, toast, wireForm } from "./core.js";
+import { CAMERA, CAT, CATS, CHECK, CHEV, CHEV_D, CLEAR_I, PASTE_I, PLUS, PUBLISH_ICON, SPIN, STAR, api, ask, avatar, buyFor, buzz, catIcon, catOf, closeSheet, esc, guessTip, host, iconTile, imageFound, isGuess, money, multi, oops, openSheet, others, personName, photoTile, priceIn, reduceMotion, relabel, refreshSoon, render, setTab, state, tile, toast, wireForm } from "./core.js";
 import { CLOSE_I, LINK_I, MAYBE_NOTE, confirmPublish, familySwitches, hiddenFromForm, poofOut } from "./my-list.js";
 import { editIdea } from "./budget.js";
 import { pickGiftCards } from "./sharing.js";
@@ -697,7 +697,7 @@ export function editItem(item, opts = {}) {
         const save = $("#itemSave", form);
         if (save) {
           const priv = !!f.keepPrivate?.checked;
-          save.innerHTML = draft && !priv ? `${PUBLISH_ICON} Save and publish` : !draft && priv ? `${LOCK} Save and move to Maybe` : "Save";
+          relabel(save, draft && !priv ? `${PUBLISH_ICON} Save and publish` : !draft && priv ? `${LOCK} Save and move to Maybe` : "Save");
         }
       }
       if (pick) {

@@ -4,7 +4,7 @@
 // Four tabs: People (everyone as one checklist, Christmas or Birthdays), Bought (every gift you've bought for an
 // upcoming occasion and how it's coming along), Ideas (your open ideas by person), and History.
 import { $, DI, LOCK } from "./base.js";
-import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, sayError, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
+import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, relabel, refreshMe, refreshSoon, render, sayError, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
 import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tourSlides, wireGiftBox } from "./welcome.js";
 import { CHECK_SM } from "./my-list.js";
 import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, quickBox, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireQuick, wireSizeColor, wireWhoChips } from "./add.js";
@@ -2031,7 +2031,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         if (hits.length) show(box, html`${raw(nopes.length ? NOPE_I : CHECK_I)}<span><strong>Heads up:</strong>
           ${nopes.length ? html`${personName(who)} put ${bold(nopes)} in their nopes.` : nothing}
           ${owned.length ? html`${personName(who)} already has ${bold(owned)}.` : nothing}</span>`);
-        if (hits.length) saveBtns.forEach((b) => (b.textContent = "Save anyway"));
+        if (hits.length) saveBtns.forEach((b) => relabel(b, "Save anyway"));
         const was = form.dataset.nopeShown === "1";
         form.dataset.nopeShown = hits.length ? "1" : "";
         if (hits.length && !was) buzz();
@@ -2073,7 +2073,7 @@ export function editIdea(idea, subjectId, opts = {}) {
           : "Only you can see it.";
         $("[data-see-sum]", form).textContent = see === "all" ? `You and others shopping for ${them || "them"}` : see === "household" ? `You and ${mates}` : "Only you";
         const label = $("#nopeWarn", el).hidden ? `${isGetting() ? "Save gift" : "Save idea"}${them ? ` for ${them}` : ""}` : "Save anyway";
-        saveBtns.forEach((b) => (b.textContent = label));
+        saveBtns.forEach((b) => relabel(b, label));
         // When adding a gift you're getting, the price you type is what you paid.
         if (isNew && isGetting() && form.paid && document.activeElement === form.price) form.paid.value = form.price.value;
       };

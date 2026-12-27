@@ -32,6 +32,6 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npx playwright-core install --with-deps webkit
-      - run: npx vite build --mode test && timeout 120 node --no-warnings --test-force-exit --test test/browser/zz-debug.test.mjs
+      - run: npm run test:browser
         env:
           BROWSER: webkit

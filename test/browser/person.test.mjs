@@ -215,7 +215,7 @@ for (const width of [390, 1280]) {
     const socks = page.locator(`article.wish[data-key="item:${app.w.socks}"]`);
     const bubble = (on, n) => socks.locator(`.gthink[aria-pressed="${on}"]`).getByText(n, { exact: true });
     await bubble(false, "1").waitFor();
-    const box = await socks.locator(".gthink").evaluate((e) => ({ width: e.offsetWidth, height: e.offsetHeight }));
+    const box = await socks.locator(".gthink").evaluate((e) => { const s = globalThis.getComputedStyle(e); return { width: parseFloat(s.width), height: parseFloat(s.height) }; });
     assert.ok(box.width >= 44 && box.height >= 44, `big enough to tap: ${JSON.stringify(box)}`);
     // One tap adds yours, without opening the wish; again takes it off.
     await socks.locator(".gthink").click();

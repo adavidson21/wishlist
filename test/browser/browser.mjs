@@ -3,8 +3,22 @@
 // (`npx playwright-core install webkit`); CI runs the whole folder in both (.github/workflows/checks.yml).
 import { chromium, webkit } from "playwright-core";
 
+export const WEBKIT = process.env.BROWSER === "webkit";
+
+// Like a Safari tab on an iPhone, which has no web notifications until Hints is on the home screen. (WebKit on Linux
+// claims to have them, then the whole page freezes when asked about them.)
+function safari(browser) {
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = async (opts) => {
+    const ctx = await newContext(opts);
+    await ctx.addInitScript(() => { delete globalThis.PushManager; });
+    return ctx;
+  };
+  return browser;
+}
+
 export async function launch() {
-  if (process.env.BROWSER === "webkit") return webkit.launch();
+  if (WEBKIT) return safari(await webkit.launch());
   try { return await chromium.launch(); }
   catch { return chromium.launch({ channel: "chrome" }); }
 }

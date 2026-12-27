@@ -2,7 +2,7 @@
 // titles show as typed in Fresh wishes, Still need a gift for and the people cards; search still filters, at phone and desktop.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { launch } from "./browser.mjs";
+import { WEBKIT, launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 let browser;
@@ -82,7 +82,7 @@ test("search filters the people cards", async () => {
 test("Invite: the circle's ticket shows its name as typed, copies, and shows a QR code", async () => {
   const app = await world();
   const page = await open(app, 390);
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.context().grantPermissions(WEBKIT ? ["clipboard-read"] : ["clipboard-read", "clipboard-write"]);
   await page.locator("#hero [data-circle-menu]").click();
   const sheet = page.locator("#sheet");
   await sheet.locator("h3").getByText("Invite to Crew <i>C</i>", { exact: true }).waitFor();

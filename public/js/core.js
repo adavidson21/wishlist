@@ -792,6 +792,15 @@ export function ask(msg, { yes = "OK", no = "Cancel", danger = false, alt = "" }
   });
 }
 
+// Changes a button's label (the app's own markup), leaving it alone when it already says that. Safari drops a tap when
+// the words under the finger are swapped mid-tap, and a form's "change" event fires right then (tapping Save leaves the
+// box you were typing in), so relabeling Save with the same words made the first tap do nothing.
+export function relabel(btn, markup) {
+  if (btn._says === markup || btn.innerHTML === markup) return;
+  btn._says = markup;
+  btn.innerHTML = markup;
+}
+
 // Wires a form: collects named fields, runs submit, shows errors inline.
 export function wireForm(form, submit) {
   form.addEventListener("submit", async (e) => {

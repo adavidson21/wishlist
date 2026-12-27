@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --no-warnings --test test/*.test.mjs",
     "test:no-accounts": "HINTS_ACCOUNTS=off node --no-warnings --test test/*.test.mjs",
-    "test:browser": "vite build --mode test && node --no-warnings --test --test-timeout=60000 test/browser/*.test.mjs",
+    "test:browser": "vite build --mode test && node --no-warnings --test --test-force-exit --test-timeout=60000 test/browser/*.test.mjs",
     "explain-stack": "node --no-warnings scripts/explain-stack.mjs",
     "compare-budgets": "node --no-warnings scripts/compare-budgets.mjs"
   },
