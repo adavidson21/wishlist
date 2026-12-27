@@ -68,7 +68,7 @@ test("Gifts: a circle's holiday is its own view in the picker, with what you got
     w.today(20270401);
     const fam = w.circle("Fam", { holidays: ["christmas", "mothers"] });
     w.alexis = w.person("Alexis", { circle: fam });
-    w.mom = w.person("Mom", { circle: fam });
+    w.mom = w.person("Mom", { circle: fam, celebrates: ["mothers"] });
     const scarf = w.item(w.mom, "Scarf", 30);
     w.buy(w.alexis, scarf, 20270509);
   });

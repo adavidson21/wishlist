@@ -257,7 +257,7 @@ export async function setIdeaClaim(env, me, ideaId, on, price, occasion, status 
   const paid = cents(price);
   if (on) {
     if (idea.buyer_id && idea.buyer_id !== me.id) fail(409, "Someone already marked this as purchased.");
-    const s = await pickOccasion(env, idea.subject_id, occasion, idea.claim_season ?? undefined, { justBecause: true });
+    const s = await pickOccasion(env, idea.subject_id, occasion, idea.claim_season ?? undefined, { justBecause: true, viewer: me.id });
     if (idea.buyer_id) {
       await env.DB.prepare("UPDATE idea_claims SET price_cents = ?, season = ? WHERE idea_id = ? AND season = ?")
         .bind(paid, s, ideaId, idea.claim_season).run();

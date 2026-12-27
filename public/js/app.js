@@ -12,6 +12,7 @@ import "./budget.js";
 import "./sharing.js";
 import "./profile.js";
 import "./settings.js";
+import "./holidays.js";
 import "./start.js";
 
 import { api, oops } from "./core.js";

@@ -230,7 +230,12 @@ export default {
       const a = String(b.anniversary || "");
       const [mm, dd] = a.split("-").map(Number);
       if (a && !(/^\d{2}-\d{2}$/.test(a) && mm >= 1 && mm <= 12 && dd >= 1 && dd <= new Date(2024, mm, 0).getDate())) fail(400, "Pick a real date for the anniversary.");
-      await env.DB.prepare("UPDATE households SET anniversary = ? WHERE id = ?").bind(a || null, hh).run();
+      // Kept as the household's anniversary life date (migration 0073): changed in place, added (just the
+      // household gives gifts, every year) or removed.
+      const cur = await env.DB.prepare("SELECT id FROM life_dates WHERE household_id = ? AND kind = 'anniversary' ORDER BY created_at LIMIT 1").bind(hh).first();
+      if (!a) await env.DB.prepare("DELETE FROM life_dates WHERE household_id = ? AND kind = 'anniversary'").bind(hh).run();
+      else if (cur) await env.DB.prepare("UPDATE life_dates SET month = ?, day = ?, year = NULL WHERE id = ?").bind(mm, dd, cur.id).run();
+      else await env.DB.prepare("INSERT INTO life_dates (id, household_id, kind, month, day, audience, created_at) VALUES (?, ?, 'anniversary', ?, ?, 'household', ?)").bind(newId(), hh, mm, dd, now()).run();
     }
     return { ok: true };
   },

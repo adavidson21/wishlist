@@ -58,7 +58,7 @@ test("after Mother's Day: asked about Mother's Day gifts, and a yes shows them u
   const app = await serve((w) => {
     w.today(20270401);
     const c = w.circle("Crew", { holidays: ["christmas", "mothers"] });
-    w.alexis = w.person("Alexis", { circle: c });
+    w.alexis = w.person("Alexis", { circle: c, celebrates: ["mothers"] });
     const sam = w.person("Sam", { circle: c });
     const [scarf] = ["Silk scarf", "Tea sampler"].map((t) => w.item(w.alexis, t));
     w.buy(sam, scarf, 20270509);

@@ -317,3 +317,7 @@
   .gc-hero .gc-emoji { font-size: var(--fs-3xl); }
   .gc-hero .gc-logo { --s: min(48px, 22cqi); }
   .about { text-align: center; color: var(--faint); font-size: var(--fs-sm); margin-top: 22px; }
+  /* Holidays you celebrate (Profile) and the one-time My list card. */
+  .hcard-sub { color: var(--muted); font-size: var(--fs-md); margin: -4px 0 6px; }
+  .cel-rows { margin: 4px 0 12px; }
+  .date-rows > * + * { margin-top: 8px; }

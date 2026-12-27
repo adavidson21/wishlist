@@ -57,22 +57,86 @@ const CHRISTMAS_ONLY = [{ kind: "christmas" }];
 // Statements that give a new circle its starting holidays.
 export const newCircleHolidays = (env, groupId, t) =>
   NEW_CIRCLE_HOLIDAYS.map((k) => env.DB.prepare("INSERT OR IGNORE INTO circle_occasions (group_id, kind, created_at) VALUES (?, ?, ?)").bind(groupId, k, t));
-// SQL: a member's holidays as JSON (the column `holidays`) plus how many circles they're in (`circle_n`), for
-// holidaysOf(). col: the member id column, such as "m.id".
+// Holidays each person turns on for themselves (member_holidays, migration 0072), on top of their circle having it.
+// Valentine's Day also needs a household: it's only between partners, and only their household sees it (forViewer).
+export const PERSONAL_HOLIDAYS = ["mothers", "fathers", "valentines"];
+// SQL: a member's circles' holidays as JSON (`holidays`), how many circles they're in (`circle_n`), the personal
+// holidays they turned on (`mine`) and their household (`hol_hh`), for holidaysOf(). col: the member id column.
 export const HOLIDAYS_SQL = (col) => `(SELECT json_group_array(json_object('kind', co.kind, 'name', co.name, 'month', co.month, 'day', co.day))
     FROM circle_occasions co WHERE co.group_id IN (SELECT group_id FROM group_members WHERE member_id = ${col})) AS holidays,
-  (SELECT COUNT(*) FROM group_members WHERE member_id = ${col}) AS circle_n`;
-// A member row's holidays: [{ kind, name?, month?, day? }], one per kind. A row without HOLIDAYS_SQL's columns,
-// or someone in no circle, has Christmas.
-export function holidaysOf(m) {
-  if (!m || m.holidays === undefined || !m.circle_n) return CHRISTMAS_ONLY;
-  const list = typeof m.holidays === "string" ? JSON.parse(m.holidays || "[]") : m.holidays || [];
+  (SELECT COUNT(*) FROM group_members WHERE member_id = ${col}) AS circle_n,
+  (SELECT json_group_array(mh.kind) FROM member_holidays mh WHERE mh.member_id = ${col}) AS mine,
+  (SELECT hm.household_id FROM members hm WHERE hm.id = ${col}) AS hol_hh,
+  (SELECT json_group_array(json_object('id', ld.id, 'kind', ld.kind, 'name', ld.name, 'month', ld.month, 'day', ld.day, 'year', ld.year, 'audience', ld.audience, 'both', ld.household_id IS NOT NULL))
+    FROM life_dates ld WHERE ld.member_id = ${col} OR ld.household_id = (SELECT hm.household_id FROM members hm WHERE hm.id = ${col})) AS life`;
+
+// ---------- life dates (migration 0073) ----------
+// A person's or household's own gift days (life_dates). Each becomes a holiday of theirs with kind "date:<id>",
+// or "us:<id>" when only their household gives gifts for it (forViewer hides those from everyone else, like
+// Valentine's Day). A date with a year happens once; without one it comes every year.
+// defaults: what picking the kind sets up (Alexis: pick the kind and a date, everything else has a default).
+export const LIFE_KINDS = {
+  anniversary: { name: "Anniversary", once: false, both: true, audience: "household" },
+  wedding: { name: "Wedding", once: true, both: true, audience: "all" },
+  housewarming: { name: "Housewarming", once: true, both: true, audience: "all" },
+  graduation: { name: "Graduation", once: true, both: false, audience: "all" },
+  shower: { name: "Baby shower", once: true, both: false, audience: "all" },
+  retirement: { name: "Retirement", once: true, both: false, audience: "all" },
+  other: { name: "", once: false, both: false, audience: "all" },
+};
+// How many dates one person, or one household, can keep.
+export const LIFE_DATES_MAX = 10;
+export const lifeName = (d) => (d.kind === "other" ? d.name : LIFE_KINDS[d.kind]?.name) || d.name || "Special day";
+const lifeKind = (d) => `${d.audience === "household" ? "us" : "date"}:${d.id}`;
+// Is this a life date's kind? (The app puts them all in one Gifts view, "Special days".)
+export const isLifeKind = (k) => /^(date|us):/.test(k);
+// Only the person's household may see these kinds.
+const householdOnly = (k) => k === "valentines" || k.startsWith("us:");
+// A member row's life dates as the app shows them: { id, kind, name, month, day, year, both, audience }.
+export const lifeDatesOf = (m) => parse(m?.life).filter((d) => d?.id && LIFE_KINDS[d.kind])
+  .map((d) => ({ id: d.id, kind: d.kind, name: lifeName(d), month: d.month, day: d.day, year: d.year || null, both: !!d.both, audience: d.audience }));
+const lifeHolidays = (m) => lifeDatesOf(m).map((d) => ({ kind: lifeKind(d), name: d.name, month: d.month, day: d.day, year: d.year }));
+const parse = (v) => (typeof v === "string" ? JSON.parse(v || "[]") : v || []);
+// The holidays a member row's circles keep, one per kind (before anyone's own choices).
+function circleHolidays(m) {
   const seen = new Map();
-  for (const h of list) if (h?.kind && (HOLIDAYS[h.kind] || /^custom:/.test(h.kind)) && !seen.has(h.kind)) seen.set(h.kind, h);
+  for (const h of parse(m.holidays)) if (h?.kind && (HOLIDAYS[h.kind] || /^custom:/.test(h.kind)) && !seen.has(h.kind)) seen.set(h.kind, h);
   return [...seen.values()];
 }
+// The personal holidays a member can turn on: the ones a circle of theirs has on (Valentine's only with a household).
+export function personalOffered(m) {
+  if (!m || m.holidays === undefined || !m.circle_n) return [];
+  const kinds = new Set(circleHolidays(m).map((h) => h.kind));
+  return PERSONAL_HOLIDAYS.filter((k) => kinds.has(k) && (k !== "valentines" || !!m.hol_hh));
+}
+// The personal holidays a member turned on.
+export const personalMine = (m) => parse(m?.mine).filter((k) => PERSONAL_HOLIDAYS.includes(k));
+// For the app: { offered, mine, asked }. asked: they answered "Which of these do you get gifts for?" (or have nothing
+// to answer).
+export const holidayChoices = (m) => {
+  const offered = personalOffered(m);
+  return { offered, mine: personalMine(m).filter((k) => offered.includes(k)), asked: !offered.length || !!m.holidays_asked };
+};
+// A member row's holidays: [{ kind, name?, month?, day? }], one per kind. A row without HOLIDAYS_SQL's columns,
+// or someone in no circle, has Christmas. A personal holiday counts only if they turned it on.
+// Plus their life dates.
+export function holidaysOf(m) {
+  if (!m || m.holidays === undefined) return CHRISTMAS_ONLY;
+  if (!m.circle_n) return [...CHRISTMAS_ONLY, ...lifeHolidays(m)];
+  const offered = new Set(personalOffered(m)), mine = new Set(personalMine(m));
+  return [...circleHolidays(m).filter((h) => !PERSONAL_HOLIDAYS.includes(h.kind) || (offered.has(h.kind) && mine.has(h.kind))), ...lifeHolidays(m)];
+}
+// Occasions as a viewer may see them: Valentine's Day and "just us" life dates only within the person's own
+// household (sameHousehold).
+export const forViewer = (occasions, sameHousehold) => (sameHousehold ? occasions
+  : occasions.map((o) => {
+    if (!o.kinds.some(householdOnly)) return o;
+    const kinds = o.kinds.filter((k) => !householdOnly(k));
+    return kinds.length ? occasion(o.code, kinds, o.names) : null;
+  }).filter(Boolean));
 const holidayName = (h) => HOLIDAYS[h.kind]?.name || h.name || "Holiday";
-const holidayDate = (h, y) => (HOLIDAYS[h.kind] ? HOLIDAYS[h.kind].date(y) : h.month && h.day ? birthdayCode(y, h.month, h.day) : null);
+// A date with a year (a life date that happens once) only falls in that year.
+const holidayDate = (h, y) => (HOLIDAYS[h.kind] ? HOLIDAYS[h.kind].date(y) : h.year && h.year !== y ? null : h.month && h.day ? birthdayCode(y, h.month, h.day) : null);
 // The next date (today or later) of a holiday.
 const nextHoliday = (h, now) => {
   const y = Math.floor(now / 10000);
@@ -91,8 +155,11 @@ function occasion(code, kinds, names = {}) {
   const kind = has("birthday") ? "birthday" : kinds[0];
   const nameOf = (k) => names[k] || KINDS[k]?.name || HOLIDAYS[k]?.name || "Holiday";
   const name = [...(has("birthday") ? ["birthday"] : []), ...kinds.filter((k) => k !== "birthday")].map(nameOf).join(" & ");
-  return { code, date: isoOf(code), kind, kinds: [...kinds].sort(), name, christmas: has("christmas"), birthday: has("birthday"),
+  const o = { code, date: isoOf(code), kind, kinds: [...kinds].sort(), name, christmas: has("christmas"), birthday: has("birthday"),
     ...(kind === "justbecause" ? { justBecause: true } : {}) };
+  // Kept for forViewer, which rebuilds an occasion without some kinds; not sent to the app.
+  Object.defineProperty(o, "names", { value: names, enumerable: false });
+  return o;
 }
 
 // What a date code was for. Christmas dates are Christmas. Given the person's birthday ({ month, day }, from
@@ -158,9 +225,14 @@ export function lastOccasion(m, now = today()) {
   return code ? occasion(code, kindsOfCode(code, b || null, holidays).filter((k) => k !== "justbecause"), namesOf(holidays)) : null;
 }
 
-export async function memberOccasions(env, memberId) {
-  const m = await env.DB.prepare(`SELECT birthday, ${HOLIDAYS_SQL("members.id")} FROM members WHERE id = ?`).bind(memberId).first();
-  return occasionsFor(m);
+// viewer: who is asking, so Valentine's Day only counts inside the person's household. Leave out for the person's
+// own occasions (moving a purchase, background jobs).
+export async function memberOccasions(env, memberId, viewer = null) {
+  const m = await env.DB.prepare(`SELECT birthday, household_id, ${HOLIDAYS_SQL("members.id")} FROM members WHERE id = ?`).bind(memberId).first();
+  const all = occasionsFor(m);
+  if (!viewer || viewer === memberId) return all;
+  const v = await env.DB.prepare("SELECT household_id FROM members WHERE id = ?").bind(viewer).first();
+  return forViewer(all, !!m?.household_id && m.household_id === v?.household_id);
 }
 // A real day from today through JUST_BECAUSE_MAX_DAYS ahead, as a code.
 function justBecauseDay(w, now = today()) {
@@ -172,10 +244,10 @@ function justBecauseDay(w, now = today()) {
   return days >= 0 && days <= JUST_BECAUSE_MAX_DAYS;
 }
 // The occasion to file a mark or budget under: the one asked for if it's one of the person's upcoming
-// occasions, else `fallback` (an existing mark's), else the soonest. justBecause: a mark (not a budget) may also
+// occasions (as `viewer` sees them), else `fallback` (an existing mark's), else the soonest. justBecause: a mark (not a budget) may also
 // name any day in the coming year, for a gift for no occasion.
-export async function pickOccasion(env, subjectId, wanted, fallback, { justBecause = false } = {}) {
-  const codes = (await memberOccasions(env, subjectId)).map((o) => o.code);
+export async function pickOccasion(env, subjectId, wanted, fallback, { justBecause = false, viewer = null } = {}) {
+  const codes = (await memberOccasions(env, subjectId, viewer)).map((o) => o.code);
   const w = Number(wanted);
   if (wanted !== undefined && wanted !== null && wanted !== "") {
     if (codes.includes(w)) return w;

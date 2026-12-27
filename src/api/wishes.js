@@ -11,7 +11,7 @@ import {
   newToken, nicknamesFor, now, rateLimit, renameRow, startStage, text, today, underLimit, wishPhotoRows, wishPhotoValue,
 } from "../lib/core.js";
 import { alsoOut, alsoPush, closeAlso, logClaim, openAlso } from "../lib/claim-log.js";
-import { HOLIDAYS_SQL, holidaysOf, lastOccasion, occasionLabel, pickOccasion } from "../lib/occasions.js";
+import { HOLIDAYS_SQL, holidayChoices, holidaysOf, lastOccasion, lifeDatesOf, occasionLabel, pickOccasion } from "../lib/occasions.js";
 import { canManage, fixerFor, ownerFor, sha256, surpriseIdea, surpriseModes, surpriseRows } from "../lib/looked-after.js";
 import {
   IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, ITEM_VISIBLE_SECRET, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,
@@ -44,19 +44,20 @@ export default {
     const me = await auth(req, env);
     const memberId = url.searchParams.get("member") || me.id;
     if (!(await sharesGroup(env, me.id, memberId))) fail(404, "List not found.");
-    const member = await env.DB.prepare(`SELECT id, name, last_name, photo_at AS photo, birthday, opened_season, ${HOLIDAYS_SQL("members.id")} FROM members WHERE id = ?`).bind(memberId).first();
+    const member = await env.DB.prepare(`SELECT id, name, last_name, photo_at AS photo, birthday, opened_season, holidays_asked, ${HOLIDAYS_SQL("members.id")} FROM members WHERE id = ?`).bind(memberId).first();
     if (!member) fail(404, "List not found.");
     member.lastName = member.last_name || null;
     const bday = bdayOf(member);
-    const openedRow = { birthday: member.birthday, opened_season: member.opened_season, holidays: member.holidays, circle_n: member.circle_n };
+    const openedRow = { birthday: member.birthday, opened_season: member.opened_season, holidays: member.holidays, circle_n: member.circle_n, mine: member.mine, hol_hh: member.hol_hh, holidays_asked: member.holidays_asked, life: member.life };
     const hols = holidaysOf(openedRow);
-    delete member.holidays;
-    delete member.circle_n;
+    for (const k of ["holidays", "circle_n", "mine", "hol_hh", "holidays_asked", "life"]) delete member[k];
     delete member.last_name;
     delete member.birthday;
     delete member.opened_season;
     const own = memberId === me.id;
     const manage = !own && (await canManage(env, me.id, memberId));
+    // Someone you look after: the holidays you can turn on for them (their profile's Holidays).
+    if (manage) { member.holidays = holidayChoices(openedRow); member.dates = lifeDatesOf(openedRow); }
     const nicks = own ? new Map() : await nicknamesFor(env, me.id);
     member.fullName = member.name;
     member.name = nicks.get(member.id) || member.name;
@@ -495,7 +496,7 @@ export default {
       }
       if (!existing && item.removed_at) fail(400, "This item was removed from the list.");
       // Everyone in a group gift goes with the occasion it was started for.
-      const s = wantChip && groupOthers.length ? groupOthers[0].season : await pickOccasion(env, item.owner_id, occasion, existing?.season, { justBecause: true });
+      const s = wantChip && groupOthers.length ? groupOthers[0].season : await pickOccasion(env, item.owner_id, occasion, existing?.season, { justBecause: true, viewer: me.id });
       // The check above can be stale by now: someone else may have tapped "I'll get this" in the meantime. So the
       // write itself re-checks what others hold (one statement, so nothing can slip in between) and changes
       // nothing if there's no room left.
@@ -698,7 +699,7 @@ export default {
       env.DB.prepare("SELECT 1 FROM gift_card_gifts WHERE member_id = ? AND brand = ? AND season = ? AND buyer_id = ?").bind(memberId, key, s, me.id).first();
     if (on) {
       const paid = cents(amount);
-      const s = await pickOccasion(env, memberId, occasion);
+      const s = await pickOccasion(env, memberId, occasion, undefined, { viewer: me.id });
       if (await mineAt(s)) {
         await env.DB.prepare("UPDATE gift_card_gifts SET amount_cents = ? WHERE member_id = ? AND brand = ? AND season = ? AND buyer_id = ?")
           .bind(paid, memberId, key, s, me.id)

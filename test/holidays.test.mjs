@@ -7,7 +7,9 @@ import { world } from "./harness.mjs";
 import { HANUKKAH, HOLIDAYS, holidaysOf, kindOfCode, lastOccasion, occasionFromCode, occasionsFor } from "../src/lib/occasions.js";
 
 const codes = (list) => list.map((o) => o.code);
-const row = (kinds, extra = {}) => ({ circle_n: 1, holidays: JSON.stringify(kinds.map((k) => (typeof k === "string" ? { kind: k } : k))), ...extra });
+// A member row as HOLIDAYS_SQL loads it: their circles' holidays, and (mine) every personal one turned on.
+const row = (kinds, extra = {}) => ({ circle_n: 1, holidays: JSON.stringify(kinds.map((k) => (typeof k === "string" ? { kind: k } : k))),
+  mine: JSON.stringify(["mothers", "fathers", "valentines"]), hol_hh: "h1", ...extra });
 
 test("holiday dates: fixed days, nth Sundays and Hanukkah", () => {
   assert.equal(HOLIDAYS.valentines.date(2027), 20270214);
@@ -81,9 +83,15 @@ test("a circle's holidays reach everyone in it, and a mark can be filed under on
   const c = w.circle("Family", { holidays: ["christmas", "mothers"] });
   const other = w.circle("Friends", { holidays: ["valentines"] });
   const alexis = w.person("Alexis", { circle: c });
-  const mom = w.person("Mom", { circles: [c, other] });
+  const mom = w.person("Mom", { circles: [c, other], celebrates: ["mothers", "valentines"] });
+  const dad = w.person("Dad", { circles: [c, other] });
+  w.household([mom, dad]);
   const me = await w.api(alexis, "GET me");
-  assert.deepEqual(codes(me.groups[0].members.find((m) => m.id === mom.id).occasions), [20270214, 20270509, 20271225]);
+  // Valentine's Day is only for Mom's household: Alexis doesn't see it, Dad does.
+  assert.deepEqual(codes(me.groups[0].members.find((m) => m.id === mom.id).occasions), [20270509, 20271225]);
+  const dads = await w.api(dad, "GET me");
+  assert.deepEqual(codes(dads.groups[0].members.find((m) => m.id === mom.id).occasions), [20270214, 20270509, 20271225]);
+  await assert.rejects(w.api(alexis, "POST budget", { subjectId: mom.id, amount: "20", occasion: 20270214 }), /Pick one of their occasions/);
   const item = w.item(mom, "Scarf", 30);
   await w.api(alexis, "POST claim", { itemId: item, on: true, occasion: 20270509 });
   const gifts = await w.api(alexis, "GET tracker");
@@ -107,6 +115,8 @@ test("a circle's admin turns holidays on and off and adds days of the circle's o
   const c = w.circle();
   const alexis = w.person("Alexis", { circle: c });
   const sam = w.person("Sam", { circle: c });
+  w.household([alexis, sam]);
+  await w.api(alexis, "POST holidays/mine", { kinds: ["valentines"] });
   await w.api(alexis, "POST family/holiday", { groupId: c, kind: "valentines", on: true });
   await w.api(alexis, "POST family/holiday", { groupId: c, kind: "valentines", on: true }); // twice is fine
   await w.api(alexis, "POST family/holiday", { groupId: c, kind: "christmas", on: false });
@@ -138,7 +148,7 @@ test("Gifts gets holiday names, and History files a holiday gift under its holid
   w.today(20270601);
   const c = w.circle("Family", { holidays: ["christmas", "mothers"] });
   const alexis = w.person("Alexis", { circle: c });
-  const mom = w.person("Mom", { circle: c, birthday: "03-05" });
+  const mom = w.person("Mom", { circle: c, birthday: "03-05", celebrates: ["mothers"] });
   w.run("INSERT INTO circle_occasions (group_id, kind, name, month, day, created_at) VALUES (?, 'custom:g1', 'Grandma Day', 9, 8, '2027-01-01')", c);
   const t = await w.api(alexis, "GET tracker");
   assert.equal(t.holidays.mothers, "Mother's Day");
@@ -148,4 +158,49 @@ test("Gifts gets holiday names, and History files a holiday gift under its holid
   const { gifts } = await w.api(alexis, "GET history");
   const by = Object.fromEntries(gifts.map((g) => [g.title, [g.occasion, g.occasionName || null]]));
   assert.deepEqual(by, { Scarf: ["mothers", "Mother's Day"], Book: ["birthday", null] });
+});
+
+test("each person turns on Mother's, Father's and Valentine's Day for themselves or someone they look after", async () => {
+  const w = world();
+  w.today(20261226);
+  const c = w.circle("Family", { holidays: ["christmas", "mothers", "fathers", "valentines"] });
+  const alexis = w.person("Alexis", { circle: c });
+  const mom = w.person("Mom", { circle: c });
+  const gran = w.person("Gran", { circle: c, managedBy: alexis });
+  // Nothing personal is on until they say so; Valentine's isn't offered without a household.
+  let me = await w.api(mom, "GET me");
+  assert.deepEqual(me.me.holidays, { offered: ["mothers", "fathers"], mine: [], asked: false });
+  assert.deepEqual(codes((await w.api(alexis, "GET me")).groups[0].members.find((m) => m.id === mom.id).occasions), [20271225]);
+  await w.api(mom, "POST holidays/mine", { kinds: ["mothers", "mothers"] });
+  me = await w.api(mom, "GET me");
+  assert.deepEqual(me.me.holidays, { offered: ["mothers", "fathers"], mine: ["mothers"], asked: true });
+  assert.deepEqual(codes((await w.api(alexis, "GET me")).groups[0].members.find((m) => m.id === mom.id).occasions), [20270509, 20271225]);
+  // "Not now" saves nothing and stops asking.
+  await w.api(alexis, "POST holidays/mine", { kinds: [] });
+  assert.deepEqual((await w.api(alexis, "GET me")).me.holidays, { offered: ["mothers", "fathers"], mine: [], asked: true });
+  // A keeper sets them for someone they look after; nobody else can.
+  await w.api(alexis, "POST holidays/mine", { kinds: ["mothers"], as: gran.id });
+  assert.deepEqual(codes((await w.api(mom, "GET me")).groups[0].members.find((m) => m.id === gran.id).occasions), [20270509, 20271225]);
+  await assert.rejects(w.api(mom, "POST holidays/mine", { kinds: ["fathers"], as: alexis.id }));
+  await assert.rejects(w.api(mom, "POST holidays/mine", { kinds: ["christmas"] }), /Pick from the holidays listed/);
+  await assert.rejects(w.api(mom, "POST holidays/mine", { kinds: "mothers" }), /Pick from the holidays listed/);
+  // Turning one off keeps a gift already marked for it.
+  const item = w.item(mom, "Scarf", 30);
+  await w.api(alexis, "POST claim", { itemId: item, on: true, occasion: 20270509 });
+  await w.api(mom, "POST holidays/mine", { kinds: [] });
+  assert.equal(w.sql("SELECT season FROM claims WHERE item_id = ?", item)[0].season, 20270509);
+});
+
+test("someone's household is their own when a single person's occasions load (not another member's)", async () => {
+  const w = world();
+  w.today(20261226);
+  const c = w.circle("Family", { holidays: ["christmas", "valentines"] });
+  const rich = w.person("Rich", { circle: c, celebrates: ["valentines"] });
+  const vicky = w.person("Vicky", { circle: c, celebrates: ["valentines"] });
+  w.household([rich, vicky]);
+  const sam = w.person("Sam", { circle: c, celebrates: ["valentines"] });
+  // Sam has no household, so no Valentine's Day, even though the first members in the table do.
+  await assert.rejects(w.api(rich, "POST budget", { subjectId: sam.id, amount: "20", occasion: 20270214 }), /Pick one of their occasions/);
+  await w.api(vicky, "POST budget", { subjectId: rich.id, amount: "20", occasion: 20270214 });
+  assert.equal((await w.api(sam, "GET list")).member.holidays, undefined);
 });

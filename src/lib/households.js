@@ -198,6 +198,8 @@ function dropHousehold(env, hh) {
     env.DB.prepare("DELETE FROM household_budgets WHERE household_id = ?").bind(hh),
     env.DB.prepare("DELETE FROM budget_skips WHERE target = 'h:' || ?").bind(hh),
     env.DB.prepare("DELETE FROM group_households WHERE household_id = ?").bind(hh),
+    // Its "Both of us" dates (an anniversary, a wedding) go with it.
+    env.DB.prepare("DELETE FROM life_dates WHERE household_id = ?").bind(hh),
     env.DB.prepare("DELETE FROM households WHERE id = ?").bind(hh),
   ];
 }

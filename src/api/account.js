@@ -11,7 +11,7 @@ import {
   LIMITS, SAME_NAME, byName, circleRoom, fail, hashPin, lastNameOf, newId, newMemberAllowed, nicknamesFor, now,
   rateLimit, text, today,
 } from "../lib/core.js";
-import { HOLIDAYS_SQL, newCircleHolidays, occasionsFor } from "../lib/occasions.js";
+import { HOLIDAYS_SQL, forViewer, holidayChoices, lifeDatesOf, newCircleHolidays, occasionsFor } from "../lib/occasions.js";
 import { deleteMember } from "../lib/delete-member.js";
 import { householdLabel, householdOf, petsFor } from "../lib/households.js";
 import { claimFor, newLinkToken, sha256 } from "../lib/looked-after.js";
@@ -191,7 +191,7 @@ export default {
     )
       .bind(me.id)
       .all(), env.DB.prepare(
-      `SELECT gm.group_id, m.id, m.name, m.last_name, m.photo_at, m.birthday, m.household_id, m.dislikes, m.owns, m.is_kid, m.managed_by, m.claim_hash IS NOT NULL AS has_link, m.pin_hash IS NOT NULL AS has_pin, ${HOLIDAYS_SQL("m.id")},
+      `SELECT gm.group_id, m.id, m.name, m.last_name, m.photo_at, m.birthday, m.household_id, m.dislikes, m.owns, m.is_kid, m.managed_by, m.claim_hash IS NOT NULL AS has_link, m.pin_hash IS NOT NULL AS has_pin, m.holidays_asked, ${HOLIDAYS_SQL("m.id")},
               (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.removed_at IS NULL AND i.draft = 0 AND i.received_at IS NULL
                   AND (i.held_season IS NULL OR (i.held_secret = 1 AND (m.id = ?1 OR m.managed_by = ?1
                     OR (m.managed_by IS NOT NULL AND m.household_id = (SELECT household_id FROM members WHERE id = ?1)))))
@@ -224,7 +224,10 @@ export default {
       && (p.managed_by === me.id || (!!p.household_id && p.household_id === myHh) || adminManaged.has(p.id));
     const person = (p) => ({
       id: p.id, name: nicks.get(p.id) || p.name, fullName: p.name, lastName: p.last_name || null, itemCount: p.item_count, photo: p.photo_at || null,
-      occasions: occasionsFor(p, t), householdId: p.household_id || null, hasPin: !!p.has_pin,
+      // Valentine's Day only shows to their own household (forViewer).
+      occasions: forViewer(occasionsFor(p, t), p.id === me.id || (!!myHh && p.household_id === myHh)), householdId: p.household_id || null, hasPin: !!p.has_pin,
+      // Lists you run: the holidays they can turn on for themselves and the ones on (Profile > Holidays).
+      ...(manages(p) ? { holidays: holidayChoices(p), dates: lifeDatesOf(p) } : {}),
       // Their Nopes (shown on their page anyway), so the app can warn when an idea for them matches one.
       nopes: tagsOut(p.dislikes),
       // What they already have (warns on a matching idea), and whether they're a kid.
@@ -247,7 +250,9 @@ export default {
     if (hhIds.length) {
       const marks = hhIds.map(() => "?").join(",");
       const [{ results: hhRows }, { results: inCircles }, { results: myPeople }] = await Promise.all([
-        env.DB.prepare(`SELECT id, name, photo_at, anniversary FROM households WHERE id IN (${marks})`).bind(...hhIds).all(),
+        // A household's anniversary is a life date (migration 0073). Just-us ones only show to the household itself.
+        env.DB.prepare(`SELECT h.id, h.name, h.photo_at, (SELECT printf('%02d-%02d', ld.month, ld.day) FROM life_dates ld WHERE ld.household_id = h.id AND ld.kind = 'anniversary'
+          AND (ld.audience = 'all' OR h.id = ?) ORDER BY ld.created_at LIMIT 1) AS anniversary FROM households h WHERE h.id IN (${marks})`).bind(myHh || "", ...hhIds).all(),
         env.DB.prepare(`SELECT group_id, household_id FROM group_households WHERE household_id IN (${marks})`).bind(...hhIds).all(),
         myHh
           ? env.DB.prepare("SELECT id, name, photo_at, pin_hash IS NOT NULL AS has_pin, managed_by IS NULL AS uses_app FROM members WHERE household_id = ? ORDER BY name COLLATE NOCASE").bind(myHh).all()
@@ -366,6 +371,10 @@ export default {
         // Someone cleared your forgotten PIN (see "POST pin/clear"). Shown once as a notice.
         pinCleared,
         profile, household: myHousehold,
+        // "Which of these do you get gifts for?": { offered, mine, asked } (Profile > Holidays and the My list card).
+        holidays: holidayChoices(people.find((p) => p.id === me.id) || {}),
+        // Life dates (Profile > Dates): yours and your household's, [{ id, kind, name, month, day, year, both, audience }].
+        dates: lifeDatesOf(people.find((p) => p.id === me.id) || (await env.DB.prepare(`SELECT ${HOLIDAYS_SQL("members.id")} FROM members WHERE id = ?`).bind(me.id).first())),
         // Requests to join a household waiting on you, and ones you can see waiting on others.
         householdInvites, householdAsks,
         justMe,

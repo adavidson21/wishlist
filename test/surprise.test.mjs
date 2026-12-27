@@ -372,6 +372,8 @@ const ROUTES = {
   "POST pet/save": "Answers with the pet id.",
   "POST pet/delete": "Answers ok.",
   "POST profile": "Answers ok. Moving a birthday moves others' plans silently.",
+  "POST holidays/mine": "Your own holiday choices. Answers ok and the kinds you sent.",
+  "POST dates": "Your own life dates (a graduation, an anniversary). Answers ok and the date's id; never reads a gift.",
   "POST pin/clear": "Answers ok.",
   "POST pin/seen": "Answers ok.",
   "POST onboarded": "Answers ok.",

@@ -162,7 +162,7 @@ export default {
     const [{ results: gm }, { results: gh }, { results: hhs }, open] = await Promise.all([
       env.DB.prepare("SELECT group_id, member_id, direct FROM group_members").all(),
       env.DB.prepare("SELECT group_id, household_id FROM group_households").all(),
-      env.DB.prepare("SELECT id, name, created_at, anniversary FROM households").all(),
+      env.DB.prepare("SELECT h.id, h.name, h.created_at, (SELECT printf('%02d-%02d', ld.month, ld.day) FROM life_dates ld WHERE ld.household_id = h.id AND ld.kind = 'anniversary' ORDER BY ld.created_at LIMIT 1) AS anniversary FROM households h").all(),
       env.DB.prepare("SELECT COUNT(*) AS n FROM reports WHERE done_at IS NULL").first(),
     ]);
     const inHh = (hh) => people.filter((p) => p.household_id === hh);
