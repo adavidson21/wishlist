@@ -8,7 +8,7 @@ import {
 } from "../lib/ai.js";
 import {
   GIFT_CARD_NAMES, HttpError, LIMITS, PAY_APPS, PHOTO_RE, bdayOf, category, dollars, dropWishPhoto, fail, newId,
-  newToken, nicknamesFor, now, rateLimit, renameRow, text, today, underLimit, wishPhotoRows, wishPhotoValue,
+  newToken, nicknamesFor, now, rateLimit, renameRow, startStage, text, today, underLimit, wishPhotoRows, wishPhotoValue,
 } from "../lib/core.js";
 import { alsoOut, alsoPush, closeAlso, logClaim, openAlso } from "../lib/claim-log.js";
 import { HOLIDAYS_SQL, holidaysOf, lastOccasion, occasionLabel, pickOccasion } from "../lib/occasions.js";
@@ -454,13 +454,15 @@ export default {
   // price: what you paid, or your share of a group gift (optional). qty: how many you're getting (default 1).
   // chipIn: true starts the group gift (needs one left) or joins it (same occasion as the group).
   // occasion: which of the owner's occasions it's for (YYYYMMDD; absent = keep it, or the soonest).
+  // status: where a new mark of your own starts ("tobuy", or "home"; absent = ordered). A group gift has its own
+  // bought step, so it ignores this.
   // Returns started: true when this started a new group gift.
   async "POST claim"(req, env, url, ctx) {
     const b0 = await body(req);
     // An app still open from before the invite endpoint moved to invite/claim (it has no itemId).
     if (b0.token && !b0.itemId) return accountRoutes["POST invite/claim"](new Request(req.url, { method: "POST", headers: req.headers, body: JSON.stringify(b0) }), env);
     const me = await auth(req, env);
-    const { itemId, on, price, occasion, qty, chipIn } = b0;
+    const { itemId, on, price, occasion, qty, chipIn, status } = b0;
     const paid = cents(price);
     const item = await env.DB.prepare(`SELECT i.id, i.owner_id, i.title, i.removed_at, i.quantity, ${ITEM_VISIBLE} AS visible FROM items i WHERE i.id = ?`)
       .bind(me.id, itemId)
@@ -502,11 +504,12 @@ export default {
       const roomArgs = [quantity, itemId, t, me.id, need];
       // The buyer can't switch to getting it on their own once they've bought it for the group.
       if (existing?.chip_in && existing.lead && existing.bought_at && !wantChip && groupOthers.length) fail(400, "You bought this for the group. Mark it not bought first.");
+      const at = now();
       const wrote = existing
         ? await env.DB.prepare(`UPDATE claims SET price_cents = ?6, season = ?7, qty = ?8, chip_in = ?9 WHERE item_id = ?2 AND season = ?10 AND buyer_id = ?4 AND ${room}`)
           .bind(...roomArgs, paid, s, n, wantChip ? 1 : 0, existing.season).run()
-        : await env.DB.prepare(`INSERT INTO claims (item_id, season, buyer_id, price_cents, created_at, qty, chip_in) SELECT ?2, ?6, ?4, ?7, ?8, ?9, ?10 WHERE ${room}`)
-          .bind(...roomArgs, s, paid, now(), n, wantChip ? 1 : 0).run();
+        : await env.DB.prepare(`INSERT INTO claims (item_id, season, buyer_id, price_cents, created_at, qty, chip_in, status, stage_at) SELECT ?2, ?6, ?4, ?7, ?8, ?9, ?10, ?11, ?12 WHERE ${room}`)
+          .bind(...roomArgs, s, paid, at, n, wantChip ? 1 : 0, ...startStage(wantChip ? null : status, at)).run();
       if (!wrote.meta?.changes) await logClaim(env, item, me.id, "blocked", s).run();
       if (!wrote.meta?.changes) fail(409, quantity === 1 ? "Someone already marked this as purchased." : "Someone just got some of these. Check how many are left.");
       // The history (claim_log): a new mark, or switching between your own and the group gift. Not price changes.
@@ -686,7 +689,7 @@ export default {
   // Stopping with no occasion takes back all your upcoming gifts of that brand for them.
   async "POST giftcard/give"(req, env) {
     const me = await auth(req, env);
-    const { memberId, brand, on, amount, occasion } = await body(req);
+    const { memberId, brand, on, amount, occasion, status } = await body(req);
     const key = String(brand || "");
     if (!GIFT_CARD_NAMES.has(key)) fail(404, "Gift card not found.");
     if (!memberId || memberId === me.id) fail(400, "You can't give yourself a gift card.");
@@ -703,10 +706,11 @@ export default {
       } else {
         const listed = await env.DB.prepare("SELECT 1 FROM gift_cards WHERE member_id = ? AND brand = ?").bind(memberId, key).first();
         if (!listed) fail(400, "This gift card was removed from the list.");
+        const at = now();
         await env.DB.prepare(
-          "INSERT INTO gift_card_gifts (member_id, brand, season, buyer_id, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+          "INSERT INTO gift_card_gifts (member_id, brand, season, buyer_id, amount_cents, created_at, status, stage_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
-          .bind(memberId, key, s, me.id, paid, now())
+          .bind(memberId, key, s, me.id, paid, at, ...startStage(status, at))
           .run();
       }
     } else if (occasion !== undefined && occasion !== null && occasion !== "") {

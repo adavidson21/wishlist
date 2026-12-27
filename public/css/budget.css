@@ -169,7 +169,7 @@
   .stash { display: inline-flex; align-items: center; gap: 5px; color: var(--soft-ink); font-size: var(--fs-md); font-weight: 600; margin-top: 4px; }
   .stash svg { flex: none; color: var(--brand); }
   .stage { font-size: var(--fs-sm); font-weight: 700; padding: 4px 9px; border-radius: var(--r-sm); white-space: nowrap; background: var(--panel); color: var(--muted); }
-  .stage.s1 { background: var(--ship-soft); color: var(--ship-ink); }
-  .stage.s2 { background: var(--gold-soft); color: var(--gold-ink); }
-  .stage.s3 { background: var(--soft); color: var(--brand); }
-  .stage.s4 { background: var(--ok-soft); color: var(--ok); }
+  .stage.s2 { background: var(--ship-soft); color: var(--ship-ink); }
+  .stage.s3 { background: var(--gold-soft); color: var(--gold-ink); }
+  .stage.s4 { background: var(--soft); color: var(--brand); }
+  .stage.s5 { background: var(--ok-soft); color: var(--ok); }

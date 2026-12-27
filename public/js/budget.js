@@ -88,10 +88,14 @@ export function budgetViews(t) {
 // The view an occasion belongs to: Christmas, else a birthday, else its holiday.
 export const viewOf = (o) => (o.christmas ? "christmas" : o.birthday ? "birthday" : o.kinds.find((k) => k !== "justbecause") || "christmas");
 
-// How a gift you bought is coming along, in order: [status, name]. null = ordered, "home" = arrived. One name per
-// step everywhere in the app. Must match PURCHASE_ORDER in src/lib/core.js.
-export const STAGES = [[null, "Ordered"], ["shipped", "Shipped"], ["home", "Arrived"], ["wrapped", "Wrapped"], ["given", "Given"]];
-export const stageAt = (status) => Math.max(0, STAGES.findIndex((s) => s[0] === (status || null)));
+// How a gift you're getting is coming along, in order: [status, name]. "tobuy" = marked, not bought yet; null =
+// ordered; "home" = arrived. One name per step everywhere in the app. Must match PURCHASE_ORDER in src/lib/core.js.
+export const STAGES = [["tobuy", "To buy"], [null, "Ordered"], ["shipped", "Shipped"], ["home", "Arrived"], ["wrapped", "Wrapped"], ["given", "Given"]];
+// The steps by number, as stageAt() gives them.
+const TO_BUY = 0, ORDERED = 1, SHIPPED = 2, HERE = 3, WRAPPED = 4, GIVEN = 5;
+export const stageAt = (status) => { const n = STAGES.findIndex((s) => s[0] === (status || null)); return n < 0 ? ORDERED : n; };
+// Bought and on its way, but not in your hands.
+const onTheWay = (n) => n === ORDERED || n === SHIPPED;
 const PIN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 // Every purchase for an upcoming occasion, with who it's for and the occasion, soonest occasion first.
 // A purchase with no price counts the low end of its range; "~" says it is a guess.
@@ -102,7 +106,7 @@ const occLabel = (p, o) => occTitle(p.name, o);
 // Gift cards (a wished-for card, or an idea named "... gift card") use the same steps under different names:
 // "home" is Bought (it's in your hands) and "wrapped" is In a card. A card bought at the store starts at Bought.
 const isCardBuy = (x) => x.kind === "giftcard" || /gift ?card/i.test(x.title || "");
-const CARD_STEPS = ["Ordered", "Shipped", "Bought", "In a card", "Given"];
+const CARD_STEPS = ["To buy", "Ordered", "Shipped", "Bought", "In a card", "Given"];
 const stageName = (x, n = stageAt(x.status)) => (isCardBuy(x) ? CARD_STEPS[n] : STAGES[n][1]);
 // Planned gift cards: your open gift card ideas (and your household's), not bought yet. Each one counts toward the
 // person's next occasion, as planned money on their budget, and shows on To do under Gift cards to buy.
@@ -329,7 +333,7 @@ function rowStatus(p, o) {
   if (plan.length) return ["plan", plan.length > 1 ? `${plan.length} cards to buy` : "Card to buy"];
   const x = buys.reduce((a, y) => (stageAt(y.status) < stageAt(a.status) ? y : a));
   const k = stageAt(x.status);
-  return [`s${k}`, buys.length > 1 && k < 4 ? `${stageName(x, k)}${buys.every((y) => stageAt(y.status) === k) ? "" : " +"}` : stageName(x, k)];
+  return [`s${k}`, buys.length > 1 && k < GIVEN ? `${stageName(x, k)}${buys.every((y) => stageAt(y.status) === k) ? "" : " +"}` : stageName(x, k)];
 }
 // Which row is open on the People tab (its gifts showing underneath), kept while the tab redraws.
 let openRowKey = null;
@@ -795,7 +799,7 @@ function boughtRow(list, b, { tick = false, forWho = true, occ = "", by = false,
   const k = list.push(b) - 1;
   const { x, p } = b;
   const n = stageAt(x.status), lateX = isLate(x);
-  const dateBadge = n < 2 && x.arrivesOn && !lateX ? (() => { const [y, m, d] = x.arrivesOn.split("-").map(Number); const dt = new Date(y, m - 1, d);
+  const dateBadge = onTheWay(n) && x.arrivesOn && !lateX ? (() => { const [y, m, d] = x.arrivesOn.split("-").map(Number); const dt = new Date(y, m - 1, d);
     return html`<span class="td-date" aria-hidden="true"><small>${dt.toLocaleDateString(undefined, { weekday: "short" })}</small><b>${d}</b></span>`; })() : raw(tile(x));
   const cost = x.total_cents ?? x.spent_cents;
   const sub = [
@@ -803,13 +807,13 @@ function boughtRow(list, b, { tick = false, forWho = true, occ = "", by = false,
     occ || "",
     lateX ? html`<span class="td-late">${arriveLine(x)}</span>` : html`<span class=${`stage s${n}`}>${stageName(x, n)}</span>`,
     cost ? html`<span class="td-cost">${estMoney(x, cost)}</span>` : "",
-    n >= 2 && x.stash ? html`<span class="td-spot">${raw(PIN)} ${x.stash}</span>` : "",
+    n >= HERE && x.stash ? html`<span class="td-spot">${raw(PIN)} ${x.stash}</span>` : "",
     by ? html`<span class="td-by">by ${x.mine === false ? x.buyerName : "you"}</span>` : x.mine === false ? html`<span class="td-by">${x.buyerName} got it</span>` : "",
   ].filter(Boolean);
-  const done = n >= 3;
+  const done = n >= WRAPPED;
   const nb = tick ? html`<button class=${`td-tick${done ? " on" : ""}`} type="button" data-wrap=${k} aria-pressed=${String(done)} aria-label=${`${x.title} ${isCardBuy(x) ? "in a card" : "wrapped"}`}>${raw(CHECK)}</button>`
     : lateX && x.trackUrl ? html`<a class="td-go" href=${x.trackUrl} target="_blank" rel="noopener" data-stop>Track</a>`
-    : nextBtn(x, n) ? html`<button class="td-go" type="button" data-next=${k} aria-label=${`${x.title}: mark ${stageName(x, Math.max(n + 1, 2)).toLowerCase()}`}>${raw(CHECK)} ${nextBtn(x, n)}</button>` : nothing;
+    : nextBtn(x, n) ? html`<button class="td-go" type="button" data-next=${k} aria-label=${`${x.title}: mark ${stageName(x, nextStep(x, n)).toLowerCase()}`}>${raw(CHECK)} ${nextBtn(x, n)}</button>` : nothing;
   return html`<div class=${`td-card${still ? "" : " slide"}${tick && done ? " is-wrapped" : ""}`} role="button" tabindex="0" data-tcard=${k} aria-label=${`${x.title} for ${p.name}, ${lateX ? "late" : stageName(x, n)}. Open`}>
     ${dateBadge}<span class="td-main"><span class="td-t">${x.title}${x.qty > 1 ? html` <small>×${x.qty}</small>` : nothing}</span><span class="td-s">${sub}</span></span>${nb}</div>`;
 }
@@ -839,13 +843,13 @@ function wireGiftCards(root, gifts, plans, redraw) {
     e.stopPropagation();
     const b = gifts[+el.dataset.next];
     el.disabled = true;
-    moveBuy(b.x, b.p, b.o, Math.max(stageAt(b.x.status) + 1, 2), { redraw }).then((ok) => { if (!ok) el.disabled = false; });
+    moveBuy(b.x, b.p, b.o, nextStep(b.x), { redraw }).then((ok) => { if (!ok) el.disabled = false; });
   }));
   root.querySelectorAll("[data-wrap]").forEach((el) => (el.onclick = (e) => {
     e.stopPropagation();
     const b = gifts[+el.dataset.wrap];
     el.disabled = true;
-    moveBuy(b.x, b.p, b.o, stageAt(b.x.status) === 3 ? 2 : 3, { redraw }).then((ok) => { if (!ok) el.disabled = false; });
+    moveBuy(b.x, b.p, b.o, stageAt(b.x.status) === WRAPPED ? HERE : WRAPPED, { redraw }).then((ok) => { if (!ok) el.disabled = false; });
   }));
   root.querySelectorAll("[data-plan-open]").forEach((el) => {
     const pl = plans[+el.dataset.planOpen];
@@ -879,10 +883,10 @@ export function stepPill(kind, id) {
   const f = findPurchase(kind, id);
   if (!f) return "";
   const n = stageAt(f.x.status);
-  return isLate(f.x) ? `<span class="stage s0 late">Late</span>` : `<span class="stage s${n}">${stageName(f.x, n)}</span>`;
+  return isLate(f.x) ? `<span class="stage late">Late</span>` : `<span class="stage s${n}">${stageName(f.x, n)}</span>`;
 }
 
-const isLate = (x) => stageAt(x.status) < 2 && !!x.arrivesOn && x.arrivesOn < localDay();
+const isLate = (x) => onTheWay(stageAt(x.status)) && !!x.arrivesOn && x.arrivesOn < localDay();
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 // "2026-12-10" -> "Thu, Dec 10" (date-only strings read as local days, not UTC).
 const dayLabel = (s, wd = true) => { if (!s) return ""; const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { ...(wd ? { weekday: "short" } : {}), month: "short", day: "numeric" }); };
@@ -895,31 +899,36 @@ const arriveLine = (x) => {
   return x.arrivesOn === t ? "Arrives today" : x.arrivesOn === isoDay(tm.toISOString()) ? "Arrives tomorrow" : `Arrives ${dayLabel(x.arrivesOn)}`;
 };
 // The button that moves a gift to its next step, by where it is now.
-const NEXT_BTN = ["Here", "Here", "Wrapped", "Given", ""];
-const CARD_NEXT = ["Got it", "Got it", "In a card", "Given", ""];
+const NEXT_BTN = ["Bought", "Here", "Here", "Wrapped", "Given", ""];
+const CARD_NEXT = ["Bought", "Got it", "Got it", "In a card", "Given", ""];
 const nextBtn = (x, n) => (isCardBuy(x) ? CARD_NEXT : NEXT_BTN)[n];
+// The step that button goes to. Bought is Ordered (a gift card is in your hands right away), then straight to here.
+const nextStep = (x, n = stageAt(x.status)) => (n === TO_BUY && !isCardBuy(x) ? ORDERED : Math.max(n + 1, HERE));
 // Every copy of one purchase in the loaded tracker (a gift for several people sits under each of them).
 const sameBuy = (t, x) => t.people.flatMap((p) => p.occasions.flatMap((o) => o.purchases)).filter((y) => y.kind === x.kind && y.id === x.id && y.buyerId === x.buyerId && (x.kind !== "giftcard" || y.subject_id === x.subject_id));
 // Move a purchase to a step: saves, updates the loaded tracker in place, redraws, and offers Undo.
 async function moveBuy(x, p, o, n, { redraw, undoable = true } = {}) {
   const was = x.status || null;
   const status = STAGES[n][0];
+  const justBought = was === "tobuy" && n === ORDERED;
   try {
     await api("purchase/progress", { kind: x.kind, id: x.id, subjectId: p.id, occasion: o.code, status: status || "", buyerId: x.mine === false ? x.buyerId : undefined });
   } catch (e) { oops(e.message); return false; }
   const t = state.tracker;
   const stamp = new Date().toISOString();
-  for (const y of t ? sameBuy(t, x) : [x]) { y.status = status; y.stageAt = { ...(y.stageAt || {}), ...(status ? { [status]: stamp } : {}) }; }
+  for (const y of t ? sameBuy(t, x) : [x]) { y.status = status; y.stageAt = { ...(y.stageAt || {}), ...(status ? { [status]: stamp } : justBought ? { ordered: stamp } : {}) }; }
   x.status = status;
   buzz();
   redraw?.();
-  if (undoable) toast(`${x.title}: ${stageName(x, n)}`, async () => { await moveBuy(x, p, o, stageAt(was), { redraw, undoable: false }); });
+  // Bought in a store, it's here already: one more tap says so.
+  if (undoable) toast(`${x.title}: ${justBought ? "Bought" : stageName(x, n)}`, async () => { await moveBuy(x, p, o, stageAt(was), { redraw, undoable: false }); }, "Undo", false,
+    justBought ? { label: "I have it", fn: () => moveBuy(x, p, o, HERE, { redraw }) } : null);
   return true;
 }
 
 // To do: everything you (and your household, for a shared budget) bought for upcoming occasions, built around
-// wrapping, plus the gift cards you plan to pick up at a store. The card up top is how many are wrapped. Then Gift
-// cards to buy (planned cards by store, with each store's total; Bought at the register), To wrap (it's here, tick
+// wrapping, plus the gift cards you plan to pick up at a store. The card up top is how many are wrapped. Then To buy
+// (you said you'd get it; tap Bought), Gift cards to buy (planned cards by store, with each store's total; Bought at the register), To wrap (it's here, tick
 // it when it's wrapped or in its card), Not here yet (late first, tap Here when it shows up), and Wrapped and Given
 // folded. Every gift is one tap from its next step (with Undo); tapping a card opens it. Hiding spots show on the
 // cards but aren't a view of their own (Alexis: wrapping comes first). In a household, Mine / Everyone picks whose
@@ -943,15 +952,16 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const redraw = () => renderBoughtTab(t, v, allBuys(t), true);
   const at = (b) => stageAt(b.x.status);
   const late = buys.filter((b) => isLate(b.x));
-  const coming = buys.filter((b) => at(b) < 2 && !isLate(b.x)).sort((a, b) => (a.x.arrivesOn || "9").localeCompare(b.x.arrivesOn || "9"));
-  const wrap = buys.filter((b) => at(b) === 2);
-  const ready = buys.filter((b) => at(b) === 3);
-  const given = buys.filter((b) => at(b) === 4);
+  const buying = buys.filter((b) => at(b) === TO_BUY);
+  const coming = buys.filter((b) => onTheWay(at(b)) && !isLate(b.x)).sort((a, b) => (a.x.arrivesOn || "9").localeCompare(b.x.arrivesOn || "9"));
+  const wrap = buys.filter((b) => at(b) === HERE);
+  const ready = buys.filter((b) => at(b) === WRAPPED);
+  const given = buys.filter((b) => at(b) === GIVEN);
   // Name the occasion on a card only when gifts for more than one are on the list.
   const occKeys = new Set(buys.map((b) => (xmasOnly(b.o) ? "x" : `${b.o.code}:${b.p.id}`)));
   const occOf = (b) => (occKeys.size > 1 ? (xmasOnly(b.o) ? "Christmas" : `${b.p.name}'s birthday`) : "");
   // The countdown is to the soonest occasion that still has a gift on its way to being given.
-  const open = buys.filter((b) => at(b) < 4);
+  const open = buys.filter((b) => at(b) < GIVEN);
   const next = (open.length ? open : buys).slice().sort((a, b) => a.o.code - b.o.code)[0];
   const gifts = [], plans = [];
   const by = pair && !mineOnly;
@@ -976,15 +986,16 @@ function renderBoughtTab(t, v, allOf, still = false) {
     const when = d <= 0 ? `${to} is today` : d === 1 ? `1 day to ${to}` : `${d} days to ${to}`;
     const pct = Math.round((wrappedN / buys.length) * 100);
     const all = wrappedN === buys.length;
-    const rest = [planned.length ? `${plural(planned.length, "card", "cards")} to buy` : "", wrap.length ? `${wrap.length} to wrap` : "", late.length + coming.length ? `${late.length + coming.length} not here yet` : "", late.length ? `${late.length} late` : ""].filter(Boolean);
+    const rest = [buying.length ? `${buying.length} to buy` : "", planned.length ? `${plural(planned.length, "card", "cards")} to buy` : "", wrap.length ? `${wrap.length} to wrap` : "", late.length + coming.length ? `${late.length + coming.length} not here yet` : "", late.length ? `${late.length} late` : ""].filter(Boolean);
     return html`<div class=${`td-count${all ? " all" : ""}`}><div class="td-count-top"><b>${all ? "All wrapped" : `${wrappedN} of ${buys.length} wrapped`}</b><span>${when}</span></div>
       <span class="meter td-meter"><i style=${`width:${pct}%`}></i></span>
       ${rest.length ? html`<small class="td-rest">${rest.join(" · ")}</small>` : nothing}</div>`;
   })() : nothing;
   const whose = pair ? html`<div class="td-whose">${raw(seg("Whose gifts", [["all", "Everyone"], ["mine", "Mine"]], mineOnly ? "mine" : "all", "two"))}</div>` : nothing;
   const body = !buys.length && !planned.length
-    ? html`<p class="subtle g-empty">${mineOnly ? "Nothing of yours yet. Switch to Everyone to see your household's gifts." : "Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to wrapped. Gift cards you plan to buy show up here too."}</p>`
+    ? html`<p class="subtle g-empty">${mineOnly ? "Nothing of yours yet. Switch to Everyone to see your household's gifts." : "Nothing bought yet. When you get something, it shows up here, and you can follow it from to buy to wrapped. Gift cards you plan to buy show up here too."}</p>`
     : [
+      sec("To buy", buying, { small: "Tap Bought when you've got it" }),
       toBuy,
       sec("To wrap", wrap, { tick: true, small: wrap.length ? "Tick it when it's wrapped" : "" }),
       sec("Not here yet", [...late, ...coming], { small: "Tap Here when it shows up" }),
@@ -1003,7 +1014,7 @@ function renderBoughtTab(t, v, allOf, still = false) {
   wireGiftCards(v, gifts, plans, redraw);
 }
 // The To do tab's count: gifts not wrapped or given yet, plus gift cards still to buy.
-const todoCount = (t) => allBuys(t).filter((b) => stageAt(b.x.status) < 3).length + plannedAll(t).length;
+const todoCount = (t) => allBuys(t).filter((b) => stageAt(b.x.status) < WRAPPED).length + plannedAll(t).length;
 
 // A purchase's own card: its photo, name, size and color, who it counts for and what you paid up top, then a
 // timeline of where it is (tap a step to jump there, or the big button for the next one), when it should arrive,
@@ -1015,9 +1026,9 @@ const todoCount = (t) => allBuys(t).filter((b) => stageAt(b.x.status) < 3).lengt
 function editPurchase(x, p, o) {
   const theirs = x.mine === false;
   const own = x.kind === "idea" && x.editable && !theirs;
-  // A gift card you already have (bought at a store) skips Ordered and Shipped: Bought, In a card, Given.
-  const short = isCardBuy(x) && stageAt(x.status) >= 2;
-  const first = short ? 2 : 0;
+  // A gift card you already have (bought at a store) skips To buy, Ordered and Shipped: Bought, In a card, Given.
+  const short = isCardBuy(x) && stageAt(x.status) >= HERE;
+  const first = short ? HERE : TO_BUY;
   let dirty = false;
   const t0 = state.tracker;
   const forIds = x.for_ids?.length ? x.for_ids : [p.id];
@@ -1025,22 +1036,23 @@ function editPurchase(x, p, o) {
   const paint = () => {
     const n = stageAt(x.status);
     const lateX = isLate(x);
+    // The step it started at has the day it was marked: Ordered, unless it began as To buy or in your hands.
+    const start = short ? HERE : n === TO_BUY || x.stageAt?.tobuy ? TO_BUY : ORDERED;
     const when = (k) => {
-      if (k === first) return dayLabel(isoDay(x.stageAt?.[STAGES[k][0]] || x.date));
-      const at = x.stageAt?.[STAGES[k][0]];
+      const at = x.stageAt?.[STAGES[k][0] || "ordered"] || (k === start ? x.date : "");
       return k <= n && at ? dayLabel(isoDay(at)) : "";
     };
     const rows = STAGES.map((s, k) => {
       if (k < first) return "";
       const done = k <= n;
       const bits = [when(k)];
-      if (k === 1 && x.trackUrl) bits.push(`<a href="${esc(x.trackUrl)}" target="_blank" rel="noopener">Track package ›</a>`);
-      if (k === 2 && n < 2 && x.arrivesOn) bits.push(lateX ? `<span class="td-late">Was due ${esc(dayLabel(x.arrivesOn, false))}</span>` : `Expected ${esc(dayLabel(x.arrivesOn))}`);
-      const big = k === (n < 2 ? 2 : n + 1);
+      if (k === SHIPPED && x.trackUrl) bits.push(`<a href="${esc(x.trackUrl)}" target="_blank" rel="noopener">Track package ›</a>`);
+      if (k === HERE && onTheWay(n) && x.arrivesOn) bits.push(lateX ? `<span class="td-late">Was due ${esc(dayLabel(x.arrivesOn, false))}</span>` : `Expected ${esc(dayLabel(x.arrivesOn))}`);
+      const big = k === nextStep(x, n);
       return `<div class="tl-r${done ? " done" : ""}${k === n ? " now" : ""}">
         <button class="tl-dot" type="button" data-step="${k}" aria-label="${stageName(x, k)}" aria-pressed="${done}">${done ? CHECK : ""}</button>
         <span class="tl-main"><button class="tl-name" type="button" data-step="${k}">${stageName(x, k)}</button>${bits.filter(Boolean).length ? `<small>${bits.filter(Boolean).join(" · ")}</small>` : ""}</span>
-        ${big ? `<button class="td-go solid" type="button" data-step="${k}">${CHECK} ${k === 2 ? (isCardBuy(x) ? "Got it" : "It's here") : stageName(x, k)}</button>` : ""}</div>`;
+        ${big ? `<button class="td-go solid" type="button" data-step="${k}">${CHECK} ${n === TO_BUY ? "Bought" : k === HERE ? (isCardBuy(x) ? "Got it" : "It's here") : stageName(x, k)}</button>` : ""}</div>`;
     }).join("");
     $("#tlBox").innerHTML = rows;
     $("#tlBox").querySelectorAll("[data-step]").forEach((b) => (b.onclick = async () => {

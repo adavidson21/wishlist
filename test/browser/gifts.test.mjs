@@ -78,6 +78,36 @@ test("To do shows the gift as typed and moves it to its next step", async () => 
   await app.close();
 });
 
+for (const width of [390, 1280]) {
+  test(`a gift you said you'd get is To buy: Bought moves it along, and "I have it" goes straight to wrapping (${width}px)`, async () => {
+    const app = await world();
+    const hat = app.w.item(app.w.sam, "Wool hat");
+    await app.w.api(app.w.alexis, "POST claim", { itemId: hat, on: true, status: "tobuy" });
+    const status = () => app.w.sql("SELECT status FROM claims WHERE item_id = ?", hat)[0].status;
+    const page = await open(app, width);
+    await page.locator('[data-btab="bought"]').click();
+    await page.locator(".td-rest").getByText("1 to buy").waitFor();
+    const card = page.locator(".td-card").filter({ hasText: "Wool hat" });
+    await card.locator(".stage").getByText("To buy", { exact: true }).waitFor();
+    await card.locator("[data-next]").getByText("Bought").click();
+    await card.locator(".stage").getByText("Ordered", { exact: true }).waitFor();
+    assert.equal(status(), null);
+    await page.locator("#toast").getByRole("button", { name: "I have it" }).click();
+    await card.locator("[data-wrap]").waitFor();
+    assert.equal(status(), "home");
+    // Its own card shows every step, and can go back to To buy.
+    await card.locator(".td-t").click();
+    const step = page.locator("#tlBox .tl-name");
+    assert.deepEqual(await step.allTextContents(), ["To buy", "Ordered", "Shipped", "Arrived", "Wrapped", "Given"]);
+    await step.first().click();
+    await page.locator("#tlBox .tl-r.now .tl-name").getByText("To buy").waitFor();
+    await page.locator("#tlBox .td-go").getByText("Bought").waitFor();
+    assert.equal(status(), "tobuy");
+    await page.done();
+    await app.close();
+  });
+}
+
 test("History shows past gifts as typed, searches, and opens a year's sheet", async () => {
   const app = await serve((w) => {
     const crew = w.circle("Crew");

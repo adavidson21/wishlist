@@ -68,7 +68,7 @@
   .b-st { font-size: var(--fs-xs); padding: 2px 8px; font-family: var(--sans); }
   .stage.none { background: var(--warn-soft); color: var(--warn); }
   .stage.late { background: var(--warn-soft); color: var(--warn); }
-  .stage.plan { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+  .stage.plan, .stage.s0 { background: none; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
   .plan-meter { display: flex; }
   .plan-meter b { display: block; height: 100%; background: repeating-linear-gradient(135deg, var(--brand) 0 3px, transparent 3px 6px); opacity: .5; }
   .b-add { flex: none; min-height: var(--tap); padding: 0 12px; border-radius: var(--r-md); border: 0; background: var(--soft); color: var(--soft-ink); font-weight: 700; font-size: var(--fs-md); display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
