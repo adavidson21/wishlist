@@ -41,19 +41,24 @@ function giftCard(g, extra = "") {
 // My list: the gift cards I picked, plus a tile to change them.
 // ---------- received wishes ----------
 // An occasion code (YYYYMMDD) that has passed: "Christmas 2026", or "birthday 2026".
-// kind: what the server says it was for (christmas, birthday, justbecause), else worked out from the date.
-const seasonLabel = (code, whose = "", kind = null) => ((kind || (code % 10000 === 1225 ? "christmas" : "birthday")) === "christmas" ? `Christmas ${Math.floor(code / 10000)}`
+// kind: what the server says it was for (christmas, birthday, justbecause, a holiday), else worked out from the date.
+// name: a holiday's name, for any other kind ("Mother's Day 2027").
+const seasonLabel = (code, whose = "", kind = null, name = "") => (name && !["christmas", "birthday", "justbecause"].includes(kind) ? `${name} ${Math.floor(code / 10000)}`
+  : (kind || (code % 10000 === 1225 ? "christmas" : "birthday")) === "christmas" ? `Christmas ${Math.floor(code / 10000)}`
   : kind === "justbecause" ? `a just-because gift (${dayLabel(code)})` : `${whose ? `${whose} ` : ""}birthday ${Math.floor(code / 10000)}`);
 // A day code (YYYYMMDD) as "Dec 24, 2026".
 const dayLabel = (code) => new Date(Date.UTC(Math.floor(code / 10000), Math.floor(code / 100) % 100 - 1, code % 100)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-// From Christmas Day or a birthday: have they opened their gifts? Everyone with wishes is asked, marked or not, and
+// From Christmas Day, another holiday or a birthday: have they opened their gifts? Everyone with wishes is asked, marked or not, and
 // nothing about what was bought shows until they say yes. Not yet asks again the next day (or 3 days later, once the day has passed), remembered on this device.
 const OPENED_LATER = "wishlist-opened-later";
 const openedKey = (ask, as) => `${as || state.me.id}:${ask.code}`;
 const readLater = () => { try { return JSON.parse(localStorage.getItem(OPENED_LATER)) || {}; } catch { return {}; } };
 export function openedCard(ask, as = null, asName = "") {
   if (!ask || readLater()[openedKey(ask, as)] > (state.today || 0)) return "";
-  const what = [ask.kinds.includes("birthday") && "birthday", ask.kinds.includes("christmas") && "Christmas"].filter(Boolean).join(" and ");
+  // "birthday", "Christmas", "birthday and Mother's Day": the occasion's name, with birthday in lower case.
+  const what = ask.kinds.every((k) => k === "birthday" || k === "christmas")
+    ? [ask.kinds.includes("birthday") && "birthday", ask.kinds.includes("christmas") && "Christmas"].filter(Boolean).join(" and ")
+    : (ask.name || "holiday").replace(/^Birthday/, "birthday").replace(/ & /g, " and ");
   return `<section class="held-card slide" id="openedCard">
     <h4>${as ? `Has ${esc(asName)} opened their ${what} gifts?` : `Have you opened your ${what} gifts?`}</h4>
     <p class="sub">We ask everyone. Say yes once they're all open, and we'll help tidy ${as ? "the" : "your"} list.</p>
@@ -76,12 +81,13 @@ export function heldCard(held, as = null, asName = "") {
   if (!held?.length) return "";
   const seasons = [...new Set(held.map((i) => i.held))];
   const kindOf = (code) => held.find((i) => i.held === code)?.heldOccasion;
+  const nameOf = (code) => held.find((i) => i.held === code)?.heldOccasionName;
   const whose = as ? `${asName}'s` : "your";
-  const when = seasons.length === 1 ? seasonLabel(seasons[0], whose, kindOf(seasons[0])) : "your last occasions";
+  const when = seasons.length === 1 ? seasonLabel(seasons[0], whose, kindOf(seasons[0]), nameOf(seasons[0])) : "your last occasions";
   return `<section class="held-card slide" id="heldCard">
     <h4>Did ${as ? `${esc(asName)} get` : "you get"} these?</h4>
     <p class="sub">They were on ${as ? "the" : "your"} list for ${esc(when)}, so they're off everyone's list for now.</p>
-    ${held.map((i) => `<div class="held-row"><span class="t">${esc(i.title)}${seasons.length > 1 ? ` <small>· ${esc(seasonLabel(i.held, whose, i.heldOccasion))}</small>` : ""}</span>
+    ${held.map((i) => `<div class="held-row"><span class="t">${esc(i.title)}${seasons.length > 1 ? ` <small>· ${esc(seasonLabel(i.held, whose, i.heldOccasion, i.heldOccasionName))}</small>` : ""}</span>
       <button class="btn small quiet" type="button" data-got-no="${esc(i.id)}">Still want it</button>
       <button class="btn small primary" type="button" data-got="${esc(i.id)}">Got it</button></div>`).join("")}
     ${held.length > 1 ? `<button class="linkbtn held-all" type="button" id="gotAll">Got them all</button>` : ""}
@@ -94,7 +100,7 @@ export function receivedSection(received, as = null, share = null) {
   const open = state.receivedOpen ? " open" : "";
   return `<details class="received"${open} id="receivedBox"><summary>${CHECK} Received <span class="chip-n">${received.length}</span></summary>
     ${received.map((r) => `<div class="rec-row"><span class="t"><strong>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a>` : esc(r.title)}</strong>
-      <small>${r.self ? `${as ? "Got it themselves" : "Got it myself"} · ${esc(dayLabel(r.season))}` : esc(((l) => l[0].toUpperCase() + l.slice(1))(r.occasion === "justbecause" ? `Just because · ${dayLabel(r.season)}` : seasonLabel(r.season, as ? "their" : "your", r.occasion)))}</small></span>
+      <small>${r.self ? `${as ? "Got it themselves" : "Got it myself"} · ${esc(dayLabel(r.season))}` : esc(((l) => l[0].toUpperCase() + l.slice(1))(r.occasion === "justbecause" ? `Just because · ${dayLabel(r.season)}` : seasonLabel(r.season, as ? "their" : "your", r.occasion, r.occasionName)))}</small></span>
       ${r.self ? "" : `<label class="thx"><input type="checkbox" data-thanked="${esc(r.id)}"${r.thanked ? " checked" : ""}> Thanked</label>`}
       <button class="btn small quiet" type="button" data-unreceive="${esc(r.id)}" aria-label="Put back on the list">Put back</button></div>`).join("")}
     ${hh ? swRow("gotSelfShare", "Show what I got myself to my household", "The last 90 days, on your page. Only your household.", !!share) : ""}
