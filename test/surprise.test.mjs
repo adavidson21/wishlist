@@ -326,6 +326,7 @@ const ROUTES = {
   "POST family/start": "Starts a circle. Answers with its name and code.",
   "POST family/edit": "Circle name and photo. Answers ok.",
   "POST family/admin": "Hands over admin, or adds or removes a co-admin. Answers ok.",
+  "POST family/holiday": "Turns a circle's holidays on or off (admins). Answers ok and the kind.",
   "POST family/remove": "Takes someone out. Answers ok.",
   "POST family/add": "Puts people from your other circles in, or asks them. Answers with counts.",
   "POST justme/circles": "Moves someone only you shop for into your circles. Answers ok.",

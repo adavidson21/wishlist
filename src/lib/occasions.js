@@ -49,6 +49,8 @@ export const HOLIDAYS = {
   fathers: { name: "Father's Day", date: (y) => nthSunday(y, 6, 3) },
   hanukkah: { name: "Hanukkah", date: (y) => (HANUKKAH[y] ? y * 10000 + HANUKKAH[y] : null) },
 };
+// How many days of its own a circle can add.
+export const CUSTOM_HOLIDAYS_MAX = 10;
 // What a new circle starts with. Christmas only until the app can show other holidays (then Christmas, Mother's Day
 // and Father's Day, Alexis's pick).
 export const NEW_CIRCLE_HOLIDAYS = ["christmas"];

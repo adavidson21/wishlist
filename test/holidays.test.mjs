@@ -100,3 +100,35 @@ test("a new circle starts with Christmas", async () => {
   const { group } = await w.api(pat, "POST family/start", { groupName: "Friends" });
   assert.deepEqual(w.sql("SELECT kind FROM circle_occasions WHERE group_id = ?", group.id).map((r) => r.kind), ["christmas"]);
 });
+
+test("a circle's admin turns holidays on and off and adds days of the circle's own", async () => {
+  const w = world();
+  w.today(20261226);
+  const c = w.circle();
+  const alexis = w.person("Alexis", { circle: c });
+  const sam = w.person("Sam", { circle: c });
+  await w.api(alexis, "POST family/holiday", { groupId: c, kind: "valentines", on: true });
+  await w.api(alexis, "POST family/holiday", { groupId: c, kind: "valentines", on: true }); // twice is fine
+  await w.api(alexis, "POST family/holiday", { groupId: c, kind: "christmas", on: false });
+  const { kind } = await w.api(alexis, "POST family/holiday", { groupId: c, custom: { name: "Grandma Day", month: 9, day: 8 } });
+  const me = await w.api(sam, "GET me");
+  assert.deepEqual(me.groups[0].holidays.sort((a, b) => a.kind.localeCompare(b.kind)), [{ kind, name: "Grandma Day", month: 9, day: 8 }, { kind: "valentines" }]);
+  assert.deepEqual(me.groups[0].members.find((m) => m.id === alexis.id).occasions.map((o) => o.name), ["Valentine's Day", "Grandma Day"]);
+  await w.api(alexis, "POST family/holiday", { groupId: c, kind, on: false });
+  assert.equal((await w.api(sam, "GET me")).groups[0].holidays.length, 1);
+});
+
+test("only an admin changes holidays, only for a real holiday or day", async () => {
+  const w = world();
+  const c = w.circle();
+  const alexis = w.person("Alexis", { circle: c });
+  const sam = w.person("Sam", { circle: c });
+  const stranger = w.person("Pat", { circle: w.circle("Other") });
+  await assert.rejects(w.api(sam, "POST family/holiday", { groupId: c, kind: "valentines", on: true }), /Only the circle's admin/);
+  await assert.rejects(w.api(stranger, "POST family/holiday", { groupId: c, kind: "valentines", on: true }), /Circle not found/);
+  await assert.rejects(w.api(alexis, "POST family/holiday", { groupId: c, kind: "arbor", on: true }), /Pick a holiday/);
+  await assert.rejects(w.api(alexis, "POST family/holiday", { groupId: c, custom: { name: "X", month: 2, day: 30 } }), /Pick a day/);
+  await assert.rejects(w.api(alexis, "POST family/holiday", { groupId: c, custom: { name: "", month: 2, day: 3 } }), /Name/);
+  for (let i = 0; i < 10; i++) await w.api(alexis, "POST family/holiday", { groupId: c, custom: { name: `Day ${i}`, month: 3, day: i + 1 } });
+  await assert.rejects(w.api(alexis, "POST family/holiday", { groupId: c, custom: { name: "One more", month: 4, day: 1 } }), /10 days of its own/);
+});

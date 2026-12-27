@@ -10,7 +10,7 @@ import { onPhone } from "./my-list.js";
 import { COPY, hhActs, inviteBtn, notJoined, openHouseholds, openInvite, peopleNames, setupSummary, setupTodo, startCircleSheet, wireInviteBtns } from "./circles.js";
 import { addManaged, chatDay, chatTime, openHousehold, renderLooked } from "./person.js";
 import { exportExcel } from "./sharing.js";
-import { CHEV_R, SET_I, andList } from "./profile.js";
+import { CHEV_R, SET_I, andList, bdLabel, bdayPick } from "./profile.js";
 import { html, nothing, raw, show } from "./view.js";
 const MOTION_KEY = "wishlist-motion";
 const SUN_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
@@ -706,6 +706,49 @@ function wireClearPin(el, reload) {
     catch (e) { oops(e.message); b.disabled = false; }
   }));
 }
+// Holidays a circle can keep (src/lib/occasions.js HOLIDAYS), in the order Manage shows them, with when they fall.
+export const HOLIDAY_ROWS = [
+  ["christmas", "Christmas", "December 25"],
+  ["hanukkah", "Hanukkah", "First night, in November or December"],
+  ["valentines", "Valentine's Day", "February 14"],
+  ["mothers", "Mother's Day", "Second Sunday in May"],
+  ["fathers", "Father's Day", "Third Sunday in June"],
+];
+// The Holidays part of a circle's Manage sheet: a switch per holiday, the circle's own days, and Add a day.
+function holidaysPart(g) {
+  const on = new Set((g.holidays || []).map((h) => h.kind));
+  const custom = (g.holidays || []).filter((h) => h.kind.startsWith("custom:"));
+  return html`<h4>Holidays${raw(tip("The holidays this circle gives gifts for. Each one can be picked when someone marks a gift, and gets its own budgets in Gifts. Birthdays are always on. A holiday applies to everyone in the circle."))}</h4>
+    <div id="cmHolidays">${HOLIDAY_ROWS.map(([k, name, when]) => raw(swRow(`hol-${k}`, name, when, on.has(k))))}
+    ${custom.map((h) => html`<div class="hh-row" data-custom=${h.kind}><strong>${h.name}<br><small>${bdLabel(h.month, h.day)}</small></strong>
+      <span class="hh-acts"><button class="btn small quiet danger" type="button" data-hol-remove=${h.kind}>Remove</button></span></div>`)}</div>
+    <form id="holidayForm" autocomplete="off" style="margin-top:8px"><div class="err" hidden></div>
+      <label class="field"><span>Add a day of your own</span><input class="input" name="name" maxlength="40" placeholder="Like Grandma's Day" required></label>
+      ${raw(bdayPick("month", "day", 0, 0, { label: "Day", placeholder: "Pick a day", clear: false, icon: "party" }))}
+      <button class="btn wide" type="submit" style="margin-top:8px">Add a day</button>
+    </form>`;
+}
+function wireHolidays(el, gid, reload) {
+  for (const [k, name] of HOLIDAY_ROWS) {
+    const btn = $(`#hol-${k}`, el);
+    btn.onclick = async () => {
+      const on = btn.getAttribute("aria-checked") !== "true";
+      btn.disabled = true;
+      try { await api("family/holiday", { groupId: gid, kind: k, on }); await reload(on ? `${name} is on` : `${name} is off`); }
+      catch (err) { oops(err.message); btn.disabled = false; }
+    };
+  }
+  el.querySelectorAll("[data-hol-remove]").forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try { await api("family/holiday", { groupId: gid, kind: b.dataset.holRemove, on: false }); await reload("Day removed"); }
+    catch (err) { oops(err.message); b.disabled = false; }
+  }));
+  wireForm($("#holidayForm", el), async ({ name, month, day }) => {
+    if (!month || !day) throw new Error("Pick a day.");
+    await api("family/holiday", { groupId: gid, custom: { name, month: +month, day: +day } });
+    await reload(`${name} added`);
+  });
+}
 export function openCircleManage(gid) {
   const g = state.groups.find((x) => x.id === gid);
   if (!g || !isAdmin(g)) return closeSheet();
@@ -725,6 +768,8 @@ export function openCircleManage(gid) {
     <h4>Who can join${raw(tip("Anyone with the invite link can join. Turn on Ask to join and new people wait until you let them in. Resetting the link stops old links and the old code from working."))}</h4>
     ${raw(swRow("askJoin", "Ask to join", "New people wait until you let them in", !!g.askToJoin))}
     <button class="btn wide" type="button" id="cmReset" style="margin-top:8px">Reset invite link</button>
+    <hr class="set-div">
+    ${holidaysPart(g)}
     <hr class="set-div">
     <h4>Households${raw(tip("A household is people who live or gift together, like Mom & Dad, shown as one group in the circle. Everyone can manage their own household; as admin you can manage any of them here. With Bring the whole household on, everyone in it joins this circle, including people added later."))}</h4>
     <button class="btn wide" type="button" id="cmHh" style="margin-top:8px">Manage households</button>
@@ -766,6 +811,7 @@ export function openCircleManage(gid) {
       catch (err) { oops(err.message); btn.disabled = false; }
     };
     $("#cmReset", el).onclick = () => resetInvite(g, reload);
+    wireHolidays(el, gid, reload);
     $("#cmAddFrom", el)?.addEventListener("click", () => openAddFrom(gid));
     wireClearPin(el, reload);
     el.querySelectorAll("[data-kick]").forEach((b) => (b.onclick = async () => {

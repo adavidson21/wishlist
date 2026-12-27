@@ -185,7 +185,9 @@ export default {
     // item_count keeps wishes held in secret for the person themselves and whoever looks after them (settleReceived).
     // Everything below is reads that don't depend on each other, so they run together (one wait, not 25).
     const [{ results: groups }, { results: people }, nicks, myHh] = await Promise.all([env.DB.prepare(
-      "SELECT g.id, g.name, g.join_code, g.created_by, g.photo_at, g.ask_to_join FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id = ? ORDER BY gm.joined_at",
+      `SELECT g.id, g.name, g.join_code, g.created_by, g.photo_at, g.ask_to_join,
+        (SELECT json_group_array(json_object('kind', co.kind, 'name', co.name, 'month', co.month, 'day', co.day)) FROM circle_occasions co WHERE co.group_id = g.id) AS holidays
+       FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id = ? ORDER BY gm.joined_at`,
     )
       .bind(me.id)
       .all(), env.DB.prepare(
@@ -397,6 +399,8 @@ export default {
         admins: g.admins, // everyone who runs it (co-admins, migration 0054), main admin first
         photo: g.photo_at || null,
         askToJoin: !!g.ask_to_join,
+        // The holidays this circle keeps (circle_occasions): [{ kind, name?, month?, day? }]; name/month/day for custom days.
+        holidays: JSON.parse(g.holidays || "[]").map((h) => (h.kind.startsWith("custom:") ? h : { kind: h.kind })),
         // People waiting to be let in (only for the circle's admin).
         requests: reqRows.filter((r) => r.group_id === g.id).map((r) => ({ id: r.id, name: r.name, lastName: r.last_name || null, at: r.created_at })),
         members: people.filter((p) => p.group_id === g.id).map(person).sort(byName),
