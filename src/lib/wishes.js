@@ -2,7 +2,7 @@
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
 import {
   ACTIVE_CLAIM, GIFT_CARD_NAMES, IDEA_PHOTO_URL, LIMITS, PAY_APPS, WISH_PHOTO_URL, fail, nicknamesFor, now,
-  text, today,
+  startStage, text, today,
 } from "./core.js";
 import { occasionLabel, pickOccasion } from "./occasions.js";
 import { householdOf } from "./households.js";
@@ -244,8 +244,8 @@ async function householdMate(env, viewerId, otherId) {
 }
 
 // occasion: which of the person's occasions it's for (absent = keep the current one, or the soonest).
-// status: where a new purchase starts ("home" = you have it already, like a gift card bought at the store); absent
-// or anything else = ordered. Only a new claim takes it; re-marking an idea you already bought keeps its progress.
+// status: where a new purchase starts (startStage: "tobuy", or "home" = you have it already, like a gift card bought
+// at the store); absent or anything else = ordered. Only a new claim takes it; re-marking an idea you already bought keeps its progress.
 export async function setIdeaClaim(env, me, ideaId, on, price, occasion, status = null) {
   const idea = await env.DB.prepare(
     `SELECT p.*, c.buyer_id, c.season AS claim_season FROM private_ideas p
@@ -263,9 +263,8 @@ export async function setIdeaClaim(env, me, ideaId, on, price, occasion, status 
         .bind(paid, s, ideaId, idea.claim_season).run();
     } else {
       const t = now();
-      const start = status === "home" ? "home" : null;
       await env.DB.prepare("INSERT INTO idea_claims (idea_id, season, buyer_id, price_cents, created_at, status, stage_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(ideaId, s, me.id, paid, t, start, start ? JSON.stringify({ [start]: t }) : null)
+        .bind(ideaId, s, me.id, paid, t, ...startStage(status, t))
         .run();
     }
   } else if (idea.buyer_id) {

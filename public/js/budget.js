@@ -7,9 +7,9 @@ import { $, DI, LOCK } from "./base.js";
 import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
 import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tourSlides, wireGiftBox } from "./welcome.js";
 import { CHECK_SM } from "./my-list.js";
-import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireSizeColor, wireWhoChips } from "./add.js";
+import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, quickBox, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireQuick, wireSizeColor, wireWhoChips } from "./add.js";
 import { budgetPrivacy, dedupeBuys, doneLabel, forWho, hhOf, openDoneShare, peopleNames, setDoneTap, sharedNames, toggleDone, wireDone } from "./circles.js";
-import { addManaged, askTakeBack, markPurchased, takenBack } from "./person.js";
+import { addManaged, askTakeBack, getThis, takenBack } from "./person.js";
 import { gcChips } from "./sharing.js";
 import { CHECK_I, CHEV_R, GIFT_I, NOPE_I, andList } from "./profile.js";
 import { hhAsks, seg, swRow, wireSeg } from "./settings.js";
@@ -88,10 +88,14 @@ export function budgetViews(t) {
 // The view an occasion belongs to: Christmas, else a birthday, else its holiday.
 export const viewOf = (o) => (o.christmas ? "christmas" : o.birthday ? "birthday" : o.kinds.find((k) => k !== "justbecause") || "christmas");
 
-// How a gift you bought is coming along, in order: [status, name]. null = ordered, "home" = arrived. One name per
-// step everywhere in the app. Must match PURCHASE_ORDER in src/lib/core.js.
-export const STAGES = [[null, "Ordered"], ["shipped", "Shipped"], ["home", "Arrived"], ["wrapped", "Wrapped"], ["given", "Given"]];
-export const stageAt = (status) => Math.max(0, STAGES.findIndex((s) => s[0] === (status || null)));
+// How a gift you're getting is coming along, in order: [status, name]. "tobuy" = marked, not bought yet; null =
+// ordered; "home" = arrived. One name per step everywhere in the app. Must match PURCHASE_ORDER in src/lib/core.js.
+export const STAGES = [["tobuy", "To buy"], [null, "Ordered"], ["shipped", "Shipped"], ["home", "Arrived"], ["wrapped", "Wrapped"], ["given", "Given"]];
+// The steps by number, as stageAt() gives them.
+const TO_BUY = 0, ORDERED = 1, SHIPPED = 2, HERE = 3, WRAPPED = 4, GIVEN = 5;
+export const stageAt = (status) => { const n = STAGES.findIndex((s) => s[0] === (status || null)); return n < 0 ? ORDERED : n; };
+// Bought and on its way, but not in your hands.
+const onTheWay = (n) => n === ORDERED || n === SHIPPED;
 const PIN = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
 // Every purchase for an upcoming occasion, with who it's for and the occasion, soonest occasion first.
 // A purchase with no price counts the low end of its range; "~" says it is a guess.
@@ -102,7 +106,7 @@ const occLabel = (p, o) => occTitle(p.name, o);
 // Gift cards (a wished-for card, or an idea named "... gift card") use the same steps under different names:
 // "home" is Bought (it's in your hands) and "wrapped" is In a card. A card bought at the store starts at Bought.
 const isCardBuy = (x) => x.kind === "giftcard" || /gift ?card/i.test(x.title || "");
-const CARD_STEPS = ["Ordered", "Shipped", "Bought", "In a card", "Given"];
+const CARD_STEPS = ["To buy", "Ordered", "Shipped", "Bought", "In a card", "Given"];
 const stageName = (x, n = stageAt(x.status)) => (isCardBuy(x) ? CARD_STEPS[n] : STAGES[n][1]);
 // Planned gift cards: your open gift card ideas (and your household's), not bought yet. Each one counts toward the
 // person's next occasion, as planned money on their budget, and shows on To do under Gift cards to buy.
@@ -329,7 +333,7 @@ function rowStatus(p, o) {
   if (plan.length) return ["plan", plan.length > 1 ? `${plan.length} cards to buy` : "Card to buy"];
   const x = buys.reduce((a, y) => (stageAt(y.status) < stageAt(a.status) ? y : a));
   const k = stageAt(x.status);
-  return [`s${k}`, buys.length > 1 && k < 4 ? `${stageName(x, k)}${buys.every((y) => stageAt(y.status) === k) ? "" : " +"}` : stageName(x, k)];
+  return [`s${k}`, buys.length > 1 && k < GIVEN ? `${stageName(x, k)}${buys.every((y) => stageAt(y.status) === k) ? "" : " +"}` : stageName(x, k)];
 }
 // Which row is open on the People tab (its gifts showing underneath), kept while the tab redraws.
 let openRowKey = null;
@@ -795,7 +799,7 @@ function boughtRow(list, b, { tick = false, forWho = true, occ = "", by = false,
   const k = list.push(b) - 1;
   const { x, p } = b;
   const n = stageAt(x.status), lateX = isLate(x);
-  const dateBadge = n < 2 && x.arrivesOn && !lateX ? (() => { const [y, m, d] = x.arrivesOn.split("-").map(Number); const dt = new Date(y, m - 1, d);
+  const dateBadge = onTheWay(n) && x.arrivesOn && !lateX ? (() => { const [y, m, d] = x.arrivesOn.split("-").map(Number); const dt = new Date(y, m - 1, d);
     return html`<span class="td-date" aria-hidden="true"><small>${dt.toLocaleDateString(undefined, { weekday: "short" })}</small><b>${d}</b></span>`; })() : raw(tile(x));
   const cost = x.total_cents ?? x.spent_cents;
   const sub = [
@@ -803,13 +807,13 @@ function boughtRow(list, b, { tick = false, forWho = true, occ = "", by = false,
     occ || "",
     lateX ? html`<span class="td-late">${arriveLine(x)}</span>` : html`<span class=${`stage s${n}`}>${stageName(x, n)}</span>`,
     cost ? html`<span class="td-cost">${estMoney(x, cost)}</span>` : "",
-    n >= 2 && x.stash ? html`<span class="td-spot">${raw(PIN)} ${x.stash}</span>` : "",
+    n >= HERE && x.stash ? html`<span class="td-spot">${raw(PIN)} ${x.stash}</span>` : "",
     by ? html`<span class="td-by">by ${x.mine === false ? x.buyerName : "you"}</span>` : x.mine === false ? html`<span class="td-by">${x.buyerName} got it</span>` : "",
   ].filter(Boolean);
-  const done = n >= 3;
+  const done = n >= WRAPPED;
   const nb = tick ? html`<button class=${`td-tick${done ? " on" : ""}`} type="button" data-wrap=${k} aria-pressed=${String(done)} aria-label=${`${x.title} ${isCardBuy(x) ? "in a card" : "wrapped"}`}>${raw(CHECK)}</button>`
     : lateX && x.trackUrl ? html`<a class="td-go" href=${x.trackUrl} target="_blank" rel="noopener" data-stop>Track</a>`
-    : nextBtn(x, n) ? html`<button class="td-go" type="button" data-next=${k} aria-label=${`${x.title}: mark ${stageName(x, Math.max(n + 1, 2)).toLowerCase()}`}>${raw(CHECK)} ${nextBtn(x, n)}</button>` : nothing;
+    : nextBtn(x, n) ? html`<button class="td-go" type="button" data-next=${k} aria-label=${`${x.title}: mark ${stageName(x, nextStep(x, n)).toLowerCase()}`}>${raw(CHECK)} ${nextBtn(x, n)}</button>` : nothing;
   return html`<div class=${`td-card${still ? "" : " slide"}${tick && done ? " is-wrapped" : ""}`} role="button" tabindex="0" data-tcard=${k} aria-label=${`${x.title} for ${p.name}, ${lateX ? "late" : stageName(x, n)}. Open`}>
     ${dateBadge}<span class="td-main"><span class="td-t">${x.title}${x.qty > 1 ? html` <small>×${x.qty}</small>` : nothing}</span><span class="td-s">${sub}</span></span>${nb}</div>`;
 }
@@ -839,13 +843,13 @@ function wireGiftCards(root, gifts, plans, redraw) {
     e.stopPropagation();
     const b = gifts[+el.dataset.next];
     el.disabled = true;
-    moveBuy(b.x, b.p, b.o, Math.max(stageAt(b.x.status) + 1, 2), { redraw }).then((ok) => { if (!ok) el.disabled = false; });
+    moveBuy(b.x, b.p, b.o, nextStep(b.x), { redraw }).then((ok) => { if (!ok) el.disabled = false; });
   }));
   root.querySelectorAll("[data-wrap]").forEach((el) => (el.onclick = (e) => {
     e.stopPropagation();
     const b = gifts[+el.dataset.wrap];
     el.disabled = true;
-    moveBuy(b.x, b.p, b.o, stageAt(b.x.status) === 3 ? 2 : 3, { redraw }).then((ok) => { if (!ok) el.disabled = false; });
+    moveBuy(b.x, b.p, b.o, stageAt(b.x.status) === WRAPPED ? HERE : WRAPPED, { redraw }).then((ok) => { if (!ok) el.disabled = false; });
   }));
   root.querySelectorAll("[data-plan-open]").forEach((el) => {
     const pl = plans[+el.dataset.planOpen];
@@ -879,10 +883,10 @@ export function stepPill(kind, id) {
   const f = findPurchase(kind, id);
   if (!f) return "";
   const n = stageAt(f.x.status);
-  return isLate(f.x) ? `<span class="stage s0 late">Late</span>` : `<span class="stage s${n}">${stageName(f.x, n)}</span>`;
+  return isLate(f.x) ? `<span class="stage late">Late</span>` : `<span class="stage s${n}">${stageName(f.x, n)}</span>`;
 }
 
-const isLate = (x) => stageAt(x.status) < 2 && !!x.arrivesOn && x.arrivesOn < localDay();
+const isLate = (x) => onTheWay(stageAt(x.status)) && !!x.arrivesOn && x.arrivesOn < localDay();
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 // "2026-12-10" -> "Thu, Dec 10" (date-only strings read as local days, not UTC).
 const dayLabel = (s, wd = true) => { if (!s) return ""; const [y, m, d] = s.slice(0, 10).split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { ...(wd ? { weekday: "short" } : {}), month: "short", day: "numeric" }); };
@@ -895,31 +899,36 @@ const arriveLine = (x) => {
   return x.arrivesOn === t ? "Arrives today" : x.arrivesOn === isoDay(tm.toISOString()) ? "Arrives tomorrow" : `Arrives ${dayLabel(x.arrivesOn)}`;
 };
 // The button that moves a gift to its next step, by where it is now.
-const NEXT_BTN = ["Here", "Here", "Wrapped", "Given", ""];
-const CARD_NEXT = ["Got it", "Got it", "In a card", "Given", ""];
+const NEXT_BTN = ["Bought", "Here", "Here", "Wrapped", "Given", ""];
+const CARD_NEXT = ["Bought", "Got it", "Got it", "In a card", "Given", ""];
 const nextBtn = (x, n) => (isCardBuy(x) ? CARD_NEXT : NEXT_BTN)[n];
+// The step that button goes to. Bought is Ordered (a gift card is in your hands right away), then straight to here.
+const nextStep = (x, n = stageAt(x.status)) => (n === TO_BUY && !isCardBuy(x) ? ORDERED : Math.max(n + 1, HERE));
 // Every copy of one purchase in the loaded tracker (a gift for several people sits under each of them).
 const sameBuy = (t, x) => t.people.flatMap((p) => p.occasions.flatMap((o) => o.purchases)).filter((y) => y.kind === x.kind && y.id === x.id && y.buyerId === x.buyerId && (x.kind !== "giftcard" || y.subject_id === x.subject_id));
 // Move a purchase to a step: saves, updates the loaded tracker in place, redraws, and offers Undo.
 async function moveBuy(x, p, o, n, { redraw, undoable = true } = {}) {
   const was = x.status || null;
   const status = STAGES[n][0];
+  const justBought = was === "tobuy" && n === ORDERED;
   try {
     await api("purchase/progress", { kind: x.kind, id: x.id, subjectId: p.id, occasion: o.code, status: status || "", buyerId: x.mine === false ? x.buyerId : undefined });
   } catch (e) { oops(e.message); return false; }
   const t = state.tracker;
   const stamp = new Date().toISOString();
-  for (const y of t ? sameBuy(t, x) : [x]) { y.status = status; y.stageAt = { ...(y.stageAt || {}), ...(status ? { [status]: stamp } : {}) }; }
+  for (const y of t ? sameBuy(t, x) : [x]) { y.status = status; y.stageAt = { ...(y.stageAt || {}), ...(status ? { [status]: stamp } : justBought ? { ordered: stamp } : {}) }; }
   x.status = status;
   buzz();
   redraw?.();
-  if (undoable) toast(`${x.title}: ${stageName(x, n)}`, async () => { await moveBuy(x, p, o, stageAt(was), { redraw, undoable: false }); });
+  // Bought in a store, it's here already: one more tap says so.
+  if (undoable) toast(`${x.title}: ${justBought ? "Bought" : stageName(x, n)}`, async () => { await moveBuy(x, p, o, stageAt(was), { redraw, undoable: false }); }, "Undo", false,
+    justBought ? { label: "I have it", fn: () => moveBuy(x, p, o, HERE, { redraw }) } : null);
   return true;
 }
 
 // To do: everything you (and your household, for a shared budget) bought for upcoming occasions, built around
-// wrapping, plus the gift cards you plan to pick up at a store. The card up top is how many are wrapped. Then Gift
-// cards to buy (planned cards by store, with each store's total; Bought at the register), To wrap (it's here, tick
+// wrapping, plus the gift cards you plan to pick up at a store. The card up top is how many are wrapped. Then To buy
+// (you said you'd get it; tap Bought), Gift cards to buy (planned cards by store, with each store's total; Bought at the register), To wrap (it's here, tick
 // it when it's wrapped or in its card), Not here yet (late first, tap Here when it shows up), and Wrapped and Given
 // folded. Every gift is one tap from its next step (with Undo); tapping a card opens it. Hiding spots show on the
 // cards but aren't a view of their own (Alexis: wrapping comes first). In a household, Mine / Everyone picks whose
@@ -943,15 +952,16 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const redraw = () => renderBoughtTab(t, v, allBuys(t), true);
   const at = (b) => stageAt(b.x.status);
   const late = buys.filter((b) => isLate(b.x));
-  const coming = buys.filter((b) => at(b) < 2 && !isLate(b.x)).sort((a, b) => (a.x.arrivesOn || "9").localeCompare(b.x.arrivesOn || "9"));
-  const wrap = buys.filter((b) => at(b) === 2);
-  const ready = buys.filter((b) => at(b) === 3);
-  const given = buys.filter((b) => at(b) === 4);
+  const buying = buys.filter((b) => at(b) === TO_BUY);
+  const coming = buys.filter((b) => onTheWay(at(b)) && !isLate(b.x)).sort((a, b) => (a.x.arrivesOn || "9").localeCompare(b.x.arrivesOn || "9"));
+  const wrap = buys.filter((b) => at(b) === HERE);
+  const ready = buys.filter((b) => at(b) === WRAPPED);
+  const given = buys.filter((b) => at(b) === GIVEN);
   // Name the occasion on a card only when gifts for more than one are on the list.
   const occKeys = new Set(buys.map((b) => (xmasOnly(b.o) ? "x" : `${b.o.code}:${b.p.id}`)));
   const occOf = (b) => (occKeys.size > 1 ? (xmasOnly(b.o) ? "Christmas" : `${b.p.name}'s birthday`) : "");
   // The countdown is to the soonest occasion that still has a gift on its way to being given.
-  const open = buys.filter((b) => at(b) < 4);
+  const open = buys.filter((b) => at(b) < GIVEN);
   const next = (open.length ? open : buys).slice().sort((a, b) => a.o.code - b.o.code)[0];
   const gifts = [], plans = [];
   const by = pair && !mineOnly;
@@ -976,15 +986,16 @@ function renderBoughtTab(t, v, allOf, still = false) {
     const when = d <= 0 ? `${to} is today` : d === 1 ? `1 day to ${to}` : `${d} days to ${to}`;
     const pct = Math.round((wrappedN / buys.length) * 100);
     const all = wrappedN === buys.length;
-    const rest = [planned.length ? `${plural(planned.length, "card", "cards")} to buy` : "", wrap.length ? `${wrap.length} to wrap` : "", late.length + coming.length ? `${late.length + coming.length} not here yet` : "", late.length ? `${late.length} late` : ""].filter(Boolean);
+    const rest = [buying.length ? `${buying.length} to buy` : "", planned.length ? `${plural(planned.length, "card", "cards")} to buy` : "", wrap.length ? `${wrap.length} to wrap` : "", late.length + coming.length ? `${late.length + coming.length} not here yet` : "", late.length ? `${late.length} late` : ""].filter(Boolean);
     return html`<div class=${`td-count${all ? " all" : ""}`}><div class="td-count-top"><b>${all ? "All wrapped" : `${wrappedN} of ${buys.length} wrapped`}</b><span>${when}</span></div>
       <span class="meter td-meter"><i style=${`width:${pct}%`}></i></span>
       ${rest.length ? html`<small class="td-rest">${rest.join(" · ")}</small>` : nothing}</div>`;
   })() : nothing;
   const whose = pair ? html`<div class="td-whose">${raw(seg("Whose gifts", [["all", "Everyone"], ["mine", "Mine"]], mineOnly ? "mine" : "all", "two"))}</div>` : nothing;
   const body = !buys.length && !planned.length
-    ? html`<p class="subtle g-empty">${mineOnly ? "Nothing of yours yet. Switch to Everyone to see your household's gifts." : "Nothing bought yet. When you get something, it shows up here, and you can follow it from ordered to wrapped. Gift cards you plan to buy show up here too."}</p>`
+    ? html`<p class="subtle g-empty">${mineOnly ? "Nothing of yours yet. Switch to Everyone to see your household's gifts." : "Nothing bought yet. When you get something, it shows up here, and you can follow it from to buy to wrapped. Gift cards you plan to buy show up here too."}</p>`
     : [
+      sec("To buy", buying, { small: "Tap Bought when you've got it" }),
       toBuy,
       sec("To wrap", wrap, { tick: true, small: wrap.length ? "Tick it when it's wrapped" : "" }),
       sec("Not here yet", [...late, ...coming], { small: "Tap Here when it shows up" }),
@@ -1003,7 +1014,7 @@ function renderBoughtTab(t, v, allOf, still = false) {
   wireGiftCards(v, gifts, plans, redraw);
 }
 // The To do tab's count: gifts not wrapped or given yet, plus gift cards still to buy.
-const todoCount = (t) => allBuys(t).filter((b) => stageAt(b.x.status) < 3).length + plannedAll(t).length;
+const todoCount = (t) => allBuys(t).filter((b) => stageAt(b.x.status) < WRAPPED).length + plannedAll(t).length;
 
 // A purchase's own card: its photo, name, size and color, who it counts for and what you paid up top, then a
 // timeline of where it is (tap a step to jump there, or the big button for the next one), when it should arrive,
@@ -1015,9 +1026,9 @@ const todoCount = (t) => allBuys(t).filter((b) => stageAt(b.x.status) < 3).lengt
 function editPurchase(x, p, o) {
   const theirs = x.mine === false;
   const own = x.kind === "idea" && x.editable && !theirs;
-  // A gift card you already have (bought at a store) skips Ordered and Shipped: Bought, In a card, Given.
-  const short = isCardBuy(x) && stageAt(x.status) >= 2;
-  const first = short ? 2 : 0;
+  // A gift card you already have (bought at a store) skips To buy, Ordered and Shipped: Bought, In a card, Given.
+  const short = isCardBuy(x) && stageAt(x.status) >= HERE;
+  const first = short ? HERE : TO_BUY;
   let dirty = false;
   const t0 = state.tracker;
   const forIds = x.for_ids?.length ? x.for_ids : [p.id];
@@ -1025,22 +1036,23 @@ function editPurchase(x, p, o) {
   const paint = () => {
     const n = stageAt(x.status);
     const lateX = isLate(x);
+    // The step it started at has the day it was marked: Ordered, unless it began as To buy or in your hands.
+    const start = short ? HERE : n === TO_BUY || x.stageAt?.tobuy ? TO_BUY : ORDERED;
     const when = (k) => {
-      if (k === first) return dayLabel(isoDay(x.stageAt?.[STAGES[k][0]] || x.date));
-      const at = x.stageAt?.[STAGES[k][0]];
+      const at = x.stageAt?.[STAGES[k][0] || "ordered"] || (k === start ? x.date : "");
       return k <= n && at ? dayLabel(isoDay(at)) : "";
     };
     const rows = STAGES.map((s, k) => {
       if (k < first) return "";
       const done = k <= n;
       const bits = [when(k)];
-      if (k === 1 && x.trackUrl) bits.push(`<a href="${esc(x.trackUrl)}" target="_blank" rel="noopener">Track package ›</a>`);
-      if (k === 2 && n < 2 && x.arrivesOn) bits.push(lateX ? `<span class="td-late">Was due ${esc(dayLabel(x.arrivesOn, false))}</span>` : `Expected ${esc(dayLabel(x.arrivesOn))}`);
-      const big = k === (n < 2 ? 2 : n + 1);
+      if (k === SHIPPED && x.trackUrl) bits.push(`<a href="${esc(x.trackUrl)}" target="_blank" rel="noopener">Track package ›</a>`);
+      if (k === HERE && onTheWay(n) && x.arrivesOn) bits.push(lateX ? `<span class="td-late">Was due ${esc(dayLabel(x.arrivesOn, false))}</span>` : `Expected ${esc(dayLabel(x.arrivesOn))}`);
+      const big = k === nextStep(x, n);
       return `<div class="tl-r${done ? " done" : ""}${k === n ? " now" : ""}">
         <button class="tl-dot" type="button" data-step="${k}" aria-label="${stageName(x, k)}" aria-pressed="${done}">${done ? CHECK : ""}</button>
         <span class="tl-main"><button class="tl-name" type="button" data-step="${k}">${stageName(x, k)}</button>${bits.filter(Boolean).length ? `<small>${bits.filter(Boolean).join(" · ")}</small>` : ""}</span>
-        ${big ? `<button class="td-go solid" type="button" data-step="${k}">${CHECK} ${k === 2 ? (isCardBuy(x) ? "Got it" : "It's here") : stageName(x, k)}</button>` : ""}</div>`;
+        ${big ? `<button class="td-go solid" type="button" data-step="${k}">${CHECK} ${n === TO_BUY ? "Bought" : k === HERE ? (isCardBuy(x) ? "Got it" : "It's here") : stageName(x, k)}</button>` : ""}</div>`;
     }).join("");
     $("#tlBox").innerHTML = rows;
     $("#tlBox").querySelectorAll("[data-step]").forEach((b) => (b.onclick = async () => {
@@ -1054,8 +1066,8 @@ function editPurchase(x, p, o) {
   const money0 = x.total_cents ?? x.spent_cents;
   // Which occasion it counts toward (Christmas or their birthday), for someone with both coming up. A group gift
   // goes with the occasion it was started for, and a wished gift card stays where it was given.
-  // A just-because gift keeps its day (it's set when you mark it).
-  const occOk = !theirs && !x.chipIn && x.kind !== "giftcard" && occasionsOf(p.id).length > 1 && !o.justBecause;
+  // Just because is here too, with the day you'll give it.
+  const occOk = !theirs && !x.chipIn && x.kind !== "giftcard";
   // tile, lockTip, avatar, occPicker and estMoney are the app's own markup (they escape what they draw).
   openSheet(html`
     <div class="gp-head">${raw(tile(x, x.kind === "idea" ? "idea" : "item"))}
@@ -1064,7 +1076,7 @@ function editPurchase(x, p, o) {
         <small class="gp-from">${occLabel(p, o)} · ${theirs ? `${x.buyerName} got it` : x.from}${theirs && money0 ? ` · ${estMoney(x, money0)}` : ""}</small></div></div>
     <div class="gp-for"><span class="gp-lbl">For</span><span class="gp-whos">${forIds.map((id) => html`<span class="gp-who">${raw(avatar(nameOf(id), id, "xs"))}${nameOf(id)}</span>`)}</span>${own ? html`<button class="linkbtn" type="button" id="gpForChg">Change</button>` : nothing}</div>
     ${own ? html`<div class="gp-pick" id="gpPick" hidden></div>` : nothing}
-    ${occOk ? html`<div class="gp-occ">${raw(occPicker(p.id, o.code))}</div>` : nothing}
+    ${occOk ? html`<div class="gp-occ">${raw(occPicker(p.id, o.code, { justBecause: true }))}</div>` : nothing}
     <form id="buyForm" autocomplete="off" class="tl-form">
       <div class="err" hidden></div>
       ${theirs ? nothing : html`<label class="field gp-paid"><span>${isCardBuy(x) ? "Amount" : "Price you paid"}${x.for_ids?.length > 1 ? html` <em>(split ${x.for_ids.length} ways)</em>` : nothing}</span>
@@ -1139,12 +1151,14 @@ function editPurchase(x, p, o) {
       on("paid", (v) => save("paid", v, () => {}));
       for (const f of ["title", "size", "color", "note"]) on(f, (v) => saveDetail(f, v));
       // Moving it to the other occasion: the same claim, with the price you paid kept.
-      const occBox = $(".gp-occ [data-occ]", el);
-      if (occBox) wireSeg(occBox, async (code) => {
-        if (code === String(o.code)) return;
+      const occBox = $(".gp-occ", el);
+      const occMove = async () => {
+        const code = String(occVal() || "");
+        if (!code || code === String(o.code)) return;
         errEl.hidden = true;
         const same = (y) => String(y.code) === code;
-        const to = state.tracker?.people.find((q) => q.id === p.id)?.occasions.find(same) || occasionsOf(p.id).find(same);
+        const to = state.tracker?.people.find((q) => q.id === p.id)?.occasions.find(same) || occasionsOf(p.id).find(same)
+          || { code: Number(code), date: `${code.slice(0, 4)}-${code.slice(4, 6)}-${code.slice(6)}`, justBecause: true, kinds: ["justbecause"], name: "Just because", purchases: [] };
         if (!to) return;
         try {
           await setPurchase(x, p, to, true, form.elements.paid?.value ?? priceIn(x.paid_cents));
@@ -1153,7 +1167,10 @@ function editPurchase(x, p, o) {
           dirty = true;
           flash();
         } catch (e) { fail(e); }
-      });
+      };
+      // One at a time: tapping Just because saves its usual day, and picking another day follows it.
+      let moving = Promise.resolve();
+      const occVal = occBox && wireOccPicker(occBox, () => { moving = moving.then(occMove); });
       // Who it counts for: tap people to add or take them off (more than one person shares it, within one household).
       const pickBox = $("#gpPick", el);
       $("#gpForChg", el)?.addEventListener("click", () => {
@@ -1766,7 +1783,7 @@ export function wireIdeaCards(root, ideas, name, personId) {
     el.onclick = open;
     el.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); open(e); } };
   });
-  root.querySelectorAll("[data-iget]").forEach((b) => (b.onclick = () => markPurchased("idea", find(b.dataset.iget), name, personId)));
+  root.querySelectorAll("[data-iget]").forEach((b) => (b.onclick = () => getThis("idea", find(b.dataset.iget), name, personId)));
   // Add a photo: the edit sheet, scrolled to the photo buttons.
   root.querySelectorAll("[data-iphoto]").forEach((b) => (b.onclick = () => {
     editIdea(find(b.dataset.iphoto));
@@ -1819,7 +1836,10 @@ export function editIdea(idea, subjectId, opts = {}) {
   const gotVal = !getting ? "" : fresh ? (startKind === "giftcard" ? "2" : "1") : "1";
   // Editing uses the same layout, with the kind worked out from what the idea has.
   const pick = true;
-  const kind = !isNew ? ideaKind(idea) : opts.kind || c?.kind || (c?.url || opts.fill ? "thing" : c?.title ? "idea" : "");
+  // Logging a gift you bought starts on a specific thing (its name and price), the usual one.
+  const kind = !isNew ? ideaKind(idea) : opts.kind || c?.kind || (purchase ? "thing" : c?.quick ? "" : c?.url || opts.fill ? "thing" : c?.title ? "idea" : "");
+  // quick: a new idea starts with the same one box as a wish of your own.
+  const quick = isNew && !purchase && !!opts.chooser && !kind;
   const name = subjectId ? personName(subjectId) : "";
   // The sheet is a lit-html template: names, links and notes are escaped by it. Strings in raw() are the app's own
   // pieces (icons, seg(), linkField(), photoField(), sizeColorRow(), whoChips(), gcChips(), lockTip()), built with esc().
@@ -1832,11 +1852,12 @@ export function editIdea(idea, subjectId, opts = {}) {
     <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${name} like?` : "What would they like?") : "What did you get?") : idea.title}${isNew ? nothing : raw(lockTip(`${personName(idea.subject_id) || "They"} never sees this.`))}</h3>
     ${raw(chips)}
     ${isNew && subjectId && canManageId(subjectId) ? html`<p class="hint" style="margin-top:0">You look after ${name}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : nothing}
-    <form id="ideaForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} data-had-photo=${idea.own_photo ? "1" : nothing} ?data-getting=${getting} data-price-auto=${idea.price_auto ? priceIn(idea.price_cents) : nothing} data-price-guess=${idea.price_auto && idea.price_guess ? "1" : nothing}>
+    <form id="ideaForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} ?data-quick=${quick} data-had-photo=${idea.own_photo ? "1" : nothing} ?data-getting=${getting} data-price-auto=${idea.price_auto ? priceIn(idea.price_cents) : nothing} data-price-guess=${idea.price_auto && idea.price_guess ? "1" : nothing}>
       <div class="err" hidden></div>
       ${chips ? nothing : isNew && !subjectId ? html`<label class="field"><span>Who's it for?</span><select class="input" name="subjectId" required>
           <option value="">Choose someone</option>${people.map((p) => html`<option value=${p.id}>${p.name}</option>`)}</select></label>`
         : html`<p class="what">For ${personName(idea.subject_id)}</p>`}
+      ${quick ? quickBox(c?.quick ? c.title : "", [["idea", "Save idea", true]]) : nothing}
       ${pick ? html`<div class="kinds" role="radiogroup" aria-label="What kind of gift is it?">${WISH_KINDS.map(([k, icon, label, sub]) =>
         html`<button type="button" class="kind" role="radio" data-kind-pick=${k} aria-checked=${String(k === kind)}><i aria-hidden="true">${raw(DI(icon, "1.2em"))}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`)}</div>` : nothing}
       ${isNew ? html`<div class="k-thing">${raw(linkField(idea.url, true))}</div>` : nothing}
@@ -1967,7 +1988,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         occasion = wireOccPicker(box);
       };
       // Heads up when the idea matches one of their Nopes. Never blocks: the button just says Save anyway.
-      const saveBtn = form.querySelector('[type="submit"]');
+      const saveBtns = form.querySelectorAll('[type="submit"]');
       const checkNopes = () => {
         const who = form.subjectId?.value || idea.subject_id;
         const nopes = nopeHits(who, `${form.title.value} ${form.note.value}`);
@@ -1980,7 +2001,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         if (hits.length) show(box, html`${raw(nopes.length ? NOPE_I : CHECK_I)}<span><strong>Heads up:</strong>
           ${nopes.length ? html`${personName(who)} put ${bold(nopes)} in their nopes.` : nothing}
           ${owned.length ? html`${personName(who)} already has ${bold(owned)}.` : nothing}</span>`);
-        if (hits.length) saveBtn.textContent = "Save anyway";
+        if (hits.length) saveBtns.forEach((b) => (b.textContent = "Save anyway"));
         const was = form.dataset.nopeShown === "1";
         form.dataset.nopeShown = hits.length ? "1" : "";
         if (hits.length && !was) buzz();
@@ -2021,17 +2042,18 @@ export function editIdea(idea, subjectId, opts = {}) {
           : see === "household" ? `${mates} can see it${also}. ${them || "They"} never will.`
           : "Only you can see it.";
         $("[data-see-sum]", form).textContent = see === "all" ? `You and others shopping for ${them || "them"}` : see === "household" ? `You and ${mates}` : "Only you";
-        $("#ideaSave", form).textContent = $("#nopeWarn", el).hidden
-          ? `${isGetting() ? "Save gift" : "Save idea"}${them ? ` for ${them}` : ""}` : "Save anyway";
+        const label = $("#nopeWarn", el).hidden ? `${isGetting() ? "Save gift" : "Save idea"}${them ? ` for ${them}` : ""}` : "Save anyway";
+        saveBtns.forEach((b) => (b.textContent = label));
         // When adding a gift you're getting, the price you type is what you paid.
         if (isNew && isGetting() && form.paid && document.activeElement === form.price) form.paid.value = form.price.value;
       };
       form.addEventListener("change", sync);
       form.addEventListener("input", sync);
+      wireQuick(form, pickKind);
       sync();
       if (pick && kind) pickKind(kind, false, !isNew);
       wireForm(form, async (d) => {
-        if (pick && !form.dataset.kind) throw new Error("Pick what kind of gift it is.");
+        if (pick && !form.dataset.kind && !quick) throw new Error("Pick what kind of gift it is.");
         // Filled in by a link without typing: show the heads up first, save on the next tap.
         const { hits, was } = checkNopes();
         if (hits.length && !was) return $("#nopeWarn", el).scrollIntoView({ block: "center", behavior: "smooth" });

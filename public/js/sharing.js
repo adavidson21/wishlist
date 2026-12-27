@@ -298,7 +298,7 @@ export function giveGiftCard(c, member, name, personId) {
     </form>`, (el) => {
       const form = $("#giveForm", el);
       const occasion = wireOccPicker(el);
-      const send = (on, amount, code) => api("giftcard/give", { memberId: member.id, brand: c.brand, on, amount, occasion: code });
+      const send = (on, amount, code) => api("giftcard/give", { memberId: member.id, brand: c.brand, on, amount, occasion: code, status: "tobuy" });
       // The amount and buttons follow the picked occasion: your gift for it, or a new one.
       const paint = () => {
         const have = mineAt(occasion() ?? first ?? occ[0]?.code);

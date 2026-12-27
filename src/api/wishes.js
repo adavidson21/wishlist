@@ -8,7 +8,7 @@ import {
 } from "../lib/ai.js";
 import {
   GIFT_CARD_NAMES, HttpError, LIMITS, PAY_APPS, PHOTO_RE, bdayOf, category, dollars, dropWishPhoto, fail, newId,
-  newToken, nicknamesFor, now, rateLimit, renameRow, text, today, underLimit, wishPhotoRows, wishPhotoValue,
+  newToken, nicknamesFor, now, rateLimit, renameRow, startStage, text, today, underLimit, wishPhotoRows, wishPhotoValue,
 } from "../lib/core.js";
 import { alsoOut, alsoPush, closeAlso, logClaim, openAlso } from "../lib/claim-log.js";
 import { HOLIDAYS_SQL, holidayChoices, holidaysOf, lastOccasion, occasionLabel, pickOccasion } from "../lib/occasions.js";
@@ -20,6 +20,7 @@ import {
 import { groupGiftStarted } from "../lib/notify.js";
 import { decode, livePrice, previewLink, savedLivePrice } from "../lib/products.js";
 import { shareToken } from "../lib/share.js";
+import { setThinking, thinkingOut, thinkingRows } from "../lib/thinking.js";
 import { myGroupIds } from "../lib/social.js";
 import {
   IDEA_SELECT, canSeeIdea, fixGroupBuyer, giftCardsFor, giftOut, groupGiftPush, ideaOut, itemOut, myGroup,
@@ -129,7 +130,8 @@ export default {
     ).bind(memberId, t).all();
     const marks = surpriseRows(allMarks, surprise, me.id);
     // Anyone who bought a wish someone else has marked. Only the people who bought it get to see that.
-    const also = await openAlso(env, memberId);
+    // And anyone thinking about one, for everyone shopping for them.
+    const [also, thinking] = await Promise.all([openAlso(env, memberId), thinkingRows(env, memberId)]);
     // Suggestions shared by others (with everyone, or with your household), plus your own ideas for this person.
     const { results: ideas } = await env.DB.prepare(
       `${IDEA_SELECT}
@@ -171,6 +173,7 @@ export default {
           ...(r.got_self_at ? { gotSelf: true } : {}),
           ...giftOut(r, hideStrangers(marks.filter((c) => c.item_id === r.id), known), me.id, surprise ? new Map() : nicks, !surprise),
           ...alsoOut(marks.filter((c) => c.item_id === r.id), hideStrangers(surpriseRows(also.filter((c) => c.item_id === r.id), surprise && "peek", me.id), known), me.id, surprise ? new Map() : nicks),
+          ...thinkingOut(hideStrangers(surpriseRows(thinking.filter((c) => c.item_id === r.id), surprise, me.id), known), me.id, surprise ? new Map() : nicks),
           goesWith: link.links.get(r.id) || [],
         })),
       suggestions: visible.filter((i) => !i.mine),
@@ -452,13 +455,15 @@ export default {
   // price: what you paid, or your share of a group gift (optional). qty: how many you're getting (default 1).
   // chipIn: true starts the group gift (needs one left) or joins it (same occasion as the group).
   // occasion: which of the owner's occasions it's for (YYYYMMDD; absent = keep it, or the soonest).
+  // status: where a new mark of your own starts ("tobuy", or "home"; absent = ordered). A group gift has its own
+  // bought step, so it ignores this.
   // Returns started: true when this started a new group gift.
   async "POST claim"(req, env, url, ctx) {
     const b0 = await body(req);
     // An app still open from before the invite endpoint moved to invite/claim (it has no itemId).
     if (b0.token && !b0.itemId) return accountRoutes["POST invite/claim"](new Request(req.url, { method: "POST", headers: req.headers, body: JSON.stringify(b0) }), env);
     const me = await auth(req, env);
-    const { itemId, on, price, occasion, qty, chipIn } = b0;
+    const { itemId, on, price, occasion, qty, chipIn, status } = b0;
     const paid = cents(price);
     const item = await env.DB.prepare(`SELECT i.id, i.owner_id, i.title, i.removed_at, i.quantity, ${ITEM_VISIBLE} AS visible FROM items i WHERE i.id = ?`)
       .bind(me.id, itemId)
@@ -500,15 +505,16 @@ export default {
       const roomArgs = [quantity, itemId, t, me.id, need];
       // The buyer can't switch to getting it on their own once they've bought it for the group.
       if (existing?.chip_in && existing.lead && existing.bought_at && !wantChip && groupOthers.length) fail(400, "You bought this for the group. Mark it not bought first.");
+      const at = now();
       const wrote = existing
         ? await env.DB.prepare(`UPDATE claims SET price_cents = ?6, season = ?7, qty = ?8, chip_in = ?9 WHERE item_id = ?2 AND season = ?10 AND buyer_id = ?4 AND ${room}`)
           .bind(...roomArgs, paid, s, n, wantChip ? 1 : 0, existing.season).run()
-        : await env.DB.prepare(`INSERT INTO claims (item_id, season, buyer_id, price_cents, created_at, qty, chip_in) SELECT ?2, ?6, ?4, ?7, ?8, ?9, ?10 WHERE ${room}`)
-          .bind(...roomArgs, s, paid, now(), n, wantChip ? 1 : 0).run();
+        : await env.DB.prepare(`INSERT INTO claims (item_id, season, buyer_id, price_cents, created_at, qty, chip_in, status, stage_at) SELECT ?2, ?6, ?4, ?7, ?8, ?9, ?10, ?11, ?12 WHERE ${room}`)
+          .bind(...roomArgs, s, paid, at, n, wantChip ? 1 : 0, ...startStage(wantChip ? null : status, at)).run();
       if (!wrote.meta?.changes) await logClaim(env, item, me.id, "blocked", s).run();
       if (!wrote.meta?.changes) fail(409, quantity === 1 ? "Someone already marked this as purchased." : "Someone just got some of these. Check how many are left.");
       // The history (claim_log): a new mark, or switching between your own and the group gift. Not price changes.
-      if (!existing || !!existing.chip_in !== wantChip) await env.DB.batch([logClaim(env, item, me.id, wantChip ? "join" : "mark", s), closeAlso(env, item, me.id)]);
+      if (!existing || !!existing.chip_in !== wantChip) await env.DB.batch([logClaim(env, item, me.id, wantChip ? "join" : "mark", s), closeAlso(env, item, me.id), setThinking(env, itemId, me.id, false)]);
       await fixGroupBuyer(env, itemId);
       const started = wantChip && !groupOthers.length && !existing?.chip_in;
       if (started) ctx?.waitUntil(groupGiftStarted(env, me, item).catch((err) => console.error("group push", err)));
@@ -541,6 +547,20 @@ export default {
         ]);
       }
     }
+    return { ok: true };
+  },
+
+  // Thinking about a wish (on: true) or not anymore (on: false). It stays open for anyone to get.
+  async "POST claim/thinking"(req, env) {
+    const me = await auth(req, env);
+    const { itemId, on } = await body(req);
+    const item = await env.DB.prepare(`SELECT i.id, i.owner_id, i.removed_at, ${ITEM_VISIBLE} AS visible,
+        EXISTS (SELECT 1 FROM claims c WHERE c.item_id = i.id AND c.buyer_id = ?1 AND c.season >= ?3) AS mine FROM items i WHERE i.id = ?2`)
+      .bind(me.id, String(itemId || ""), today()).first();
+    // One answer for your own wishes and ones you can't see.
+    if (!item || item.owner_id === me.id || (on && (!item.visible || item.removed_at))) fail(404, "Item not found.");
+    if (on && item.mine) fail(400, "You're already getting this one.");
+    await setThinking(env, item.id, me.id, !!on).run();
     return { ok: true };
   },
 
@@ -670,7 +690,7 @@ export default {
   // Stopping with no occasion takes back all your upcoming gifts of that brand for them.
   async "POST giftcard/give"(req, env) {
     const me = await auth(req, env);
-    const { memberId, brand, on, amount, occasion } = await body(req);
+    const { memberId, brand, on, amount, occasion, status } = await body(req);
     const key = String(brand || "");
     if (!GIFT_CARD_NAMES.has(key)) fail(404, "Gift card not found.");
     if (!memberId || memberId === me.id) fail(400, "You can't give yourself a gift card.");
@@ -687,10 +707,11 @@ export default {
       } else {
         const listed = await env.DB.prepare("SELECT 1 FROM gift_cards WHERE member_id = ? AND brand = ?").bind(memberId, key).first();
         if (!listed) fail(400, "This gift card was removed from the list.");
+        const at = now();
         await env.DB.prepare(
-          "INSERT INTO gift_card_gifts (member_id, brand, season, buyer_id, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+          "INSERT INTO gift_card_gifts (member_id, brand, season, buyer_id, amount_cents, created_at, status, stage_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
-          .bind(memberId, key, s, me.id, paid, now())
+          .bind(memberId, key, s, me.id, paid, at, ...startStage(status, at))
           .run();
       }
     } else if (occasion !== undefined && occasion !== null && occasion !== "") {

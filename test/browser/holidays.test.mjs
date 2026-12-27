@@ -95,6 +95,9 @@ test("Gifts: a circle's holiday is its own view in the picker, with what you got
   await pick.selectOption("christmas");
   await page.locator(".brow-who").getByText("Mom").waitFor();
   assert.equal(await page.locator(".brow").getByText("Scarf").count(), 0);
+  // On Mom's own page it reads for Mother's Day, not for a birthday.
+  await page.goto(`${app.url}/#person/${app.w.mom.id}`);
+  await page.locator(".mine-line").getByText("You're getting this for Mother's Day").waitFor();
   await ctx.close();
   await app.close();
   assert.deepEqual(errors, [], "errors on the page");

@@ -150,7 +150,7 @@ export default {
   },
 
   // Mark (on: true) or unmark an idea or shared suggestion as purchased, with optional price paid.
-  // status "home": you have it already (a gift card from the store), so it starts at Bought instead of Ordered.
+  // status: "tobuy" for "I'll get this", or "home" when you have it already (a gift card from the store). Absent = ordered.
   async "POST idea/claim"(req, env) {
     const me = await auth(req, env);
     const { ideaId, on, price, occasion, status } = await body(req);
@@ -159,7 +159,7 @@ export default {
   },
 
   // How a gift you bought is coming along. Every field is optional and only the ones sent change:
-  // status (null / "" = ordered, "shipped", "home" = arrived, "wrapped", "given"), stash (where it's hidden),
+  // status ("tobuy", null / "" = ordered, "shipped", "home" = arrived, "wrapped", "given"), stash (where it's hidden),
   // arrivesOn (YYYY-MM-DD, "" clears) and trackUrl (a tracking link, "" clears). Moving to a step stamps the day
   // it happened (stage_at); moving back drops the later steps' days. Only for your own purchases, or your
   // household's for a shared budget; the person it's for never sees any of it.
@@ -208,9 +208,12 @@ export default {
     if ("status" in set && set.status !== (row.status || null)) {
       let at = {};
       try { at = JSON.parse(row.stage_at || "{}") || {}; } catch {}
-      const n = PURCHASE_ORDER.indexOf(set.status);
-      for (const k of Object.keys(at)) if (PURCHASE_ORDER.indexOf(k) > n || PURCHASE_ORDER.indexOf(k) < 0) delete at[k];
+      // Ordered is NULL in the row, so its day is kept as "ordered", and only when it was To buy before that.
+      const step = (k) => PURCHASE_ORDER.indexOf(k === "ordered" ? null : k);
+      const n = step(set.status);
+      for (const k of Object.keys(at)) if (step(k) > n || step(k) < 0) delete at[k];
       if (set.status) at[set.status] = now();
+      else if (row.status === "tobuy") at.ordered = now();
       set.stage_at = Object.keys(at).length ? JSON.stringify(at) : null;
     }
     const cols = Object.keys(set);

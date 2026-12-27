@@ -94,6 +94,9 @@ async function build(spoiled, worlds) {
     await P.api("claim", { itemId: ids.shade, on: true });
     // Pat bought the sweater too, and Sam marked the lamp, took it back and marked it again.
     await P.api("claim/also", { itemId: ids.sweater, on: true });
+    // Pat is thinking about the lamp and the coloring book.
+    await P.api("claim/thinking", { itemId: ids.lamp, on: true });
+    await P.api("claim/thinking", { itemId: ids.coloring, on: true });
     await S.api("claim", { itemId: ids.lamp, on: false });
     await S.api("claim", { itemId: ids.lamp, on: true });
     await S.api("giftcard/give", { memberId: A.id, brand: "starbucks", amount: 25 });
@@ -173,6 +176,8 @@ async function aliceView(x) {
     await post(`mark my own ${name}`, "POST claim", "claim", { itemId: id, on: true });
     await post(`say I bought my own ${name} too`, "POST claim/also", "claim/also", { itemId: id, on: true });
     await post(`say I don't have my own ${name}`, "POST claim/also", "claim/also", { itemId: id, on: false });
+    await post(`think about my own ${name}`, "POST claim/thinking", "claim/thinking", { itemId: id, on: true });
+    await post(`stop thinking about my own ${name}`, "POST claim/thinking", "claim/thinking", { itemId: id, on: false });
     await post(`unmark my own ${name}`, "POST claim", "claim", { itemId: id, on: false });
     await post(`price guess for ${name}`, "POST estimate", "estimate", { kind: "item", id });
     await post(`photo lookup for ${name}`, "POST image", "image", { kind: "item", id });
@@ -294,6 +299,7 @@ const ROUTES = {
   "POST item/remove": "Answers ok whether or not it was marked (the build step removes a marked and an unmarked wish).",
   "POST claim": "probe",
   "POST claim/also": "probe",
+  "POST claim/thinking": "probe",
   "POST group/buyer": "probe",
   "POST group/bought": "probe",
   "POST group/paid": "probe",
