@@ -5,7 +5,7 @@ import { sendPush } from "../push.js";
 import { syncAll } from "../accounts.js";
 import { guessCategories } from "./ai.js";
 import { fail, nicknamesFor, now, pepperPins, today, underLimit } from "./core.js";
-import { HOLIDAYS_SQL, forViewer, occasionsFor } from "./occasions.js";
+import { HOLIDAYS_SQL, forViewer, isLifeKind, occasionsFor } from "./occasions.js";
 import { householdOf } from "./households.js";
 import { canManage, surpriseModes } from "./looked-after.js";
 import { ITEM_VISIBLE, settleReceived, snapshotGifts } from "./members.js";
@@ -221,9 +221,20 @@ async function reminders(env, budget) {
     const holidays = new Map(); // code -> { name, christmas, people }
     for (const p of people) {
       for (const o of forViewer(occasionsFor(p, d), !!myHh && p.household_id === myHh)) {
-        const kinds = o.kinds.filter((k) => k !== "birthday");
+        const kinds = o.kinds.filter((k) => k !== "birthday" && !isLifeKind(k));
+        // Their own life dates (a graduation, an anniversary): a week out, like a birthday, one person at a time.
+        const life = o.kinds.filter(isLifeKind);
+        if (life.length && daysBetween(d, o.code) === 7 && !isDone(p, o.code) && budget.left > 0
+          && (await onceOnly(env, `life:${r.id}:${p.id}:${o.code}`))) {
+          const has = await hasGiftFor(env, r.id, p.id, o.code);
+          sent += await deliver(env, r.id, {
+            title: `${nm(p)}'s ${life.map((k) => o.names[k] || "special day").join(" & ").toLowerCase()} is a week away`,
+            body: has ? "You've already got something lined up." : "You haven't picked a gift yet. Peek at their list?",
+            url: `/#person/${p.id}`, tag: `life:${p.id}`,
+          }, budget);
+        }
         if (!kinds.length) continue;
-        const h = holidays.get(o.code) || { name: o.birthday ? o.name.replace(/^Birthday & /, "") : o.name, christmas: o.christmas, people: [] };
+        const h = holidays.get(o.code) || { name: kinds.map((k) => o.names[k] || (k === "christmas" ? "Christmas" : "Holiday")).join(" & "), christmas: o.christmas, people: [] };
         h.people.push(p);
         holidays.set(o.code, h);
       }

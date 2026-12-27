@@ -9,7 +9,7 @@ import { PET_KIND, editManagedProfile, editPet, homeCard, openHousehold, petAvat
 import { GIFT_LIST } from "./sharing.js";
 import { isAdmin, openCircleManage, seg, wireSeg } from "./settings.js";
 import { html, nothing, raw, show } from "./view.js";
-import { celebrateRows, wireCelebrate } from "./holidays.js";
+import { celebrateRows, dateRows, openDateSheet, wireCelebrate, wireDateRows } from "./holidays.js";
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // A month and day picker in the app's own look (in place of two native dropdowns). One pill shows the date; tapping it
 // opens month chips and a grid of days right below. The picks go in hidden inputs named mName and dName, so forms
@@ -430,6 +430,7 @@ export async function renderProfile() {
   const hh = myHouseholdId();
   const cel = state.me.holidays;
   const shared = sharedHolidays();
+  const dates = state.me.dates || [];
   // The card's quick facts: sizes in one line, up to 3 gift styles, and counts (wishes, loves, circles).
   const sizes = SIZE_ALL.filter(([k]) => p.sizes?.[k]);
   // Selection order isn't kept (they save in the picker's order), so A to Z reads best.
@@ -490,6 +491,12 @@ export async function renderProfile() {
         <p class="hcard-sub">Your circles shop for you on the ones that are on.${shared ? ` ${shared} ${shared.includes(" and ") ? "are" : "is"} on for everyone in your circles.` : ""}</p>
         ${raw(celebrateRows(cel, "pfh"))}
       </section>` : nothing}
+      ${dates.length ? html`<section class="hcard" id="pfDates">
+        <h3 class="hcard-h"><span class="ico" style="background:var(--gold-soft);color:var(--gold-ink)">${raw(DI("party", 18))}</span>Special days</h3>
+        <div class="date-rows">${dateRows(dates)}</div>
+        <button class="btn small" type="button" id="pfDateAdd" style="margin-top:12px">${raw(PLUS)} Add a special day</button>
+      </section>` : html`<button class="hh-link" type="button" id="pfDateAdd"><span class="pf-circ-ico" style="background:var(--gold-soft);color:var(--ink)" aria-hidden="true">${raw(DI("party", 22))}</span>
+        <span class="mg-txt"><strong>Special days</strong><small>A graduation, an anniversary, a wedding: days your people can shop for</small></span>${raw(PLUS)}</button>`}
       ${pets.length ? petsCard(pets, { edit: true, title: hh ? "Our pets" : "Pets" })
         : html`<button class="hh-link" type="button" id="pfPetAdd"><span class="pf-circ-ico" style="background:var(--gold-soft);color:var(--ink)" aria-hidden="true">${raw(DI("paw", 22))}</span>
           <span class="mg-txt"><strong>Got pets?</strong><small>Add them so your people can spoil them too</small></span>${raw(PLUS)}</button>`}
@@ -500,6 +507,8 @@ export async function renderProfile() {
   </div>`);
   wirePetsCard(v, pets, petOwner);
   if (cel?.offered.length) wireCelebrate(v, cel, "pfh");
+  wireDateRows(v, dates, { hh: !!hh });
+  $("#pfDateAdd", v).onclick = () => openDateSheet(null, { hh: !!hh });
   wireGear();
   v.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => (b.dataset.edit === "know" ? pickKnowSection() : b.dataset.edit === "all" ? pickProfileSection() : openProfileSection(b.dataset.edit))));
   // Gift style tiles scroll sideways: touch and trackpads do that on their own; a mouse wheel scrolls them too,
