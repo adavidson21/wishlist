@@ -3,7 +3,7 @@
 import {
   LIMITS, SAME_SLOT, clashMsg, coverValue, fail, hashPin, lastNameOf, now, photoValue, text,
 } from "../lib/core.js";
-import { occasionsFor } from "../lib/occasions.js";
+import { PERSONAL_HOLIDAYS, occasionsFor } from "../lib/occasions.js";
 import { ownerFor } from "../lib/looked-after.js";
 import {
   FAV_COLORS, GIFT_STYLES, GIFT_STYLE_MAX, METALS, SIZE_KEYS, auth, birthdayValue, body, keysIn, keysOut,
@@ -11,6 +11,23 @@ import {
 } from "../lib/members.js";
 
 export default {
+
+  // "Which of these do you get gifts for?": the personal holidays (Mother's Day, Father's Day, Valentine's Day) you
+  // celebrate. kinds: the full set that's on (others go off). Also marks the question answered. as: someone you look after.
+  async "POST holidays/mine"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const who = await ownerFor(env, me, b.as);
+    if (!Array.isArray(b.kinds) || b.kinds.some((k) => !PERSONAL_HOLIDAYS.includes(k))) fail(400, "Pick from the holidays listed.");
+    const kinds = [...new Set(b.kinds)];
+    const t = now();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM member_holidays WHERE member_id = ?").bind(who),
+      ...kinds.map((k) => env.DB.prepare("INSERT INTO member_holidays (member_id, kind, created_at) VALUES (?, ?, ?)").bind(who, k, t)),
+      env.DB.prepare("UPDATE members SET holidays_asked = 1 WHERE id = ?").bind(who),
+    ]);
+    return { ok: true, kinds };
+  },
 
   // Change your name, PIN, photo and/or profile. pin: "1234" sets it, "" removes it, absent leaves it alone.
   // photo: a small JPEG data URL (the app resizes it to a square first), "" removes it, absent leaves it alone.

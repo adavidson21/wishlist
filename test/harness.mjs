@@ -110,7 +110,8 @@ export function world() {
       for (const k of holidays) w.run("INSERT INTO circle_occasions (group_id, kind, created_at) VALUES (?, ?, ?)", g, k, t);
       return g;
     },
-    // opts: circle (or circles), managedBy (someone who doesn't use the app), birthday "MM-DD", lastName
+    // opts: circle (or circles), managedBy (someone who doesn't use the app), birthday "MM-DD", lastName,
+    // celebrates: personal holidays they turned on ("mothers", "fathers", "valentines"; member_holidays)
     person(name, opts = {}) {
       const m = id("m");
       w.run("INSERT INTO members (id, name, created_at, pin_hash, onboarded_at, managed_by, birthday, last_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -120,6 +121,7 @@ export function world() {
         // The first person in becomes the admin (groups.created_by).
         w.run("UPDATE groups SET created_by = COALESCE(created_by, ?) WHERE id = ?", m, g);
       }
+      for (const k of opts.celebrates || []) w.run("INSERT INTO member_holidays (member_id, kind, created_at) VALUES (?, ?, ?)", m, k, t);
       const token = opts.managedBy ? null : `tok_${m}`;
       if (token) w.run("INSERT INTO devices (token, member_id, created_at, last_seen) VALUES (?, ?, ?, ?)", token, m, t, new Date().toISOString());
       return { id: m, name, token };

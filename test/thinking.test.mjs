@@ -61,3 +61,29 @@ test("with purchases hidden on a list you look after, you only see your own", as
   await think(w, ann, toy);
   assert.deepEqual(await seen(w, ann, kid, toy), { mine: true, names: [] });
 });
+
+test("Gifts lists what you're thinking about, until someone gets it", async () => {
+  const { w, c, mom, ann, bob, item } = family();
+  const list = async (who) => (await w.api(who, "GET tracker")).thinking.map((i) => i.id);
+  await think(w, ann, item);
+  const [row] = (await w.api(ann, "GET tracker")).thinking;
+  assert.equal(row.subject_id, mom.id);
+  assert.deepEqual(row.gift, { quantity: 1 });
+  assert.deepEqual(await list(bob), [], "only yours");
+  assert.deepEqual(await list(mom), []);
+  await w.api(bob, "POST claim", { itemId: item, on: true });
+  assert.deepEqual(await list(ann), [], "taken");
+  // One that wants several stays while some are left.
+  const mugs = w.item(mom, "Mugs");
+  w.run("UPDATE items SET quantity = 2 WHERE id = ?", mugs);
+  await think(w, ann, mugs);
+  await w.api(bob, "POST claim", { itemId: mugs, on: true });
+  assert.deepEqual(await list(ann), [mugs]);
+  w.run("UPDATE wish_thinking SET created_at = ?", new Date(Date.now() - 61 * 86400000).toISOString());
+  assert.deepEqual(await list(ann), [], "after 60 days");
+  // A list where purchases are hidden from you isn't here, so a wish leaving can't give one away.
+  const kid = w.person("Kid", { circle: c, managedBy: ann });
+  const toy = w.item(kid, "Toy");
+  await think(w, ann, toy);
+  assert.deepEqual(await list(ann), []);
+});

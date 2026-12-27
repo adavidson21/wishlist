@@ -12,6 +12,7 @@ import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ide
 import { giveGiftCard, heldCard, pickGiftCards, gotSelfSection, openedCard, receivedSection, shareOutside, theirGiftCards, wireOpened, wireReceived } from "./sharing.js";
 import { SIZES_STALE_DAYS, SIZE_ALL, andList, bdayIn, bdayPick, bdayText, birthdayPill, daysSince, heroCover, hintsCard, knowCard, monthsAgo, openBdPick, sizeFieldsHtml, tagList } from "./profile.js";
 import { swRow } from "./settings.js";
+import { celebrateRows, wireCelebrate } from "./holidays.js";
 import { html, nothing, raw, show } from "./view.js";
 export const PRICE_BUCKETS = [["u25", "Under $25", 0, 2500], ["25-50", "$25 to $50", 2500, 5000], ["50-100", "$50 to $100", 5000, 10000], ["100", "$100+", 10000, Infinity]];
 // Simple list on other people's lists, remembered on this device (separately from My list's layout).
@@ -75,7 +76,7 @@ export async function renderPerson(id) {
   // Summary numbers.
   const open = all.filter((i) => !i.claim && !i.removed);
   const gettingN = all.filter((i) => i.claim?.mine).length;
-  // Already bought: anyone in your circles is getting it (you included). They never see this.
+  // Taken: anyone in your circles is getting it (you included). They never see this.
   const boughtN = all.filter((i) => i.claim).length;
   const topN = all.filter((i) => i.priority === "must" && !i.removed).length;
   markSeen(id, all.filter((i) => !i.removed).length);
@@ -90,7 +91,8 @@ export async function renderPerson(id) {
 
   if (view.think && !all.some(isMaybe)) view.think = false; // the last one was taken off
 
-  const rank = (i) => (!i.claim ? 0 : i.claim.mine ? 1 : 2);
+  // A wish you just said you'd get stays where it was until you leave, so you can see it turn.
+  const rank = (i) => (!i.claim || view.keep?.has(i.id) ? 0 : i.claim.mine ? 1 : 2);
   const byPrice = (dir) => (a, b) => (a.price_cents == null) - (b.price_cents == null) || dir * ((a.price_cents ?? 0) - (b.price_cents ?? 0));
   const sorter = {
     top: (a, b) => rank(a) - rank(b) || ownOrder(a, b),
@@ -123,7 +125,7 @@ export async function renderPerson(id) {
     meter = `<button class="hero-meter" type="button" id="heroBudget" aria-label="Budget for ${esc(name)}"><span class="bar"><i style="width:${over ? 100 : pct}%"></i></span>
       <span><b>${money(share.spent)}</b> of ${money(share.budget)} for ${forWhat}${share.ofHousehold ? `<small class="hero-meter-of">Even share of ${money(next.budget_cents)} for ${esc(share.ofHousehold.label)}</small>` : ""}</span>${CHEV}</button>`;
   } else if (share) {
-    meter = `<button class="hero-meter quiet" type="button" id="heroBudget" aria-label="Budget for ${esc(name)}"><span>${share.spent ? `<b>${money(share.spent)}</b> spent for ${forWhat}` : `Budget and gifts for ${forWhat}`}</span>${CHEV}</button>`;
+    meter = `<button class="hero-meter quiet" type="button" id="heroBudget" aria-label="Budget for ${esc(name)}"><span>${share.spent ? `<b>${money(share.spent)}</b> in gifts for ${forWhat}` : `Budget and gifts for ${forWhat}`}</span>${CHEV}</button>`;
   }
   // Their household (tap for its page) and birthday sit in the header instead of cards of their own.
   const who = everyone().find((m) => m.id === id);
@@ -149,9 +151,9 @@ export async function renderPerson(id) {
     view.price !== "all" ? html`<button class="chip on-chip" type="button" data-poff="price">${PRICE_BUCKETS.find(([k]) => k === view.price)[1]}${xI}</button>` : null,
     qchip("pq", "all", "All", !filtering || (view.price !== "all" && view.cat === "all" && !view.open && !view.mine && !view.think && !view.top && !view.bought), all.length),
     open.length && open.length < all.length ? qchip("pq", "open", "Still available", view.open, open.length) : null,
-    boughtN ? qchip("pq", "bought", "Already bought", view.bought, boughtN, CHECK) : null,
-    gettingN && gettingN < boughtN ? qchip("pq", "mine", "You're getting", view.mine, gettingN) : null,
     all.some(isMaybe) ? qchip("pq", "think", "You're thinking about", view.think, all.filter(isMaybe).length) : null,
+    boughtN ? qchip("pq", "bought", "Taken", view.bought, boughtN, CHECK) : null,
+    gettingN && gettingN < boughtN ? qchip("pq", "mine", "You're getting", view.mine, gettingN) : null,
     topN ? qchip("pq", "top", "Top picks", view.top, topN, STAR) : null,
     ...(tools && cats.length > 1 ? cats.map(([k, label]) => qchip("cat", k, label, view.cat === k, catCount[k], catIcon(k))) : []),
   ].filter(Boolean);
@@ -593,7 +595,7 @@ function personTour(name, force = false) {
     split,
     { sel: ".wish.taken", title: "Already covered", text: "Someone else is getting this one, so pick something else." },
     { sel: '[data-pq="open"]', title: "Only what's left", text: "Tap this to hide wishes someone's already getting." },
-    { sel: '[data-pq="bought"]', title: "Already bought", text: `See what's already been bought for ${n}, by you or anyone else.` },
+    { sel: '[data-pq="bought"]', title: "Taken", text: `See what someone's already getting ${n}, you included.` },
   ], `How ${name}'s list works`, !force);
 }
 
@@ -909,9 +911,21 @@ export function editManagedProfile(member, name, sec = "") {
   const p = member.profile || {};
   const [bm, bd] = p.birthday ? p.birthday.split("-").map(Number) : [0, 0];
   const real = member.fullName || member.name;
+  const hol = member.holidays?.offered.length ? member.holidays : null;
+  if (sec === "holidays" && hol) {
+    // Saved as soon as a switch flips, like your own Profile > Holidays.
+    return openSheet(html`<h3>Holidays ${name} celebrates</h3>
+      <p class="hint">Turn on the ones ${name} gets gifts for. Leave them off if not.</p>
+      ${raw(celebrateRows(hol, "mgh"))}
+      <button class="btn primary wide" type="button" id="mghDone" style="margin-top:12px">Done</button>`, (el) => {
+      wireCelebrate(el, hol, "mgh", member.id);
+      $("#mghDone", el).onclick = () => { closeSheet(); state.stale = true; render(); };
+    });
+  }
   if (!sec) {
-    const row = (k) => html`<button class="hh-link" type="button" data-sec=${k}><span class="mg-txt"><strong>${k === "about" ? `About ${name}` : MG_SECTIONS[k][0]}</strong><small>${MG_SECTIONS[k][1]}</small></span>${raw(CHEV)}</button>`;
-    return openSheet(html`<h3>${name}</h3><div class="stack">${Object.keys(MG_SECTIONS).map(row)}</div>`, (el) => {
+    const secs = { ...MG_SECTIONS, ...(hol ? { holidays: ["Holidays", "Gift days like Mother's Day"] } : {}) };
+    const row = (k) => html`<button class="hh-link" type="button" data-sec=${k}><span class="mg-txt"><strong>${k === "about" ? `About ${name}` : secs[k][0]}</strong><small>${secs[k][1]}</small></span>${raw(CHEV)}</button>`;
+    return openSheet(html`<h3>${name}</h3><div class="stack">${Object.keys(secs).map(row)}</div>`, (el) => {
       el.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => editManagedProfile(member, name, b.dataset.sec)));
     });
   }
@@ -1074,13 +1088,18 @@ function personRow(i, kind, n = 0, simple = false) {
 
 // "You're", "Sam is", "You and Sam are".
 const thinkWho = (t) => (t.mine && !t.names.length ? "You're" : `${andList([...(t.mine ? ["You"] : []), ...new Set(t.names)])} ${t.mine || new Set(t.names).size > 1 ? "are" : "is"}`);
+// Someone's list, showing just what you're thinking about (from Gifts > To do).
+export function openThinking(personId) {
+  setTab("family", personId);
+  state.view = { ...freshView(), think: true };
+}
 async function toggleThinking(i) {
   const on = !i.thinking?.mine;
   try { await api("claim/thinking", { itemId: i.id, on }); }
   catch (e) { return oops(e.message); }
   buzz();
   await render();
-  if (on) toast(`Other shoppers can see you're thinking about it. ${personName(state.person)} can't.`);
+  if (on) toast(`Saved to Gifts, To do. Other shoppers can see it, ${personName(state.person)} can't.`);
 }
 // "Sam bought this too", for the people who both bought a wish (also: { mine, names }, src/lib/claim-log.js).
 function alsoLine(i) {
@@ -1185,6 +1204,7 @@ export async function getThis(kind, x, name, personId, opts = {}) {
   }
   buzz();
   state.burst = `${kind}:${x.id}`;
+  if (state.person) (state.view.keep ||= new Set()).add(x.id);
   await render();
   toast(`You're getting this${occTag(personId, occ?.code)}`, () => api(path, { [key]: x.id, on: false }).then(render, (e) => oops(e.message)), "Undo", false,
     { label: "Edit", fn: () => openPurchase(kind, x.id) });

@@ -320,7 +320,7 @@
   .iband { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; min-height: 34px; padding: 6px 12px; display: flex; gap: 6px; align-items: center; font-size: var(--fs-sm); font-weight: 700; line-height: 1.25; background: var(--ok); color: var(--bg); }
   .iband :is(.mine-line, .taken-line) { color: inherit; font-size: inherit; font-weight: inherit; gap: 6px; }
   .iband .chk { width: auto; height: auto; background: none; color: inherit; }
-  .iband .stage { background: color-mix(in srgb, var(--bg) 24%, transparent); color: inherit; margin-left: 4px; }
+  .iband .stage, .iband .stage.s0 { background: color-mix(in srgb, var(--bg) 24%, transparent); color: inherit; margin-left: 4px; box-shadow: none; }
   .iband.other { background: var(--panel); color: var(--ink); }
   .iband svg { width: 15px; height: 15px; flex: none; }
   .gcard.has-band .gimg > .side-price { bottom: 44px; }
