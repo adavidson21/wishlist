@@ -9,7 +9,7 @@ import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tou
 import { CHECK_SM } from "./my-list.js";
 import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, quickBox, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireQuick, wireSizeColor, wireWhoChips } from "./add.js";
 import { budgetPrivacy, dedupeBuys, doneLabel, forWho, hhOf, openDoneShare, peopleNames, setDoneTap, sharedNames, toggleDone, wireDone } from "./circles.js";
-import { addManaged, askTakeBack, getThis, takenBack } from "./person.js";
+import { addManaged, askTakeBack, getThis, openThinking, takenBack } from "./person.js";
 import { gcChips } from "./sharing.js";
 import { CHECK_I, CHEV_R, GIFT_I, NOPE_I, andList } from "./profile.js";
 import { hhAsks, seg, swRow, wireSeg } from "./settings.js";
@@ -17,15 +17,20 @@ import { html, nothing, raw, show } from "./view.js";
 const BUDGET_VIEW_KEY = "wishlist-budget-view";
 const BUDGET_TAB_KEY = "wishlist-budget-tab";
 // The Gifts view: "christmas", "birthday" or another holiday's kind ("mothers", "custom:<id>", ...). With the tracker
-// (t), one it has (budgetViews), else its first.
+// (t), one it has (budgetViews), else its first. Until you pick one: Christmas when it's close, else what's next.
+const XMAS_FROM = 60; // days before Christmas
 function budgetView(t = null) {
-  let v = "christmas";
-  try { v = localStorage.getItem(BUDGET_VIEW_KEY) || "christmas"; } catch {}
-  if (!t) return v;
+  let v = "";
+  try { v = localStorage.getItem(BUDGET_VIEW_KEY) || ""; } catch {}
+  if (!t) return v || "christmas";
   const views = budgetViews(t);
-  return views.includes(v) ? v : views[0];
+  if (views.includes(v)) return v;
+  const next = t.people.filter((p) => !p.skipped).map(nextOcc).filter(Boolean).sort((a, b) => a.code - b.code);
+  const xmas = next.length && t.people.map((p) => viewOcc(p, "christmas")).find(Boolean);
+  if (!next.length || (xmas && daysUntil(xmas) <= XMAS_FROM)) return views[0];
+  return views.includes(viewOf(next[0])) ? viewOf(next[0]) : views[0];
 }
-function setBudgetView(v) { try { v === "christmas" ? localStorage.removeItem(BUDGET_VIEW_KEY) : localStorage.setItem(BUDGET_VIEW_KEY, v); } catch {} }
+function setBudgetView(v) { try { localStorage.setItem(BUDGET_VIEW_KEY, v); } catch {} }
 function budgetTab() { try { const v = localStorage.getItem(BUDGET_TAB_KEY); return v === "gifts" ? "bought" : ["bought", "history"].includes(v) ? v : "people"; } catch { return "people"; } }
 // Folded (collapsed) Budget sections, remembered on this device: { key: true (folded) | false (open) }.
 // A section with no entry uses its default (Done starts folded, everything else open).
@@ -831,6 +836,28 @@ function planCard(list, pl, { forWho = true, by = false } = {}) {
     ${raw(tile(i, "idea"))}<span class="td-main"><span class="td-t">${i.title}</span><span class="td-s">${sub}</span></span>
     <button class="td-go" type="button" data-plan-buy=${k} aria-label=${`Bought ${i.title} for ${p.name}`}>${raw(CHECK)} Bought</button></div>`;
 }
+// A wish you're thinking about, as the same row. I'll get this marks it; tapping it opens their list.
+function thinkCard(i, p) {
+  return html`<div class="td-card" role="button" tabindex="0" data-think-open=${i.id} aria-label=${`${i.title} for ${p.name}, thinking about it. Open their list`}>
+    ${raw(tile(i))}<span class="td-main"><span class="td-t">${i.title}</span><span class="td-s"><span class="td-for">${raw(avatar(p.name, p.id, "xs"))}${p.name}</span>${i.price_cents ? html`<span class="td-cost">${money(i.price_cents)}</span>` : nothing}</span></span>
+    <button class="td-go" type="button" data-think-get=${i.id} aria-label=${`I'll get this: ${i.title} for ${p.name}`}>I'll get this</button></div>`;
+}
+function wireThinking(root, thinking) {
+  const find = (id) => thinking.find(({ i }) => i.id === id);
+  root.querySelectorAll("[data-think-open]").forEach((el) => {
+    const go = () => openThinking(find(el.dataset.thinkOpen).p.id);
+    el.addEventListener("click", (e) => { if (!e.target.closest("[data-think-get]")) go(); });
+    el.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); go(); } });
+  });
+  root.querySelectorAll("[data-think-get]").forEach((el) => (el.onclick = async () => {
+    const { i, p } = find(el.dataset.thinkGet);
+    // Several wanted: how many is picked on their list.
+    if (i.gift.quantity !== 1) return openThinking(p.id);
+    el.disabled = true;
+    await getThis("item", i, p.name, p.id);
+    el.disabled = false;
+  }));
+}
 // Wires the rows boughtRow and planCard drew into root: open, next step, wrapping tick, Bought, open the plan.
 function wireGiftCards(root, gifts, plans, redraw) {
   root.querySelectorAll("[data-tcard]").forEach((el) => {
@@ -928,7 +955,7 @@ async function moveBuy(x, p, o, n, { redraw, undoable = true } = {}) {
 
 // To do: everything you (and your household, for a shared budget) bought for upcoming occasions, built around
 // wrapping, plus the gift cards you plan to pick up at a store. The card up top is how many are wrapped. Then To buy
-// (you said you'd get it; tap Bought), Gift cards to buy (planned cards by store, with each store's total; Bought at the register), To wrap (it's here, tick
+// (you said you'd get it; tap Bought), Gift cards to buy, Thinking about (I'll get this) (planned cards by store, with each store's total; Bought at the register), To wrap (it's here, tick
 // it when it's wrapped or in its card), Not here yet (late first, tap Here when it shows up), and Wrapped and Given
 // folded. Every gift is one tap from its next step (with Undo); tapping a card opens it. Hiding spots show on the
 // cards but aren't a view of their own (Alexis: wrapping comes first). In a household, Mine / Everyone picks whose
@@ -954,6 +981,7 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const late = buys.filter((b) => isLate(b.x));
   const buying = buys.filter((b) => at(b) === TO_BUY);
   const coming = buys.filter((b) => onTheWay(at(b)) && !isLate(b.x)).sort((a, b) => (a.x.arrivesOn || "9").localeCompare(b.x.arrivesOn || "9"));
+  const thinking = (t.thinking || []).map((i) => ({ i, p: t.people.find((p) => p.id === i.subject_id) })).filter(({ p }) => p);
   const wrap = buys.filter((b) => at(b) === HERE);
   const ready = buys.filter((b) => at(b) === WRAPPED);
   const given = buys.filter((b) => at(b) === GIVEN);
@@ -992,14 +1020,15 @@ function renderBoughtTab(t, v, allOf, still = false) {
       ${rest.length ? html`<small class="td-rest">${rest.join(" · ")}</small>` : nothing}</div>`;
   })() : nothing;
   const whose = pair ? html`<div class="td-whose">${raw(seg("Whose gifts", [["all", "Everyone"], ["mine", "Mine"]], mineOnly ? "mine" : "all", "two"))}</div>` : nothing;
-  const body = !buys.length && !planned.length
+  const body = !buys.length && !planned.length && !thinking.length
     ? html`<p class="subtle g-empty">${mineOnly ? "Nothing of yours yet. Switch to Everyone to see your household's gifts." : "Nothing bought yet. When you get something, it shows up here, and you can follow it from to buy to wrapped. Gift cards you plan to buy show up here too."}</p>`
     : [
       sec("To buy", buying, { small: "Tap Bought when you've got it" }),
       toBuy,
+      thinking.length ? html`<div class="label occ-label td-sec"><span>Thinking about<span class="chip-n">${thinking.length}</span></span></div>${thinking.map(({ i, p }) => thinkCard(i, p))}` : nothing,
       sec("To wrap", wrap, { tick: true, small: wrap.length ? "Tick it when it's wrapped" : "" }),
       sec("Not here yet", [...late, ...coming], { small: "Tap Here when it shows up" }),
-      fold("wrapped", "Wrapped", ready, { tick: true }),
+      fold("wrapped", "Wrapped", ready),
       fold("given", "Given", given),
     ];
   show(v, html`
@@ -1012,6 +1041,7 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const whoseSeg = $(".td-whose .seg", v);
   if (whoseSeg) wireSeg(whoseSeg, (w) => { try { w === "mine" ? localStorage.setItem(TODO_MINE_KEY, "1") : localStorage.removeItem(TODO_MINE_KEY); } catch {} buzz(); redraw(); });
   wireGiftCards(v, gifts, plans, redraw);
+  wireThinking(v, thinking);
 }
 // The To do tab's count: gifts not wrapped or given yet, plus gift cards still to buy.
 const todoCount = (t) => allBuys(t).filter((b) => stageAt(b.x.status) < WRAPPED).length + plannedAll(t).length;
@@ -1079,7 +1109,7 @@ function editPurchase(x, p, o) {
     ${occOk ? html`<div class="gp-occ">${raw(occPicker(p.id, o.code, { justBecause: true }))}</div>` : nothing}
     <form id="buyForm" autocomplete="off" class="tl-form">
       <div class="err" hidden></div>
-      ${theirs ? nothing : html`<label class="field gp-paid"><span>${isCardBuy(x) ? "Amount" : "Price you paid"}${x.for_ids?.length > 1 ? html` <em>(split ${x.for_ids.length} ways)</em>` : nothing}</span>
+      ${theirs ? nothing : html`<label class="field gp-paid"><span>${isCardBuy(x) ? "Amount" : x.status === "tobuy" ? "Price" : "Price you paid"}${x.for_ids?.length > 1 ? html` <em>(split ${x.for_ids.length} ways)</em>` : nothing}</span>
         <div class="input money-in"><span>$</span><input name="paid" inputmode="decimal" value=${priceIn(x.paid_cents ?? x.list_cents)} aria-label="Price you paid"></div></label>`}
       <div class="tl" id="tlBox"></div>
       ${own ? html`<div class="gp-sec">Details</div>

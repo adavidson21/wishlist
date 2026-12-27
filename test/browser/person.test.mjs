@@ -65,7 +65,7 @@ for (const width of [390, 1280]) {
     assert.equal(await socks.getAttribute("aria-label"), `Details for ${TITLE}`);
     const lamp = page.locator(`article.wish[data-key="item:${app.w.lamp}"]`);
     await lamp.locator(".taken-line").getByText(`${BUYER} is getting this`).waitFor();
-    // Filter chips: "Already bought" shows just the lamp.
+    // Filter chips: "Taken" shows just the lamp.
     await page.locator('[data-pq="bought"]').click();
     await socks.waitFor({ state: "detached" });
     assert.equal(await page.locator("article.wish").count(), 1);
@@ -89,6 +89,7 @@ test("the simple list shows names as typed, and I'll get this marks it in one ta
   await card.locator(".mine-line").getByText("You're getting this").waitFor();
   assert.equal(marks(), 1);
   await card.locator(".mine-line .stage").getByText("To buy", { exact: true }).waitFor();
+  assert.equal(await page.locator("article.wish").first().getAttribute("data-key"), `item:${app.w.socks}`, "it stays where it was");
   await page.locator("#toast").getByRole("button", { name: "Undo" }).click();
   await card.getByRole("button", { name: "I'll get this" }).waitFor();
   assert.equal(marks(), 0, "Undo takes the mark back");

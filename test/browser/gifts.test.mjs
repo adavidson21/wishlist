@@ -105,6 +105,49 @@ for (const width of [390, 1280]) {
   });
 }
 
+for (const width of [390, 1280]) {
+  test(`from thinking about it to given, without leaving To do (${width}px)`, async () => {
+    const app = await world();
+    const hat = app.w.item(app.w.sam, "Wool hat <b>H</b>");
+    await app.w.api(app.w.alexis, "POST claim/thinking", { itemId: hat, on: true });
+    const page = await open(app, width);
+    await page.locator('[data-btab="bought"]').click();
+    const card = page.locator(".td-card").filter({ hasText: "Wool hat <b>H</b>" });
+    // Tapping it opens their list on just the ones you're thinking about.
+    await card.locator(".td-t").click();
+    await page.locator('[data-pq="think"][aria-pressed="true"]').waitFor();
+    assert.equal(await page.locator("article.wish").count(), 1);
+    await page.goBack();
+    await card.getByRole("button", { name: "I'll get this" }).click();
+    await card.locator("[data-next]").getByText("Bought").click();
+    await card.locator("[data-next]").getByText("Here").click();
+    await card.locator("[data-wrap]").click();
+    await page.locator('[data-fold="td:wrapped"]').click();
+    await card.locator("[data-next]").getByText("Given").click();
+    await page.locator('[data-fold="td:given"]').waitFor();
+    assert.equal(app.w.sql("SELECT status FROM claims WHERE item_id = ?", hat)[0].status, "given");
+    await page.done();
+    await app.close();
+  });
+}
+
+test("Gifts opens on what's next, Christmas once it's close, or the view you picked", async () => {
+  const app = await serve((w) => {
+    w.today(20270102);
+    const crew = w.circle("Crew");
+    w.alexis = w.person("Alexis", { circle: crew });
+    w.sam = w.person("Sam", { circle: crew, birthday: "01-20" });
+  });
+  const page = await open(app, 390);
+  assert.equal(await page.locator("#occPick").inputValue(), "birthday");
+  await page.locator("#occPick").selectOption("christmas");
+  await page.reload();
+  await page.locator("#occPick").waitFor();
+  assert.equal(await page.locator("#occPick").inputValue(), "christmas");
+  await page.done();
+  await app.close();
+});
+
 test("History shows past gifts as typed, searches, and opens a year's sheet", async () => {
   const app = await serve((w) => {
     const crew = w.circle("Crew");
