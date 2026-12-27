@@ -99,3 +99,16 @@ test("Gifts: a circle's holiday is its own view in the picker, with what you got
   await app.close();
   assert.deepEqual(errors, [], "errors on the page");
 });
+
+test("Settings > Circles: an admin gets Manage beside Invite, on phone and computer, and it opens the holidays", async () => {
+  const app = await world();
+  for (const width of [390, 1280]) {
+    const page = await open(app, width, "settings/circles");
+    // The circle's name keeps room beside the buttons (on a phone they take their own line).
+    assert.ok((await page.locator(".fam .who").first().boundingBox()).width > 200, `name squeezed at ${width}`);
+    await page.getByRole("button", { name: "Manage", exact: true }).click();
+    await page.locator("#cmHolidays").getByText("Mother's Day").waitFor();
+    await page.done();
+  }
+  await app.close();
+});

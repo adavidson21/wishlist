@@ -446,8 +446,9 @@ export async function renderSettings() {
       ${state.groups.map((g) => html`<div class="fam">
           ${raw(tileAvatar(g.name, `g:${g.id}`))}
           <span class="who"><strong>${g.name}</strong><small>Code <span class="code-sm">${g.code}</span> · ${plural(g.members.length, "person", "people")}${isAdmin(g) ? " · You're the admin" : g.createdBy ? ` · Admin: ${personName(g.createdBy)}` : ""}</small></span>
+          <span class="fam-btns">${isAdmin(g) ? html`<button class="btn small quiet" type="button" data-manage=${g.id}>Manage</button>` : nothing}
           <button class="btn small" type="button" data-share=${g.id}>Invite</button>
-          <button class="btn small quiet danger" type="button" data-leave=${g.id}>Leave</button>
+          <button class="btn small quiet danger" type="button" data-leave=${g.id}>Leave</button></span>
         </div>`)}
       <p class="sub" style="margin-top:8px">${!state.groups.length ? "You're not in a circle yet. Start one, or join with an invite code. Your list comes with you."
         : multi() ? "Every circle sees the same list. To hide a wish from one circle, open it and turn that circle off."
@@ -595,10 +596,11 @@ export async function renderSettings() {
       }));
   }
   if (sec === "circles") {
+    v.querySelectorAll("[data-manage]").forEach((b) => (b.onclick = () => openCircleManage(b.dataset.manage)));
     v.querySelectorAll("[data-share]").forEach((b) => (b.onclick = () => openInvite(state.groups.find((g) => g.id === b.dataset.share))));
     v.querySelectorAll("[data-leave]").forEach((b) => (b.onclick = async () => {
       const name = groupName(b.dataset.leave);
-      const admin = isAdmin(state.groups.find((g) => g.id === b.dataset.leave)) ? " You're its admin, so that passes to whoever has been in it longest. To pick who, use Manage on the Circles tab first." : "";
+      const admin = isAdmin(state.groups.find((g) => g.id === b.dataset.leave)) ? " You're its admin, so that passes to whoever has been in it longest. To pick who, use Manage first." : "";
       const rest = multi() ? "Your list stays the same for your other circles." : "You keep your list, and can still share it with a link.";
       if (!(await ask(`Leave ${name}? They won't see your list anymore. ${rest}${admin}`, { yes: "Leave", danger: true }))) return;
       try { await api("family/leave", { groupId: b.dataset.leave }); reload(`Left ${name}`); } catch (e) { oops(e.message); }
