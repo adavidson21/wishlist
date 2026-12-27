@@ -85,6 +85,18 @@ jobs:
         run: npm run migrate
       - name: Deploy
         run: npm run deploy
+      # Is the version that just went live actually answering, with its database? Red (and GitHub emails) if not.
+      # It can't undo the release: Cloudflare > Workers > wishlist > Deployments > roll back does that.
+      - name: Check it's up
+        run: |
+          for try in 1 2 3 4 5 6; do
+            sleep 10
+            body=$(curl -sS --max-time 20 -w ' %{http_code}' https://hints.alexisdavidson.org/api/health || true)
+            echo "Try $try: $body"
+            case "$body" in *'"ok":true'*' 200') exit 0 ;; esac
+          done
+          echo "::error::Hints isn't answering properly after this release. Check the site, then roll back in Cloudflare (Workers > wishlist > Deployments) if it's down."
+          exit 1
       - name: Summary
         run: |
           echo "Live: https://hints.alexisdavidson.org now runs main at ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"

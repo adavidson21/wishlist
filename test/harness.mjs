@@ -13,6 +13,14 @@ export const ACCOUNTS_OFF = process.env.HINTS_ACCOUNTS === "off";
 
 const MIGRATIONS = new URL("../migrations/", import.meta.url);
 
+// D1 allows this many bound values per query and fails above it. SQLite here would allow far more, so the shim checks:
+// a list that grows with people goes in as one JSON value (ANY and anyOf in src/lib/core.js).
+const MAX_BOUND = 100;
+function bound(args) {
+  if (args.length > MAX_BOUND) throw new Error(`D1_ERROR: too many SQL variables (${args.length}, D1 allows ${MAX_BOUND})`);
+  return args.map(norm);
+}
+
 function norm(v) {
   if (v === undefined) throw new Error("D1_TYPE_ERROR: undefined bound to a query");
   if (typeof v === "boolean") return v ? 1 : 0;
@@ -22,7 +30,7 @@ function norm(v) {
 // A D1-like wrapper around a node:sqlite database.
 export function d1(db) {
   const stmt = (sql, args = []) => ({
-    bind: (...a) => stmt(sql, a.map(norm)),
+    bind: (...a) => stmt(sql, bound(a)),
     async first(col) {
       const row = db.prepare(sql).get(...args);
       if (!row) return null;

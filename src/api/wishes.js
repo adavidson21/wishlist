@@ -23,8 +23,8 @@ import { shareToken } from "../lib/share.js";
 import { setThinking, thinkingOut, thinkingRows } from "../lib/thinking.js";
 import { myGroupIds } from "../lib/social.js";
 import {
-  IDEA_SELECT, canSeeIdea, fixGroupBuyer, giftCardsFor, giftOut, groupGiftPush, ideaOut, itemOut, myGroup,
-  quantityValue, receivedOut, sizeColorRows,
+  IDEA_SELECT, canSeeIdea, fixGroupBuyer, giftCardsFor, giftOut, groupGiftPush, ideaOut, ideaViewer, itemOut, myGroup,
+  quantityValue, receivedOut, seesIdea, sizeColorRows,
 } from "../lib/wishes.js";
 import accountRoutes from "./account.js";
 
@@ -142,7 +142,8 @@ export default {
       .all();
     const visible = [];
     const known = await knownPeople(env, me.id);
-    for (const r of hideStrangers(ideas, known)) if (await canSeeIdea(env, me.id, r)) visible.push(ideaOut(renameRow(surpriseIdea(r, surprise, me.id), nicks), me.id));
+    const viewer = ideas.some((r) => r.author_id !== me.id) ? await ideaViewer(env, me.id) : { id: me.id };
+    for (const r of hideStrangers(ideas, known)) if (seesIdea(viewer, r)) visible.push(ideaOut(renameRow(surpriseIdea(r, surprise, me.id), nicks), me.id));
     return {
       member,
       own,

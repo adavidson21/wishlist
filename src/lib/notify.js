@@ -2,14 +2,14 @@
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
 import { LIMITS as ABUSE } from "../limits.js";
 import { sendPush } from "../push.js";
-import { syncAll } from "../accounts.js";
+import { accountsOn, syncAll } from "../accounts.js";
 import { guessCategories } from "./ai.js";
 import { fail, nicknamesFor, now, pepperPins, today, underLimit } from "./core.js";
 import { HOLIDAYS_SQL, forViewer, isLifeKind, occasionsFor } from "./occasions.js";
 import { householdOf } from "./households.js";
 import { canManage, surpriseModes } from "./looked-after.js";
 import { ITEM_VISIBLE, settleReceived, snapshotGifts } from "./members.js";
-import { problemPing } from "./owner.js";
+import { clip, problemPing, recordProblem } from "./owner.js";
 import { chatSweep, feedSweep } from "./social.js";
 import { peopleList } from "./wishes.js";
 
@@ -96,17 +96,18 @@ export async function onceOnly(env, key) {
 }
 const daysBetween = (a, b) => Math.round((Date.UTC(Math.floor(b / 10000), Math.floor(b / 100) % 100 - 1, b % 100) - Date.UTC(Math.floor(a / 10000), Math.floor(a / 100) % 100 - 1, a % 100)) / 86400000);
 const weekdayOf = (code) => new Date(Date.UTC(Math.floor(code / 10000), Math.floor(code / 100) % 100 - 1, code % 100)).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
-// Has `buyerId` got anything for `subjectId` for this occasion yet (a wish, an idea, or a gift card)?
-// Whether you (or, for someone outside your household, anyone in your household) got them something.
-async function hasGiftFor(env, buyerId, subjectId, code) {
-  const buyers = `(SELECT ?1 UNION SELECT b.id FROM members b JOIN members me ON me.id = ?1 JOIN members s ON s.id = ?2
-     WHERE me.household_id IS NOT NULL AND b.household_id = me.household_id AND (s.household_id IS NULL OR s.household_id != me.household_id))`;
-  const row = await env.DB.prepare(
-    `SELECT 1 FROM claims c JOIN items i ON i.id = c.item_id WHERE c.buyer_id IN ${buyers} AND i.owner_id = ?2 AND c.season = ?3
-     UNION ALL SELECT 1 FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id WHERE c.buyer_id IN ${buyers} AND p.subject_id = ?2 AND c.season = ?3
-     UNION ALL SELECT 1 FROM gift_card_gifts WHERE buyer_id IN ${buyers} AND member_id = ?2 AND season = ?3 LIMIT 1`,
-  ).bind(buyerId, subjectId, code).first();
-  return !!row;
+// Who `buyerId` already has something for (a wish, an idea, or a gift card), as a Set of '<subjectId>:<season>' from
+// `from` on. For someone outside their household, anyone in the household having something counts. One query per
+// person reminded, however many people they shop for.
+async function giftsBy(env, buyerId, myHh, from) {
+  const buyers = "(SELECT ?1 UNION SELECT id FROM members WHERE household_id = ?2)";
+  const counts = (c) => `${c}.buyer_id IN ${buyers} AND ${c}.season >= ?3 AND (${c}.buyer_id = ?1 OR s.household_id IS NOT ?2)`;
+  const { results } = await env.DB.prepare(
+    `SELECT s.id, c.season FROM claims c JOIN items i ON i.id = c.item_id JOIN members s ON s.id = i.owner_id WHERE ${counts("c")}
+     UNION SELECT s.id, c.season FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id JOIN members s ON s.id = p.subject_id WHERE ${counts("c")}
+     UNION SELECT s.id, g.season FROM gift_card_gifts g JOIN members s ON s.id = g.member_id WHERE ${counts("g")}`,
+  ).bind(buyerId, myHh, from).all();
+  return new Set(results.map((r) => `${r.id}:${r.season}`));
 }
 // People someone shares a circle with (not themself), with birthdays.
 // People you're not doing gifts with (migration 0031): a Set of 'm:<id>' and 'h:<householdId>' targets.
@@ -203,13 +204,16 @@ async function reminders(env, budget) {
     const isDone = (p, code) => doneMarks.has(`${p.id}:${code}`);
     const nicks = await nicknamesFor(env, r.id);
     const nm = (p) => nicks.get(p.id) || p.name;
+    // Only looked up when there's something to remind them about.
+    let gifts = null;
+    const hasGift = async (p, code) => (gifts ||= await giftsBy(env, r.id, myHh, d)).has(`${p.id}:${code}`);
     for (const p of people) {
       const bday = occasionsFor(p, d).find((o) => o.birthday);
       const n = bday ? daysBetween(d, bday.code) : -1;
       if ((n !== 14 && n !== 2) || isDone(p, bday.code)) continue;
       if (budget.left <= 0) return sent;
       if (!(await onceOnly(env, `bday:${r.id}:${p.id}:${bday.code}:${n}`))) continue;
-      const has = await hasGiftFor(env, r.id, p.id, bday.code);
+      const has = await hasGift(p, bday.code);
       sent += await deliver(env, r.id, {
         title: `${nm(p)}'s birthday is ${n === 14 ? "in 2 weeks" : weekdayOf(bday.code)}`,
         body: has ? "You've already got something lined up." : "You haven't picked a gift yet. Peek at their list?",
@@ -226,7 +230,7 @@ async function reminders(env, budget) {
         const life = o.kinds.filter(isLifeKind);
         if (life.length && daysBetween(d, o.code) === 7 && !isDone(p, o.code) && budget.left > 0
           && (await onceOnly(env, `life:${r.id}:${p.id}:${o.code}`))) {
-          const has = await hasGiftFor(env, r.id, p.id, o.code);
+          const has = await hasGift(p, o.code);
           sent += await deliver(env, r.id, {
             title: `${nm(p)}'s ${life.map((k) => o.names[k] || "special day").join(" & ").toLowerCase()} is a week away`,
             body: has ? "You've already got something lined up." : "You haven't picked a gift yet. Peek at their list?",
@@ -243,7 +247,7 @@ async function reminders(env, budget) {
       const n = daysBetween(d, code);
       if (!(n === 7 || (h.christmas && n === 24))) continue;
       const need = [];
-      for (const p of h.people) if (!isDone(p, code) && !(await hasGiftFor(env, r.id, p.id, code))) need.push(nm(p));
+      for (const p of h.people) if (!isDone(p, code) && !(await hasGift(p, code))) need.push(nm(p));
       if (!need.length) continue;
       if (budget.left <= 0) return sent;
       if (!(await onceOnly(env, h.christmas ? `xmas:${r.id}:${code}:${n}` : `hol:${r.id}:${code}:${n}`))) continue;
@@ -320,6 +324,20 @@ export async function groupGiftStarted(env, starter, item) {
   }
 }
 
+// One job of the hourly run. A job that fails never stops the others. It's saved to Settings > Inbox, and the next
+// morning's "Hints ran into a problem" notification covers it (problemPing).
+async function job(env, name, run) {
+  try {
+    return await run();
+  } catch (err) {
+    console.error("schedule", name, err);
+    await recordProblem(env, { where: `Hourly run, ${name}`, message: err?.message || String(err), detail: clip(err?.stack, 3000) || null })
+      .catch((e) => console.error("schedule", name, "not recorded", e));
+    return 0;
+  }
+}
+// When the last run got to the end (app_keys). GET health says so when it was too long ago.
+export const RAN_KEY = "schedule_ran";
 // The Cron Trigger (src/worker.js, hourly). Every run: drop subscriptions whose device is gone, and sort new wishes
 // into categories. At 3 am: cleanups, gift history and the full copy to Accounts. Outside quiet hours: what quiet
 // hours held (8 am), the wish digest, and from 9 am the daily reminders. One shared budget.
@@ -327,35 +345,39 @@ export async function runSchedule(env) {
   if (!env.DB) return;
   const hour = nyHour(env);
   const budget = { left: RUN_BUDGET };
-  await env.DB.prepare(
+  await job(env, "old notifications", () => env.DB.prepare(
     "DELETE FROM push_subs WHERE device_token IS NULL OR NOT EXISTS (SELECT 1 FROM devices d WHERE d.token = push_subs.device_token AND d.member_id = push_subs.member_id)",
-  ).run().catch((err) => console.error("push sweep", err));
+  ).run());
   if (hour === 3) {
     // Once a night: forget old digest keys (two days) and everything else after 400 days.
-    await env.DB.prepare("DELETE FROM push_sent WHERE (key LIKE 'wishes:%' AND sent_at < ?) OR sent_at < ?")
-      .bind(new Date(Date.now() - 2 * 86_400_000).toISOString(), new Date(Date.now() - 400 * 86_400_000).toISOString()).run().catch(() => {});
+    await job(env, "sent reminders cleanup", () => env.DB.prepare("DELETE FROM push_sent WHERE (key LIKE 'wishes:%' AND sent_at < ?) OR sent_at < ?")
+      .bind(new Date(Date.now() - 2 * 86_400_000).toISOString(), new Date(Date.now() - 400 * 86_400_000).toISOString()).run());
     // Problems and notes: handled ones after 90 days, problems that stopped happening after 90 days.
     const old = new Date(Date.now() - 90 * 86_400_000).toISOString();
-    await env.DB.prepare("DELETE FROM reports WHERE done_at < ?1 OR (kind = 'error' AND last_at < ?1)").bind(old).run().catch(() => {});
-    await feedSweep(env).catch((err) => console.error("feed sweep", err));
-    await chatSweep(env).catch((err) => console.error("chat sweep", err));
+    await job(env, "inbox cleanup", () => env.DB.prepare("DELETE FROM reports WHERE done_at < ?1 OR (kind = 'error' AND last_at < ?1)").bind(old).run());
+    await job(env, "feed cleanup", () => feedSweep(env));
+    await job(env, "chat cleanup", () => chatSweep(env));
     // Once a night is enough for these, and each reads a lot (D1 bills every row looked at):
     // - occasions only pass at midnight, and opening someone's list settles theirs right away (GET list),
     // - deleting a wish or idea snapshots its gifts first, so history never waits on this,
     // - PINs are hashed the new way when set; this only converts old ones,
     // - changes to people, households and circles copy to Accounts as they happen (handle -> syncAround); the
     //   full copy only catches one that failed.
-    await settleReceived(env).catch((err) => console.error("settle", err));
-    await snapshotGifts(env).catch((err) => console.error("history", err));
-    await pepperPins(env).catch((err) => console.error("pepper", err));
-    await syncAll(env).catch((err) => console.error("accounts sync", err));
+    await job(env, "received wishes", () => settleReceived(env));
+    await job(env, "gift history", () => snapshotGifts(env));
+    await job(env, "PIN upgrade", () => pepperPins(env));
+    await job(env, "Accounts copy", async () => {
+      const r = await syncAll(env);
+      if (accountsOn(env) && !r?.ok) throw new Error(r?.error || "Accounts didn't answer");
+    });
   }
-  const sorted = await guessCategories(env).catch((err) => (console.error("categories", err), 0));
-  const later = isQuiet(hour) ? 0 : await flushLater(env, budget).catch((err) => (console.error("later", err), 0));
-  const wishes = await wishDigest(env, budget, hour).catch((err) => (console.error("digest", err), 0));
+  const sorted = await job(env, "categories", () => guessCategories(env));
+  const later = isQuiet(hour) ? 0 : await job(env, "held notifications", () => flushLater(env, budget));
+  const wishes = await job(env, "new wishes", () => wishDigest(env, budget, hour));
   // PUSH_DEV_REMIND: local testing only (.dev.vars), runs reminders every time.
-  const remind = (hour >= 9 && !isQuiet(hour)) || env.PUSH_DEV_REMIND === "1" ? await reminders(env, budget).catch((err) => (console.error("reminders", err), 0)) : 0;
-  const problems = hour >= 9 && !isQuiet(hour) ? await problemPing(env, budget).catch((err) => (console.error("problems", err), 0)) : 0;
+  const remind = (hour >= 9 && !isQuiet(hour)) || env.PUSH_DEV_REMIND === "1" ? await job(env, "reminders", () => reminders(env, budget)) : 0;
+  const problems = hour >= 9 && !isQuiet(hour) ? await job(env, "problem alert", () => problemPing(env, budget)) : 0;
+  await env.DB.prepare("INSERT INTO app_keys (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value").bind(RAN_KEY, now()).run();
   console.log(`schedule hour=${hour} later=${later} wishes=${wishes} reminders=${remind} problems=${problems} categories=${sorted} budget_left=${budget.left}`);
 }
 

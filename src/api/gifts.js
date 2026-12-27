@@ -4,7 +4,7 @@ import { json } from "../gemini.js";
 import { LIMITS as ABUSE } from "../limits.js";
 import { DETAILS_V, markUnfilled } from "../lib/ai.js";
 import {
-  GIFT_CARD_NAMES, GROUP_OTHERS_SQL, LIMITS, PURCHASE_ORDER, PURCHASE_STAGES, bdayOf, byName, category, fail,
+  ANY, GIFT_CARD_NAMES, GROUP_OTHERS_SQL, LIMITS, PURCHASE_ORDER, PURCHASE_STAGES, anyOf, bdayOf, byName, category, fail,
   newId, nicknamesFor, now, ownPhotoRows, renameRow, text,
   today, tracking, wishPhotoValue,
 } from "../lib/core.js";
@@ -17,7 +17,7 @@ import { surpriseIdea, surpriseModes } from "../lib/looked-after.js";
 import { IMAGE_SET, auth, body, cents, imageLink, link, priceAuto, sharesGroup, snapshotGifts } from "../lib/members.js";
 import { doneFor, isSkipped, skipsFor } from "../lib/notify.js";
 import { myThinking } from "../lib/thinking.js";
-import { IDEA_SELECT, PRICE_RANGES, RANGE_LOW, alsoForValue, canSeeIdea, ideaFor, ideaOut, setIdeaClaim } from "../lib/wishes.js";
+import { IDEA_SELECT, PRICE_RANGES, RANGE_LOW, alsoForValue, ideaFor, ideaOut, ideaViewer, seesIdea, setIdeaClaim } from "../lib/wishes.js";
 
 export default {
 
@@ -552,7 +552,7 @@ export default {
            FROM idea_claims c JOIN private_ideas p ON p.id = c.idea_id JOIN members a ON a.id = p.author_id
           WHERE c.buyer_id IN (${inTeam}) AND c.season >= ? ORDER BY c.created_at`,
       ).bind(...teamIds, t).all(),
-      // Your open ideas, plus the ones your household shares with you (checked with canSeeIdea below).
+      // Your open ideas, plus the ones your household shares with you (checked with seesIdea below).
       env.DB.prepare(`${IDEA_SELECT} WHERE (p.author_id = ? OR (p.hh_share = 1 AND p.author_id IN (${inTeam}))) AND c.buyer_id IS NULL ORDER BY p.updated_at DESC`)
         .bind(t, me.id, ...teamIds).all(),
       env.DB.prepare(
@@ -560,7 +560,8 @@ export default {
       ).bind(...teamIds, t).all(),
     ]);
     const okIdeas = [];
-    for (const r of ideas.results) if (r.author_id === me.id || (await canSeeIdea(env, me.id, r))) okIdeas.push(r);
+    const viewer = ideas.results.some((r) => r.author_id !== me.id) ? await ideaViewer(env, me.id) : { id: me.id };
+    for (const r of ideas.results) if (seesIdea(viewer, r)) okIdeas.push(r);
     ideas.results = okIdeas;
     const nicks = await nicknamesFor(env, me.id);
     const byId = new Map(people.results.map((p) => [p.id, p]));
@@ -570,7 +571,7 @@ export default {
     const candidates = [...new Set(people.results.filter((p) => p.household_id && sharesBudget(myHh, p)).map((p) => p.household_id))];
     const hhAll = new Map();
     if (candidates.length) {
-      const { results } = await env.DB.prepare(`SELECT id, household_id FROM members WHERE household_id IN (${candidates.map(() => "?").join(",")})`).bind(...candidates).all();
+      const { results } = await env.DB.prepare(`SELECT id, household_id FROM members WHERE household_id IN (${ANY})`).bind(anyOf(candidates)).all();
       for (const r of results) hhAll.set(r.household_id, [...(hhAll.get(r.household_id) || []), r.id]);
     }
     const targetHhs = candidates.filter((h) => (hhAll.get(h) || []).some((id) => seen.has(id)));
@@ -702,7 +703,7 @@ export default {
     }
     const hhIds = Object.keys(households);
     if (hhIds.length) {
-      const { results } = await env.DB.prepare(`SELECT id, name FROM households WHERE id IN (${hhIds.map(() => "?").join(",")})`).bind(...hhIds).all();
+      const { results } = await env.DB.prepare(`SELECT id, name FROM households WHERE id IN (${ANY})`).bind(anyOf(hhIds)).all();
       for (const h of results) households[h.id].name = h.name || null;
     }
     for (const h of Object.values(households)) {

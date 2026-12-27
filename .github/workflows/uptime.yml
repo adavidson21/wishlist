@@ -1,0 +1,30 @@
+# Is Hints up? Every hour, asks the live site for GET /api/health (src/api/health.js): does it answer, can it read its
+# database, and is the hourly run (notifications, nightly cleanup) still finishing? Three failed tries in a row turn
+# the run red, and GitHub emails about it. It runs outside Cloudflare on purpose, so it notices what Hints can't say
+# itself. Problems inside a working Hints go to Settings > Inbox instead.
+# GitHub turns scheduled workflows off in a public repo after 60 days with no activity, and emails when it does.
+name: uptime
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: uptime
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask Hints how it's doing
+        run: |
+          for try in 1 2 3; do
+            code=$(curl -sS --max-time 20 -o body.txt -w '%{http_code}' https://hints.alexisdavidson.org/api/health || true)
+            echo "Try $try: $code $(head -c 300 body.txt 2>/dev/null)"
+            if [ "$code" = 200 ]; then exit 0; fi
+            # The live version is from before /api/health existed: the site and its API are answering, which is all it can say.
+            if [ "$code" = 404 ] && grep -q '"error":"Not found."' body.txt; then echo "Up (no health check in this version yet)."; exit 0; fi
+            if [ "$try" != 3 ]; then sleep 45; fi
+          done
+          echo "::error::Hints isn't healthy (last answer: $code). 503 means the hourly run stopped, 500 means the database can't be read, 000 means no answer."
+          exit 1
