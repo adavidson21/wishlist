@@ -7,7 +7,9 @@ import { world } from "./harness.mjs";
 import { HANUKKAH, HOLIDAYS, holidaysOf, kindOfCode, lastOccasion, occasionFromCode, occasionsFor } from "../src/lib/occasions.js";
 
 const codes = (list) => list.map((o) => o.code);
-const row = (kinds, extra = {}) => ({ circle_n: 1, holidays: JSON.stringify(kinds.map((k) => (typeof k === "string" ? { kind: k } : k))), ...extra });
+// A member row as HOLIDAYS_SQL loads it: their circles' holidays, and (mine) every personal one turned on.
+const row = (kinds, extra = {}) => ({ circle_n: 1, holidays: JSON.stringify(kinds.map((k) => (typeof k === "string" ? { kind: k } : k))),
+  mine: JSON.stringify(["mothers", "fathers", "valentines"]), hol_hh: "h1", ...extra });
 
 test("holiday dates: fixed days, nth Sundays and Hanukkah", () => {
   assert.equal(HOLIDAYS.valentines.date(2027), 20270214);
@@ -81,7 +83,7 @@ test("a circle's holidays reach everyone in it, and a mark can be filed under on
   const c = w.circle("Family", { holidays: ["christmas", "mothers"] });
   const other = w.circle("Friends", { holidays: ["valentines"] });
   const alexis = w.person("Alexis", { circle: c });
-  const mom = w.person("Mom", { circles: [c, other] });
+  const mom = w.person("Mom", { circles: [c, other], celebrates: ["mothers", "valentines"] });
   const me = await w.api(alexis, "GET me");
   assert.deepEqual(codes(me.groups[0].members.find((m) => m.id === mom.id).occasions), [20270214, 20270509, 20271225]);
   const item = w.item(mom, "Scarf", 30);
@@ -138,7 +140,7 @@ test("Gifts gets holiday names, and History files a holiday gift under its holid
   w.today(20270601);
   const c = w.circle("Family", { holidays: ["christmas", "mothers"] });
   const alexis = w.person("Alexis", { circle: c });
-  const mom = w.person("Mom", { circle: c, birthday: "03-05" });
+  const mom = w.person("Mom", { circle: c, birthday: "03-05", celebrates: ["mothers"] });
   w.run("INSERT INTO circle_occasions (group_id, kind, name, month, day, created_at) VALUES (?, 'custom:g1', 'Grandma Day', 9, 8, '2027-01-01')", c);
   const t = await w.api(alexis, "GET tracker");
   assert.equal(t.holidays.mothers, "Mother's Day");

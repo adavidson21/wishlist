@@ -47,10 +47,9 @@ export default {
     if (!member) fail(404, "List not found.");
     member.lastName = member.last_name || null;
     const bday = bdayOf(member);
-    const openedRow = { birthday: member.birthday, opened_season: member.opened_season, holidays: member.holidays, circle_n: member.circle_n };
+    const openedRow = { birthday: member.birthday, opened_season: member.opened_season, holidays: member.holidays, circle_n: member.circle_n, mine: member.mine, hol_hh: member.hol_hh };
     const hols = holidaysOf(openedRow);
-    delete member.holidays;
-    delete member.circle_n;
+    for (const k of ["holidays", "circle_n", "mine", "hol_hh"]) delete member[k];
     delete member.last_name;
     delete member.birthday;
     delete member.opened_season;
@@ -490,7 +489,7 @@ export default {
       }
       if (!existing && item.removed_at) fail(400, "This item was removed from the list.");
       // Everyone in a group gift goes with the occasion it was started for.
-      const s = wantChip && groupOthers.length ? groupOthers[0].season : await pickOccasion(env, item.owner_id, occasion, existing?.season, { justBecause: true });
+      const s = wantChip && groupOthers.length ? groupOthers[0].season : await pickOccasion(env, item.owner_id, occasion, existing?.season, { justBecause: true, viewer: me.id });
       // The check above can be stale by now: someone else may have tapped "I'll get this" in the meantime. So the
       // write itself re-checks what others hold (one statement, so nothing can slip in between) and changes
       // nothing if there's no room left.
@@ -678,7 +677,7 @@ export default {
       env.DB.prepare("SELECT 1 FROM gift_card_gifts WHERE member_id = ? AND brand = ? AND season = ? AND buyer_id = ?").bind(memberId, key, s, me.id).first();
     if (on) {
       const paid = cents(amount);
-      const s = await pickOccasion(env, memberId, occasion);
+      const s = await pickOccasion(env, memberId, occasion, undefined, { viewer: me.id });
       if (await mineAt(s)) {
         await env.DB.prepare("UPDATE gift_card_gifts SET amount_cents = ? WHERE member_id = ? AND brand = ? AND season = ? AND buyer_id = ?")
           .bind(paid, memberId, key, s, me.id)

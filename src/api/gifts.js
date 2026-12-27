@@ -8,7 +8,7 @@ import {
   newId, nicknamesFor, now, ownPhotoRows, renameRow, text,
   today, tracking, wishPhotoValue,
 } from "../lib/core.js";
-import { HOLIDAYS_SQL, holidayNames, holidaysOf, householdBudgetAt, isXmasCode, kindOfCode, memberOccasions, occasionFromCode, occasionsFor, pickOccasion } from "../lib/occasions.js";
+import { HOLIDAYS_SQL, forViewer, holidayNames, holidaysOf, householdBudgetAt, isXmasCode, kindOfCode, memberOccasions, occasionFromCode, occasionsFor, pickOccasion } from "../lib/occasions.js";
 import {
   budgetTarget, givers, householdLabel, householdOf, mateSees, setSplitAmount, setterName, sharedFor,
   sharesBudget, splitEvenly,
@@ -328,7 +328,7 @@ export default {
     const rows = [];
     for (const id of ids) {
       if (id === me.id || !(await sharesGroup(env, me.id, id))) fail(404, "Person not found.");
-      const s = await pickOccasion(env, id, b.occasion);
+      const s = await pickOccasion(env, id, b.occasion, undefined, { viewer: me.id });
       rows.push(b.done
         ? env.DB.prepare("INSERT INTO shopping_done (author_id, subject_id, season, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(me.id, id, s, now())
         : env.DB.prepare("DELETE FROM shopping_done WHERE author_id = ? AND subject_id = ? AND season = ?").bind(me.id, id, s));
@@ -355,7 +355,7 @@ export default {
     const me = await auth(req, env);
     const { subjectId, occasion, on } = await body(req);
     if (!subjectId || !(await sharesGroup(env, me.id, subjectId))) fail(400, "Pick whose budget to split.");
-    const s = await pickOccasion(env, subjectId, occasion);
+    const s = await pickOccasion(env, subjectId, occasion, undefined, { viewer: me.id });
     const [myHh, subject] = await Promise.all([
       householdOf(env, me.id),
       env.DB.prepare("SELECT id, household_id FROM members WHERE id = ?").bind(String(subjectId)).first(),
@@ -396,7 +396,7 @@ export default {
     const b = await body(req);
     const { subjectId, amount, occasion } = b;
     if (!subjectId || subjectId === me.id || !(await sharesGroup(env, me.id, subjectId))) fail(400, "Pick who this budget is for.");
-    const s = await pickOccasion(env, subjectId, occasion);
+    const s = await pickOccasion(env, subjectId, occasion, undefined, { viewer: me.id });
     const value = cents(amount);
     const [myHh, subject] = await Promise.all([
       householdOf(env, me.id),
@@ -718,7 +718,7 @@ export default {
       // Holiday names by kind, for the Gifts picker ("Mother's Day 2027").
       holidays: holidayNames(people.results),
       people: people.results.map((p) => {
-        const occasions = occasionsFor(p, t);
+        const occasions = forViewer(occasionsFor(p, t), !!myHh && p.household_id === myHh);
         const mine = (rows) => rows.filter((x) => x.subject_id === p.id);
         const shares = sharedFor(myHh, seen, p) || inTarget(p);
         const sharesOwn = sharedFor(myHh, seen, p);
