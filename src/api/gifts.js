@@ -8,7 +8,7 @@ import {
   newId, nicknamesFor, now, ownPhotoRows, renameRow, text,
   today, tracking, wishPhotoValue,
 } from "../lib/core.js";
-import { householdBudgetAt, isXmasCode, kindOfCode, memberOccasions, occasionFromCode, occasionsFor, pickOccasion } from "../lib/occasions.js";
+import { HOLIDAYS_SQL, holidaysOf, householdBudgetAt, isXmasCode, kindOfCode, memberOccasions, occasionFromCode, occasionsFor, pickOccasion } from "../lib/occasions.js";
 import {
   budgetTarget, givers, householdLabel, householdOf, mateSees, setSplitAmount, setterName, sharedFor,
   sharesBudget, splitEvenly,
@@ -522,9 +522,9 @@ export default {
     const [people, budgets, shared, itemBuys, ideaBuys, ideas, cardGifts] = await Promise.all([
       env.DB.prepare(
         // Plus people only you shop for (just_me), who are in no circle.
-        `SELECT DISTINCT m.id, m.name, m.photo_at, m.birthday, m.household_id, m.just_me, m.just_me_hh, m.managed_by FROM group_members gm JOIN members m ON m.id = gm.member_id
+        `SELECT DISTINCT m.id, m.name, m.photo_at, m.birthday, m.household_id, m.just_me, m.just_me_hh, m.managed_by, ${HOLIDAYS_SQL("m.id")} FROM group_members gm JOIN members m ON m.id = gm.member_id
           WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?1) AND m.id != ?1
-          UNION SELECT m.id, m.name, m.photo_at, m.birthday, m.household_id, m.just_me, m.just_me_hh, m.managed_by FROM members m
+          UNION SELECT m.id, m.name, m.photo_at, m.birthday, m.household_id, m.just_me, m.just_me_hh, m.managed_by, ${HOLIDAYS_SQL("m.id")} FROM members m
            WHERE m.just_me = 1 AND (m.managed_by = ?1 OR (m.just_me_hh IS NOT NULL AND m.just_me_hh = ?2))
           ORDER BY 2 COLLATE NOCASE`,
       ).bind(me.id, myHh).all(),
@@ -718,7 +718,7 @@ export default {
         // A mark or budget filed under an old birthday date (they changed it) still shows until that date passes.
         const sharedCodes = shared.results.filter((b) => b.target === `m:${p.id}`).map((b) => b.season);
         for (const code of new Set([...(sharesOwn ? sharedCodes : mine(budgets.results).map((b) => b.season)), ...mine(purchases).map((x) => x.occasion)])) {
-          if (!occasions.some((o) => o.code === code)) occasions.push(occasionFromCode(code, bdayOf(p)));
+          if (!occasions.some((o) => o.code === code)) occasions.push(occasionFromCode(code, bdayOf(p), holidaysOf(p)));
         }
         // Just-because gifts' days go last, so the first occasion is always a real one (Christmas at least).
         occasions.sort((a, b) => Number(!!a.justBecause) - Number(!!b.justBecause) || a.code - b.code);

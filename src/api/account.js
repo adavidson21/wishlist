@@ -11,7 +11,7 @@ import {
   LIMITS, SAME_NAME, byName, circleRoom, fail, hashPin, lastNameOf, newId, newMemberAllowed, nicknamesFor, now,
   rateLimit, text, today,
 } from "../lib/core.js";
-import { occasionsFor } from "../lib/occasions.js";
+import { HOLIDAYS_SQL, newCircleHolidays, occasionsFor } from "../lib/occasions.js";
 import { deleteMember } from "../lib/delete-member.js";
 import { householdLabel, householdOf, petsFor } from "../lib/households.js";
 import { claimFor, newLinkToken, sha256 } from "../lib/looked-after.js";
@@ -165,6 +165,7 @@ export default {
     await env.DB.batch([
       // New circles start with Ask to join on (the admin can turn it off in Manage).
       env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, link_claims, ask_to_join) VALUES (?, ?, ?, ?, 0, 1)").bind(groupId, groupName, code, t),
+      ...newCircleHolidays(env, groupId, t),
       env.DB.prepare("INSERT INTO members (id, name, last_name, pin_hash, created_at) VALUES (?, ?, ?, ?, ?)").bind(
         memberId,
         name,
@@ -188,7 +189,7 @@ export default {
     )
       .bind(me.id)
       .all(), env.DB.prepare(
-      `SELECT gm.group_id, m.id, m.name, m.last_name, m.photo_at, m.birthday, m.household_id, m.dislikes, m.owns, m.is_kid, m.managed_by, m.claim_hash IS NOT NULL AS has_link, m.pin_hash IS NOT NULL AS has_pin,
+      `SELECT gm.group_id, m.id, m.name, m.last_name, m.photo_at, m.birthday, m.household_id, m.dislikes, m.owns, m.is_kid, m.managed_by, m.claim_hash IS NOT NULL AS has_link, m.pin_hash IS NOT NULL AS has_pin, ${HOLIDAYS_SQL("m.id")},
               (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.removed_at IS NULL AND i.draft = 0 AND i.received_at IS NULL
                   AND (i.held_season IS NULL OR (i.held_secret = 1 AND (m.id = ?1 OR m.managed_by = ?1
                     OR (m.managed_by IS NOT NULL AND m.household_id = (SELECT household_id FROM members WHERE id = ?1)))))
