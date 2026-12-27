@@ -60,6 +60,7 @@
   :is(input, textarea, select):not([type="checkbox"]):not([type="radio"]) { font-size: max(1em, calc(16px / var(--z))); }
 
   /* The theme button lives in Settings now. theme.js still applies the saved choice. */
+  .theme-toggle { display: none !important; }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
