@@ -1,4 +1,4 @@
-// Gemini helpers: iPhone Share button quick add, name cleanup, photo to suggestions, Ideas for you, details refresh, price and category guesses.
+// Gemini helpers: iPhone Share button quick add, name cleanup, photo to suggestions, details refresh, price and category guesses.
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
 import { callGemini } from "../gemini.js";
 import { LIMITS as ABUSE } from "../limits.js";
@@ -239,81 +239,6 @@ export async function bestLink(x, grounded) {
   }
   const key = STORES[x.store] ? x.store : "target";
   return { url: STORES[key].search(x.search || x.title), store: STORES[key].name, link: "search", price: null };
-}
-
-// ---------- "Ideas for you": new wishes based on your list ----------
-// Only product names, brands and categories from the person's own list are sent. Never who it's for, their name,
-// notes, or anything from their profile (the privacy page promises that).
-export const RECOMMEND_PROMPT = `You help someone add to their own gift wish list. The input is JSON: wishes (what is already on
-their list: name, brand, category) and avoid (ideas they've already been shown).
-First work out what the list says about them: their hobbies, interests, style and the kinds of things they enjoy.
-Then suggest 6 products they would probably love that fit those interests but are a different kind of thing.
-Variety rules:
-- Never another version of something on the list: no other color, size, model, edition, flavor, scent, set,
-  bundle or brand of the same type of product. If they want a tumbler, don't suggest another tumbler or water bottle.
-- Each of the 6 must be a different type of product from the others, and ideally speak to a different interest.
-- At most one may be an accessory for a wish already on the list.
-- Nothing in avoid, and nothing too close to it.
-For example, a list with a Lego Botanicals orchid and a plant mister could get a self-watering planter, a botanical
-print, a gardening book, a terrarium kit, a grow light and a plant journal, not another Lego flower set.
-Keep prices near the range of their list. Prefer well reviewed, widely sold, currently available products with an
-exact brand and model. Nothing used, nothing adult, no gift cards.
-Use Google Search to find where each one is sold new by a legitimate seller.
-For each suggestion give:
-- title: a short shopping name, under 70 characters, brand first when known
-- detail: why it fits, under 60 characters, naming the interest or wish it connects to (for example
-  "For your plant collection" or "Pairs with your espresso machine")
-- search: the words to type into a store's search box to find it
-- price_low and price_high: a typical new retail price range in US dollars, or null if you have no idea
-- brand_domain: the domain of the brand's own official online store (for example "nike.com"), or "" if unknown or none
-- links: up to 3 product page URLs for this item that appeared in your search results, best first. Only use
-  1) the brand's official site, 2) these retailers: ${PROMPT_STORE_LIST}, 3) amazon.com.
-  Never use marketplaces, resellers, or used sellers (eBay, Etsy, Poshmark, Mercari, Temu, AliExpress, Shein, StockX).
-  Copy each URL exactly as found. Never guess or build a URL. Product pages only, not search or category pages.
-  Use an empty list if you found none.
-- store: of the retailers above (or amazon), the one most likely to carry it, used to search if no link works
-- image: the URL of this exact product's main photo as it appeared in your search results (an image file, usually on
-  the store's or brand's image server), or "" if you didn't see one. Never build or guess a URL.
-- category: the one that fits best: beauty, tech, clothing, shoes, accessories (bags and jewelry), home, kitchen,
-  books, toys (games, hobbies and toys: video games, board games, puzzles, LEGO, crafts, collectibles), outdoors (outdoors and fitness), treats (food and drink), experiences, or other
-If the list is too vague to suggest anything, return an empty list.`;
-// Same as photo search, plus a category: the app draws that category's icon when there's no product photo.
-export const RECOMMEND_SCHEMA = {
-  ...IDENTIFY_SCHEMA,
-  properties: { suggestions: { ...IDENTIFY_SCHEMA.properties.suggestions, items: {
-    ...IDENTIFY_SCHEMA.properties.suggestions.items,
-    properties: { ...IDENTIFY_SCHEMA.properties.suggestions.items.properties, category: { type: "string", enum: [...CATEGORIES] }, image: { type: "string" } },
-    required: [...IDENTIFY_SCHEMA.properties.suggestions.items.required, "category"],
-  } } },
-};
-// Finding one "Ideas for you" product that came back with only a store search link, for its photo and product page.
-export const FIND_PROMPT = `The input is the name of a product someone might want as a gift. Use Google Search to find this exact
-product (or the closest well known match) sold new by a legitimate seller.
-- found: false if you can't find it. Never invent a product.
-- links: up to 3 product page URLs for it from your search results, best first. Only the brand's official site,
-  these retailers: ${PROMPT_STORE_LIST}, or amazon.com. Never marketplaces, resellers or used sellers. Copy each URL
-  exactly as found; never guess or build one. Product pages only, not search or category pages.
-- brand_domain: the domain of the brand's own official online store, or "" if unknown
-- image: the URL of the product's main photo exactly as it appeared in your search results (an image file), or "".
-  Never build or guess a URL.`;
-export const FIND_SCHEMA = {
-  type: "object",
-  properties: { found: { type: "boolean" }, links: { type: "array", items: { type: "string" } }, brand_domain: { type: "string" }, image: { type: "string" } },
-  required: ["found", "links", "brand_domain", "image"],
-};
-// Words that tell two product names apart ("Stanley Quencher 40oz" vs "stanley quencher 40 oz").
-export const nameKey = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-// The words that say what a product is, without sizes, colors and filler ("Stanley Quencher 40oz tumbler, rose"
-// -> stanley quencher tumbler). Two names sharing most of these are the same kind of thing.
-const FILLER = new Set(("a an and the of for with in on to by set pack piece pcs inch oz ml lb new edition version " +
-  "black white grey gray red blue green pink purple yellow orange brown beige navy rose gold silver small medium large xl").split(" "));
-const coreWords = (t) => new Set(nameKey(t).split(" ").filter((w) => w.length > 2 && !FILLER.has(w) && !/^\d/.test(w)));
-export function tooClose(a, b) {
-  const x = coreWords(a), y = coreWords(b);
-  if (!x.size || !y.size) return false;
-  let same = 0;
-  for (const w of x) if (y.has(w)) same++;
-  return same / Math.min(x.size, y.size) >= 0.6;
 }
 
 // ---------- details refresh: bring older wishes and ideas up to date ----------

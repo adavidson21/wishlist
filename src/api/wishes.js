@@ -3,14 +3,12 @@
 import { callGemini } from "../gemini.js";
 import { LIMITS as ABUSE } from "../limits.js";
 import {
-  DETAILS_V, FIND_PROMPT, FIND_SCHEMA, IDENTIFY_PROMPT, IDENTIFY_SCHEMA, NAME_PROMPT, NAME_SCHEMA,
-  RECOMMEND_PROMPT, RECOMMEND_SCHEMA, REFRESH_BATCH, bestLink, estimatePrice, groundedUrls, guessCategorySoon,
-  markUnfilled, nameKey, quickAdd, refreshRow, tooClose,
+  DETAILS_V, IDENTIFY_PROMPT, IDENTIFY_SCHEMA, NAME_PROMPT, NAME_SCHEMA, REFRESH_BATCH, bestLink, estimatePrice,
+  groundedUrls, guessCategorySoon, markUnfilled, quickAdd, refreshRow,
 } from "../lib/ai.js";
 import {
-  CATEGORIES, GIFT_CARD_NAMES, HttpError, LIMITS, PAY_APPS, PHOTO_RE, bdayOf, category, dollars, dropWishPhoto, fail,
-  newId, newToken, nicknamesFor, now, rateLimit, renameRow, text, today, underLimit, wishPhotoRows,
-  wishPhotoValue,
+  GIFT_CARD_NAMES, HttpError, LIMITS, PAY_APPS, PHOTO_RE, bdayOf, category, dollars, dropWishPhoto, fail, newId,
+  newToken, nicknamesFor, now, rateLimit, renameRow, text, today, underLimit, wishPhotoRows, wishPhotoValue,
 } from "../lib/core.js";
 import { alsoOut, alsoPush, closeAlso, logClaim, openAlso } from "../lib/claim-log.js";
 import { kindOfCode, lastOccasion, pickOccasion } from "../lib/occasions.js";
@@ -20,9 +18,9 @@ import {
   knownPeople, link, linkInfo, openedAsk, priceAuto, profileOf, settleReceived, sharesGroup, snapshotGifts, unsecret,
 } from "../lib/members.js";
 import { groupGiftStarted } from "../lib/notify.js";
-import { cachePreview, cachedPreview, decode, isImage, livePrice, lookupLink, previewLink, savedLivePrice } from "../lib/products.js";
+import { decode, livePrice, previewLink, savedLivePrice } from "../lib/products.js";
 import { shareToken } from "../lib/share.js";
-import { chatCounts, feedWish, myGroupIds } from "../lib/social.js";
+import { myGroupIds } from "../lib/social.js";
 import {
   IDEA_SELECT, canSeeIdea, fixGroupBuyer, giftCardsFor, giftOut, groupGiftPush, ideaOut, itemOut, myGroup,
   quantityValue, receivedOut, sizeColorRows,
@@ -175,7 +173,6 @@ export default {
       myIdeas: visible.filter((i) => i.mine),
       // Messages tagged to each wish or suggestion, across the circles you share with them ("item:<id>" -> count).
       // Only here, on someone else's list: the owner's own list never gets this.
-      chatCounts: await chatCounts(env, me.id, memberId),
     };
   },
 
@@ -240,7 +237,6 @@ export default {
       // Published as it's saved: sorts as a new wish, like item/publish.
       if (publishing && existing.draft) rows.push(env.DB.prepare("UPDATE items SET draft = 0, created_at = ?, updated_at = ? WHERE id = ?").bind(t, t, b.id));
       await env.DB.batch(rows);
-      if (publishing && existing.draft) await feedWish(env, owner, b.id);
       await markUnfilled(env, "items", b.id, b, fields[1]);
       guessCategorySoon(env, ctx, b.id);
       return { id: b.id };
@@ -259,7 +255,6 @@ export default {
       ...(photo ? wishPhotoRows(env, id, photo, image, t) : []),
     ]);
     await markUnfilled(env, "items", id, b, fields[1]);
-    if (!isDraft) await feedWish(env, owner, id);
     guessCategorySoon(env, ctx, id);
     return { id };
   },
@@ -307,7 +302,6 @@ export default {
       .bind(t, t, id, me.id)
       .run();
     if (!res.meta.changes) fail(404, "Item not found or already on your list.");
-    await feedWish(env, me.id, String(id));
     return { ok: true };
   },
 
@@ -904,111 +898,6 @@ export default {
       };
     }));
     return { suggestions };
-  },
-
-  // "Ideas for you" on My list: Gemini suggests new wishes from what's already on your list (product names,
-  // brands and categories only), each with a store link like photo search. Nothing is saved; tapping one in the
-  // app saves it to Maybe. avoid: names already shown, so "More ideas" brings new ones. Off in Settings = 403.
-  async "POST recommend"(req, env) {
-    const me = await auth(req, env);
-    const pref = await env.DB.prepare("SELECT ideas_off FROM members WHERE id = ?").bind(me.id).first();
-    if (pref?.ideas_off) fail(403, "Ideas for you is turned off. Turn it on in Settings.");
-    if (!env.GEMINI_API_KEY) fail(500, "Ideas aren't set up (missing GEMINI_API_KEY).");
-    const b = await body(req);
-    const str = (v, n) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
-    const { results } = await env.DB.prepare(
-      "SELECT title, brand, category FROM items WHERE owner_id = ? AND removed_at IS NULL ORDER BY created_at DESC LIMIT 40",
-    ).bind(me.id).all();
-    if (results.length < 2) fail(400, "Add a couple of wishes first, then we can suggest more.");
-    const wishes = results.map((r) => ({ name: str(r.title, 120), brand: str(r.brand, LIMITS.brand), category: str(r.category, 30) }))
-      .map((w) => Object.fromEntries(Object.entries(w).filter(([, v]) => v)));
-    const avoid = (Array.isArray(b.avoid) ? b.avoid : []).map((x) => str(x, 120)).filter(Boolean).slice(-24);
-    await rateLimit(env, `recommend:${me.id}`, ABUSE.recommendPerMember, "That's a lot of ideas for now. Try again in a bit.");
-    const input = [{ text: JSON.stringify({ wishes, avoid }) }];
-    // Same fallback as photo search: no Google Search (quota or model) still gives ideas with a store search link.
-    let result = await callGemini(env, RECOMMEND_PROMPT, input, RECOMMEND_SCHEMA, 40000, undefined, [{ google_search: {} }]);
-    const q = result.quota;
-    const perMinute = result.status === 429 && q && !q.daily && !q.notInPlan && !q.search;
-    if (result.error && !perMinute) result = await callGemini(env, RECOMMEND_PROMPT, input, RECOMMEND_SCHEMA, 25000);
-    if (result.error) return result.error;
-    const grounded = await groundedUrls(result.grounding);
-    const clean = (v, n) => (typeof v === "string" ? v.trim().slice(0, n) : "");
-    const dollars = (v) => (typeof v === "number" && v > 0 && v < 100_000 ? Math.round(v) : null);
-    // Never suggest what's already on the list or was already shown.
-    const taken = new Set([...results.map((r) => nameKey(r.title)), ...avoid.map(nameKey)]);
-    const seen = [...results.map((r) => r.title), ...avoid];
-    const picked = [];
-    for (const x of result.data?.suggestions || []) {
-      if (!clean(x?.title, 1) || taken.has(nameKey(x.title))) continue;
-      // Another version of a wish, something already shown, or one of the other ideas again: skip it.
-      if ([...seen, ...picked.map((p) => p.title)].some((t) => tooClose(t, x.title))) continue;
-      picked.push(x);
-      if (picked.length === 4) break;
-    }
-    const suggestions = await Promise.all(picked.map(async (x) => {
-      const search = clean(x.search, 150) || clean(x.title, 150);
-      const where = await bestLink({ ...x, search }, grounded);
-      // No photo from the product page: the one Gemini saw in search, if it's really an image.
-      if (!where.image) {
-        const img = imageLink(clean(x.image, 2000));
-        if (img && (await isImage(img))) where.image = img;
-      }
-      return {
-        title: clean(x.title, LIMITS.title),
-        detail: clean(x.detail, 90),
-        category: CATEGORIES.has(x.category) ? x.category : "other",
-        search,
-        price_low: dollars(x.price_low),
-        price_high: dollars(x.price_high),
-        ...where,
-      };
-    }));
-    return { suggestions };
-  },
-
-  // A real product photo for an "Ideas for you" suggestion that came back without one (the app asks for each, after
-  // showing the ideas). { title, url, link }. A product link: look that page up. A store search: find the product
-  // at a store we link to, which also upgrades the search link to its product page. Only the idea's name (written
-  // by Gemini, never anything from the person) is sent. Cached a day per name.
-  async "POST recommend/photo"(req, env) {
-    const me = await auth(req, env);
-    const b = await body(req);
-    const title = typeof b.title === "string" ? b.title.replace(/\s+/g, " ").trim().slice(0, LIMITS.title) : "";
-    if (!title) fail(400, "Which idea?");
-    const none = { image: null };
-    if (!env.GEMINI_API_KEY) return none;
-    const product = b.link === "product" && typeof b.url === "string" && /^https?:/i.test(b.url) ? link(b.url) : null;
-    const key = `idea-photo:${nameKey(title)}:${product || ""}`;
-    const hit = await cachedPreview(key);
-    if (hit) return hit;
-    if (!(await underLimit(env, `image:${me.id}`, ABUSE.imagePerMember))) return none;
-    let out = none;
-    if (product) {
-      const found = await lookupLink(env, product, [title]).catch(() => null);
-      if (found?.image) out = { image: found.image };
-    } else {
-      const r = await callGemini(env, FIND_PROMPT, [{ text: title }], FIND_SCHEMA, 25000, undefined, [{ google_search: {} }]);
-      const d = r.data;
-      if (d?.found) {
-        const where = await bestLink({ links: Array.isArray(d.links) ? d.links : [], brand_domain: d.brand_domain || "", search: title, title }, await groundedUrls(r.grounding));
-        let image = where.link === "product" ? where.image : null;
-        if (!image) {
-          const img = imageLink(typeof d.image === "string" ? d.image.trim() : "");
-          if (img && (await isImage(img))) image = img;
-        }
-        out = where.link === "product" ? { image, url: where.url, store: where.store, link: "product", price: where.price ?? null } : { image };
-      }
-    }
-    await cachePreview(key, out);
-    return out;
-  },
-
-  // Turns "Ideas for you" on My list on or off (Settings). { on }
-  async "POST ideas/pref"(req, env) {
-    const me = await auth(req, env);
-    const { on } = await body(req);
-    await env.DB.prepare("UPDATE members SET ideas_off = ? WHERE id = ?").bind(on === false ? 1 : 0, me.id).run();
-    return { ok: true, ideasOff: on === false };
   },
 
   // Your own name for someone (only you see it). An empty nickname goes back to their real name.

@@ -10,7 +10,7 @@ import { householdOf } from "./households.js";
 import { canManage, surpriseModes } from "./looked-after.js";
 import { ITEM_VISIBLE, settleReceived, snapshotGifts } from "./members.js";
 import { problemPing } from "./owner.js";
-import { feedSweep } from "./social.js";
+import { chatSweep, feedSweep } from "./social.js";
 import { peopleList } from "./wishes.js";
 
 // ---------- handlers ----------
@@ -18,18 +18,16 @@ import { peopleList } from "./wishes.js";
 // ---------- notifications ----------
 // Web Push (src/push.js), turned on per device in Settings. Kinds, each with its own switch (members.notify,
 // NULL = all on): new wishes (hourly digest), birthday and Christmas reminders, group gifts (when one starts),
-// chat messages, and a once-a-year reminder about your own list. Everything follows the privacy rules: only people
+// and a once-a-year reminder about your own list. Everything follows the privacy rules: only people
 // you share a circle with, only wishes you can see, never anything about your own gifts.
-// Quiet hours: nothing is sent between 9 pm and 8 am New York time. Instant ones (group gifts, chat) wait in
+// Quiet hours: nothing is sent between 9 pm and 8 am New York time. Instant ones (group gifts) wait in
 // push_later and go out with the 8 am run; the wish digest just waits for the morning.
-export const NOTIFY_KINDS = ["wishes", "birthdays", "groupGifts", "chat", "reminders", "feed"];
+export const NOTIFY_KINDS = ["wishes", "birthdays", "groupGifts", "reminders"];
 /** @returns {Record<string, boolean>} */
 export function notifyPrefs(v) {
   let o = {};
   try { o = JSON.parse(v || "{}") || {}; } catch {}
-  // chatText (off unless turned on): put the message itself in chat notifications. Off, they just say
-  // "New message about Sam", so nothing readable sits on a lock screen the person it's about might see.
-  return { ...Object.fromEntries(NOTIFY_KINDS.map((k) => [k, o[k] !== false])), chatText: o.chatText === true };
+  return Object.fromEntries(NOTIFY_KINDS.map((k) => [k, o[k] !== false]));
 }
 // A subscription (alias s) only counts while the device that turned it on is still signed in as that person.
 // Signing out, being bumped by the device cap, or being removed ends it, so the next person on that phone never
@@ -67,7 +65,7 @@ export async function deliver(env, memberId, payload, budget) {
   }
   return sent;
 }
-// Instant notifications (group gifts, chat): sent now, or held until 8 am during quiet hours. Held ones keep only
+// Instant notifications (group gifts): sent now, or held until 8 am during quiet hours. Held ones keep only
 // the newest per tag. anyTime: send even during quiet hours (the test button).
 export async function pushTo(env, memberId, payload, { anyTime = false } = {}) {
   if (!anyTime && isQuiet(nyHour(env))) {
@@ -300,36 +298,6 @@ export async function groupGiftStarted(env, starter, item) {
   }
 }
 
-// A new chat message: tell everyone in that circle except the person it's about and the sender. One
-// notification per unread stretch: someone who already has unread messages from the past week in that thread
-// isn't told again until they open it. The notification for a thread replaces the last one (same tag).
-export async function chatPosted(env, author, groupId, subjectId, msg) {
-  const { results: people } = await env.DB.prepare(
-    `SELECT m.id, m.notify, r.last_read_at FROM group_members gm JOIN members m ON m.id = gm.member_id
-       LEFT JOIN chat_reads r ON r.member_id = m.id AND r.group_id = gm.group_id AND r.subject_id = ?2
-      WHERE gm.group_id = ?1 AND m.id NOT IN (?2, ?3) AND EXISTS (SELECT 1 FROM push_subs s WHERE s.member_id = m.id AND ${LIVE_SUB})`,
-  ).bind(groupId, subjectId, author.id).all();
-  for (const r of people) {
-    if (!notifyPrefs(r.notify).chat) continue;
-    const older = await env.DB.prepare(
-      `SELECT 1 FROM chat_messages WHERE group_id = ? AND subject_id = ? AND author_id != ? AND id != ? AND deleted_at IS NULL
-          AND created_at > ? AND created_at > ? LIMIT 1`,
-    ).bind(groupId, subjectId, r.id, msg.id, r.last_read_at || "", new Date(Date.now() - 7 * 86_400_000).toISOString()).first();
-    if (older) continue;
-    const nicks = await nicknamesFor(env, r.id);
-    const subject = await env.DB.prepare("SELECT name FROM members WHERE id = ?").bind(subjectId).first();
-    const prefs = notifyPrefs(r.notify);
-    const about = nicks.get(subjectId) || subject?.name || "someone";
-    const text = msg.body.length > 140 ? `${msg.body.slice(0, 137)}...` : msg.body;
-    await pushTo(env, r.id, {
-      // Message text only for people who turned on "Show message text" (Settings > Notifications).
-      title: prefs.chatText ? `${nicks.get(author.id) || author.name} in the chat about ${about}` : `New message about ${about}`,
-      body: prefs.chatText ? text : "Tap to read it.",
-      url: `/#person/${subjectId}/chat/${groupId}`, tag: `chat:${groupId}:${subjectId}`,
-    });
-  }
-}
-
 // The Cron Trigger (src/worker.js, hourly). Every run: drop subscriptions whose device is gone, and sort new wishes
 // into categories. At 3 am: cleanups, gift history and the full copy to Accounts. Outside quiet hours: what quiet
 // hours held (8 am), the wish digest, and from 9 am the daily reminders. One shared budget.
@@ -348,6 +316,7 @@ export async function runSchedule(env) {
     const old = new Date(Date.now() - 90 * 86_400_000).toISOString();
     await env.DB.prepare("DELETE FROM reports WHERE done_at < ?1 OR (kind = 'error' AND last_at < ?1)").bind(old).run().catch(() => {});
     await feedSweep(env).catch((err) => console.error("feed sweep", err));
+    await chatSweep(env).catch((err) => console.error("chat sweep", err));
     // Once a night is enough for these, and each reads a lot (D1 bills every row looked at):
     // - occasions only pass at midnight, and opening someone's list settles theirs right away (GET list),
     // - deleting a wish or idea snapshots its gifts first, so history never waits on this,

@@ -68,15 +68,12 @@
   .bs-profile { position: absolute; top: 24px; right: 70px; display: inline-flex; align-items: center; gap: 2px; padding: 6px 4px; font-size: 14px; font-weight: 700; }
   .bs-profile svg { width: 14px; height: 14px; }
   #sheetBody:has(.bs-profile) > h3 { margin-right: 190px; }
-  .sheet-sec { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px; }
-  .sheet-sec h4 { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
   .sheet p { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
   .sheet .what { color: var(--ink); font-weight: 700; font-size: 17px; margin: -6px 0 16px; }
   /* Add sheet: who it's for */
   fieldset.for { border: 0; padding: 0; margin: -4px 0 16px; min-width: 0; }
   fieldset.for legend { font-size: 16px; font-weight: 700; margin-bottom: 8px; padding: 0; }
   .for-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
-  .for-lbl { font-size: 17px; font-weight: 700; flex: none; }
   /* The picker reads as a dropdown: wide, the name on the left and the arrow at the far right. */
   .for-dd .for-who { flex: 1; max-width: 230px; justify-content: flex-start; border-radius: 14px; border-width: 1.5px; min-height: 44px; padding: 3px 12px 3px 4px; font-size: 16px; }
   .for-dd .for-who .chev-d { margin-left: auto; }
@@ -179,7 +176,6 @@
   #loadbar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; border-radius: 3px; background: var(--gold); }
   #loadbar::after, :root[data-motion] #loadbar::after { animation: loadslide 1.1s cubic-bezier(.45, 0, .4, 1) infinite !important; }
   @keyframes loadslide { from { translate: -100% 0; } to { translate: 300% 0; } }
-  .gc-hint { text-align: center; margin: 4px 0 8px; }
   .photo-box { margin-bottom: 16px; }
   /* A wish's own photo (Add a photo): thumbnail, Change, Remove. */
   .own-photo { display: flex; align-items: center; gap: 10px; }
@@ -204,55 +200,16 @@
   /* "Ideas for you" on My list: a flat card with the gold accent, rows that link to the store. */
   .ideas { margin: 18px 0 0; padding: 14px; border-radius: 16px; background: var(--gold-soft); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--gold) 45%, transparent); }
   .ideas-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .ideas-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--gold); color: #3B2A06; }
-  .ideas-t { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
-  .ideas-t strong { font-family: var(--display, inherit); font-size: 17px; }
-  .ideas-t small { color: var(--gold-ink); font-size: 13px; font-weight: 600; }
   .ideas .btn.wide { gap: 6px; }
-  .ideas-msg { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
   /* Ideas: compact rows with a small picture. The whole row opens the store (the link stretches over it); + and × sit above. */
-  .ideas-list { display: grid; gap: 8px; }
   .idea-row { position: relative; display: flex; align-items: center; gap: 11px; padding: 9px 6px 9px 9px; border-radius: 14px; background: var(--card); }
   .idea-row .tile { width: 52px; height: 52px; border-radius: 12px; }
   .idea-row .tile svg { width: 26px; height: 26px; }
   .idea-row .tile.photo { background: #fff; }
   .idea-row .tile.photo img { object-fit: contain; }
-  .idea-txt { flex: 1; min-width: 0; display: grid; gap: 1px; color: inherit; text-decoration: none; }
-  .idea-txt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-  .idea-row:has(.idea-txt:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
-  .idea-txt:focus-visible { outline: none; }
-  .idea-txt strong { font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .idea-txt small { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .idea-txt .where { font-size: 12.5px; font-weight: 700; color: var(--gold-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .idea-row.got .tile { opacity: .55; }
-  .idea-add { position: relative; z-index: 1; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: #3B2A06; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.12); }
-  .idea-add:disabled { opacity: .5; }
-  .idea-add:active { transform: scale(.92); }
-  .idea-x { position: relative; z-index: 1; flex: none; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
-  .idea-got { position: relative; z-index: 1; flex: none; display: inline-flex; align-items: center; gap: 4px; padding-right: 8px; font-size: 13px; font-weight: 700; color: var(--ok); }
   /* Picture tiles, two across (three or more on wider screens), like the gift idea grid. */
   /* Compact rows with a small product photo, so four ideas fit on a phone screen. */
-  .ideas-grid { display: grid; gap: 8px; }
-  .itile { position: relative; display: flex; align-items: center; gap: 11px; padding: 8px 4px 8px 8px; border-radius: 14px; background: var(--card); min-width: 0; }
-  .itile-pic { position: relative; flex: none; width: 68px; height: 68px; border-radius: 11px; overflow: hidden; background: #fff; box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; }
-  .itile-pic > img { width: 100%; height: 100%; object-fit: contain; padding: 4px; display: block; }
-  .itile-pic > .tile { width: 100%; height: 100%; border-radius: 0; }
-  .itile-pic > .tile svg { width: 28px; height: 28px; }
-  .itile-pic.looking > .tile { animation: ideasPulse 1.1s ease-in-out infinite alternate; }
-  .itile-txt { flex: 1; min-width: 0; display: grid; gap: 1px; color: inherit; text-decoration: none; }
-  .itile-txt::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-  .itile:has(.itile-txt:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
-  .itile-txt:focus-visible { outline: none; }
-  .itile-txt strong { font-size: 15px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .itile-txt small { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .itile-txt .where { font-size: 12.5px; font-weight: 700; color: var(--gold-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .itile.got .itile-pic { opacity: .55; }
-  .itile.ghost { animation: ideasPulse 1.1s ease-in-out infinite alternate; }
-  .itile.ghost:nth-child(2) { animation-delay: .15s; } .itile.ghost:nth-child(3) { animation-delay: .3s; } .itile.ghost:nth-child(4) { animation-delay: .45s; }
-  .itile.ghost .itile-pic { background: color-mix(in srgb, var(--gold) 14%, var(--card)); box-shadow: none; }
-  .itile.ghost .itile-txt { display: block; }
-  .itile.ghost b { display: block; height: 11px; border-radius: 6px; background: var(--panel); }
-  .itile.ghost b + b { width: 55%; margin-top: 7px; }
   .idea-row.ghost { animation: ideasPulse 1.1s ease-in-out infinite alternate; }
   .idea-row.ghost:nth-child(2) { animation-delay: .15s; } .idea-row.ghost:nth-child(3) { animation-delay: .3s; }
   .idea-row.ghost .tile { background: color-mix(in srgb, var(--gold) 14%, var(--card)); }
@@ -260,28 +217,6 @@
   .idea-row.ghost b + b { width: 55%; margin-top: 7px; }
   @keyframes ideasPulse { from { opacity: .45; } to { opacity: 1; } }
   /* The loading show: the box hops, its lid pops, ideas float out of it. */
-  .ideas-load { display: grid; justify-items: center; gap: 6px; margin: 2px 0 14px; }
-  .ideas-stage { position: relative; width: 120px; height: 104px; }
-  .ideas-box { position: absolute; left: 24px; bottom: 0; width: 72px; animation: ideaHop 1.3s cubic-bezier(.3,.7,.4,1) infinite; transform-origin: 50% 100%; }
-  .ideas-box svg { display: block; width: 72px; height: auto; }
-  .ideas-box .box { fill: var(--soft); stroke: var(--brand); } .ideas-box .lidfill { fill: color-mix(in srgb, var(--soft) 60%, var(--card)); stroke: var(--brand); }
-  .ideas-box .ribbon { fill: var(--brand); } .ideas-box .bow { fill: var(--gold); stroke: var(--brand); }
-  .ideas-box .lid { transform-origin: 20px 46px; animation: ideaLid 1.3s cubic-bezier(.3,.7,.4,1) infinite; }
-  .ideas-stage .pop { position: absolute; left: 50%; bottom: 46px; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; opacity: 0;
-    animation: ideaPop 2.6s ease-out infinite; animation-delay: calc(var(--k) * .325s); --dx: calc((var(--k) - 3.5) * 9px); }
-  .ideas-stage .pop svg { width: 17px; height: 17px; }
-  .ideas-stage .pop.t0 { background: var(--t0); color: var(--t0-ink); }
-  .ideas-stage .pop.t1 { background: var(--t1); color: var(--t1-ink); } .ideas-stage .pop.t2 { background: var(--t2); color: var(--t2-ink); } .ideas-stage .pop.t3 { background: var(--t3); color: var(--t3-ink); }
-  .ideas-say { margin: 0; min-height: 1.4em; font-size: 14.5px; font-weight: 700; color: var(--gold-ink); text-align: center; }
-  .ideas-say.in { animation: ideaSay .35s ease-out both; }
-  .ideas-bar { width: min(220px, 70%); height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--gold) 22%, transparent); overflow: hidden; }
-  .ideas-bar i { display: block; height: 100%; width: 92%; border-radius: inherit; background: var(--gold); transform-origin: left; animation: ideaBar 28s cubic-bezier(.15,.7,.3,1) both; }
-  @keyframes ideaHop { 0%, 55%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.08, .9); } 32% { transform: translateY(-10px) scale(.96, 1.05); } }
-  @keyframes ideaLid { 0%, 20%, 70%, 100% { transform: none; } 35%, 50% { transform: translateY(-14px) rotate(-16deg); } }
-  @keyframes ideaPop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.4); } 18% { opacity: 1; } 70% { opacity: 1; }
-    100% { opacity: 0; transform: translate(calc(-50% + var(--dx) * 4), -58px) scale(1) rotate(calc(var(--dx) * 1.5deg)); } }
-  @keyframes ideaSay { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  @keyframes ideaBar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   .pick.on { border-color: var(--brand); background: var(--soft); }
   .pick.none { color: var(--muted); font-weight: 600; text-align: center; display: block; }
   .fillmsg { display: block; color: var(--muted); font-size: 14px; margin-top: 7px; }

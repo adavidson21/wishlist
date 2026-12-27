@@ -22,7 +22,7 @@ import {
 import { LIVE_SUB, notManaged, notifyPrefs } from "../lib/notify.js";
 import { appOwner } from "../lib/owner.js";
 import { b64u, newChallenge, passkeyLabel, passkeysOf, rpOf, takeChallenge } from "../lib/passkeys.js";
-import { JOIN_DIRECT, chatUnread } from "../lib/social.js";
+import { JOIN_DIRECT } from "../lib/social.js";
 
 export default {
   // Step 1 of joining: show the family name and who is already in it.
@@ -184,7 +184,7 @@ export default {
     const me = await auth(req, env);
     // item_count keeps wishes held in secret for the person themselves and whoever looks after them (settleReceived).
     // Everything below is reads that don't depend on each other, so they run together (one wait, not 25).
-    const [{ results: groups }, { results: people }, nicks, myHh, unread] = await Promise.all([env.DB.prepare(
+    const [{ results: groups }, { results: people }, nicks, myHh] = await Promise.all([env.DB.prepare(
       "SELECT g.id, g.name, g.join_code, g.created_by, g.photo_at, g.ask_to_join FROM group_members gm JOIN groups g ON g.id = gm.group_id WHERE gm.member_id = ? ORDER BY gm.joined_at",
     )
       .bind(me.id)
@@ -199,7 +199,7 @@ export default {
         ORDER BY m.name COLLATE NOCASE`,
     )
       .bind(me.id)
-      .all(), nicknamesFor(env, me.id), householdOf(env, me.id), chatUnread(env, me.id)]);
+      .all(), nicknamesFor(env, me.id), householdOf(env, me.id)]);
     const t = today();
     const admins = await adminsFor(env, groups.map((g) => g.id));
     for (const g of groups) { g.created_by = admins.get(g.id)?.main ?? null; g.admins = admins.get(g.id)?.ids || []; }
@@ -233,8 +233,6 @@ export default {
       canManage: manages(p),
       // Their personal invite link is out and not used yet (only for people you can manage).
       inviteSent: manages(p) && !!p.has_link,
-      // Unread messages in the chat about them in this circle. Always 0 for yourself (chatUnread skips your thread).
-      chatUnread: p.id === me.id ? 0 : unread.get(`${p.group_id}:${p.id}`) || 0,
       // Circle admins only (see setup above): { signedIn, push }.
       ...(adminCircles.has(p.group_id) && setup.has(p.id) ? { setup: setup.get(p.id) } : {}),
     });
@@ -282,7 +280,7 @@ export default {
     const runIds = [...adminCircles];
     const [owner, prefsRow, { results: seenRows }, { results: pendingRows }, { results: ciRows }, { results: reqRows }, { results: askRows }, { results: sentRows }, { results: jmRows }, profile, passkeys, deviceRow] = await Promise.all([
       appOwner(env),
-      env.DB.prepare("SELECT notify, stale_ok_year, share_token, created_at, ideas_off, claim_hash IS NOT NULL AS has_link, add_key_hash IS NOT NULL AS has_add_key FROM members WHERE id = ?").bind(me.id).first(),
+      env.DB.prepare("SELECT notify, stale_ok_year, share_token, created_at, claim_hash IS NOT NULL AS has_link, add_key_hash IS NOT NULL AS has_add_key FROM members WHERE id = ?").bind(me.id).first(),
       env.DB.prepare("SELECT owner_id, seen_count FROM list_seen WHERE viewer_id = ?").bind(me.id).all(),
       // Circles you asked to join and are waiting on, and (for circles you run) who's waiting on you.
       env.DB.prepare(
@@ -372,8 +370,6 @@ export default {
         notify: notifyPrefs(prefsRow?.notify),
         // Year "Looks good" was tapped on the "hasn't changed since last year" card.
         staleOk: prefsRow?.stale_ok_year || null,
-        // "Ideas for you" on My list is on unless turned off in Settings.
-        ideasOff: !!prefsRow?.ideas_off,
         // Your read-only share link (/s/TOKEN), or null when it's off.
         shareToken: prefsRow?.share_token || null,
         // You have a personal sign-in link (it can't be shown again, only replaced or turned off).
@@ -610,7 +606,7 @@ export default {
     return { ok: true, signedOut: n };
   },
 
-  // Delete my Hints: your profile, list, ideas, budgets, purchases, chat messages, photos and sign-ins, for good.
+  // Delete my Hints: your profile, list, ideas, budgets, purchases, photos and sign-ins, for good.
   // Asks for your PIN. The people you look after go to someone else who can (your household, else a circle admin).
   // A circle you're alone in goes with you; any other circle gets a new admin.
   async "POST account/delete"(req, env) {

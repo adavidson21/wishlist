@@ -45,10 +45,10 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 | `base.js` | The few things other files use while they load: `$`, drawn icons (`DI`), the lock icon. Imports nothing |
 | `core.js` | Helpers, drawn icons, `api()`, header, sheets and confirm dialogs, `state`, `render()` and `readHash()`, occasions, desktop sidebar |
 | `welcome.js` | Landing page, invites and joining, sign-in and PINs, welcome tour, install nudge |
-| `my-list.js` | My list and "Ideas for you" |
+| `my-list.js` | My list |
 | `add.js` | The Add sheet, Which one? (size and color), autofill from a link |
-| `circles.js` | Circles tab, activity feed, done shopping, household shopping, invites |
-| `person.js` | Someone's list, pet and household pages, chat, people you look after |
+| `circles.js` | Circles tab, done shopping, household shopping, invites |
+| `person.js` | Someone's list, pet and household pages, people you look after |
 | `budget.js` | Gifts tab: budgets, purchases, private ideas, gift history, budget guide |
 | `sharing.js` | Gift cards, received wishes, share links, Excel export |
 | `profile.js` | Profile tab |
@@ -72,7 +72,6 @@ Screens move from HTML strings (`innerHTML` with `esc()` on every value) to lit-
 - Import `html`, `nothing`, `raw` and `show` from `js/view.js`. `show(container, html`...`)` draws a screen into `#view` (inside a `.lit-host` wrapper with `display: contents`, so CSS like `#view > .label` also needs a `#view > .lit-host > .label` twin).
 - A template escapes every `${value}` by itself, so names and notes need no `esc()`. Attributes take values directly (`data-id=${g.id}`, `aria-current=${on ? "page" : nothing}`).
 - The app's own markup strings (icons like `CHEV_R`, and helpers that still return strings such as `tip()`, `seg()`, `swRow()`, `avatar()`) go in `raw()`. Never pass `raw()` anything a person typed, or a string that wasn't built with `esc()`.
-- A list that redraws in place (the Activity feed after a reaction or edit) uses `draw(template, el)` (lit-html's `render`) on an element the screen owns, with `repeat(list, key, template)`, so cards that didn't change keep their elements.
 - `openSheet()` takes a template as well as a string. In a form, give inputs `value=${...}` and a textarea `.value=${...}` (lit can't bind inside a textarea), and `?selected`, `?checked` and `?open` for the yes/no ones.
 - To swap one part of a screen for a fresh copy (My list's toolbar after a filter), `el.replaceWith(frag(template))`.
 - Wiring can stay as it was (`$("#id", v).onclick = ...` after `show()`), or move to `@click=${...}` in the template.
@@ -97,7 +96,7 @@ Screens move from HTML strings (`innerHTML` with `esc()` on every value) to lit-
 | `circles.js` | family/* |
 | `households.js` | household/*, pet/* |
 | `looked-after.js` | managed/*, looked, justme/* |
-| `social.js` | chat, feed, peeks |
+| `social.js` | peeks (newest open wishes for Circles) |
 | `notifications.js` | push/*, seen, stale/ok |
 | `profile.js` | profile |
 | `owner.js` | problem reports, notes, owner/* (the owner dashboard) |
@@ -127,8 +126,8 @@ To try passkeys locally, run `npx wrangler dev --local-upstream localhost:8787` 
 
 **The Accounts contract:** every call goes through `call(env, "method", ...args)` in `src/accounts.js`, which uses the shared client copied from the accounts repo into `src/lib/accounts-client/`. The type check holds each call's method name, arguments and answer to `HintsDoor` in `accounts.d.ts`, and holds the stand-in (`test/fake-accounts.js`) to the same contract, so it can't drift from the real door. When Accounts changes a door, it changes `client/` in the same PR; copy the folder here (`ACCOUNTS_REAL=../accounts node scripts/check-accounts-client.mjs` says if the copy is behind; `npm run check` runs it).
 
-**Surprise tests (part of `npm test`)** guard Hints' trust promise: nothing marked, chatted about, suggested, budgeted or given ever reaches the person it's about. They run the real Worker in Miniflare (`test/worker-harness.mjs`) with a fresh local D1 built from `migrations/`, and no network (a pretend store answers product links, and a pretend push service decrypts every notification). About 40 seconds.
-- `test/surprise.test.mjs` builds two identical worlds. In the second, everyone else does every secret thing about Alexis (marks, group gifts, gift cards, suggestions, ideas, chats, budgets, nicknames, past gifts). Then it collects everything Alexis can reach: every screen's API, the feed, her share page, the circle link, her notifications after the hourly runs, and probes that try to learn something from error messages. The two must match exactly, and nothing she can reach may contain the secret word.
+**Surprise tests (part of `npm test`)** guard Hints' trust promise: nothing marked, suggested, budgeted or given ever reaches the person it's about. They run the real Worker in Miniflare (`test/worker-harness.mjs`) with a fresh local D1 built from `migrations/`, and no network (a pretend store answers product links, and a pretend push service decrypts every notification). About 40 seconds.
+- `test/surprise.test.mjs` builds two identical worlds. In the second, everyone else does every secret thing about Alexis (marks, group gifts, gift cards, suggestions, ideas, budgets, nicknames, past gifts). Then it collects everything Alexis can reach: every screen's API, her share page, the circle link, her notifications after the hourly runs, and probes that try to learn something from error messages. The two must match exactly, and nothing she can reach may contain the secret word.
 - **Adding an API route** fails that test until it's listed in `ROUTES` in `test/surprise.test.mjs`: add a probe to `aliceView()`, or write down why the person a surprise is about can't learn anything from it.
 - `test/handover.test.mjs`: a list someone set up, handed over by personal link or from the circle link, and a phone passed from one person to another.
 - `test/harness.mjs`: `w.today(20261201)` pins the server's "today" (New York, YYYYMMDD) for occasions, marks, budgets and the dates the app shows; `w.today(null)` goes back to the real day. Each `world()` starts on the real day. Use it for anything that depends on the date, so the test passes all year. `test/occasions.test.mjs` pins how occasions work today.

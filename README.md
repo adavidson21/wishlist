@@ -30,10 +30,8 @@ It's free, there are no ads, and nothing is for sale.
 A few more things you can do:
 
 - ⭐ **Mark top picks** so people know what you want most.
-- 🔗 **Link wishes that go together**, like a coloring book and pencils: both or neither, or "only with that one".
 - 📝 **Keep private gift ideas** for someone. Only you can see them.
-- 📰 **See what your people are up to** in the feed on the Circles tab: new wishes, profile updates, and posts. React, comment, or share a wish with a note ("this is SO you").
-- 💬 **Chat about someone's gifts** ("Is she still a size M?"). Everyone in the circle can read it except that person.
+- 📰 **See the newest wishes** from your people on the Circles tab.
 - 🎂 **Get a heads up** before birthdays and Christmas, and when someone adds new wishes.
 - 💰 **Plan your budget** for Christmas and birthdays, per person or as a household, and check people off when you're done shopping.
 - 🤝 **Go in on a gift together**, or let a wish be bought more than once ("as many as you like").
@@ -92,13 +90,11 @@ Hints pays Google for this, and under Google's paid terms, **what we send isn't 
 ### Who sees what
 
 <p align="center">
-  <img src="docs/images/who-sees-what.svg" alt="Wishes on your list: you and your circle (you choose which circles). Wishes in Maybe: only you. What you're getting someone: you and your circle see it's taken; the person it's for never does. Private gift ideas: only you. Suggestions you share and the chat about someone: you and your circle, never the person it's about." width="100%">
+  <img src="docs/images/who-sees-what.svg" alt="Wishes on your list: you and your circle (you choose which circles). Wishes in Maybe: only you. What you're getting someone: you and your circle see it's taken; the person it's for never does. Private gift ideas: only you. Suggestions you share: you and your circle, never the person they're about." width="100%">
 </p>
 
 - **Surprises are protected for real.** Hints doesn't just hide things on the screen. It refuses to send them to the person a gift is for in the first place, so there's no way for them to peek.
 - **Hide a wish from a circle.** In more than one circle (say, family and friends)? Each wish has a "Who can see this" switch.
-- **The feed is not secret.** Posts and comments in the feed are seen by everyone in the circle, including the person they're about. It never shows who's getting what. For surprises, use the chat.
-- **Phone notifications stay vague.** A chat notification just says "New message about Sam" unless you turn on message text. That way Sam can't read it over your shoulder on your lock screen.
 
 ### What Hints doesn't do
 

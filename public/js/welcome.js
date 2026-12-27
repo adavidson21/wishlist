@@ -6,7 +6,6 @@
 import { $, DI, LOCK } from "./base.js";
 import { html, nothing, raw, show as showTpl } from "./view.js";
 import { AV_COLORS, BACK, CACHE_KEY, CHECK, CHEV, CONFETTI, GIFTBOX, PLUS, STAR, api, ask, avatar, buzz, closeSheet, createPasskey, esc, everyone, group, hash, heroTitle, initial, nameFields, notePhotos, oops, openSheet, passkeyBtn, passkeyOk, passkeySignIn, pinField, plural, reduceMotion, render, setHero, setTab, setToken, sheet, state, tile, tip, toast, wireForm } from "./core.js";
-import { LINK_I } from "./my-list.js";
 import { COPY, inviteCard, wireInviteCard } from "./circles.js";
 import { bdayPick } from "./profile.js";
 import { enablePush, joinCircle, pushSupported } from "./settings.js";
@@ -380,7 +379,6 @@ export async function renderWelcome(step = "code", info = {}) {
 // Invite links skip this and open straight to their circle.
 const L_ICON = (d) => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const L_CHECK = L_ICON('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>');
-const L_CHAT = L_ICON('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>');
 const L_BELL = L_ICON('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>');
 const L_HOME = L_ICON('<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>');
 
@@ -423,14 +421,13 @@ function renderLanding() {
       ${feat("t0", PERK_GIFT, "Everyone keeps a wish list", "Paste a link from any store or app and the photo and price fill in for you. Or just type a name.", 0)}
       ${feat("t1", L_CHECK, "No doubles, no spoilers", "Quietly mark what you're getting so nobody buys the same thing. The person never sees it.", 1)}
       ${feat("t2", LOCK.replace(/width="14" height="14"/, 'width="22" height="22"'), "Plan in secret", "Private gift ideas and a budget for each person, hidden from the people you shop for.", 2)}
-      ${feat("t3", L_CHAT, "A chat they can't see", "Talk about someone's gifts with the rest of the circle (\"Is she still a size M?\") without tipping them off.", 3)}
       ${feat("t0", L_BELL, "A heads up when it matters", "Get a nudge when someone adds wishes, and before birthdays and holidays.", 4)}
       ${feat("t1", L_HOME, "Room for everyone", "Set up lists for kids and grandparents who'll never download an app, and keep each family together.", 5)}
     </div>
 
     <h2 class="land-h">How it works</h2>
     <ol class="land-steps">
-      <li><b>1</b><span>Make your list<small>Add your name and a 4-digit PIN, then drop a few hints. No passwords or emails.</small></span></li>
+      <li><b>1</b><span>Make your list<small>Add your name and a 4-digit PIN, then add a few wishes. No passwords or emails.</small></span></li>
       <li><b>2</b><span>Share it<small>Send one link to anyone. They see your wishes without signing up.</small></span></li>
       <li><b>3</b><span>Bring your people in<small>Start a circle when you're ready. Everyone keeps a list and quietly marks what they're getting.</small></span></li>
     </ol>
@@ -774,11 +771,6 @@ const surpriseScene = () => `<div class="scene"><span class="blob"></span><div c
     <div class="mini-card"><small>Others see</small>${tile("Slippers", "slip")}<span class="chk">${CHECK}</span><small style="color:var(--ok)">Getting it</small></div>
     <div class="mini-card"><small>You see</small>${tile("Slippers", "slip")}<span class="eye">${EYE_OFF}</span><small>No spoilers</small></div>
   </div></div>`;
-const linkScene = () => `<div class="scene"><span class="blob"></span><div class="pair linked">
-    <div class="mini-card">${tile("Coloring book", "book")}<small>Coloring book</small></div>
-    <div class="mini-card">${tile("Colored pencils", "pencils")}<small>Pencils</small></div>
-    <span class="link-mid">${LINK_I.replace('width="13" height="13"', 'width="22" height="22"')}</span>
-  </div></div>`;
 const privateScene = () => `<div class="scene"><span class="blob"></span><div class="note">
     <span class="lockbadge">${LOCK_BIG}</span>
     <strong style="font-size:15px">Ideas for Mom</strong>
@@ -821,8 +813,7 @@ export function openTour() {
   const slides = [
     { id: "hi", scene: ringScene(), title: w.started ? `${fam} is ready!` : fam ? `Welcome to ${fam}!` : `Welcome, ${state.me.name}!`,
       text: w.started ? "Here's how Hints works. It takes about 20 seconds." : fam ? `So glad you're here, ${state.me.name}. Here's how it works.` : "Here's a quick look at how Hints works." },
-    { id: "add", scene: addScene(), title: "Drop a hint", text: "Paste a link from any store or app (TikTok Shop, Amazon, anywhere), or just type a name. Put it on your wish list, or tuck it in Maybe (only you see it) until you're sure." },
-    { id: "link", scene: linkScene(), title: "Some things go together", text: "Only want the pencils if you get the coloring book? Press and hold a wish on My list and drop it on the one it goes with (or use Goes with when you edit it)." },
+    { id: "add", scene: addScene(), title: "Add a wish", text: "Paste a link from any store or app (TikTok Shop, Amazon, anywhere), or just type a name. Put it on your wish list, or tuck it in Maybe (only you see it) until you're sure." },
     { id: "surprise", scene: surpriseScene(), title: "Gifts stay a surprise", text: "When someone marks a gift on your list, you never see it. No spoilers, ever." },
     { id: "private", scene: privateScene(), title: "Plan in secret", text: "Jot down gift ideas and set a budget for each person in Gifts. The people you're shopping for never see any of it." },
     !state.me.hasPin && { id: "pin", scene: pinScene(), title: "Add a PIN?",

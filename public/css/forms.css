@@ -151,7 +151,6 @@
   details.more textarea.input { min-height: 64px; }
   details.more [data-goes] { border-top: 0; padding-top: 0; margin-top: 0; }
   details.more [data-goes] .fsec-h { display: none; }
-  details.more .goes-add { border: 0; padding: 8px 0; justify-content: flex-start; width: auto; }
   /* Where should it go: Wish list or Maybe, two big choices always in view on your own wish. */
   .goto { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .goto button { display: grid; justify-items: start; align-content: start; gap: 2px; text-align: left; padding: 12px 14px; min-height: 72px; border-radius: 14px;
@@ -185,6 +184,5 @@
   .jb-day[hidden], .jb-note[hidden] { display: none; }
   .jb-day span { font-weight: 600; color: var(--muted); font-size: 14px; }
   .jb-day input { width: auto; min-height: 44px; }
-  .occ-when { color: var(--brand) !important; font-weight: 700; }
   .new-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; vertical-align: 2px; }
   .still-need { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

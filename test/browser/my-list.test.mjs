@@ -62,15 +62,13 @@ for (const width of [390, 1280]) {
   test(`names and notes show as typed in every layout (${width}px)`, async () => {
     const app = await world();
     const page = await open(app, width);
-    if (width < 600) await layout(page, "List"); // phones open in Gallery
     const card = page.locator(`#mItems .row[data-id="${app.w.socks}"]`);
-    await card.locator(".row-title").getByText(TITLE, { exact: true }).waitFor();
-    await card.locator(".row-notes").getByText(NOTE, { exact: true }).waitFor();
+    await card.locator(".gtitle").getByText(TITLE, { exact: true }).waitFor(); // pictures come first
     assert.equal(await card.getAttribute("aria-label"), `Edit ${TITLE}`);
-    await layout(page, "Gallery");
-    await page.locator(`#mItems .gcard[data-id="${app.w.socks}"] .gtitle`).getByText(TITLE, { exact: true }).waitFor();
-    await layout(page, "Simple");
+    await layout(page, "Simple list");
     await page.locator(`#mItems .crow[data-id="${app.w.socks}"] .crow-title`).getByText(TITLE, { exact: true }).waitFor();
+    await layout(page, "Pictures");
+    await card.locator(".gtitle").getByText(TITLE, { exact: true }).waitFor();
     await page.done();
     await app.close();
   });

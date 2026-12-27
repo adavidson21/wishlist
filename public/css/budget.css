@@ -1,12 +1,5 @@
 /* The Gifts tab (code: budget). Part of app.css (the order there matters). */
   /* Budget */
-  .pcard { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
-  .pcard-head { width: 100%; border: 0; background: none; padding: 16px; text-align: left; display: flex; flex-direction: column; gap: 10px; }
-  .pcard-top { display: flex; align-items: center; gap: 12px; width: 100%; }
-  .pcard-top .avatar { width: 44px; height: 44px; font-size: 19px; }
-  .pcard-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .pcard-who strong { font-size: 17px; }
-  .pcard-who small { color: var(--muted); font-size: 14px; }
   .pill { font-size: 14px; font-weight: 700; padding: 5px 10px; border-radius: 10px; white-space: nowrap; background: var(--ok-soft); color: var(--ok); }
   .pill.over { background: var(--warn-soft); color: var(--warn); }
   .pill.none { background: var(--panel); color: var(--muted); }
@@ -16,32 +9,15 @@
   .who-in > span:first-child { flex: 1; }
   .who-in-go { color: var(--brand); font-weight: 700; }
   .pill.set { flex: none; background: var(--soft); color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); cursor: pointer; }
-  .pcard-top .pill { flex: none; }
   .done-tog { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: var(--line); box-shadow: inset 0 0 0 2px var(--line); cursor: pointer; }
   .done-tog.on { background: var(--ok); color: #fff; box-shadow: none; }
   .done-tog:active { transform: scale(.92); }
-  .pcard.is-done .pcard-top > :not(.done-tog), .pcard.is-done .meter { opacity: .62; }
   .done-txt { color: var(--ok); font-weight: 700; }
   /* Household card: one tappable name per person, checked when you're done with them. */
-  .per-link { margin-top: 0; align-self: flex-start; }
-  .hh-people { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
-  .hh-person { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 4px 5px 4px 4px; border-radius: 999px;
-    background: var(--card, #fff); box-shadow: inset 0 0 0 1.5px var(--line); cursor: pointer; }
-  .hh-person:active { transform: scale(.97); }
-  .hp-name { display: flex; flex-direction: column; min-width: 0; font-size: 13.5px; font-weight: 700; line-height: 1.2; color: var(--ink); }
-  .hp-name, .hp-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hp-name small { font-size: 12px; font-weight: 600; color: var(--muted); }
-  .hp-name small.over { color: var(--err); }
-  .hp-check { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
-  .hh-person.on { background: var(--ok-soft); box-shadow: none; }
-  .hh-person.on small { color: var(--ok); }
-  .hh-person.on .hp-check { background: var(--ok); color: #fff; box-shadow: none; }
   .done-share { display: block; margin: 8px 4px 0; text-align: left; }
-  .pcard-who strong { overflow-wrap: anywhere; }
   .pill.set:active { transform: scale(.96); }
   .amt-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 14px; }
   .sheet-note { margin: -6px 0 14px; color: var(--muted); font-size: 15px; }
-  .budget-who-note { margin: 8px 0 0; font-size: 14px; }
   .hero-top { display: flex; align-items: center; gap: 10px; height: 20px; }
   .hero-help { margin-left: auto; border: 0; background: rgba(255, 255, 255, .12); color: var(--hero-ink); font: inherit; font-size: 14px; font-weight: 700;
     height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; }
@@ -57,12 +33,9 @@
   .coach-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
   .coach-dots i.on { background: var(--brand); }
   .coach-skip { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 700; padding: 10px 6px; cursor: pointer; }
-  .pcard .chev-d { color: var(--muted); flex: none; transition: transform .3s var(--spring); }
-  .pcard.is-open .chev-d { transform: rotate(180deg); }
   .meter { width: 100%; height: 8px; border-radius: 4px; background: var(--panel); overflow: hidden; }
   .meter i { display: block; height: 100%; background: var(--brand); border-radius: 4px; transform-origin: left; animation: fill 1s var(--spring) .25s both; }
   .meter.over i { background: var(--warn-bar); }
-  .pcard-body { padding: 0 16px 16px; animation: open .32s cubic-bezier(.2, .8, .3, 1) both; }
   .buys { list-style: none; margin: 0 0 12px; padding: 0; }
   /* Budget sheet Bought cards (styled like the Ideas cards). */
   .buy-stack { margin-bottom: 12px; }
@@ -72,9 +45,6 @@
   .buys li { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 16px; }
   .buys small { display: block; color: var(--muted); font-size: 13px; }
   .buys b { font-family: var(--display); font-weight: 600; color: var(--soft-ink); white-space: nowrap; }
-  .pcard-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-  .pcard-body .stack { margin: 12px 0; }
-  .pcard-body .row { box-shadow: none; border: 1.5px solid var(--line); }
   .buys li { padding: 0; }
   .buys li > button { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; display: flex; gap: 10px; align-items: center; padding: 10px 0; }
   .buys li > button > span:first-child { flex: 1; min-width: 0; }
@@ -113,7 +83,6 @@
   .label.gc-fold { justify-content: flex-start; }
   .gc-fold .fold-tog { flex: none; }
   /* To do tab: the summary (or empty note) under "I bought a gift" centers under the button. */
-  .bought-top + :is(.g-sum, .g-empty) { text-align: center; }
   .blist { display: flex; flex-direction: column; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); margin-top: 10px; overflow: hidden; }
   .brow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-top: 1px solid var(--line); background: none; width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
   .brow:first-child { border-top: 0; }
@@ -149,7 +118,6 @@
   .brow-kids .kid:active { transform: scale(.97); }
   .blist.is-done .brow > :not(.done-tog) { opacity: .62; }
   /* "I bought a gift" near the top of Budget's People and To do tabs, right under the money summary. */
-  .add.bought-top { margin: 12px 0 4px; min-height: 48px; padding: 10px 14px; display: flex; align-items: center; justify-content: center; gap: 8px; }
   .b-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
   .b-quiet { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
   .b-quiet .linkbtn { display: inline-flex; align-items: center; gap: 4px; padding: 0; text-decoration: none; font-size: 15px; }
@@ -189,7 +157,6 @@
   .sb-row.is-off { padding: 6px 0; }
   .sb-row.is-off .sb-who strong { color: var(--muted); font-weight: 600; }
   /* Budget > Gifts: Bought, then Ideas */
-  .g-sum { margin: 0 0 10px; }
   .g-empty { margin: 6px 0 0; }
   /* Budget tabs: People / Gifts / History */
   /* Gift history: Budget > History, and "You've given" on someone's page. */

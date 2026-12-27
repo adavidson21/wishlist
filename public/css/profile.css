@@ -200,7 +200,6 @@
   .sz span { display: block; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .sz b { display: block; font-family: var(--display); font-weight: 600; font-size: 18px; overflow-wrap: anywhere; }
   .det { display: grid; gap: 12px; }
-  .det-l { display: block; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
   .careful { display: flex; gap: 12px; align-items: flex-start; background: var(--warn-soft); color: var(--warn); border-radius: var(--r); padding: 14px 16px; }
   .careful strong { display: block; color: var(--ink); font-size: 15px; margin-bottom: 2px; }
   .careful p { margin: 0; color: var(--ink); white-space: pre-wrap; font-size: 15px; overflow-wrap: anywhere; }
@@ -233,10 +232,6 @@
   .seg.lovenope button[data-v="likes"][aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
   .counter { float: right; font-weight: 600; color: var(--faint); font-size: 13px; }
   .pf-edit .set-card:first-child { margin-top: 0; }
-  .save-bar { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); z-index: 5; display: flex; gap: 10px; margin-top: 16px; padding: 10px;
-    background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 18px; box-shadow: var(--shadow), 0 0 0 1px var(--line); }
-  .save-bar .btn { flex: 1; }
-  .save-bar .btn.primary { flex: 2; }
   @media (min-width: 900px) {
     body[data-view="profile"] #view:has(.pf-layout) { max-width: 1040px; }
     .pf-layout { grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -246,7 +241,6 @@
     .tag-col, .tag-col:first-child { border-top: 0; padding-top: 2px; }
     .tag-col:first-child { padding-right: 20px; }
     .tag-col + .tag-col { padding-left: 20px; border-left: 1px solid var(--line); }
-    .save-bar { bottom: 20px; }
   }
 
   /* Gift cards: little cards in the brand's color, never "taken". */

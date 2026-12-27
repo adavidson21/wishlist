@@ -95,18 +95,11 @@
   .bm-foot .linkbtn svg { width: 15px; height: 15px; }
   .add.bought-bottom { margin: 18px 0 6px; min-height: 48px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
   /* Gifts > To do: gift cards to buy, by store; Mine / Everyone; who bought each gift. */
-  .gc-buy { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 6px 14px 8px; margin-bottom: 10px; }
   .gc-store { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 0 2px; }
   .gc-store b { font-family: var(--display); font-size: 16px; }
   .gc-store span { font-weight: 700; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
-  .gcb-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px dashed var(--line); }
-  .gc-store + .gcb-row { border-top: 0; }
-  .gc-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
-  .gc-who > span { display: flex; flex-direction: column; }
-  .gc-who small { font-weight: 500; font-size: 12.5px; color: var(--muted); }
   .td-whose .seg { margin: 0 0 4px; }
   .td-by { font-weight: 600; }
-  .gc-who .avatar { flex: none; }
   /* A bought gift's own card (editPurchase): photo, name, size and color, who it's for and the price up top. */
   .gp-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 10px; }
   .gp-head > .tile { width: 72px; height: 72px; border-radius: 16px; font-size: 28px; flex: none; }

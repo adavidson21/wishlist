@@ -155,10 +155,7 @@
   .c-inv-foot { display: flex; justify-content: center; margin-top: 14px; }
   .hero-gear:active { transform: scale(.96); }
   .hero-gear:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-  .hero-btn { margin-top: 16px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid color-mix(in srgb, var(--hero-muted) 55%, transparent);
-    background: transparent; color: var(--hero-ink); font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; }
   .hero-stat { margin-top: 18px; }
-  .big-num { display: block; font-family: var(--display); font-size: 58px; font-weight: 600; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
   .hero-sub { margin: 2px 0 0; color: var(--hero-muted); font-size: 15px; }
   /* Someone's list: a compact header so the Wish list | Ideas tabs show sooner. Small avatar beside the name,
      one line for shared circles, household and birthday on one row, a tight budget row. */
@@ -181,11 +178,9 @@
     display: grid; place-items: center; flex: none; padding: 0; }
   .press, .btn, .iconbtn, .member, .chip, .star-btn, .publish-btn, .seg button { transition: transform .14s var(--spring); }
   :is(.press, .btn, .iconbtn, .member, .chip, .star-btn, .publish-btn):active, .row[role="button"]:active { transform: scale(.97); }
-  :is(.iconbtn, .btn, .tab, .row, .member, .add, .chip, .star-btn, .pcard-head, .seg button, .hero-btn, .back):focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 
   h2 { font-family: var(--display); font-weight: 700; font-size: 26px; line-height: 1.15; margin: 0 0 6px; }
   .lead { color: var(--muted); margin: 0 0 20px; }
-  .count-line { margin: 0 0 12px; font-size: 15px; color: var(--muted); }
   .label { margin: 30px 0 4px; font-size: 18px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 8px; }
   .label + .subtle { margin-top: 0; }
   #view > .label:first-child, #view > .lit-host > .label:first-child { margin-top: 4px; }

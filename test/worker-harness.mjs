@@ -181,7 +181,7 @@ export async function world(vars = {}) {
     try { data = JSON.parse(text); } catch {}
     return { status: res.status, data, setCookie: res.headers.getSetCookie() };
   }
-  // Background work (ctx.waitUntil: chat and group gift notifications) finishes after the response.
+  // Background work (ctx.waitUntil: group gift notifications) finishes after the response.
   async function settle() {
     let last = -1, quiet = 0;
     while (quiet < 3) {
@@ -193,7 +193,7 @@ export async function world(vars = {}) {
   }
 
   // Calls that start a notification in the background (ctx.waitUntil). After these, wait for it to land.
-  const BACKGROUND = new Set(["chat/send", "claim", "feed/comment"]);
+  const BACKGROUND = new Set(["claim", "feed/comment"]);
   // A signed-in person. api(path, body?) throws on an error status; raw() returns { status, data } either way.
   function person(name, token, id) {
     const p = {
