@@ -6,11 +6,12 @@ import { chromium, webkit } from "playwright-core";
 export const WEBKIT = process.env.BROWSER === "webkit";
 
 // Like a Safari tab on an iPhone, which has no web notifications until Hints is on the home screen. (WebKit on Linux
-// claims to have them, then the whole page freezes when asked about them.)
+// claims to have them, then the whole page freezes when asked about them.) And no service worker: in WebKit one hides
+// requests from page.route(), so tests that fake an answer would get the real one. The Chromium run covers it.
 function safari(browser) {
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (opts) => {
-    const ctx = await newContext(opts);
+    const ctx = await newContext({ serviceWorkers: "block", ...opts });
     await ctx.addInitScript(() => { delete globalThis.PushManager; });
     return ctx;
   };
