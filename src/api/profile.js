@@ -1,9 +1,9 @@
 // API routes: Saving your profile.
 // Each key is "METHOD action", served at /api/action (src/wishlist.js merges these and routes them).
 import {
-  LIMITS, SAME_SLOT, clashMsg, coverValue, fail, hashPin, lastNameOf, now, photoValue, text,
+  LIMITS, SAME_SLOT, clashMsg, coverValue, fail, hashPin, lastNameOf, newId, now, photoValue, text, today,
 } from "../lib/core.js";
-import { PERSONAL_HOLIDAYS, occasionsFor } from "../lib/occasions.js";
+import { LIFE_DATES_MAX, LIFE_KINDS, PERSONAL_HOLIDAYS, occasionsFor } from "../lib/occasions.js";
 import { ownerFor } from "../lib/looked-after.js";
 import {
   FAV_COLORS, GIFT_STYLES, GIFT_STYLE_MAX, METALS, SIZE_KEYS, auth, birthdayValue, body, keysIn, keysOut,
@@ -27,6 +27,59 @@ export default {
       env.DB.prepare("UPDATE members SET holidays_asked = 1 WHERE id = ?").bind(who),
     ]);
     return { ok: true, kinds };
+  },
+
+  // Life dates (Profile > Dates): a graduation, wedding, anniversary and so on. as: someone you look after.
+  // Add: { kind, name? (kind "other"), month, day, year? (set = happens once), both?, audience? }. Left out, both and
+  // audience come from the kind (LIFE_KINDS). both: the household's date ("Both of us"; either partner can change it).
+  // audience: "all" (everyone who shops for them) or "household" (just their household).
+  // Change: the same with id. Remove: { id, remove: true }. -> { ok, id }
+  async "POST dates"(req, env) {
+    const me = await auth(req, env);
+    const b = await body(req);
+    const who = await ownerFor(env, me, b.as);
+    const hh = (await env.DB.prepare("SELECT household_id FROM members WHERE id = ?").bind(who).first())?.household_id || null;
+    // Their own dates and their household's.
+    const theirs = "(member_id = ?1 OR (household_id IS NOT NULL AND household_id = ?2))";
+    const id = b.id ? String(b.id) : null;
+    if (id) {
+      const row = await env.DB.prepare(`SELECT id FROM life_dates WHERE id = ?3 AND ${theirs}`).bind(who, hh, id).first();
+      if (!row) fail(404, "Date not found.");
+      if (b.remove) {
+        await env.DB.prepare("DELETE FROM life_dates WHERE id = ?").bind(id).run();
+        return { ok: true, id };
+      }
+    }
+    const def = Object.hasOwn(LIFE_KINDS, b.kind) ? LIFE_KINDS[b.kind] : null;
+    if (!def) fail(400, "Pick what it is.");
+    const name = b.kind === "other" ? text(b.name, LIMITS.holiday, "Name", true) : null;
+    const month = Number(b.month), day = Number(b.day);
+    const once = b.year !== undefined && b.year !== null && b.year !== "";
+    const year = once ? Number(b.year) : null;
+    // Every year: any real day (Feb 29 falls on Feb 28 in other years). Once: a real day from today through 5 years.
+    const real = (y) => Number.isInteger(month) && Number.isInteger(day) && month >= 1 && month <= 12 && day >= 1 && day <= new Date(Date.UTC(y, month, 0)).getUTCDate();
+    if (!real(once ? year : 2024)) fail(400, "Pick a real date.");
+    if (once) {
+      const t = today(), code = year * 10000 + month * 100 + day;
+      if (!Number.isInteger(year) || code < t || year > Math.floor(t / 10000) + 5) fail(400, "Pick a date from today on.");
+    }
+    const both = b.both === undefined ? def.both && !!hh : !!b.both;
+    if (both && !hh) fail(400, "Join a household first to share a date.");
+    const audience = b.audience === undefined ? (hh ? def.audience : "all") : b.audience;
+    if (!["all", "household"].includes(audience)) fail(400, "Pick who gives gifts.");
+    if (audience === "household" && !hh) fail(400, "Join a household first to keep a date to your household.");
+    const owner = both ? { member: null, household: hh } : { member: who, household: null };
+    const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM life_dates WHERE ${both ? "household_id = ?1" : "member_id = ?1"} AND id <> ?2`).bind(both ? hh : who, id || "").first("n");
+    if (n >= LIFE_DATES_MAX) fail(400, `${both ? "A household" : "Each person"} can keep up to ${LIFE_DATES_MAX} dates.`);
+    if (id) {
+      await env.DB.prepare("UPDATE life_dates SET member_id = ?, household_id = ?, kind = ?, name = ?, month = ?, day = ?, year = ?, audience = ? WHERE id = ?")
+        .bind(owner.member, owner.household, b.kind, name, month, day, year, audience, id).run();
+      return { ok: true, id };
+    }
+    const nid = newId();
+    await env.DB.prepare("INSERT INTO life_dates (id, member_id, household_id, kind, name, month, day, year, audience, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(nid, owner.member, owner.household, b.kind, name, month, day, year, audience, now()).run();
+    return { ok: true, id: nid };
   },
 
   // Change your name, PIN, photo and/or profile. pin: "1234" sets it, "" removes it, absent leaves it alone.

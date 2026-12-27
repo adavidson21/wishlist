@@ -320,3 +320,4 @@
   /* Holidays you celebrate (Profile) and the one-time My list card. */
   .hcard-sub { color: var(--muted); font-size: var(--fs-md); margin: -4px 0 6px; }
   .cel-rows { margin: 4px 0 12px; }
+  .date-rows > * + * { margin-top: 8px; }

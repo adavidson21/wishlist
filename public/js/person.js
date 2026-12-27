@@ -12,7 +12,7 @@ import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ide
 import { giveGiftCard, heldCard, pickGiftCards, gotSelfSection, openedCard, receivedSection, shareOutside, theirGiftCards, wireOpened, wireReceived } from "./sharing.js";
 import { SIZES_STALE_DAYS, SIZE_ALL, andList, bdayIn, bdayPick, bdayText, birthdayPill, daysSince, heroCover, hintsCard, knowCard, monthsAgo, openBdPick, sizeFieldsHtml, tagList } from "./profile.js";
 import { swRow } from "./settings.js";
-import { celebrateRows, wireCelebrate } from "./holidays.js";
+import { celebrateRows, dateRows, openDateSheet, wireCelebrate, wireDateRows } from "./holidays.js";
 import { html, nothing, raw, show } from "./view.js";
 export const PRICE_BUCKETS = [["u25", "Under $25", 0, 2500], ["25-50", "$25 to $50", 2500, 5000], ["50-100", "$50 to $100", 5000, 10000], ["100", "$100+", 10000, Infinity]];
 // Simple list on other people's lists, remembered on this device (separately from My list's layout).
@@ -922,8 +922,21 @@ export function editManagedProfile(member, name, sec = "") {
       $("#mghDone", el).onclick = () => { closeSheet(); state.stale = true; render(); };
     });
   }
+  if (sec === "dates") {
+    // Their special days (a graduation, a retirement), added and changed for them.
+    const dates = member.dates || [];
+    const opts = { as: member.id, who: name, hh: !!everyone().find((m) => m.id === member.id)?.householdId, done: () => { state.stale = true; render(); } };
+    return openSheet(html`<h3>${name}'s special days</h3>
+      <p class="hint">Days ${name}'s people can shop for, like a graduation or a retirement.</p>
+      <div class="date-rows">${dateRows(dates)}</div>
+      <button class="btn primary wide" type="button" id="mgDateAdd" style="margin-top:12px">${raw(PLUS)} Add a special day</button>`, (el) => {
+      wireDateRows(el, dates, opts);
+      $("#mgDateAdd", el).onclick = () => openDateSheet(null, opts);
+    });
+  }
   if (!sec) {
-    const secs = { ...MG_SECTIONS, ...(hol ? { holidays: ["Holidays", "Gift days like Mother's Day"] } : {}) };
+    const secs = { ...MG_SECTIONS, ...(hol ? { holidays: ["Holidays", "Gift days like Mother's Day"] } : {}),
+      ...(member.dates ? { dates: ["Special days", "A graduation, a retirement, an anniversary"] } : {}) };
     const row = (k) => html`<button class="hh-link" type="button" data-sec=${k}><span class="mg-txt"><strong>${k === "about" ? `About ${name}` : secs[k][0]}</strong><small>${secs[k][1]}</small></span>${raw(CHEV)}</button>`;
     return openSheet(html`<h3>${name}</h3><div class="stack">${Object.keys(secs).map(row)}</div>`, (el) => {
       el.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => editManagedProfile(member, name, b.dataset.sec)));
