@@ -2,7 +2,7 @@
 // draft closed by accident, and someone whose list you look after. On phone and computer.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { launch } from "./browser.mjs";
+import { WEBKIT, launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
 
 let browser;
@@ -184,7 +184,9 @@ test("two links pasted at once: Add both saves each; a tap outside keeps what wa
   await done();
 });
 
-test("a picture shared from another app opens the add card with it; a shared link opens with the link", async () => {
+// Chromium only: pictures come in through Android's Share menu and the service worker, which no iPhone browser has (and
+// the WebKit run blocks service workers, see browser.mjs).
+test("a picture shared from another app opens the add card with it", { skip: WEBKIT && "Android only" }, async () => {
   const { page, go, done, form } = await start(390);
   await page.route("**/api/identify", (r) => r.fulfill({ json: { suggestions: [] } }));
   await go("mine");
@@ -197,8 +199,17 @@ test("a picture shared from another app opens the add card with it; a shared lin
   await page.locator(".acard-pic img").waitFor();
   await form.locator("[name=title]").waitFor(); // nothing matched, so it asks for the name
   assert.equal(await page.evaluate(async () => (await (await globalThis.caches.open("hints-share")).keys()).length), 0, "the picture isn't kept");
+  await done();
+});
+
+test("a shared link opens the add card with it; a shared picture that didn't arrive still opens the add box", async () => {
+  const { page, go, done, box } = await start(390);
+  await go("mine");
   await page.goto(`${page.url().split(/[?#]/)[0]}?share_text=${encodeURIComponent("Look! https://www.target.com/p/fig")}`);
   await page.locator(".acard").getByText("$20 at Target").waitFor();
+  await page.goto(`${page.url().split(/[?#]/)[0]}?share_photo=1`);
+  await box.waitFor();
+  await page.locator("#toast").getByText("That picture didn't come through").waitFor();
   await done();
 });
 

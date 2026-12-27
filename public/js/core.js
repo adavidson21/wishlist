@@ -901,6 +901,8 @@ async function openPendingShare() {
     const file = await hit?.blob();
     await box?.delete("/shared-photo");
     if (file && !/https?:\/\/\S/i.test(raw)) return addThing(undefined, { photo: file });
+    // The picture didn't make it: still open the add box, so sharing never looks like it did nothing.
+    if (!raw) { addThing(); return toast("That picture didn't come through. Add it from here.", null, "Undo", true); }
   }
   if (!raw) return;
   addThing(undefined, { carry: { url: raw }, fill: true });
