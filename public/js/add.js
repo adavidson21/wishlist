@@ -140,12 +140,17 @@ export function brandOf(i) {
   }
   return "";
 }
-// Name and brand for a card: the brand on its own line, and not repeated at the start of the name. A lit-html template.
-export function nameBlock(i) {
+// The two lines under a picture (My list, someone's list, ideas): the name with its brand in front, then the store
+// (a link that opens it without opening the wish), size and color. Lit-html templates.
+export function cardTitle(i) {
   const brand = brandOf(i);
   let title = i.title;
   if (brand && title.toLowerCase().startsWith(brand.toLowerCase() + " ")) title = title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "");
-  return html`${brand ? html`<span class="brand-line">${brand}</span>` : nothing}<span class="row-title">${title}</span>`;
+  return html`<span class="gtitle">${brand ? html`<b>${brand}</b> ` : nothing}<span class="row-title">${title}</span></span>`;
+}
+export function cardSub(i) {
+  const parts = [i.url ? html`<a class="gshop" href=${i.url} target="_blank" rel="noopener" aria-label=${`Open at ${host(i.url)}`}>${host(i.url)}${raw(EXT_I)}</a>` : null, i.size ? `Size ${i.size}` : null, i.color || null].filter(Boolean);
+  return parts.length ? html`<span class="gsub">${parts.map((x, k) => html`${k ? html`<span class="gdot" aria-hidden="true"> · </span>` : nothing}${x}`)}</span>` : nothing;
 }
 // A color as a chip, with a dot of it when it's a color we can draw.
 function colorChip(c) {

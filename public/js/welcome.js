@@ -93,7 +93,7 @@ export async function renderWelcome(step = "code", info = {}) {
       showTpl(v, html`<form class="card slide" id="backForm" autocomplete="off">
         <div class="err" hidden></div>
         <p class="lead" style="margin-top:0">This is your personal link. ${res.pin ? "Enter your PIN to sign in on this device." : "Pick a PIN to sign in on this device."}</p>
-        ${res.pin ? html`<label class="field"><span>Your PIN</span><input class="input" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" required style="text-align:center;letter-spacing:.4em;font-size:22px"></label>` : raw(pinField())}
+        ${res.pin ? html`<label class="field"><span>Your PIN</span><input class="input" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" required style="text-align:center;letter-spacing:.4em;font-size:var(--fs-xl)"></label>` : raw(pinField())}
         <button class="btn primary wide" type="submit">Sign in as ${res.name}</button>
         <p style="text-align:center;margin:12px 0 0"><button class="btn quiet" type="button" id="notMe">Not ${res.name}?</button></p>
       </form>`);
@@ -773,17 +773,17 @@ const surpriseScene = () => `<div class="scene"><span class="blob"></span><div c
   </div></div>`;
 const privateScene = () => `<div class="scene"><span class="blob"></span><div class="note">
     <span class="lockbadge">${LOCK_BIG}</span>
-    <strong style="font-size:15px">Ideas for Mom</strong>
+    <strong style="font-size:var(--fs-md)">Ideas for Mom</strong>
     <div class="l" style="width:90%;margin-top:12px"></div><div class="l" style="width:68%"></div><div class="l" style="width:80%"></div>
-    <div class="meter"><i style="width:64%"></i></div><small style="color:var(--muted);font-size:12px">$64 of $100 budget</small>
+    <div class="meter"><i style="width:64%"></i></div><small style="color:var(--muted);font-size:var(--fs-xs)">$64 of $100 budget</small>
   </div></div>`;
 const pinScene = () => `<div class="scene" style="height:180px"><span class="blob"></span><div style="position:relative">
     <span class="lockbadge" style="width:66px;height:66px;margin:0 auto 18px">${LOCK_BIG}</span>
     <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div></div></div>`;
 // A pretend lock screen notification.
 const notifyScene = () => `<div class="scene"><span class="blob"></span><div class="mock ping">
-    <div class="res" style="margin:0;align-items:flex-start"><img src="/icons/icon-192.png" alt="" width="38" height="38" style="border-radius:10px;flex:none">
-      <span style="font-size:13px;line-height:1.35"><small style="color:var(--muted)">Hints · now</small><br><strong>Sam added 3 wishes</strong><br>See what's new on Sam's list.</span></div>
+    <div class="res" style="margin:0;align-items:flex-start"><img src="/icons/icon-192.png" alt="" width="38" height="38" style="border-radius:var(--r-sm);flex:none">
+      <span style="font-size:var(--fs-sm);line-height:1.35"><small style="color:var(--muted)">Hints · now</small><br><strong>Sam added 3 wishes</strong><br>See what's new on Sam's list.</span></div>
   </div></div>`;
 const installScene = () => `<div class="scene"><span class="blob"></span><div class="phone"><div class="grid">
     ${Array.from({ length: 9 }, (_, i) => (i === 4 ? `<span class="app ours">${GIFT_W}</span>` : '<span class="app"></span>')).join("")}</div></div></div>`;
@@ -824,7 +824,7 @@ export function openTour() {
       extra: '<button class="btn primary" type="button" id="tourPasskey" style="margin-top:18px">Save a passkey</button>' },
     w.solo && w.link && { id: "signin", scene: pinScene(), title: "Save your sign-in link",
       text: "This link (and your PIN) gets you back into your list on a new phone. Save it somewhere safe, like a note or an email to yourself. It won't be shown again, but you can make a new one in Settings.",
-      extra: `<div class="tour-invite"><div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all;text-align:left">${esc(myLinkUrl(w.link))}</div>
+      extra: `<div class="tour-invite"><div class="input" style="font-size:var(--fs-md);overflow-wrap:anywhere;user-select:all;text-align:left">${esc(myLinkUrl(w.link))}</div>
         <button class="btn primary" type="button" id="tourLinkCopy" style="margin-top:12px">${COPY} Copy link</button></div>` },
     !standalone && { id: "install", scene: installScene(), title: "Keep it on your home screen", text: "Open Hints in one tap, like any other app.",
       extra: iOS ? steps([`Tap Share ${SHARE_IOS} in Safari (on newer iPhones, it's in the ${DOTS} menu)`, `Choose <strong>Add to Home Screen</strong> ${ADD_HOME}`])

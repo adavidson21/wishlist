@@ -49,12 +49,14 @@ for (const width of [390, 1280]) {
     // Bob bought it too. Saying no changes nothing.
     const bob = await open(app, app.w.bob, width);
     await shot(bob, `${width}-1-taken`);
-    await card(bob).getByRole("button", { name: "I bought this too" }).click();
+    const boughtToo = async () => { await card(bob).locator(".row-title").click(); await bob.locator("#sheetBody [data-also-got]").click(); };
+    await boughtToo();
     await shot(bob, `${width}-2-ask`);
     await bob.locator("#askBody").getByText("Ann already has it marked").waitFor();
     await bob.locator('[data-ask="no"]').click();
     assert.equal(app.w.sql("SELECT 1 FROM claim_log WHERE action = 'also'").length, 0);
-    await card(bob).getByRole("button", { name: "I bought this too" }).click();
+    await bob.locator("#sheet .sheet-close").click();
+    await boughtToo();
     await bob.locator('[data-ask="yes"]').click();
     await card(bob).getByText("You bought this too. Check with Ann").waitFor();
     await shot(bob, `${width}-3-second-buyer`);

@@ -57,7 +57,7 @@ for (const width of [390, 1280]) {
     await page.locator(`.member[data-id="${app.w.sam.id}"] .who strong`).getByText(SAM).waitFor();
     await page.locator(".hh-card .hh-head strong").getByText(HOME, { exact: true }).waitFor();
     await page.locator(".c-fresh .fw strong").getByText(WISH, { exact: true }).waitFor();
-    await page.locator(`.c-need [data-cu="${app.w.sam.id}"] strong`).getByText(SAM, { exact: true }).waitFor();
+    await page.locator(`.c-faces [data-cu="${app.w.sam.id}"] strong`).getByText(SAM, { exact: true }).waitFor();
     // Tapping a fresh wish opens that person's list.
     await page.locator(".c-fresh .fw").first().click();
     await page.locator("#view article.wish").first().waitFor();
@@ -254,14 +254,14 @@ for (const width of [390, 1280]) {
     await next.getByText(`${SAM}’s birthday`, { exact: true }).waitFor();
     assert.match(await next.innerText(), /in 13 days/);
     assert.equal(await page.locator(".c-count").count(), 0);
-    // Fresh wishes come right after it, before Still need a gift for and Everyone.
-    const order = await page.evaluate(() => [...globalThis.document.querySelectorAll("#view .c-next, #view .c-fresh, #view .c-need, #view .c-evlbl")].map((e) => e.className.split(" ")[0]));
-    assert.deepEqual(order.slice(0, 2), ["c-next", "c-fresh"]);
+    // Everyone's faces lead, then the date, the new wishes and the full list.
+    const order = await page.evaluate(() => [...globalThis.document.querySelectorAll("#view .c-faces, #view .c-next, #view .c-fresh, #view .c-evlbl")].map((e) => ["c-faces", "c-next", "c-fresh", "c-evlbl"].find((c) => e.classList.contains(c))));
+    assert.deepEqual(order, ["c-faces", "c-next", "c-fresh", "c-evlbl"]);
     const cards = page.locator(".c-fresh .fw");
     assert.equal(await cards.count(), 4);
-    // The newest is the big card: as wide as the row on a phone, twice a small card on a computer.
-    const [big, small] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
-    assert.ok(big.width > small.width * 1.8, `big ${big.width} vs small ${small.width}`);
+    // Every card is the same size, so they line up.
+    const [a, b] = [await cards.nth(0).locator(".gimg").boundingBox(), await cards.nth(1).locator(".gimg").boundingBox()];
+    assert.ok(Math.abs(a.width - b.width) < 1 && Math.abs(a.width - a.height) < 1 && a.y === b.y, `cards ${JSON.stringify([a, b])}`);
     await cards.locator("strong").getByText(WISH, { exact: true }).waitFor();
     // The line opens Sam's list.
     await next.click();

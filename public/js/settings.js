@@ -18,17 +18,14 @@ const MOON_I = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stro
 // App color: per device, applied in <head> before paint. The brand's jewel accents (garnet is the default, no
 // attribute) change buttons, links and highlights and keep the seasonal band. Black & white turns everything monochrome,
 // the band included.
-// [key, label, swatch, status bar light, status bar dark]
-const ACCENTS = [["garnet", "Garnet", "#7A1B36", "#4A0E22", "#2B0D18"], ["sapphire", "Sapphire", "#33407A", "#4A0E22", "#2B0D18"],
-  ["tourmaline", "Tourmaline", "#056374", "#4A0E22", "#2B0D18"], ["amethyst", "Amethyst", "#693375", "#4A0E22", "#2B0D18"],
-  ["mono", "Black & white", "#1F1B1C", "#161314", "#0E0E0E"]];
+// [key, label, swatch]
+const ACCENTS = [["garnet", "Garnet", "#7A1B36"], ["sapphire", "Sapphire", "#33407A"],
+  ["tourmaline", "Tourmaline", "#056374"], ["amethyst", "Amethyst", "#693375"],
+  ["mono", "Black & white", "#1F1B1C"]];
 function setAccent(v) {
   const root = document.documentElement, a = ACCENTS.find(([k]) => k === v) || ACCENTS[0];
   try { a[0] === "garnet" ? localStorage.removeItem("wishlist-accent") : localStorage.setItem("wishlist-accent", a[0]); } catch {}
   if (a[0] === "garnet") delete root.dataset.accent; else root.dataset.accent = a[0];
-  // The status bar follows the seasonal band (index.html sets HINTS_BAR), except in Black & white.
-  const bar = a[0] !== "mono" && globalThis.HINTS_BAR ? globalThis.HINTS_BAR : a.slice(3);
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m, i) => (m.content = bar[i]));
 }
 const TEXT_SIZES = [["sm", "Small", 14], ["md", "Normal", 17], ["lg", "Large", 20], ["xl", "Extra large", 23]];
 
@@ -213,7 +210,7 @@ function paintMyLink(card, fresh = null) {
   if (!card) return;
   const link = fresh ? myLinkUrl(fresh) : "";
   show(card, fresh ? html`<p class="sub">Save this somewhere safe, like a note or an email to yourself. It won't be shown again.</p>
-      <div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all">${link}</div>
+      <div class="input" style="font-size:var(--fs-md);overflow-wrap:anywhere;user-select:all">${link}</div>
       <div class="actions" style="margin-top:12px"><button class="btn primary" type="button" id="myLinkCopy">${raw(COPY)} Copy</button></div>`
     : state.me.hasLink ? html`<p class="sub">You have a sign-in link. Lost it? Make a new one and the old one stops working.</p>
       <div class="actions"><button class="btn quiet danger" type="button" id="myLinkOff">Turn off</button><button class="btn" type="button" id="myLinkNew">Make a new link</button></div>`
@@ -273,7 +270,7 @@ function paintAddKey(card, fresh = null) {
         <li><b>2</b><span>${SHORTCUT_URL ? "Get the Shortcut and paste the key when it asks." : "Make the Shortcut (below) and paste the key into it."}</span></li>
         <li><b>3</b><span>Share any product and pick <strong>Add to Hints</strong>. It lands in Maybe.</span></li>
       </ol>
-      <div class="input" style="font-size:14px;overflow-wrap:anywhere;user-select:all;margin-top:12px">${fresh}</div>
+      <div class="input" style="font-size:var(--fs-md);overflow-wrap:anywhere;user-select:all;margin-top:12px">${fresh}</div>
       <div class="actions" style="margin-top:12px"><button class=${`btn${SHORTCUT_URL ? "" : " primary"}`} type="button" id="addKeyCopy">${raw(COPY)} Copy key</button>${SHORTCUT_URL ? html`<a class="btn primary" href=${SHORTCUT_URL} target="_blank" rel="noopener">Get the Shortcut</a>` : nothing}</div>
       ${SHORTCUT_URL ? nothing : build}`
     : state.me.hasAddKey ? html`<p class="sub">Add to Hints is set up. New phone or lost the key? Make a new one and the old one stops working.</p>

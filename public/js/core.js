@@ -170,7 +170,7 @@ export function addedOn(iso) {
   return `Added ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date().getFullYear() && { year: "numeric" }) })}`;
 }
 export const iconTile = (title, id) => `<span class="tile t${hash(id || title) % 4}" data-tile-title="${esc(title)}" data-tile-id="${esc(id)}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${ICON_PATHS[iconFor(title)]}"/></svg></span>`;
-export const photoTile = (src, title, id, fresh, own) => `<span class="tile photo${fresh ? " fresh" : ""}${own ? " own" : ""}" data-tile-title="${esc(title)}" data-tile-id="${esc(id)}" aria-hidden="true"><img class="thumb" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+export const photoTile = (src, title, id, fresh, own) => `<span class="tile photo t${hash(id || title) % 4}${fresh ? " fresh" : ""}${own ? " own" : ""}" data-tile-title="${esc(title)}" data-tile-id="${esc(id)}" aria-hidden="true"><img class="thumb" src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
 // kind: "item" or "idea". A link we haven't looked at yet gets its photo fetched after the page draws.
 // Also looks up a missing price from the link, once (price_checked).
 export function tile(i, kind) {
@@ -380,7 +380,6 @@ export const STAR = '<svg width="18" height="18" viewBox="0 0 24 24" stroke-widt
 export const MSG = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/></svg>';
 export const DOWN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 export const DOODLE = '<svg class="doodle" viewBox="0 0 230 170" aria-hidden="true"><path d="M8 150 C 50 90, 96 170, 120 104 S 176 18, 150 52 S 108 112, 168 84 S 222 30, 226 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M150 52 c -14 -18 -40 -16 -34 -2 c 4 9 22 6 34 2 z M150 52 c 4 -22 28 -32 30 -16 c 1 10 -18 14 -30 16 z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
-export const SQUIGGLE = '<svg class="squiggle" width="120" height="12" viewBox="0 0 120 12" aria-hidden="true"><path d="M2 7c10-6 18 4 28 0s18-6 28 0 18 4 28 0 18-5 32-1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
 export const GIFTBOX = `<svg viewBox="0 0 120 112" aria-hidden="true">
   <rect class="box" x="22" y="50" width="76" height="54" rx="8" stroke-width="3"/><rect class="ribbon" x="54" y="50" width="12" height="54"/>
   <g class="lid"><rect class="lidfill" x="16" y="36" width="88" height="18" rx="6" stroke-width="3"/><rect class="ribbon" x="54" y="36" width="12" height="18"/>
@@ -725,39 +724,14 @@ export const oops = (msg) => toast(msg, null, "Undo", true);
 
 export function buzz() { try { navigator.vibrate?.(12); } catch {} }
 
-// ---------- header band ----------
-// cover: optional markup behind the header (someone's cover, see heroCover).
-// tint: a colour for the hero instead of the app's (Circles shows the picked circle's colour). Every other screen resets it.
-// The season's doodles drift down the header band: snow in winter, petals in spring, specks of sun in summer,
-// leaves in fall. Never with motion off (Settings or the system setting).
-// Negative delays put flakes mid-fall right away, so a re-render doesn't restart them all from the top.
-// The season comes from index.html (data-season on <html>), so the band color and the doodles always agree.
-const SEASON_DOODLE = {
-  winter: { n: 22, colors: ["#fff"] },
-  spring: { n: 14, colors: ["#F0B5C4", "#E6C3EE", "#FFF1F4"] },
-  summer: { n: 12, colors: ["#F1D08A", "#FFE9A8", "#A7DFED"] },
-  fall: { n: 14, colors: ["#F2C27A", "#F98B6F", "#D9A94A"] },
-};
-const seasonNow = () => document.documentElement.dataset.season || "winter";
-function snowHtml() {
-  const season = seasonNow(), d = SEASON_DOODLE[season];
-  if (!d || reduceMotion()) return "";
-  let out = "";
-  for (let i = 0; i < d.n; i++) {
-    const r = (n) => (hash(`snow${i}:${n}`) % 1000) / 1000;
-    const dur = 9 + r(1) * 9;
-    const c = d.colors.length > 1 ? `--c:${d.colors[i % d.colors.length]};` : "";
-    out += `<i style="${c}left:${(r(0) * 100).toFixed(1)}%;--s:${(2 + r(2) * 3).toFixed(1)}px;--x:${Math.round(r(3) * 40 - 20)}px;opacity:${(.35 + r(4) * .45).toFixed(2)};animation-duration:${dur.toFixed(1)}s;animation-delay:-${(r(5) * dur).toFixed(1)}s"></i>`;
-  }
-  return `<div class="snow ${season}" aria-hidden="true">${out}</div>`;
-}
-export function setHero(html, cover = "", tint = "") {
+// ---------- page header ----------
+// cover: optional markup behind the header (someone's cover photo, see heroCover).
+export function setHero(html, cover = "") {
   const h = $("#hero");
   h.hidden = false; document.body.classList.remove("no-hero");
-  h.innerHTML = DOODLE + cover + snowHtml() + `<div class="hero-in">${html}</div>`;
-  h.style.background = tint ? `color-mix(in srgb, ${tint} 62%, #12060B)` : "";
+  h.innerHTML = cover + `<div class="hero-in">${html}</div>`;
 }
-export const heroTitle = (kicker, title) => `${kicker ? `<p class="kicker">${esc(kicker)}</p>` : ""}<h1>${esc(title)}</h1>${SQUIGGLE}`;
+export const heroTitle = (kicker, title) => `${kicker ? `<p class="kicker">${esc(kicker)}</p>` : ""}<h1>${esc(title)}</h1>`;
 
 // ---------- sheet (bottom drawer) ----------
 export const sheet = $("#sheet");
