@@ -206,3 +206,37 @@ test("I'll get this, just because: pick the day you'll give it, saved and shown 
   await page.done();
   await app.close();
 });
+
+for (const width of [390, 1280]) {
+  test(`${width}px: Thinking about it counts like likes on the picture, and names show in the details`, async () => {
+    const app = await world();
+    await app.w.api(app.w.jo, "POST claim/thinking", { itemId: app.w.socks, on: true });
+    const page = await open(app, width);
+    const sheet = page.locator("#sheet");
+    const socks = page.locator(`article.wish[data-key="item:${app.w.socks}"]`);
+    const bubble = (on, n) => socks.locator(`.gthink[aria-pressed="${on}"]`).getByText(n, { exact: true });
+    await bubble(false, "1").waitFor();
+    const box = await socks.locator(".gthink").evaluate((e) => ({ width: e.offsetWidth, height: e.offsetHeight }));
+    assert.ok(box.width >= 44 && box.height >= 44, `big enough to tap: ${JSON.stringify(box)}`);
+    // One tap adds yours, without opening the wish; again takes it off.
+    await socks.locator(".gthink").click();
+    await bubble(true, "2").waitFor();
+    assert.equal(await sheet.isVisible(), false);
+    await page.locator('[data-pq="think"]').click();
+    await page.locator(`article.wish[data-key="item:${app.w.lamp}"]`).waitFor({ state: "detached" });
+    // Who it is, and the same button, in the details.
+    await socks.locator(".row-title").click();
+    await sheet.locator(".think-line").getByText(`You and ${BUYER} are thinking about it`, { exact: false }).waitFor();
+    await sheet.getByRole("button", { name: "Stop thinking about it" }).click();
+    await bubble(false, "1").waitFor();
+    await socks.locator(".gthink").click();
+    await bubble(true, "2").waitFor();
+    // Getting it is still one tap, and takes yours off.
+    await socks.getByRole("button", { name: "I'll get this" }).click();
+    await socks.locator(".mine-line").waitFor();
+    assert.equal(await socks.locator(".gthink").count(), 0, "it's spoken for now");
+    assert.deepEqual(app.w.sql("SELECT member_id FROM wish_thinking").map((r) => r.member_id), [app.w.jo.id]);
+    await page.done();
+    await app.close();
+  });
+}

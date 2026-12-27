@@ -53,7 +53,7 @@ export const handlers = { ...account, ...social, ...wishes, ...gifts, ...circles
 // out of this list still copies, and the hourly syncAll catches anything a change missed.
 const NO_SYNC = new Set([
   "POST item/save", "POST item/link", "POST item/publish", "POST item/order",
-  "POST item/unpublish", "POST list/opened", "POST item/got", "POST item/thanked", "POST item/unreceive", "POST item/remove", "POST claim", "POST claim/also", "POST group/buyer",
+  "POST item/unpublish", "POST list/opened", "POST item/got", "POST item/thanked", "POST item/unreceive", "POST item/remove", "POST claim", "POST claim/thinking", "POST claim/also", "POST group/buyer",
   "POST group/bought", "POST group/paid", "POST me/pay", "POST giftcards/save", "POST giftcard/give", "POST idea/save", "POST idea/remove",
   "POST idea/claim", "POST purchase/progress", "POST purchase/copy", "POST budget/skip", "POST done", "POST done/share", "POST budget/split",
   "POST budget", "POST refresh", "POST estimate", "POST image", "POST prices", "POST preview", "POST name", "POST identify",
