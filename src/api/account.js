@@ -11,7 +11,7 @@ import {
   LIMITS, SAME_NAME, byName, circleRoom, fail, hashPin, lastNameOf, newId, newMemberAllowed, nicknamesFor, now,
   rateLimit, text, today,
 } from "../lib/core.js";
-import { HOLIDAYS_SQL, newCircleHolidays, occasionsFor } from "../lib/occasions.js";
+import { HOLIDAYS_SQL, forViewer, holidayChoices, newCircleHolidays, occasionsFor } from "../lib/occasions.js";
 import { deleteMember } from "../lib/delete-member.js";
 import { householdLabel, householdOf, petsFor } from "../lib/households.js";
 import { claimFor, newLinkToken, sha256 } from "../lib/looked-after.js";
@@ -191,7 +191,7 @@ export default {
     )
       .bind(me.id)
       .all(), env.DB.prepare(
-      `SELECT gm.group_id, m.id, m.name, m.last_name, m.photo_at, m.birthday, m.household_id, m.dislikes, m.owns, m.is_kid, m.managed_by, m.claim_hash IS NOT NULL AS has_link, m.pin_hash IS NOT NULL AS has_pin, ${HOLIDAYS_SQL("m.id")},
+      `SELECT gm.group_id, m.id, m.name, m.last_name, m.photo_at, m.birthday, m.household_id, m.dislikes, m.owns, m.is_kid, m.managed_by, m.claim_hash IS NOT NULL AS has_link, m.pin_hash IS NOT NULL AS has_pin, m.holidays_asked, ${HOLIDAYS_SQL("m.id")},
               (SELECT COUNT(*) FROM items i WHERE i.owner_id = m.id AND i.removed_at IS NULL AND i.draft = 0 AND i.received_at IS NULL
                   AND (i.held_season IS NULL OR (i.held_secret = 1 AND (m.id = ?1 OR m.managed_by = ?1
                     OR (m.managed_by IS NOT NULL AND m.household_id = (SELECT household_id FROM members WHERE id = ?1)))))
@@ -224,7 +224,10 @@ export default {
       && (p.managed_by === me.id || (!!p.household_id && p.household_id === myHh) || adminManaged.has(p.id));
     const person = (p) => ({
       id: p.id, name: nicks.get(p.id) || p.name, fullName: p.name, lastName: p.last_name || null, itemCount: p.item_count, photo: p.photo_at || null,
-      occasions: occasionsFor(p, t), householdId: p.household_id || null, hasPin: !!p.has_pin,
+      // Valentine's Day only shows to their own household (forViewer).
+      occasions: forViewer(occasionsFor(p, t), p.id === me.id || (!!myHh && p.household_id === myHh)), householdId: p.household_id || null, hasPin: !!p.has_pin,
+      // Lists you run: the holidays they can turn on for themselves and the ones on (Profile > Holidays).
+      ...(manages(p) ? { holidays: holidayChoices(p) } : {}),
       // Their Nopes (shown on their page anyway), so the app can warn when an idea for them matches one.
       nopes: tagsOut(p.dislikes),
       // What they already have (warns on a matching idea), and whether they're a kid.
@@ -366,6 +369,8 @@ export default {
         // Someone cleared your forgotten PIN (see "POST pin/clear"). Shown once as a notice.
         pinCleared,
         profile, household: myHousehold,
+        // "Which of these do you get gifts for?": { offered, mine, asked } (Profile > Holidays and the My list card).
+        holidays: holidayChoices(people.find((p) => p.id === me.id) || {}),
         // Requests to join a household waiting on you, and ones you can see waiting on others.
         householdInvites, householdAsks,
         justMe,

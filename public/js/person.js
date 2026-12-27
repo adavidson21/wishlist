@@ -12,6 +12,7 @@ import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ide
 import { giveGiftCard, heldCard, pickGiftCards, gotSelfSection, openedCard, receivedSection, shareOutside, theirGiftCards, wireOpened, wireReceived } from "./sharing.js";
 import { SIZES_STALE_DAYS, SIZE_ALL, andList, bdayIn, bdayPick, bdayText, birthdayPill, daysSince, heroCover, hintsCard, knowCard, monthsAgo, openBdPick, sizeFieldsHtml, tagList } from "./profile.js";
 import { swRow } from "./settings.js";
+import { celebrateRows, wireCelebrate } from "./holidays.js";
 import { html, nothing, raw, show } from "./view.js";
 export const PRICE_BUCKETS = [["u25", "Under $25", 0, 2500], ["25-50", "$25 to $50", 2500, 5000], ["50-100", "$50 to $100", 5000, 10000], ["100", "$100+", 10000, Infinity]];
 // Simple list on other people's lists, remembered on this device (separately from My list's layout).
@@ -910,9 +911,21 @@ export function editManagedProfile(member, name, sec = "") {
   const p = member.profile || {};
   const [bm, bd] = p.birthday ? p.birthday.split("-").map(Number) : [0, 0];
   const real = member.fullName || member.name;
+  const hol = member.holidays?.offered.length ? member.holidays : null;
+  if (sec === "holidays" && hol) {
+    // Saved as soon as a switch flips, like your own Profile > Holidays.
+    return openSheet(html`<h3>Holidays ${name} celebrates</h3>
+      <p class="hint">Turn on the ones ${name} gets gifts for. Leave them off if not.</p>
+      ${raw(celebrateRows(hol, "mgh"))}
+      <button class="btn primary wide" type="button" id="mghDone" style="margin-top:12px">Done</button>`, (el) => {
+      wireCelebrate(el, hol, "mgh", member.id);
+      $("#mghDone", el).onclick = () => { closeSheet(); state.stale = true; render(); };
+    });
+  }
   if (!sec) {
-    const row = (k) => html`<button class="hh-link" type="button" data-sec=${k}><span class="mg-txt"><strong>${k === "about" ? `About ${name}` : MG_SECTIONS[k][0]}</strong><small>${MG_SECTIONS[k][1]}</small></span>${raw(CHEV)}</button>`;
-    return openSheet(html`<h3>${name}</h3><div class="stack">${Object.keys(MG_SECTIONS).map(row)}</div>`, (el) => {
+    const secs = { ...MG_SECTIONS, ...(hol ? { holidays: ["Holidays", "Gift days like Mother's Day"] } : {}) };
+    const row = (k) => html`<button class="hh-link" type="button" data-sec=${k}><span class="mg-txt"><strong>${k === "about" ? `About ${name}` : secs[k][0]}</strong><small>${secs[k][1]}</small></span>${raw(CHEV)}</button>`;
+    return openSheet(html`<h3>${name}</h3><div class="stack">${Object.keys(secs).map(row)}</div>`, (el) => {
       el.querySelectorAll("[data-sec]").forEach((b) => (b.onclick = () => editManagedProfile(member, name, b.dataset.sec)));
     });
   }

@@ -145,7 +145,7 @@ test("every holiday a circle keeps asks too, custom days included; a just-becaus
   w.today(20270401);
   const c = w.circle("Family", { holidays: ["christmas", "mothers"] });
   w.run("INSERT INTO circle_occasions (group_id, kind, name, month, day, created_at) VALUES (?, 'custom:g1', 'Grandma Day', 5, 20, '2027-01-01')", c);
-  const mom = w.person("Mom", { circle: c, birthday: "03-05" });
+  const mom = w.person("Mom", { circle: c, birthday: "03-05", celebrates: ["mothers"] });
   const sam = w.person("Sam", { circle: c });
   w.item(mom, "Mug");
   const scarf = w.item(mom, "Scarf"), pen = w.item(mom, "Pen"), lamp = w.item(mom, "Lamp");

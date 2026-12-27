@@ -5,7 +5,7 @@ import { sendPush } from "../push.js";
 import { syncAll } from "../accounts.js";
 import { guessCategories } from "./ai.js";
 import { fail, nicknamesFor, now, pepperPins, today, underLimit } from "./core.js";
-import { HOLIDAYS_SQL, occasionsFor } from "./occasions.js";
+import { HOLIDAYS_SQL, forViewer, occasionsFor } from "./occasions.js";
 import { householdOf } from "./households.js";
 import { canManage, surpriseModes } from "./looked-after.js";
 import { ITEM_VISIBLE, settleReceived, snapshotGifts } from "./members.js";
@@ -198,7 +198,8 @@ async function reminders(env, budget) {
     const skips = await skipsFor(env, r.id);
     const people = (await circlePeople(env, r.id)).filter((p) => !isSkipped(skips, p));
     // Done shopping for them this time (you, or someone in your household who shares their checks): no nudge.
-    const doneMarks = await doneFor(env, r.id, await householdOf(env, r.id), d);
+    const myHh = await householdOf(env, r.id);
+    const doneMarks = await doneFor(env, r.id, myHh, d);
     const isDone = (p, code) => doneMarks.has(`${p.id}:${code}`);
     const nicks = await nicknamesFor(env, r.id);
     const nm = (p) => nicks.get(p.id) || p.name;
@@ -219,7 +220,7 @@ async function reminders(env, budget) {
     // naming the people who have that holiday that you still need a gift for.
     const holidays = new Map(); // code -> { name, christmas, people }
     for (const p of people) {
-      for (const o of occasionsFor(p, d)) {
+      for (const o of forViewer(occasionsFor(p, d), !!myHh && p.household_id === myHh)) {
         const kinds = o.kinds.filter((k) => k !== "birthday");
         if (!kinds.length) continue;
         const h = holidays.get(o.code) || { name: o.birthday ? o.name.replace(/^Birthday & /, "") : o.name, christmas: o.christmas, people: [] };
