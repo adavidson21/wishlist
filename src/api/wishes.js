@@ -11,7 +11,7 @@ import {
   newToken, nicknamesFor, now, rateLimit, renameRow, text, today, underLimit, wishPhotoRows, wishPhotoValue,
 } from "../lib/core.js";
 import { alsoOut, alsoPush, closeAlso, logClaim, openAlso } from "../lib/claim-log.js";
-import { kindOfCode, lastOccasion, pickOccasion } from "../lib/occasions.js";
+import { HOLIDAYS_SQL, holidaysOf, lastOccasion, occasionLabel, pickOccasion } from "../lib/occasions.js";
 import { canManage, fixerFor, ownerFor, sha256, surpriseIdea, surpriseModes, surpriseRows } from "../lib/looked-after.js";
 import {
   IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, ITEM_VISIBLE_SECRET, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,
@@ -44,11 +44,14 @@ export default {
     const me = await auth(req, env);
     const memberId = url.searchParams.get("member") || me.id;
     if (!(await sharesGroup(env, me.id, memberId))) fail(404, "List not found.");
-    const member = await env.DB.prepare("SELECT id, name, last_name, photo_at AS photo, birthday, opened_season FROM members WHERE id = ?").bind(memberId).first();
+    const member = await env.DB.prepare(`SELECT id, name, last_name, photo_at AS photo, birthday, opened_season, ${HOLIDAYS_SQL("members.id")} FROM members WHERE id = ?`).bind(memberId).first();
     if (!member) fail(404, "List not found.");
     member.lastName = member.last_name || null;
     const bday = bdayOf(member);
-    const openedRow = { birthday: member.birthday, opened_season: member.opened_season };
+    const openedRow = { birthday: member.birthday, opened_season: member.opened_season, holidays: member.holidays, circle_n: member.circle_n };
+    const hols = holidaysOf(openedRow);
+    delete member.holidays;
+    delete member.circle_n;
     delete member.last_name;
     delete member.birthday;
     delete member.opened_season;
@@ -82,13 +85,13 @@ export default {
         own,
         items: results.map((r) => ({
           ...itemOut(r),
-          ...(r.held_season ? { heldOccasion: kindOfCode(r.held_season, bday) } : {}),
+          ...(r.held_season ? occasionLabel(r.held_season, bday, hols, "held") : {}),
           hiddenFrom: hidden.filter((h) => h.item_id === r.id).map((h) => h.group_id),
           goesWith: ownLinks.get(r.id) || [],
         })),
         // Just the brands. Who is giving one never comes back to the owner.
         giftCards: cards.filter((c) => GIFT_CARD_NAMES.has(c.brand)).map((c) => ({ brand: c.brand })),
-        received: receivedOut(all, bday),
+        received: receivedOut(all, bday, hols),
         // Whether your household sees what you got yourself (null: you're not in a household).
         gotSelfShared: await gotSelfShared(env, me.id),
         // Asked of everyone with wishes, marked or not. What was held only shows after a yes.
@@ -151,7 +154,7 @@ export default {
       ...(manage ? await (async () => {
         const { results: theirs } = await env.DB.prepare("SELECT * FROM items WHERE owner_id = ? AND removed_at IS NULL").bind(memberId).all();
         const mine = theirs.map(unsecret);
-        return { askOpened: openedAsk(openedRow, theirs), received: receivedOut(mine, bday), held: mine.filter((r) => r.held_season).map((r) => ({ id: r.id, title: r.title, held: r.held_season, heldOccasion: kindOfCode(r.held_season, bday) })) };
+        return { askOpened: openedAsk(openedRow, theirs), received: receivedOut(mine, bday, hols), held: mine.filter((r) => r.held_season).map((r) => ({ id: r.id, title: r.title, held: r.held_season, ...occasionLabel(r.held_season, bday, hols, "held") })) };
       })() : {}),
       giftCards: (await giftCardsFor(env, memberId, me.id)).map((c) => (surprise === "hide" ? { ...c, others: 0 } : c)),
       // Their household, if they chose to share it: what they got themselves lately.
@@ -355,15 +358,15 @@ export default {
     return { ok: true, count: res.meta.changes };
   },
 
-  // "Yes, I've opened my gifts" for a Christmas or birthday up to today (code, from askOpened). Now held wishes show
+  // "Yes, I've opened my gifts" for a holiday or birthday up to today (code, from askOpened). Now held wishes show
   // up under "Did you get this?". Answers the same whether or not anything was marked. as: someone you look after.
   async "POST list/opened"(req, env) {
     const me = await auth(req, env);
     const b = await body(req);
     const owner = await ownerFor(env, me, b.as);
     const code = Number(b.code);
-    const row = await env.DB.prepare("SELECT birthday FROM members WHERE id = ?").bind(owner).first();
-    if (!Number.isInteger(code) || code < 20200101 || code > lastOccasion(row).code) fail(400, "That day hasn't come yet.");
+    const row = await env.DB.prepare(`SELECT birthday, ${HOLIDAYS_SQL("members.id")} FROM members WHERE id = ?`).bind(owner).first();
+    if (!Number.isInteger(code) || code < 20200101 || code > (lastOccasion(row)?.code || 0)) fail(400, "That day hasn't come yet.");
     await env.DB.batch([
       env.DB.prepare("UPDATE members SET opened_season = MAX(opened_season, ?) WHERE id = ?").bind(code, owner),
       env.DB.prepare("UPDATE items SET held_secret = 0 WHERE owner_id = ? AND held_secret = 1 AND held_season <= ?").bind(owner, code),
