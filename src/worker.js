@@ -5,6 +5,7 @@
 import { CSP } from "./lib/csp.js";
 import { routes, inviteInfo, runSchedule, sharePage } from "./wishlist.js";
 import { json } from "./gemini.js";
+import { recordProblem } from "./lib/owner.js";
 import { LIMITS, burstOk, hit, ipOf } from "./limits.js";
 
 const HOST = "hints.alexisdavidson.org";
@@ -35,6 +36,15 @@ const tooMany = () => {
   return res;
 };
 
+// Something outside the API routes failed (they answer their own errors, src/wishlist.js handle): a share page, an
+// invite page, or a file. Saved to Settings > Inbox without the address, since those links are private.
+function broke(env, url, ctx, err) {
+  console.error("worker", err);
+  if (env.DB) ctx.waitUntil(recordProblem(env, { where: "Page", message: err?.message || String(err) }).catch(() => {}));
+  if (url.pathname.startsWith("/api/")) return json({ error: "Something went wrong. Try again." }, 500);
+  return new Response("Something went wrong. Try again in a minute.", { status: 500, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -43,7 +53,7 @@ export default {
       url.hostname = HOST;
       return Response.redirect(url.toString(), 301);
     }
-    const res = secure(await route(request, env, url, ctx));
+    const res = secure(await route(request, env, url, ctx).catch((err) => broke(env, url, ctx, err)));
     // Which deploy answered. The app compares it across API calls and offers a refresh when it changes.
     const version = env.CF_VERSION_METADATA?.id;
     if (version) res.headers.set("x-app-version", version);

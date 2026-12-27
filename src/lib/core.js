@@ -175,6 +175,11 @@ export async function pepperPins(env) {
   console.log(`peppered ${results.length} PIN hashes`);
 }
 
+// SQL and value for "any of these ids". D1 allows 100 bound values per query, so a list that grows with people,
+// circles or households goes in as one JSON value: `x IN (${ANY})` bound with anyOf(ids).
+export const ANY = "SELECT value FROM json_each(?)";
+export const anyOf = (ids) => JSON.stringify([...ids]);
+
 // Your nicknames for other people: Map of member id -> nickname.
 export async function nicknamesFor(env, meId) {
   const { results } = await env.DB.prepare("SELECT subject_id, nickname FROM nicknames WHERE author_id = ?").bind(meId).all();

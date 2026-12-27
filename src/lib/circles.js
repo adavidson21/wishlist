@@ -1,7 +1,7 @@
 // Circles: admins and co-admins, starting solo, join codes and invite link previews (inviteInfo).
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
 import { ipOf, LIMITS as ABUSE } from "../limits.js";
-import { LIMITS, fail, hashPin, lastNameOf, newId, newJoinCode, newMemberAllowed, now, rateLimit, text } from "./core.js";
+import { ANY, LIMITS, anyOf, fail, hashPin, lastNameOf, newId, newJoinCode, newMemberAllowed, now, rateLimit, text } from "./core.js";
 import { newLinkToken, sha256 } from "./looked-after.js";
 import { pinValue, signIn } from "./members.js";
 
@@ -46,16 +46,15 @@ export async function adminIds(env, groupId) {
 export async function adminsFor(env, groupIds) {
   const out = new Map();
   if (!groupIds.length) return out;
-  const marks = groupIds.map(() => "?").join(",");
   const [{ results: mains }, { results: co }] = await Promise.all([
     env.DB.prepare(
       `SELECT g.id, g.created_by AS admin, EXISTS (SELECT 1 FROM group_members WHERE group_id = g.id AND member_id = g.created_by) AS inIt
-         FROM groups g WHERE g.id IN (${marks})`,
-    ).bind(...groupIds).all(),
+         FROM groups g WHERE g.id IN (${ANY})`,
+    ).bind(anyOf(groupIds)).all(),
     env.DB.prepare(
       `SELECT a.group_id, a.member_id FROM group_admins a JOIN group_members gm ON gm.group_id = a.group_id AND gm.member_id = a.member_id
-        WHERE a.group_id IN (${marks}) ORDER BY a.added_at`,
-    ).bind(...groupIds).all(),
+        WHERE a.group_id IN (${ANY}) ORDER BY a.added_at`,
+    ).bind(anyOf(groupIds)).all(),
   ]);
   for (const g of mains) {
     const main = g.admin && g.inIt ? g.admin : await adminOf(env, g.id);

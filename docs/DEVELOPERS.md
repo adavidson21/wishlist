@@ -101,11 +101,14 @@ Screens move from HTML strings (`innerHTML` with `esc()` on every value) to lit-
 | `social.js` | peeks (newest open wishes for Circles) |
 | `notifications.js` | push/*, seen, stale/ok |
 | `profile.js` | profile |
+| `health.js` | health (is Hints up, for the outside checks) |
 | `owner.js` | problem reports, notes, owner/* (the owner dashboard) |
 
 `src/lib/` holds what the routes share. `core.js` (ids, dates, PIN hashing, limits, shared constants) imports nothing from the other `lib` files, so its constants are ready before they load; keep it that way. The others import what they need from each other, which is fine for functions. A `const` that another file reads at load time (not inside a function) must come from `core.js`.
 
 **Occasions** live in `occasions.js`: which kinds exist (`KINDS`), the holidays a circle can keep (`HOLIDAYS`, `circle_occasions`; load a person's with `HOLIDAYS_SQL` and read them with `holidaysOf()`), each person's upcoming occasions (`occasionsFor`), which one a mark or budget is filed under (`pickOccasion`), and which dates have one budget per household (`householdBudgetAt`). Each occasion the app gets has `code` (YYYYMMDD, the `season` columns), `kind`, `kinds`, `name` and the older `christmas` / `birthday` flags. Ask this file instead of checking for Dec 25 elsewhere; `test/occasions.test.mjs` pins how they work.
+
+**Lists of ids in a query:** D1 fails any query with more than 100 bound values, so a list that grows (people, circles, households) goes in as one: `x IN (${ANY})` bound with `anyOf(ids)` (`core.js`). Never loop over people or wishes with a query each: load what they share once, then check in memory (`ideaViewer()` and `seesIdea()`, `giftsBy()`). `test/harness.mjs` fails a query over the limit, and `test/scale.test.mjs` fails when a main screen's query count grows with the number of people or ideas.
 
 **Adding a route:** add it to the right file in `src/api/`, then to `ROUTES` in `test/surprise.test.mjs` (see Tests). `npm run check` fails on a route key used twice.
 
@@ -197,6 +200,14 @@ All the numbers live in `src/limits.js` (`LIMITS`), counted in the `rate_limits`
 - **Outbound fetches** (store pages, photos) only go to normal public sites: no IP addresses, internal names or odd ports, every redirect checked, at most 1.5 MB read.
 - **Headers:** every response gets nosniff, no framing, HSTS, a strict referrer policy and a locked-down permissions policy.
 - Over a limit, the API answers 429 with a friendly message the app shows as is.
+
+## Knowing when something breaks
+
+- **Settings > Inbox** (whoever runs Hints) collects API errors, errors the app reports, share pages that fail, and jobs that fail in the hourly run (`job()` in `src/lib/notify.js`). The 9 am run sends one notification if anything came up in the last day.
+- **`GET /api/health`** (`src/api/health.js`): 200 when the database answers and an hourly run has finished in the last 3 hours, 503 when the run is late, 500 when the database can't be read.
+- **Uptime check** (`.github/workflows/uptime.yml`): asks for it every hour from outside Cloudflare. A red run means GitHub emails about it. The release workflow asks too, right after deploying.
+- **Logs:** Cloudflare > Workers > wishlist > Observability keeps what the Worker logs for a few days (`observability` in `wrangler.jsonc`). Visited addresses aren't logged (`invocation_logs: false`), because invite and share links are private; don't log them.
+- **Undo a release:** Cloudflare > Workers > wishlist > Deployments > roll back. Migrations stay applied, so check what the new ones changed first: indexes and new tables are fine to leave, but one that moved data (0073_life_dates moves household anniversaries) means the older version won't find it.
 
 ## Backups and restore
 

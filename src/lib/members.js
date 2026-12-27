@@ -48,7 +48,7 @@ async function pinMissed(env, member) {
   }
   if (all === ABUSE.pinMissesPerHour) {
     const owner = await appOwner(env).catch(() => null);
-    if (owner) jobs.push(pushTo(env, owner, {
+    if (owner) jobs.push(pushTo(env, owner.id, {
       title: "Lots of wrong PINs on Hints",
       body: `${all} wrong PINs in the last hour. Sign-in is tightened up for the rest of the hour.`,
       url: "/#settings", tag: "pinlockdown",
@@ -333,16 +333,16 @@ export async function auth(request, env) {
   const token = request.headers.get("x-wishlist-token");
   if (!token) fail(401, "Not signed in.");
   const me = await env.DB.prepare(
-    "SELECT m.id, m.name, m.last_name, m.pin_hash, m.onboarded_at, m.pin_cleared_by, m.pin_cleared_at, m.created_at, m.ai_trusted FROM devices d JOIN members m ON m.id = d.member_id WHERE d.token = ?",
+    "SELECT m.id, m.name, m.last_name, m.pin_hash, m.onboarded_at, m.pin_cleared_by, m.pin_cleared_at, m.created_at, m.ai_trusted, d.last_seen FROM devices d JOIN members m ON m.id = d.member_id WHERE d.token = ?",
   )
     .bind(token)
     .first();
   if (!me) fail(401, "Signed out. Open your invite or sign-in link again.");
   forScope(me);
   // Touch last_seen at most once a day to keep writes low.
-  await env.DB.prepare("UPDATE devices SET last_seen = ? WHERE token = ? AND last_seen < ?")
-    .bind(now(), token, new Date(Date.now() - 86_400_000).toISOString())
-    .run();
+  if (me.last_seen < new Date(Date.now() - 86_400_000).toISOString()) {
+    await env.DB.prepare("UPDATE devices SET last_seen = ? WHERE token = ?").bind(now(), token).run();
+  }
   return {
     id: me.id, name: me.name, lastName: me.last_name || null, hasPin: !!me.pin_hash, onboarded: !!me.onboarded_at, token,
     pinClearedBy: me.pin_cleared_by || null, pinClearedAt: me.pin_cleared_at || null,

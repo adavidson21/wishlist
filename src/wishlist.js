@@ -41,12 +41,13 @@ import lookedAfter from "./api/looked-after.js";
 import notifications from "./api/notifications.js";
 import profile from "./api/profile.js";
 import owner from "./api/owner.js";
+import health from "./api/health.js";
 export { sharePage } from "./lib/share.js";
 export { inviteInfo } from "./lib/circles.js";
 export { runSchedule } from "./lib/notify.js";
 
 // Every API route, by "METHOD action". Each area's routes live in src/api/.
-export const handlers = { ...account, ...social, ...wishes, ...gifts, ...circles, ...households, ...lookedAfter, ...notifications, ...profile, ...owner };
+export const handlers = { ...account, ...social, ...wishes, ...gifts, ...circles, ...households, ...lookedAfter, ...notifications, ...profile, ...owner, ...health };
 
 // Actions that never change a person, household or circle, so there is nothing new to copy to Accounts after them.
 // These are most of what people do (wishes, gifts), and each copy costs D1 work in both apps. Anything left
