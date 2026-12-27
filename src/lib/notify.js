@@ -1,5 +1,6 @@
 // Notifications (Web Push) and the hourly and nightly schedule (runSchedule).
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
+import { linkStatsSweep } from "./link-stats.js";
 import { LIMITS as ABUSE } from "../limits.js";
 import { sendPush } from "../push.js";
 import { syncAll } from "../accounts.js";
@@ -337,6 +338,7 @@ export async function runSchedule(env) {
     // Problems and notes: handled ones after 90 days, problems that stopped happening after 90 days.
     const old = new Date(Date.now() - 90 * 86_400_000).toISOString();
     await env.DB.prepare("DELETE FROM reports WHERE done_at < ?1 OR (kind = 'error' AND last_at < ?1)").bind(old).run().catch(() => {});
+    await linkStatsSweep(env).catch((err) => console.error("link stats sweep", err));
     await feedSweep(env).catch((err) => console.error("feed sweep", err));
     await chatSweep(env).catch((err) => console.error("chat sweep", err));
     // Once a night is enough for these, and each reads a lot (D1 bills every row looked at):

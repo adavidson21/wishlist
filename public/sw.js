@@ -15,6 +15,7 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === "POST" && url.pathname === "/share" && url.origin === self.location.origin) return e.respondWith(takeShare(e.request));
   if (e.request.method !== "GET" || url.pathname.startsWith("/api/")) return;
   e.respondWith(
     fetch(e.request)
@@ -26,6 +27,23 @@ self.addEventListener("fetch", (e) => {
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("/")))
   );
 });
+
+// Android's Share menu (share_target in the manifest) posts here: a link, words, or a picture such as a screenshot. The
+// picture never leaves the phone at this step: it waits in its own cache for the page, which opens the add card with it
+// (openPendingShare in js/core.js). Without this worker the server answers instead (src/worker.js), with no picture.
+async function takeShare(request) {
+  const to = new URL("/", self.location.origin);
+  try {
+    const form = await request.formData();
+    for (const k of ["share_title", "share_text", "share_url"]) { const v = form.get(k); if (typeof v === "string" && v) to.searchParams.set(k, v.slice(0, 2000)); }
+    const photo = form.get("share_photo");
+    if (photo && typeof photo !== "string" && photo.size) {
+      await (await caches.open("hints-share")).put("/shared-photo", new Response(photo, { headers: { "content-type": photo.type || "image/jpeg" } }));
+      to.searchParams.set("share_photo", "1");
+    }
+  } catch {}
+  return Response.redirect(to.href, 303);
+}
 
 // Notifications (sent by src/push.js): { title, body, url, tag, badge? }. Tapping one opens that screen in the app.
 // badge: how many new wishes, shown on the home screen icon where the phone supports it.

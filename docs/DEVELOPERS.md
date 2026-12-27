@@ -47,6 +47,8 @@ test/                 node:test suites; harness.mjs (light) and worker-harness.m
 | `welcome.js` | Landing page, invites and joining, sign-in and PINs, welcome tour, install nudge |
 | `my-list.js` | My list |
 | `add.js` | The Add sheet, Which one? (size and color), autofill from a link |
+| `add-card.js` | The one box and the small card a new wish starts with |
+| `words.js` | Reads size, color, price and how many from typed words. Imports nothing |
 | `circles.js` | Circles tab, done shopping, household shopping, invites |
 | `person.js` | Someone's list, pet and household pages, people you look after |
 | `budget.js` | Gifts tab: budgets, purchases, private ideas, gift history, budget guide |

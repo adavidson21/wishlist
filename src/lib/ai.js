@@ -1,5 +1,6 @@
 // Gemini helpers: iPhone Share button quick add, name cleanup, photo to suggestions, details refresh, price and category guesses.
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
+import { countLink } from "./link-stats.js";
 import { callGemini } from "../gemini.js";
 import { LIMITS as ABUSE } from "../limits.js";
 import { PROMPT_STORE_LIST, STORE_KEYS, isBlocked, isBrandHost, storeFor, STORES, cleanBrandDomain } from "../stores.js";
@@ -59,6 +60,7 @@ export async function quickAdd(req, env) {
   try {
     const ai = await underLimit(env, `preview:${me.id}`, ABUSE.previewPerMember);
     p = await previewLink(env, url, { ai, hint: hint.slice(0, 150) });
+    await countLink(env, p);
   } catch (err) {
     console.log("quickadd preview failed", String(err?.message || err));
   }

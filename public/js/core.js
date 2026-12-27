@@ -878,19 +878,31 @@ document.querySelectorAll(".tab[data-tab]").forEach((b) => (b.onclick = () => {
 $("#addTab").onclick = () => addThing();
 
 // ---------- links from other apps ----------
-// Share sheet (installed app on Android): the OS opens /?share_url=...&share_text=... (see manifest share_target).
+// Share sheet (installed app on Android): the OS posts to /share (manifest share_target), the service worker keeps a shared
+// picture and opens /?share_url=...&share_text=...&share_photo=1.
 // Store apps like TikTok Shop often put the link inside share_text, so keep every part and let splitShared() sort it out.
+let pendingPhoto = false;
 let pendingShare = (() => {
   const q = new URLSearchParams(location.search);
   const parts = ["share_title", "share_text", "share_url"].map((k) => q.get(k) || "").filter(Boolean);
-  if (!parts.length) return "";
+  pendingPhoto = q.get("share_photo") === "1";
+  if (!parts.length && !pendingPhoto) return "";
   history.replaceState(null, "", location.pathname + location.hash);
   return parts.join(" ");
 })();
-function openPendingShare() {
-  if (!pendingShare || !state.me || !getToken()) return;
-  const raw = pendingShare;
+async function openPendingShare() {
+  if ((!pendingShare && !pendingPhoto) || !state.me || !getToken()) return;
+  const raw = pendingShare, photo = pendingPhoto;
   pendingShare = "";
+  pendingPhoto = false;
+  // A link says more than a picture of it. A screenshot alone goes to "Is it one of these?".
+  if (photo) {
+    const box = await caches.open("hints-share").catch(() => null), hit = await box?.match("/shared-photo");
+    const file = await hit?.blob();
+    await box?.delete("/shared-photo");
+    if (file && !/https?:\/\/\S/i.test(raw)) return addThing(undefined, { photo: file });
+  }
+  if (!raw) return;
   addThing(undefined, { carry: { url: raw }, fill: true });
 }
 // Paste a link anywhere in the app (not into a box) to start a new wish with it.

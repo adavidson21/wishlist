@@ -183,3 +183,38 @@ test("two links pasted at once: Add both saves each; a tap outside keeps what wa
   assert.equal(await box.inputValue(), "");
   await done();
 });
+
+test("a picture shared from another app opens the add card with it; a shared link opens with the link", async () => {
+  const { page, go, done, form } = await start(390);
+  await page.route("**/api/identify", (r) => r.fulfill({ json: { suggestions: [] } }));
+  await go("mine");
+  // What the service worker leaves behind (takeShare in public/sw.js).
+  await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(globalThis.atob(b64), (c) => c.charCodeAt(0));
+    await (await globalThis.caches.open("hints-share")).put("/shared-photo", new Response(bytes, { headers: { "content-type": "image/png" } }));
+  }, PNG.toString("base64"));
+  await page.goto(`${page.url().split("#")[0]}?share_photo=1`);
+  await page.locator(".acard-pic img").waitFor();
+  await form.locator("[name=title]").waitFor(); // nothing matched, so it asks for the name
+  assert.equal(await page.evaluate(async () => (await (await globalThis.caches.open("hints-share")).keys()).length), 0, "the picture isn't kept");
+  await page.goto(`${page.url().split(/[?#]/)[0]}?share_text=${encodeURIComponent("Look! https://www.target.com/p/fig")}`);
+  await page.locator(".acard").getByText("$20 at Target").waitFor();
+  await done();
+});
+
+for (const width of [390, 1280]) {
+  test(`${width}px: "I want this too" copies someone's wish to your list, without their size or notes`, async () => {
+    const { app, page, go, done, rows, sheet } = await start(width);
+    const kayak = app.w.item(app.w.sam, "Kayak");
+    app.w.run("UPDATE items SET price_cents = 30000, size = 'L', notes = 'for the lake', brand = 'Pelican' WHERE id = ?", kayak);
+    await go(`person/${app.w.sam.id}`);
+    await page.locator("#view").getByText("Kayak").first().click();
+    await page.locator("[data-me-too]").click();
+    await sheet.waitFor({ state: "hidden" });
+    assert.deepEqual(rows("title, price_cents, size, notes, brand, draft"), [{ title: "Kayak", price_cents: 30000, size: null, notes: null, brand: "Pelican", draft: 0 }]);
+    await page.locator("#toast").getByRole("button", { name: "View" }).click();
+    await page.locator("#view").getByText("Kayak").first().waitFor();
+    assert.match(page.url(), /#mine$/);
+    await done();
+  });
+}

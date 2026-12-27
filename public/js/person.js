@@ -6,7 +6,7 @@ import { $, DI, LOCK } from "./base.js";
 import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, STAR, addedOn, hash, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, occasionsOf, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
 import { DOTS, giftBox, guidedThisVisit, party, tourEl, wireGiftBox } from "./welcome.js";
 import { CHECK_SM, FILTER_I, LINK_I, MINE_TOOLS_AT, ownOrder, simpleBtn, simpleText } from "./my-list.js";
-import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, cardSub, cardTitle, detailChips, editItem, lkCard, linkBadge, lkStatus, rangeLabel, squarePhoto } from "./add.js";
+import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, cardSub, cardTitle, detailChips, editItem, lkCard, linkBadge, linkKey, lkStatus, rangeLabel, squarePhoto } from "./add.js";
 import { HANDOFF_I, MY_PEOPLE, SEND, forWho, markSeen, personBudget, pickedCircle, sendPersonalInvite, shareInvite } from "./circles.js";
 import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ideaRow, openBudgetFor, openHhSheet, openJustMe, openPurchase, paintGivenCard, stepPill, viewOcc, wireIdeaCards, wireIdeaRows, xmasYear } from "./budget.js";
 import { giveGiftCard, heldCard, pickGiftCards, gotSelfSection, openedCard, receivedSection, shareOutside, theirGiftCards, wireOpened, wireReceived } from "./sharing.js";
@@ -1179,6 +1179,7 @@ function wishDetails(card, kind, i, name) {
       ${kind === "item" && i.thinking && !i.claim && !i.removed ? html`<p class="think-line">${raw(DI("thought", 18))}<span>${thinkWho(i.thinking)} thinking about it. Anyone can still get it.</span></p>` : nothing}
       ${kind !== "item" ? nothing : i.also ? alsoLine(i)
         : i.claim && !i.claim.mine && !i.removed ? html`<p class="wd-meta"><button class="linkbtn" type="button" data-also-got=${i.id}>I bought this too</button></p>` : nothing}
+      ${kind === "item" && !i.removed ? html`<p class="wd-meta"><button class="linkbtn" type="button" data-me-too>I want this too</button></p>` : nothing}
       ${btns.length ? html`<div class="wd-actions">
         ${btns.map((b, n) => html`<button type="button" class=${b.className} data-wd=${n} aria-label=${b.getAttribute("aria-label") || nothing}>${raw(b.innerHTML)}</button>`)}
       </div>` : nothing}
@@ -1186,6 +1187,7 @@ function wishDetails(card, kind, i, name) {
     const live = el.querySelector("[data-live]");
     if (live && liveSeen.get(key)) paintLive(live, liveSeen.get(key));
     el.querySelectorAll("[data-wd]").forEach((b) => (b.onclick = () => { closeSheet(); btns[+b.dataset.wd].click(); }));
+    el.querySelector("[data-me-too]")?.addEventListener("click", (e) => wantToo(i, e.currentTarget));
     el.querySelector("[data-also-got]")?.addEventListener("click", () => boughtToo(i));
     el.querySelector("[data-also-back]")?.addEventListener("click", () => notMineToo(i));
     el.querySelectorAll("[data-wd-link]").forEach((b) => {
@@ -1200,6 +1202,22 @@ function wishDetails(card, kind, i, name) {
     });
     el.querySelector(".wd-img img")?.addEventListener("error", (e) => { const box = e.target.parentElement; box.classList.remove("photo"); box.innerHTML = iconTile(i.title, i.id); });
   });
+}
+
+// "I want this too": a copy on your own wish list. Their size, color, notes and own photo stay theirs.
+async function wantToo(i, btn) {
+  const mine = i.url && (state.myItems || []).find((o) => o.url && linkKey(o.url) === linkKey(i.url));
+  if (mine) return toast(mine.draft ? "It's already in your Maybe list" : "It's already on your wish list");
+  btn.disabled = true;
+  try {
+    const { id } = await api("item/save", { title: i.title, url: i.url, price: priceIn(i.price_cents), priceAuto: i.price_auto ? (i.price_guess ? "guess" : true) : false,
+      priceRange: i.price_range, brand: i.brand || "", category: i.category, image: i.own_photo ? undefined : i.image_url || undefined, publish: true });
+    closeSheet();
+    buzz();
+    state.stale = true;
+    toast("Added to your wish list", () => api("item/remove", { id }).then(() => { state.stale = true; }, (e) => oops(e)), "Undo", false,
+      { label: "View", fn: () => { state.mineView = "list"; state.mineViewPinned = true; state.flash = id; setTab("mine"); } });
+  } catch (e) { btn.disabled = false; oops(e); }
 }
 
 // "I'll get this" is one tap: marked for their next occasion at the listed price, with Undo, and Edit for the price,

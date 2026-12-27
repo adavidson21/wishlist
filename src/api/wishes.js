@@ -17,6 +17,7 @@ import {
   IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, ITEM_VISIBLE_SECRET, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,
   knownPeople, link, linkInfo, openedAsk, priceAuto, profileOf, settleReceived, sharesGroup, snapshotGifts, unsecret,
 } from "../lib/members.js";
+import { countLink } from "../lib/link-stats.js";
 import { groupGiftStarted } from "../lib/notify.js";
 import { NAME_PROMPT, NAME_SCHEMA } from "../lib/name-prompt.js";
 import { decode } from "../lib/product-page.js";
@@ -868,11 +869,14 @@ export default {
   },
 
   // Autofill: read a product link and return its name and price (nothing is saved).
-  async "POST preview"(req, env) {
+  async "POST preview"(req, env, _url, ctx) {
     const me = await auth(req, env);
     const { url, hint } = await body(req);
     await rateLimit(env, `preview:${me.id}`, ABUSE.previewPerMember, "That's a lot of links for now. Type the details in, or try again in a bit.");
-    return previewLink(env, url, { ai: true, hint: typeof hint === "string" ? hint.slice(0, 150) : "" });
+    const p = await previewLink(env, url, { ai: true, hint: typeof hint === "string" ? hint.slice(0, 150) : "" });
+    const counted = countLink(env, p);
+    if (ctx?.waitUntil) ctx.waitUntil(counted); else await counted;
+    return p;
   },
 
   // The ✨ button: Gemini rewrites a messy wish name into a short, clear one. Nothing is saved.
