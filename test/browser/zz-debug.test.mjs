@@ -1,18 +1,20 @@
 import { test } from "node:test";
 import { launch } from "./browser.mjs";
 import { serve } from "./server.mjs";
-/* global document, navigator */
+/* global document */
 for (const sw of ["allow", "block"]) test(`debug ${sw}`, async () => {
   const browser = await launch();
   const app = await serve((w) => { const c = w.circle("Crew"); w.a = w.person("Alexis", { circle: c }); w.s = w.person("Sam", { circle: c }); });
+  setTimeout(() => { console.log("DBG gave up"); process.exit(1); }, 45000).unref();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce", serviceWorkers: sw });
   await ctx.addInitScript((t) => { localStorage.setItem("wishlist-token", t); for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1"); }, app.w.a.token);
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); page.setDefaultTimeout(8000);
   const say = (...a) => console.log(`DBG ${sw}`, ...a.map((x) => JSON.stringify(x)));
   page.on("pageerror", (e) => say("pageerror", e.message, e.stack));
   page.on("console", (m) => say("console", m.text()));
   page.on("requestfailed", (r) => say("failed", r.url(), r.failure()));
   page.on("response", (r) => { if (r.url().includes("/api/")) say("api", r.url().slice(-40), r.status(), r.fromServiceWorker()); });
+  const ev = page.evaluate.bind(page); page.evaluate = (...a) => Promise.race([ev(...a), new Promise((k) => setTimeout(() => k("EVAL HUNG"), 7000))]);
   await page.goto(`${app.url}/#person/${app.w.s.id}`);
   await page.locator("#view .person-layout").waitFor();
   await page.waitForTimeout(2500);
@@ -29,5 +31,5 @@ for (const sw of ["allow", "block"]) test(`debug ${sw}`, async () => {
   await page.goto(`${app.url}/#mine`); await page.waitForTimeout(500);
   await page.route("**/api/**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
   say("routed", await page.evaluate(() => fetch("/api/me").then((r) => r.status)));
-  await browser.close(); await app.close();
+  await browser.close(); app.close().catch(() => {});
 });

@@ -4,7 +4,7 @@
 // Opens from the gear on Profile. Phones get a menu (#settings) and each section is its own page
 // (#settings/look, notify, signin, list, circles, household, help, account, inbox); wide screens show a side list.
 import { $, DI } from "./base.js";
-import { BACK, CHECK, DOWN, PLUS, SPIN, TEXT_KEY, api, appVersion, ask, avatar, buzz, closeSheet, createPasskey, esc, everyone, groupName, heroTitle, householdAuto, householdLabel, justMePeople, load, multi, myHouseholdId, oops, openSheet, others, passkeyOk, personName, photoRowHtml, pinField, plural, refreshMe, render, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
+import { BACK, CHECK, DOWN, PLUS, SPIN, TEXT_KEY, api, appVersion, ask, avatar, buzz, closeSheet, createPasskey, esc, everyone, groupName, heroTitle, householdAuto, householdLabel, justMePeople, load, multi, myHouseholdId, oops, openSheet, others, passkeyOk, personName, photoRowHtml, pinField, plural, refreshMe, render, sayError, setHero, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
 import { installDue, installPrompt, isAppleMobile, isStandalone, myLinkUrl, oneNudge, openTour, party, signOutHere, startInstall } from "./welcome.js";
 import { onPhone } from "./my-list.js";
 import { COPY, hhActs, inviteBtn, notJoined, openHouseholds, openInvite, peopleNames, setupSummary, setupTodo, startCircleSheet, wireInviteBtns } from "./circles.js";
@@ -136,7 +136,7 @@ export function paintPushNudge() {
       oneNudge();
       if (ok) toast("Notifications are on. Change them anytime in Settings.");
       else { try { localStorage.setItem(PUSH_NUDGE_KEY, JSON.stringify({ off: true })); } catch {} toast("No problem. You can turn them on in Settings."); }
-    } catch (err) { oops(err.message || "That didn't work. Try again."); btn.disabled = false; }
+    } catch (err) { oops(err); btn.disabled = false; }
   };
   $("#pushLater", slot).onclick = () => {
     const st = readPushNudge(), snoozes = (st.snoozes || 0) + 1;
@@ -173,7 +173,7 @@ async function paintPush(card) {
       try {
         if (await enablePush()) toast("Notifications are on");
         paintPush(card);
-      } catch (err) { oops(err.message || "That didn't work. Try again."); b.disabled = false; }
+      } catch (err) { oops(err); b.disabled = false; }
     };
     return;
   }
@@ -222,7 +222,7 @@ function paintMyLink(card, fresh = null) {
       state.me.hasLink = !!token;
       paintMyLink(card, token);
       if (!on) toast("Sign-in link turned off");
-    } catch (e) { toast(e.message); }
+    } catch (e) { oops(e); }
   };
   $("#myLinkNew", card)?.addEventListener("click", () => set(true));
   $("#myLinkOff", card)?.addEventListener("click", () => set(false));
@@ -241,12 +241,12 @@ function paintPasskeys(card) {
       <button class="btn small quiet danger" type="button" data-pk=${p.id}>Remove</button></div>`)}
     <button class="btn wide" type="button" id="pkAdd" style=${`margin-top:${list.length ? 12 : 0}px`}>${list.length ? "Add a passkey on this device" : "Save a passkey"}</button>`);
   $("#pkAdd", card).onclick = async () => {
-    try { if (await createPasskey()) { toast("Passkey saved"); paintPasskeys(card); } } catch (e) { toast(e.message); }
+    try { if (await createPasskey()) { toast("Passkey saved"); paintPasskeys(card); } } catch (e) { oops(e); }
   };
   card.querySelectorAll("[data-pk]").forEach((b) => (b.onclick = async () => {
     if (!(await ask("Remove this passkey? You can still sign in with your PIN or sign-in link.", { yes: "Remove", danger: true }))) return;
     try { state.me.passkeys = (await api("passkey/remove", { id: b.dataset.pk })).passkeys; toast("Passkey removed"); paintPasskeys(card); }
-    catch (e) { toast(e.message); }
+    catch (e) { oops(e); }
   }));
 }
 
@@ -283,7 +283,7 @@ function paintAddKey(card, fresh = null) {
       state.me.hasAddKey = !!key;
       paintAddKey(card, key);
       if (!on) toast("Add to Hints turned off");
-    } catch (e) { toast(e.message); }
+    } catch (e) { oops(e); }
   };
   $("#addKeyNew", card)?.addEventListener("click", () => set(true));
   $("#addKeyOff", card)?.addEventListener("click", () => set(false));
@@ -840,7 +840,7 @@ export function openCircleManage(gid) {
       if (!(await ask(self ? `Step down as an admin of ${g.name}? You'll stay in the circle.` : `Take away ${who}'s admin rights in ${g.name}? They'll stay in the circle.`, { yes: self ? "Step down" : "Remove admin", danger: true }))) return;
       b.disabled = true;
       try { await api("family/admin", { groupId: gid, memberId: id, on: false }); await reload(self ? `You're not an admin of ${g.name} anymore` : `${who} isn't an admin anymore`); }
-      catch (e) { toast(e.message); b.disabled = false; }
+      catch (e) { oops(e); b.disabled = false; }
     }));
   });
 }
@@ -912,7 +912,7 @@ export function openAddFrom(gid) {
       add.disabled = true;
       let res;
       try { res = await api("family/add", { groupId: gid, memberIds: ids }); }
-      catch (e) { const err = $(".err", el); err.textContent = e.message; err.hidden = false; add.disabled = false; return; }
+      catch (e) { const err = $(".err", el); err.textContent = sayError(e); err.hidden = false; add.disabled = false; return; }
       closeSheet();
       // People who use Hints are asked first; people someone looks after go straight in.
       const asked = res?.asked || 0, added = res?.added ?? ids.length;
@@ -948,7 +948,7 @@ export function wireCircleInvites(root) {
         await refreshMe();
         if (accept) { buzz(); party(); toast(`You're in ${r.group?.name || "the circle"}`); } else toast("Okay, you're not joining.");
         render();
-      } catch (e) { const err = $(".err", card); err.textContent = e.message; err.hidden = false; btn.disabled = false; }
+      } catch (e) { const err = $(".err", card); err.textContent = sayError(e); err.hidden = false; btn.disabled = false; }
     };
     $("[data-ci-yes]", card).onclick = (e) => answer(true, e.currentTarget);
     $("[data-ci-no]", card).onclick = (e) => answer(false, e.currentTarget);
@@ -976,7 +976,7 @@ export function wireHhInvites(root, after = () => render()) {
           if (r.kept?.length) setTimeout(() => toast(`Your household already had a budget for ${peopleNames(r.kept)}, so that one stays.`), 900);
         } else toast("Okay, you're not in their household.");
         after();
-      } catch (e) { const err = $(".err", card); err.textContent = e.message; err.hidden = false; btn.disabled = false; }
+      } catch (e) { const err = $(".err", card); err.textContent = sayError(e); err.hidden = false; btn.disabled = false; }
     };
     $("[data-hh-yes]", card).onclick = (e) => answer(true, e.currentTarget);
     $("[data-hh-no]", card).onclick = (e) => answer(false, e.currentTarget);
@@ -1094,7 +1094,7 @@ function wireHousehold(v, reload) {
     (el) => el.querySelectorAll("[data-hh-in]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
       try { const r = await api("household/add", { memberId: b.dataset.hhIn }); buzz(); reload(askedMsg(r, personName(b.dataset.hhIn)) || `Added ${personName(b.dataset.hhIn)} to your household`); }
-      catch (e) { const err = $(".err", el); err.textContent = e.message; err.hidden = false; b.disabled = false; }
+      catch (e) { const err = $(".err", el); err.textContent = sayError(e); err.hidden = false; b.disabled = false; }
     })));
   });
   if (!hh) return;

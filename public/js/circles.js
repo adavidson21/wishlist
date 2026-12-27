@@ -5,7 +5,7 @@
 // "seen", POST seen) so it's the same on every device. This device's old local copy is sent up once
 // (copySeenOnce) so nobody's badges reset, and still fills in for anyone the server doesn't have yet.
 import { $, DI, LOCK } from "./base.js";
-import { BACK, CHECK, CHEV, DOODLE, ME_FRESH_MS, PLUS, STAR, api, ask, avatar, buzz, closeSheet, daysUntil, dupeHtml, dupeTag, esc, everyone, group, groupName, helpQ, heroTitle, householdAuto, householdLabel, iconTile, inDays, justMePeople, loadTracker, meAt, money, multi, myHouseholdId, occName, offAppTag, oops, openSheet, others, personName, photoRowHtml, photoTile, plural, reduceMotion, refreshMe, render, renderLive, setHero, sidePrice, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
+import { BACK, CHECK, CHEV, DOODLE, ME_FRESH_MS, PLUS, STAR, api, ask, avatar, buzz, closeSheet, daysUntil, dupeHtml, dupeTag, esc, everyone, group, groupName, helpQ, heroTitle, householdAuto, householdLabel, iconTile, inDays, justMePeople, loadTracker, meAt, money, multi, myHouseholdId, occName, offAppTag, oops, openSheet, others, personName, photoRowHtml, photoTile, plural, reduceMotion, refreshMe, render, sayError, renderLive, setHero, sidePrice, setTab, sheet, state, tileAvatar, tip, toast, wireForm, wirePhotoRow } from "./core.js";
 import { giftBox, party, readPasted, wireGiftBox } from "./welcome.js";
 import { CHECK_SM, CLOSE_I, SEARCH_I, onPhone } from "./my-list.js";
 import { gotoLinked } from "./add.js";
@@ -596,7 +596,7 @@ export function openHouseholds(gid) {
     render();
     openHouseholds(gid);
   };
-  const showErr = (el, e) => { const err = $(".err", el); err.textContent = e.message; err.hidden = false; };
+  const showErr = (el, e) => { const err = $(".err", el); err.textContent = sayError(e); err.hidden = false; };
   openSheet(html`<button class="back" type="button" id="hhToManage" style="margin-bottom:6px">${raw(BACK)} Manage ${g.name}</button>
     <h3>Households in ${g.name}${raw(tip("People who live or gift together, like Mom & Dad. As admin you can set these up for everyone in the circle."))}</h3>
     <div class="err" hidden></div>
@@ -962,7 +962,7 @@ export function sendPersonalInvite(id) {
     const err = $(".err", el);
     err.hidden = true;
     let res;
-    try { res = await api("managed/invite", { memberId: id }); } catch (e) { err.textContent = e.message; err.hidden = false; return; }
+    try { res = await api("managed/invite", { memberId: id }); } catch (e) { err.textContent = sayError(e); err.hidden = false; return; }
     mark();
     state.stale = true;
     const link = `${location.origin}/join/${encodeURIComponent(g.code)}?from=${encodeURIComponent(state.me.id)}&hi=${encodeURIComponent(res.token)}`;

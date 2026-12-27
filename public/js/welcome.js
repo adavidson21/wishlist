@@ -892,7 +892,7 @@ export function openTour() {
     try {
       if (await enablePush()) { b.textContent = "Notifications are on"; party(); go(idx + 1 < slides.length ? idx + 1 : idx); }
       else { b.textContent = "Okay, maybe later"; }
-    } catch (err) { oops(err.message || "That didn't work. Try again."); b.disabled = false; }
+    } catch (err) { oops(err); b.disabled = false; }
   });
 
   next.onclick = async () => {

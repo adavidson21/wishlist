@@ -344,7 +344,7 @@ function wirePasskeyNudge(root) {
   const hide = () => { try { localStorage.setItem(PK_NUDGE, "1"); } catch {} card.remove(); };
   $("#pkNudgeNo", card).onclick = hide;
   $("#pkNudgeGo", card).onclick = async () => {
-    try { if (await createPasskey()) { toast("Passkey saved"); hide(); } } catch (e) { toast(e.message); }
+    try { if (await createPasskey()) { toast("Passkey saved"); hide(); } } catch (e) { oops(e); }
   };
 }
 const shareRow = () => !state.groups.length ? `${passkeyNudge()}<div class="starter slide" style="margin:22px 0 6px"><strong>Share your list</strong>

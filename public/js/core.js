@@ -562,7 +562,7 @@ export async function passkeySignIn() {
     } }), { returning: true });
   } catch (e) {
     if (credCancelled(e)) return;
-    oops(e.message || "That passkey didn't work. Try again.");
+    oops(e);
   }
 }
 export const passkeyBtn = () => (passkeyOk() ? '<p style="text-align:center;margin:12px 0 0"><button class="btn quiet" type="button" id="passkeyIn">Sign in with a passkey</button></p>' : "");
@@ -598,7 +598,7 @@ function reportProblem(message, { stack = "", where = "" } = {}) {
 // written for people. The browser's own kinds ("Cannot read properties of undefined") are a bug in the app: catching
 // one hides it from the listeners below, so report it here and say something plain instead.
 const BUGS = [TypeError, ReferenceError, RangeError, SyntaxError];
-function sayError(e) {
+export function sayError(e) {
   if (!BUGS.some((B) => e instanceof B)) return e?.message || "Something went wrong. Try again.";
   console.error(e);
   reportProblem(e.message, { stack: e.stack });
@@ -810,7 +810,7 @@ export function wireForm(form, submit) {
       data[el.name] = el.type === "checkbox" ? el.checked : el.value;
     }
     try { await submit(data); }
-    catch (err) { errEl.textContent = err.message; errEl.hidden = false; }
+    catch (err) { errEl.textContent = sayError(err); errEl.hidden = false; }
     finally { btns.forEach((b) => (b.disabled = false)); busyOff(by); }
   });
 }

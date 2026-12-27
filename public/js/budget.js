@@ -4,7 +4,7 @@
 // Four tabs: People (everyone as one checklist, Christmas or Birthdays), Bought (every gift you've bought for an
 // upcoming occasion and how it's coming along), Ideas (your open ideas by person), and History.
 import { $, DI, LOCK } from "./base.js";
-import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
+import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, sayError, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
 import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tourSlides, wireGiftBox } from "./welcome.js";
 import { CHECK_SM } from "./my-list.js";
 import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, quickBox, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireQuick, wireSizeColor, wireWhoChips } from "./add.js";
@@ -1138,7 +1138,7 @@ function editPurchase(x, p, o) {
       const saved = $(".tl-saved span", el);
       const flash = () => { saved.hidden = false; clearTimeout(saved._t); saved._t = setTimeout(() => (saved.hidden = true), 1600); };
       const errEl = $(".err", form);
-      const fail = (e) => { errEl.textContent = e.message; errEl.hidden = false; errEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
+      const fail = (e) => { errEl.textContent = sayError(e); errEl.hidden = false; errEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); };
       const everyCopy = (apply) => { const t = state.tracker; for (const y of t ? sameBuy(t, x) : [x]) apply(y); apply(x); };
       const save = async (field, value, apply) => {
         errEl.hidden = true;

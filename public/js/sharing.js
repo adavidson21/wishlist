@@ -4,7 +4,7 @@
 // Brands come from public/giftcards.js (shared with the server). A gift card is never "taken":
 // anyone can give one, and the owner never learns who.
 import { $, DI } from "./base.js";
-import { CHECK, CONFETTI, GIFT_SM, OUT, PLUS, api, buzz, closeSheet, codeIn, esc, lockTip, money, occPicker, occTag, occasionsOf, oops, openSheet, plural, priceIn, reduceMotion, render, setTab, state, tip, toast, wireForm, wireOccPicker } from "./core.js";
+import { CHECK, CONFETTI, GIFT_SM, OUT, PLUS, api, buzz, closeSheet, codeIn, esc, lockTip, money, occPicker, occTag, occasionsOf, oops, openSheet, plural, priceIn, reduceMotion, render, sayError, setTab, state, tip, toast, wireForm, wireOccPicker } from "./core.js";
 import { party } from "./welcome.js";
 import { STAGES, foldBody, foldHead, stageAt, viewLabel, viewOcc } from "./budget.js";
 import { swRow } from "./settings.js";
@@ -146,7 +146,7 @@ export function shareOutside(token, as = null, asName = "", saved = (t) => { sta
     const body = $("#shareBody", el);
     const set = async (on, msg) => {
       try { const r = await api("share/link", { on, as: as || undefined }); token = r.token; saved(token); paint(); if (msg) toast(msg); }
-      catch (e) { toast(e.message); }
+      catch (e) { oops(e); }
     };
     const paint = () => {
       if (!token) {
@@ -245,7 +245,7 @@ export function pickGiftCards(current = [], as = null, asName = "") {
           if (state.tab !== "mine" || state.person) return setTab("mine");
           render();
         } catch (e) {
-          err.textContent = e.message;
+          err.textContent = sayError(e);
           err.hidden = false;
           save.disabled = false;
         }
