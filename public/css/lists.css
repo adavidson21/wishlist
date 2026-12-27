@@ -240,7 +240,6 @@
   .wd-meta { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
   .wd-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .wd-actions .btn { min-height: 44px; }
-  /* One line of details and one line of note, so list rows stay the same height. */
   .dchip.price { background: var(--soft); color: var(--soft-ink); font-family: var(--display); font-weight: 600; font-size: 13px; }
   .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
   .star-btn.icon { width: 44px; height: 44px; padding: 0; justify-content: center; background: transparent; }

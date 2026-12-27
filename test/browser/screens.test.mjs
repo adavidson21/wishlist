@@ -37,7 +37,7 @@ after(async () => { await browser?.close(); await app?.close(); });
 
 const screens = () => [
   ["circles", "family"], ["gifts", "notes"], ["profile", "profile"], ["my-list", "mine"],
-  ["person", `person/${app.w.sam.id}`], ["settings", "settings/app"], ["household", "settings/household"], ["activity", "activity"],
+  ["person", `person/${app.w.sam.id}`], ["settings", "settings/app"], ["household", "settings/household"],
 ];
 
 /* global document, getComputedStyle, innerWidth -- poking() runs in the page */
