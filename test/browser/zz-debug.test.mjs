@@ -1,0 +1,33 @@
+import { test } from "node:test";
+import { launch } from "./browser.mjs";
+import { serve } from "./server.mjs";
+/* global document, navigator */
+for (const sw of ["allow", "block"]) test(`debug ${sw}`, async () => {
+  const browser = await launch();
+  const app = await serve((w) => { const c = w.circle("Crew"); w.a = w.person("Alexis", { circle: c }); w.s = w.person("Sam", { circle: c }); });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce", serviceWorkers: sw });
+  await ctx.addInitScript((t) => { localStorage.setItem("wishlist-token", t); for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1"); }, app.w.a.token);
+  const page = await ctx.newPage();
+  const say = (...a) => console.log(`DBG ${sw}`, ...a.map((x) => JSON.stringify(x)));
+  page.on("pageerror", (e) => say("pageerror", e.message, e.stack));
+  page.on("console", (m) => say("console", m.text()));
+  page.on("requestfailed", (r) => say("failed", r.url(), r.failure()));
+  page.on("response", (r) => { if (r.url().includes("/api/")) say("api", r.url().slice(-40), r.status(), r.fromServiceWorker()); });
+  await page.goto(`${app.url}/#person/${app.w.s.id}`);
+  await page.locator("#view .person-layout").waitFor();
+  await page.waitForTimeout(2500);
+  say("sw", await page.evaluate(async () => { const r = await Promise.race([navigator.serviceWorker?.getRegistration(), new Promise((k) => setTimeout(() => k("hung"), 2000))]); return r === "hung" ? r : r && { a: r.active?.state, i: r.installing?.state, w: r.waiting?.state, c: !!navigator.serviceWorker.controller, push: "PushManager" in globalThis, note: globalThis.Notification?.permission }; }));
+  await page.evaluate((id) => globalThis.hintsTest.editIdea(null, id, { kind: "idea" }), app.w.s.id);
+  await page.locator('#ideaForm [name="title"]').fill("Socks");
+  say("form", await page.evaluate(() => { const f = document.querySelector("#ideaForm"); return { valid: f.checkValidity(), save: f.querySelector("#ideaSave").disabled }; }));
+  await page.locator("#ideaSave").click();
+  await page.waitForTimeout(2500);
+  say("after", await page.evaluate(() => { const f = document.querySelector("#ideaForm"); return { open: document.querySelector("#sheet").open, err: f?.querySelector(".err")?.textContent, warn: document.querySelector("#nopeWarn")?.outerHTML?.slice(0, 200), save: f?.querySelector("#ideaSave")?.outerHTML?.slice(0, 200), toast: document.querySelector("#toast").textContent }; }));
+  await page.evaluate(() => { document.querySelector("#sheet").close(); globalThis.location.hash = "settings/notify"; });
+  await page.waitForTimeout(3000);
+  say("settings", await page.evaluate(() => [globalThis.location.hash, document.querySelector("#view").innerText.slice(0, 500), document.querySelector("#pushCard")?.outerHTML.slice(0, 300)]));
+  await page.goto(`${app.url}/#mine`); await page.waitForTimeout(500);
+  await page.route("**/api/**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  say("routed", await page.evaluate(() => fetch("/api/me").then((r) => r.status)));
+  await browser.close(); await app.close();
+});
