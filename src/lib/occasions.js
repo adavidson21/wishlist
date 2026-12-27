@@ -77,7 +77,8 @@ function circleHolidays(m) {
 // The personal holidays a member can turn on: the ones a circle of theirs has on (Valentine's only with a household).
 export function personalOffered(m) {
   if (!m || m.holidays === undefined || !m.circle_n) return [];
-  return circleHolidays(m).map((h) => h.kind).filter((k) => PERSONAL_HOLIDAYS.includes(k) && (k !== "valentines" || !!m.hol_hh));
+  const kinds = new Set(circleHolidays(m).map((h) => h.kind));
+  return PERSONAL_HOLIDAYS.filter((k) => kinds.has(k) && (k !== "valentines" || !!m.hol_hh));
 }
 // The personal holidays a member turned on.
 export const personalMine = (m) => parse(m?.mine).filter((k) => PERSONAL_HOLIDAYS.includes(k));

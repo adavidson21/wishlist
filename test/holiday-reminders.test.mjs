@@ -23,6 +23,11 @@ test("a week before Mother's Day, people still shopping hear about it; nothing f
     await w.vars({ PUSH_DEV_REMIND: "1", PUSH_DEV_TODAY: String(minus(day, 7)) });
     await w.cron();
     await w.settle();
+    // Alexis hasn't turned Mother's Day on, so nobody hears about it for them.
+    assert.equal(J.pushes().filter((x) => /Mother's Day/.test(x.title)).length, 0);
+    await A.api("holidays/mine", { kinds: ["mothers"] });
+    await w.cron();
+    await w.settle();
     const p = J.pushes().find((x) => x.title === "Mother's Day is a week away");
     assert.ok(p, "Jo hears about Mother's Day");
     assert.equal(p.body, "Still need a gift for Alexis.");
