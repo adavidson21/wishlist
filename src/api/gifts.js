@@ -16,6 +16,7 @@ import {
 import { surpriseIdea, surpriseModes } from "../lib/looked-after.js";
 import { IMAGE_SET, auth, body, cents, imageLink, link, priceAuto, sharesGroup, snapshotGifts } from "../lib/members.js";
 import { doneFor, isSkipped, skipsFor } from "../lib/notify.js";
+import { myThinking } from "../lib/thinking.js";
 import { IDEA_SELECT, PRICE_RANGES, RANGE_LOW, alsoForValue, canSeeIdea, ideaFor, ideaOut, setIdeaClaim } from "../lib/wishes.js";
 
 export default {
@@ -718,6 +719,8 @@ export default {
       // Who shares your budgets for people outside your household (empty when you have no household).
       sharedWith: myHh ? team.filter((x) => x.id !== me.id).map((x) => ({ id: x.id, name: nicks.get(x.id) || x.name })) : [],
       households,
+      // Wishes you're thinking about and can still get (yours only).
+      thinking: await myThinking(env, me.id, t),
       // Holiday names by kind, for the Gifts picker ("Mother's Day 2027").
       holidays: holidayNames(people.results),
       people: people.results.map((p) => {
