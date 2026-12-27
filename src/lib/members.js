@@ -4,12 +4,12 @@ import { peek, LIMITS as ABUSE, ipOf, hit, scope } from "../limits.js";
 import { accountsOn, syncAround, call as accounts } from "../accounts.js";
 import { adminIds, adminOf } from "./circles.js";
 import {
-  GROUP_SHARE_SQL, LIMITS, SAME_NAME, dateCode, fail, hashPin, newId, newToken, nicknamesFor, now, pinMatches,
+  GROUP_SHARE_SQL, LIMITS, SAME_NAME, bdayOf, dateCode, fail, hashPin, newId, newToken, nicknamesFor, now, pinMatches,
   rateLimit, text, today, todayParts,
 } from "./core.js";
 import { householdOf } from "./households.js";
 import { pushTo } from "./notify.js";
-import { lastOccasion } from "./occasions.js";
+import { HOLIDAYS_SQL, holidaysOf, isGiftDay, lastOccasion } from "./occasions.js";
 import { appOwner } from "./owner.js";
 import { passkeyLabel } from "./passkeys.js";
 
@@ -575,24 +575,29 @@ export async function settleReceived(env, ownerId = null, before = today()) {
       `UPDATE items SET received_at = ?, received_season = held_season, settled_season = held_season, held_season = NULL, held_secret = 0
         WHERE held_season IS NOT NULL AND held_season < ? ${ownerId ? "AND owner_id = ?" : ""}`,
     ).bind(now(), codeDaysAgo(RECEIVE_AFTER_DAYS), ...(ownerId ? [ownerId] : [])),
-    env.DB.prepare(
-      `UPDATE items SET held_secret = 1
-        WHERE held_season IS NOT NULL AND held_secret = 0 ${ownerId ? "AND owner_id = ?" : ""}
-          AND EXISTS (SELECT 1 FROM members m WHERE m.id = items.owner_id AND items.held_season > m.opened_season
-            AND (items.held_season % 10000 = 1225 OR m.birthday = printf('%02d-%02d', items.held_season / 100 % 100, items.held_season % 100)
-              OR (m.birthday = '02-29' AND items.held_season % 10000 = 228)))`,
-    ).bind(...(ownerId ? [ownerId] : [])),
   ]);
+  // Held for a holiday they keep or their birthday, and they haven't said they've opened those gifts: secret until
+  // they do (POST list/opened). Just-because days aren't. Worked out here because holiday dates are computed.
+  const { results: open } = await env.DB.prepare(
+    `SELECT items.id, items.held_season, m.birthday, ${HOLIDAYS_SQL("m.id")} FROM items JOIN members m ON m.id = items.owner_id
+      WHERE items.held_season IS NOT NULL AND items.held_secret = 0 AND items.held_season > m.opened_season ${ownerId ? "AND items.owner_id = ?" : ""}`,
+  ).bind(...(ownerId ? [ownerId] : [])).all();
+  const secret = open.filter((r) => isGiftDay(r.held_season, bdayOf(r), holidaysOf(r))).map((r) => r.id);
+  for (let i = 0; i < secret.length; i += 90) {
+    const ids = secret.slice(i, i + 90);
+    await env.DB.prepare(`UPDATE items SET held_secret = 1 WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).run();
+  }
 }
 // A wish row as its owner sees it: one held in secret looks like any other.
 export const unsecret = (r) => (r.held_secret ? { ...r, held_season: null } : r);
-// "Have you opened your gifts?": the last Christmas or birthday in the past month (from the day itself), if they haven't said yes
-// and had a wish up by then. Never looks at marks. m: { birthday, opened_season }, rows: all their wishes.
+// "Have you opened your gifts?": the last holiday they keep or birthday in the past month (from the day itself), if they
+// haven't said yes and had a wish up by then. Never looks at marks. m: { birthday, opened_season } plus HOLIDAYS_SQL's
+// columns, rows: all their wishes. -> { code, kinds, name } ("Birthday & Mother's Day").
 export function openedAsk(m, rows) {
   const last = lastOccasion(m);
   if (!last || last.code < codeDaysAgo(RECEIVE_AFTER_DAYS) || last.code <= (m.opened_season || 0)) return null;
   const by = `${last.date}T23:59:59`;
-  return rows.some((r) => !r.draft && !r.removed_at && r.created_at <= by) ? { code: last.code, kinds: last.kinds } : null;
+  return rows.some((r) => !r.draft && !r.removed_at && r.created_at <= by) ? { code: last.code, kinds: last.kinds, name: last.name } : null;
 }
 
 // ---------- gift history ----------

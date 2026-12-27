@@ -47,7 +47,7 @@ test("the day after Christmas, the person and whoever looks after them see the s
   const views = [];
   for (const x of worlds) { x.w.today(20261226); await x.w.api(x.sam, "GET list", { member: x.alexis.id }); views.push(await view(x)); }
   for (const [i, [what, plain]] of views[0].entries()) assert.deepEqual(views[1][i][1], plain, `${what} (${i}) gives it away`);
-  assert.deepEqual(views[1][0][1].body.askOpened, { code: XMAS, kinds: ["christmas"] }, "and everyone is asked");
+  assert.deepEqual(views[1][0][1].body.askOpened, { code: XMAS, kinds: ["christmas"], name: "Christmas" }, "and everyone is asked");
   assert.ok(views[1][1][1].body.askOpened, "for the list you look after too");
 });
 
@@ -91,7 +91,7 @@ test("a birthday asks too, each occasion on its own", async () => {
   await w.api(sam, "POST claim", { itemId: ids.Hat, on: true, occasion: XMAS });
   w.today(20261221);
   let mine = await w.api(alexis, "GET list");
-  assert.deepEqual(mine.askOpened, { code: 20261220, kinds: ["birthday"] });
+  assert.deepEqual(mine.askOpened, { code: 20261220, kinds: ["birthday"], name: "Birthday" });
   assert.ok(!mine.items.some((i) => i.held));
   await w.api(alexis, "POST list/opened", { code: 20261220 });
   mine = await w.api(alexis, "GET list");
@@ -130,7 +130,7 @@ test("on Christmas Day: asked the same either way, and a yes lets them tidy thei
   const { w, alexis, sam, ids } = await setup(true);
   const pat = w.person("Pat", { circle: w.sql("SELECT id FROM groups")[0].id });
   w.today(XMAS);
-  assert.deepEqual((await w.api(alexis, "GET list")).askOpened, { code: XMAS, kinds: ["christmas"] });
+  assert.deepEqual((await w.api(alexis, "GET list")).askOpened, { code: XMAS, kinds: ["christmas"], name: "Christmas" });
   await w.api(alexis, "POST list/opened", { code: XMAS });
   const held = async () => (await w.api(alexis, "GET list")).items.filter((i) => i.held).map((i) => i.title).sort();
   assert.deepEqual(await held(), ["Hat", "Lamp", "Socks"]);
@@ -138,4 +138,37 @@ test("on Christmas Day: asked the same either way, and a yes lets them tidy thei
   // Someone buying one more that day isn't given away.
   await w.api(sam, "POST claim", { itemId: ids.Mug, on: true, occasion: XMAS });
   assert.deepEqual(await held(), ["Hat", "Lamp", "Socks"]);
+});
+
+test("every holiday a circle keeps asks too, custom days included; a just-because day doesn't", async () => {
+  const w = world();
+  w.today(20270401);
+  const c = w.circle("Family", { holidays: ["christmas", "mothers"] });
+  w.run("INSERT INTO circle_occasions (group_id, kind, name, month, day, created_at) VALUES (?, 'custom:g1', 'Grandma Day', 5, 20, '2027-01-01')", c);
+  const mom = w.person("Mom", { circle: c, birthday: "03-05" });
+  const sam = w.person("Sam", { circle: c });
+  w.item(mom, "Mug");
+  const scarf = w.item(mom, "Scarf"), pen = w.item(mom, "Pen"), lamp = w.item(mom, "Lamp");
+  await w.api(sam, "POST claim", { itemId: scarf, on: true, occasion: 20270509 }); // Mother's Day
+  await w.api(sam, "POST claim", { itemId: pen, on: true, occasion: 20270415 }); // just because
+  await w.api(sam, "POST claim", { itemId: lamp, on: true, occasion: 20270520 }); // Grandma Day
+  w.today(20270416);
+  let mine = await w.api(mom, "GET list");
+  assert.equal(mine.askOpened, null, "a just-because day isn't asked about");
+  assert.deepEqual(mine.items.filter((i) => i.held).map((i) => i.title), ["Pen"], "and its gift is asked about right away");
+  w.today(20270510);
+  mine = await w.api(mom, "GET list");
+  assert.deepEqual(mine.askOpened, { code: 20270509, kinds: ["mothers"], name: "Mother's Day" });
+  assert.ok(!mine.items.some((i) => i.title === "Scarf" && i.held), "the Mother's Day gift stays a secret");
+  // Sam's view: Mug is the only wish still open (Scarf stays taken care of).
+  const theirs = await w.api(sam, "GET list", { member: mom.id });
+  assert.ok(theirs.items.some((i) => i.title === "Mug"));
+  await w.api(mom, "POST list/opened", { code: 20270509 });
+  mine = await w.api(mom, "GET list");
+  const scarfRow = mine.items.find((i) => i.title === "Scarf");
+  assert.deepEqual([scarfRow.held, scarfRow.heldOccasion, scarfRow.heldOccasionName], [20270509, "mothers", "Mother's Day"]);
+  w.today(20270521);
+  mine = await w.api(mom, "GET list");
+  assert.deepEqual(mine.askOpened, { code: 20270520, kinds: ["custom:g1"], name: "Grandma Day" });
+  assert.ok(!mine.items.some((i) => i.title === "Lamp" && i.held), "a custom day's gift stays a secret too");
 });

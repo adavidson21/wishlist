@@ -4,7 +4,7 @@ import {
   ACTIVE_CLAIM, GIFT_CARD_NAMES, IDEA_PHOTO_URL, LIMITS, PAY_APPS, WISH_PHOTO_URL, fail, nicknamesFor, now,
   text, today,
 } from "./core.js";
-import { kindOfCode, pickOccasion } from "./occasions.js";
+import { occasionLabel, pickOccasion } from "./occasions.js";
 import { householdOf } from "./households.js";
 import { cents, sharesGroup } from "./members.js";
 import { pushRecipients, pushTo } from "./notify.js";
@@ -131,9 +131,9 @@ export function giftOut(item, rows, meId, nicks, detail = true) {
 
 // Received wishes, newest first. Never says who gave them. bday: the owner's ({ month, day }), so a just-because
 // gift says so (occasion: christmas, birthday or justbecause).
-export const receivedOut = (rows, bday = null) => rows.filter((r) => r.received_at)
+export const receivedOut = (rows, bday = null, holidays = undefined) => rows.filter((r) => r.received_at)
   .sort((a, b) => (b.received_season - a.received_season) || b.received_at.localeCompare(a.received_at))
-  .map((r) => ({ id: r.id, title: r.title, url: r.url, image_url: r.image_url, price_cents: r.price_cents, season: r.received_season, occasion: r.got_self_at ? null : kindOfCode(r.received_season, bday), thanked: !!r.thanked_at, ...(r.got_self_at ? { self: true } : {}) }));
+  .map((r) => ({ id: r.id, title: r.title, url: r.url, image_url: r.image_url, price_cents: r.price_cents, season: r.received_season, ...(r.got_self_at ? { occasion: null } : occasionLabel(r.received_season, bday, holidays)), thanked: !!r.thanked_at, ...(r.got_self_at ? { self: true } : {}) }));
 
 export const itemOut = (r) => ({
   id: r.id,

@@ -56,3 +56,33 @@ for (const [width, day, next] of [[390, 20261225, 20261226], [1280, 20261226, 20
     assert.deepEqual(errors, []);
   });
 }
+
+test("after Mother's Day: asked about Mother's Day gifts, and a yes shows them under Mother's Day", async () => {
+  const app = await serve((w) => {
+    w.today(20270401);
+    const c = w.circle("Crew", { holidays: ["christmas", "mothers"] });
+    w.alexis = w.person("Alexis", { circle: c });
+    const sam = w.person("Sam", { circle: c });
+    const [scarf] = ["Silk scarf", "Tea sampler"].map((t) => w.item(w.alexis, t));
+    w.buy(sam, scarf, 20270509);
+    w.today(20270510);
+  });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+  ctx.setDefaultTimeout(10000);
+  await ctx.addInitScript((token) => {
+    localStorage.setItem("wishlist-token", token);
+    for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1");
+  }, app.w.alexis.token);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${app.url}/#mine`);
+  await page.getByText("Have you opened your Mother's Day gifts?").waitFor();
+  assert.equal(await page.locator("#heldCard").count(), 0, "nothing says what was bought");
+  await page.locator("#openedYes").click();
+  await page.locator("#heldCard").getByText("Silk scarf").waitFor();
+  await page.locator("#heldCard").getByText("Mother's Day 2027").first().waitFor();
+  await ctx.close();
+  await app.close();
+  assert.deepEqual(errors, [], "errors on the page");
+});

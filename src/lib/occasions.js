@@ -111,6 +111,22 @@ const namesOf = (holidays) => Object.fromEntries(holidays.map((h) => [h.kind, ho
 // Every holiday these member rows keep, kind -> name (for the app's labels: "Mother's Day", a custom day's name).
 export const holidayNames = (rows) => Object.assign({}, ...rows.map((m) => namesOf(holidaysOf(m))));
 export const kindOfCode = (code, bday, holidays) => occasion(code, kindsOfCode(code, bday, holidays)).kind;
+// { occasion: kind, occasionName? } for a date: occasionName only for a holiday other than Christmas ("Mother's Day"),
+// so the app can label it. prefix renames the keys ("held" -> heldOccasion, heldOccasionName).
+const PLAIN = ["christmas", "birthday", "justbecause"];
+export function occasionLabel(code, bday, holidays, prefix = "") {
+  const o = occasion(code, kindsOfCode(code, bday, holidays), namesOf(holidays || CHRISTMAS_ONLY));
+  const k = prefix ? `${prefix}Occasion` : "occasion";
+  return { [k]: o.kind, ...(PLAIN.includes(o.kind) ? {} : { [`${k}Name`]: o.name }) };
+}
+// Is this date one where gifts may still be wrapped (a holiday they keep or their birthday), as opposed to a
+// just-because day? Those stay secret until they say they've opened them (settleReceived, openedAsk).
+export function isGiftDay(code, bday, holidays) {
+  if (kindsOfCode(code, { month: 0, day: 0 }, holidays)[0] !== "justbecause") return true;
+  if (!bday) return false;
+  const y = Math.floor(code / 10000);
+  return birthdayCode(y, bday.month, bday.day) === code;
+}
 // An occasion known only by its date: a mark filed under a date that isn't one of the person's upcoming occasions
 // (a just-because gift, a holiday their circles turned off, or a birthday they've since changed: that one shows as
 // just because once bday is known).
