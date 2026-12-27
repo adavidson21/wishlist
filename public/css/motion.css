@@ -1,18 +1,14 @@
 /* Hover effects and motion (all of it off with Reduce Motion). Part of app.css (the order there matters). */
   /* Hover only where there's a mouse: cards lift, photos tilt, avatars wave. */
   @media (min-width: 1024px) and (hover: hover) {
-    .row, .member, .stat, .know, .set-card { transition: transform .3s var(--spring), box-shadow .3s ease, background-color .35s ease; }
-    .row[role="button"]:hover, .wish:hover, .member:hover { transform: translateY(-4px);
+    .row, .member, .know, .set-card { transition: transform .3s var(--spring), box-shadow .3s ease, background-color .35s ease; }
+    .row[role="button"]:not(.gcard):hover, .member:hover { transform: translateY(-4px);
       box-shadow: 0 2px 4px rgba(var(--tint), .06), 0 18px 36px rgba(var(--tint), .13); }
-    .wish.is-top:hover { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gold) 70%, transparent), 0 18px 36px rgba(var(--tint), .13); }
-    .row.mine:hover, .row.taken:hover, .row.draft:hover { box-shadow: 0 14px 28px rgba(var(--tint), .1); }
     .tile { transition: transform .4s var(--spring); }
-    .row:hover .tile { transform: rotate(-4deg) scale(1.06); }
-    .gcard:hover .tile { transform: none; }
+    .row:not(.gcard):hover .tile { transform: rotate(-4deg) scale(1.06); }
     .gcard .tile.photo img { transition: transform .4s var(--spring); }
     .gcard:hover .tile.photo img { transform: scale(1.05); }
     .member:hover .avatar { animation: wiggle .55s ease both; }
-    .stat:hover { transform: translateY(-2px); }
     .chip:not([aria-pressed="true"]):hover, .btn:not(.primary):not(.quiet):hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
     .btn:hover, .chip:hover, .publish-btn:hover, .star-btn:hover { transform: translateY(-1px); }
     .btn.primary:hover, .add:not(.soft):hover { box-shadow: 0 10px 22px color-mix(in srgb, var(--brand) 30%, transparent); }
@@ -20,11 +16,10 @@
     .add:not(.soft):hover { transform: translateY(-2px); }
     .add.soft:hover { border-color: var(--brand); background: var(--soft); }
     .star-btn:hover svg { animation: pop .5s ease both; }
-    .hero .back:hover { background: rgba(255, 255, 255, .08); border-radius: 999px; }
-    :is(.hero-edit, .hero-gear, .hero-help):hover { background: rgba(255, 255, 255, .2); }
+    .hero .back:hover { background: var(--hero-chip); border-radius: var(--r-pill); }
+    :is(.hero-edit, .hero-gear, .hero-help):hover { background: color-mix(in srgb, var(--hero-ink) 10%, var(--hero-chip)); }
     .giftbox:hover svg { animation-duration: 1.2s; }
   }
-  @keyframes snow { to { background-position: 180px 640px, 160px 500px, 350px 910px; } }
   @keyframes sideIn { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
   @keyframes viewIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
   @keyframes sheetPop { 0% { opacity: 0; transform: translateY(26px) scale(.94); } 100% { opacity: 1; transform: none; } }
@@ -69,5 +64,3 @@
   @keyframes peek { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(-4px) rotate(-2deg); } 90% { transform: translateY(0) rotate(2deg); } }
   @keyframes shackle { 0% { transform: translateY(-5px); } 100% { transform: none; } }
   @keyframes appIn { 0% { opacity: 0; transform: translateY(-90px) scale(1.6) rotate(-20deg); } 60% { opacity: 1; transform: translateY(4px) scale(.95) rotate(4deg); } 100% { opacity: 1; transform: none; } }
-  .ask-btn { gap: 5px; }
-  .ask-btn span { font-size: 13px; font-weight: 800; }

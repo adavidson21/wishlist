@@ -41,7 +41,7 @@ async function open(app, width, hash) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${app.url}/#budget`);
-  await page.locator("#view .btabs").waitFor();
+  await page.locator("#view .ptabs").waitFor();
   await page.evaluate(([t, n, id]) => globalThis.hintsTest.api("idea/save", { title: t, note: n, subjectId: id }), [IDEA, NOTE, app.w.sam.id]);
   await page.goto(`${app.url}/${hash}`);
   await page.reload();

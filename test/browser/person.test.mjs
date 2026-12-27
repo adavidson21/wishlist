@@ -49,7 +49,7 @@ async function open(app, width, simple = false) {
   await page.locator("#view article.wish").first().waitFor();
   page.done = async () => {
     assert.equal(await page.evaluate(() => globalThis.pwned), undefined, "typed text ran as markup");
-    assert.equal(await page.locator("#view img[src='x'], #view .wish b:not(.meta-note b, .group-line b), #view .wish i:not(.gbar i), #view .wish u").count(), 0, "typed markup became elements");
+    assert.equal(await page.locator("#view img[src='x'], #view .wish b:not(.gtitle b, .group-line b), #view .wish i:not(.gbar i), #view .wish u").count(), 0, "typed markup became elements");
     const wide = await page.evaluate(() => globalThis.document.documentElement.scrollWidth - globalThis.innerWidth);
     assert.ok(wide <= 1, `page scrolls sideways by ${wide}px`);
     await ctx.close();
@@ -64,13 +64,13 @@ for (const width of [390, 1280]) {
     const page = await open(app, width);
     const socks = page.locator(`article.wish[data-key="item:${app.w.socks}"]`);
     await socks.locator(".row-title").getByText(TITLE, { exact: true }).waitFor();
-    await socks.locator(".meta-note").getByText(`Sam <u>S</u>'s note: ${NOTE}`, { exact: true }).waitFor();
+    await socks.locator(".gnote").getByText(`“${NOTE}”`, { exact: true }).waitFor();
     assert.equal(await socks.getAttribute("aria-label"), `Details for ${TITLE}`);
     const lamp = page.locator(`article.wish[data-key="item:${app.w.lamp}"]`);
     await lamp.locator(".taken-line").getByText(`${BUYER} is getting this`).waitFor();
     // Filter chips: "Already bought" shows just the lamp.
     await page.locator('[data-pq="bought"]').click();
-    await page.locator("article.wish").first().waitFor();
+    await socks.waitFor({ state: "detached" });
     assert.equal(await page.locator("article.wish").count(), 1);
     await page.locator('[data-pq="all"]').click();
     await socks.waitFor();
@@ -112,7 +112,8 @@ test("Wish details, I'll get this and a group gift show the wish and names as ty
   await page.locator("#sheet .sheet-close").click();
   await sheet.waitFor({ state: "hidden" });
   // Go in on it together: start a group gift, then its sheet lists you and the wish.
-  await socks.locator("[data-chip]").click();
+  await socks.locator(".row-title").click();
+  await sheet.locator(".wd-actions [data-wd]").filter({ hasText: "Go in on it together" }).click();
   await form.locator("[name=price]").fill("15");
   await form.locator("[type=submit]").click();
   await sheet.waitFor({ state: "hidden" });

@@ -30,7 +30,7 @@ public/sw.js          Service worker (network first, offline fallback, notificat
 public/brand/         Shared brand tokens and components (synced, see brand/AGENTS.md)
 public/brands/        Gift card logos; public/giftcards.js lists the brands
 public/theme.js, xlsx.js, qr.js   Light/dark, the budget Excel export, the invite QR code
-scripts/              check-scripts, check-routes, check-delete, backup, import-history, compare-budgets, dev demos, readme-images
+scripts/              check-scripts, check-style, check-routes, check-delete, backup, import-history, compare-budgets, dev demos, readme-images
 test/                 node:test suites; harness.mjs (light) and worker-harness.mjs (real Worker in Miniflare); browser/ (the app in Chromium)
 ```
 

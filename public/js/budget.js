@@ -4,10 +4,10 @@
 // Four tabs: People (everyone as one checklist, Christmas or Birthdays), Bought (every gift you've bought for an
 // upcoming occasion and how it's coming along), Ideas (your open ideas by person), and History.
 import { $, DI, LOCK } from "./base.js";
-import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, GUESS_TITLE, MSG, PENCIL, PLUS, SPIN, SQUIGGLE, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, host, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
+import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, refreshMe, refreshSoon, render, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
 import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tourSlides, wireGiftBox } from "./welcome.js";
 import { CHECK_SM } from "./my-list.js";
-import { EXT_I, IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, editItem, ideaKind, imageFor, linkField, photoField, rangeLabel, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireSizeColor, wireWhoChips } from "./add.js";
+import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireSizeColor, wireWhoChips } from "./add.js";
 import { budgetPrivacy, dedupeBuys, doneLabel, forWho, hhOf, openDoneShare, peopleNames, setDoneTap, sharedNames, toggleDone, wireDone } from "./circles.js";
 import { addManaged, askTakeBack, markPurchased, takenBack } from "./person.js";
 import { gcChips } from "./sharing.js";
@@ -119,7 +119,7 @@ const budgetTitle = () => {
   // The kicker says who else sees it. The lock explains who sees what.
   const kicker = names.length ? `Shared with ${esc(peopleNames(names))}` : "Just for you";
   return `${helpQ("budgetHelp")}
-    <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>Gifts</h1>${SQUIGGLE}`;
+    <p class="kicker b-kicker">${kicker}${lockTip(tipText, true)}</p><h1>Gifts</h1>`;
 };
 
 // Draws the tab strip and the chosen tab, from the tracker already loaded (switching tabs doesn't refetch).
@@ -131,18 +131,18 @@ function renderBudgetTab(t) {
   // To do counts what still needs something from you (not wrapped or given yet).
   const tabs = [["people", "People", ""], ["bought", "To do", todoCount(t)], ["history", "History", ""]];
   const v = $("#view");
-  show(v, html`<div class="btabs" role="tablist" aria-label="Gifts sections">${tabs.map(([k, l, n]) =>
+  show(v, html`<div class="ptabs" role="tablist" aria-label="Gifts sections">${tabs.map(([k, l, n]) =>
     html`<button type="button" role="tab" data-btab=${k} aria-selected=${String(k === tab)}>${l}${n ? html`<span class="chip-n">${n}</span>` : nothing}</button>`)}</div>
     <div id="btabBody" role="tabpanel"></div>`);
   v.querySelectorAll("[data-btab]").forEach((b) => (b.onclick = () => {
     if (b.dataset.btab === tab) return;
-    const was = v.querySelector('.btabs [aria-selected="true"]');
+    const was = v.querySelector('.ptabs [aria-selected="true"]');
     const from = was && { x: was.offsetLeft, w: was.offsetWidth };
     setBudgetTab(b.dataset.btab);
     state.lastLeft = null;
     v.classList.remove("still");
     renderBudgetTab(t);
-    glideTabInk(v.querySelector(".btabs"), from);
+    glideTabInk(v.querySelector(".ptabs"), from);
   }));
   const body = $("#btabBody");
   if (tab === "bought") renderBoughtTab(t, body, buys);
@@ -155,7 +155,7 @@ function glideTabInk(bar, from) {
   const on = bar?.querySelector('[aria-selected="true"]');
   if (!on || !from || reduceMotion()) return;
   const ink = document.createElement("i");
-  ink.className = "btab-ink";
+  ink.className = "ink";
   ink.style.transition = "none";
   ink.style.width = `${from.w}px`;
   ink.style.transform = `translateX(${from.x}px)`;
@@ -296,7 +296,7 @@ const isCovered = (c) => !!c.o.done || c.o.purchases.length > 0 || plannedCards(
 function rowStatus(p, o) {
   const buys = o.purchases;
   const plan = plannedCards(p, o);
-  if (!buys.length) return plan.length ? ["plan", plan.length > 1 ? `${plan.length} cards to buy` : "Card to buy"] : o.done ? null : ["none", "No gift yet"];
+  if (!buys.length) return plan.length ? ["plan", plan.length > 1 ? `${plan.length} cards to buy` : "Card to buy"] : null;
   if (buys.some(isLate)) return ["late", "Late"];
   if (plan.length) return ["plan", plan.length > 1 ? `${plan.length} cards to buy` : "Card to buy"];
   const x = buys.reduce((a, y) => (stageAt(y.status) < stageAt(a.status) ? y : a));
@@ -328,7 +328,9 @@ function budgetRow(c, view, n = 0) {
   const ideaList = c.h ? [...new Map(c.members.flatMap((m) => m.p.ideas).map((i) => [i.id, i])).values()] : c.p.ideas;
   const ideas = ideaList.length;
   const open = ideaList.filter((i) => !i.claim && !isCardIdea(i));
-  const thumbs = open.length && !covered ? html`<span class="bthumbs" aria-hidden="true">${open.slice(0, 4).map((i) => raw(tile(i, "idea")))}${open.length > 4 ? html`<span class="more">+${open.length - 4}</span>` : nothing}</span>` : nothing;
+  // Pictures: what you got them, or your ideas while they still need a gift.
+  const pics = buys.length ? buys.map((x) => tile(x)) : covered ? [] : open.map((i) => tile(i, "idea"));
+  const thumbs = pics.length ? html`<span class="bthumbs" aria-hidden="true">${pics.slice(0, 3).map(raw)}${pics.length > 3 ? html`<span class="more">+${pics.length - 3}</span>` : nothing}</span>` : nothing;
   const what = buys.length ? buys.slice(0, 2).map((x) => x.title).join(", ") + (buys.length > 2 ? ` and ${buys.length - 2} more` : "")
     : planned ? plannedCards(c.p, c.o).map((i) => i.title).join(", ")
     : [budget != null ? `${money(budget)} to spend` : "", ideas ? plural(ideas, "idea", "ideas") : !budget ? "Nothing yet" : ""].filter(Boolean).join(" · ");
@@ -908,7 +910,7 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const buys = mineOnly ? allOf.filter((b) => b.x.mine !== false) : allOf;
   const planned = plannedAll(t, mineOnly);
   // Keep the tab's count in step after a one-tap move (the tab strip isn't redrawn).
-  const tabN = document.querySelector('.btabs [data-btab="bought"]');
+  const tabN = document.querySelector('.ptabs [data-btab="bought"]');
   if (tabN) { const n = todoCount(t); show(tabN, html`To do${n ? html`<span class="chip-n">${n}</span>` : nothing}`); }
   const redraw = () => renderBoughtTab(t, v, allBuys(t), true);
   const at = (b) => stageAt(b.x.status);
@@ -1697,27 +1699,24 @@ export function wireIdeaRows(root, ideas) {
 export function ideaCard(i, n = 0, from = null) {
   const c = i.claim;
   const price = c?.mine && c.price_cents != null ? c.price_cents : i.price_cents;
-  const guess = price != null && isGuess(i, price);
-  const tag = price != null ? html`<span class=${`gprice${guess ? " guess" : ""}`} title=${guess ? GUESS_TITLE : nothing}>${guess ? "~" : ""}${money(price)}</span>`
-    : i.price_range ? html`<span class="gprice">${rangeLabel(i.price_range)}</span>` : nothing;
   const band = !c ? nothing : c.mine ? html`<span class="iband">${raw(CHECK)}You're getting this</span>` : html`<span class="iband other">${c.buyerName} is getting this</span>`;
-  // One quiet line under the name, like My list's cards: the store (opens it), size, color. Nothing of those: the note.
-  const parts = [i.url ? html`<a class="gshop" href=${i.url} target="_blank" rel="noopener" aria-label=${`Open at ${host(i.url)}`}>${host(i.url)}${raw(EXT_I)}</a>` : null, i.size || null, i.color || null].filter(Boolean);
-  const sub = parts.length ? parts.map((x, k) => html`${k ? html`<span class="gdot" aria-hidden="true"> · </span>` : nothing}${x}`) : i.note || null;
+  // One quiet line under the name, like My list's cards. No store, size or color: the note.
+  const sub = i.url || i.size || i.color ? cardSub(i) : i.note ? html`<span class="gsub">${i.note}</span>` : nothing;
+  const get = html`${raw(GIFT_SM)} I'll get this`;
   const pic = i.image_url || imageFound.get(`idea:${i.id}`);
   const key = `idea:${i.id}`;
   const label = `${i.title}${from ? `, from ${from}` : ""}${c ? `, ${c.mine ? "you're getting this" : `${c.buyerName} is getting this`}` : ""}. ${from ? "Details" : "Edit idea"}`;
   return html`<div class=${`row gcard${c ? " has-band" : ""} slide`} style=${`animation-delay:${Math.min(n, 12) * 0.03}s`} role="button" tabindex="0" data-oidea=${from ? i.id : nothing} data-idea-card=${from ? nothing : i.id} aria-label=${label}>
-    <div class="gimg">${raw(tile(i, "idea"))}${tag}
-      ${c ? band : from ? html`<button class="iget" type="button" data-mark=${key}>${raw(GIFT_SM)}Get it</button>` : html`<button class="iget" type="button" data-iget=${i.id}>${raw(GIFT_SM)}Get it</button>`}
+    <div class="gimg">${raw(tile(i, "idea"))}${raw(sidePrice(i, "idea", price))}${band}
       ${!from && !pic && !c && ideaKind(i) !== "giftcard" ? html`<button class="iphoto" type="button" data-iphoto=${i.id}>${raw(CAMERA)}Add a photo</button>` : nothing}
     </div>
     <div class="gbody">
       <span class="gtitle">${i.title}</span>
-      ${sub ? html`<span class="gsub">${sub}</span>` : nothing}
+      ${sub}
       ${from ? html`<span class="gfrom">From ${from}</span>` : nothing}
+      ${from ? html`<div class="row-foot">${c && !c.mine ? nothing : html`<button class=${`btn small${c?.mine ? "" : " soft"}`} type="button" data-mark=${key}>${c?.mine ? "Edit" : get}</button>`}</div>`
+        : c ? nothing : html`<div class="row-foot"><button class="btn small soft" type="button" data-iget=${i.id}>${get}</button></div>`}
     </div>
-    ${from ? html`<div class="row-foot" hidden>${c && !c.mine ? nothing : html`<button class=${`btn small${c?.mine ? " quiet" : " primary"}`} type="button" data-mark=${key}>${c?.mine ? "Edit" : html`${raw(GIFT_SM)} I'll get this`}</button>`}<button class="btn small quiet ask-btn" type="button" data-ask=${key} aria-label="Ask the circle about this">${raw(MSG)}</button></div>` : nothing}
   </div>`;
 }
 export function wireIdeaCards(root, ideas, name, personId) {

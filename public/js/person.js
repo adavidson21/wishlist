@@ -3,10 +3,10 @@
 // ---------- someone else's list ----------
 // Filters and sort for someone's list. Reset when you open a different person.
 import { $, DI, LOCK } from "./base.js";
-import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, STAR, addedOn, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
+import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, STAR, addedOn, hash, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
 import { DOTS, giftBox, guidedThisVisit, party, tourEl, wireGiftBox } from "./welcome.js";
 import { CHECK_SM, FILTER_I, LINK_I, MINE_TOOLS_AT, ownOrder, simpleBtn, simpleText } from "./my-list.js";
-import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, detailChips, editItem, lkCard, lkStatus, nameBlock, rangeLabel, squarePhoto } from "./add.js";
+import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, cardSub, cardTitle, detailChips, editItem, lkCard, linkBadge, lkStatus, rangeLabel, squarePhoto } from "./add.js";
 import { HANDOFF_I, MY_PEOPLE, SEND, forWho, markSeen, personBudget, pickedCircle, sendPersonalInvite, shareInvite } from "./circles.js";
 import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ideaRow, openBudgetFor, openHhSheet, openJustMe, openPurchase, paintGivenCard, stepPill, viewOcc, wireIdeaCards, wireIdeaRows, xmasYear } from "./budget.js";
 import { giveGiftCard, heldCard, pickGiftCards, gotSelfSection, openedCard, receivedSection, shareOutside, theirGiftCards, wireOpened, wireReceived } from "./sharing.js";
@@ -161,7 +161,7 @@ export async function renderPerson(id) {
   if (state.personTab?.id !== id) state.personTab = { id, tab: "list" };
   const ptab = state.personTab.tab;
   const ideaN = sugg.length + mine.length;
-  const pswitch = html`<div class="mswitch pswitch" role="tablist" aria-label=${`${name}'s list`} data-on=${ptab}><span class="mind"></span>
+  const pswitch = html`<div class="ptabs" role="tablist" aria-label=${`${name}'s list`}>
     <button type="button" role="tab" id="psList" data-ptab="list" aria-selected=${String(ptab === "list")} aria-controls="pPanel">Wish list<span class="chip-n">${all.length}</span></button>
     <button type="button" role="tab" id="psIdeas" data-ptab="ideas" aria-selected=${String(ptab === "ideas")} aria-controls="pPanel">${raw(LOCK)} Ideas<span class="chip-n">${ideaN}</span></button></div>`;
   // Ideas: one photo grid, yours first. When others added some too, chips pick All, Added by me or Added by others.
@@ -184,7 +184,7 @@ export async function renderPerson(id) {
           : html`<button class="add" type="button" id="nudge">${raw(MSG)} Send ${name} a reminder</button>`}</div>
       </div>`;
   const listPanel = html`${all.length ? html`${toolbar}
-    <div class=${simple && items.length ? "clist" : "stack"}>${items.length ? items.map((i, n) => personRow(i, "item", n, simple))
+    <div class=${!items.length ? "stack" : simple ? "clist" : "mgrid"}>${items.length ? items.map((i, n) => personRow(i, "item", n, simple))
       : html`<div class="nomatch"><strong>Nothing matches</strong><p>Try another category or price.</p><button class="btn small" type="button" id="clearFilters2">Show everything</button></div>`}</div>` : empty}
     ${raw(theirGiftCards(list.giftCards, name, id))}
     ${manage ? raw(receivedSection(list.received, id)) : nothing}
@@ -573,12 +573,12 @@ function personTour(name, force = false) {
   const chip = $(".wish [data-chip]");
   const joining = chip && chip.textContent.trim() === "Chip in";
   const split = chip
-    ? { sel: ".wish [data-chip]", title: joining ? "Chip in on a group gift" : "Splitting a bigger gift?",
+    ? { sel: joining ? ".wish [data-chip]" : OPEN, title: joining ? "Chip in on a group gift" : "Splitting a bigger gift?",
         text: joining ? "Someone started a group gift here. Tap Chip in to join and add what you're putting in. Only your share counts in your budget."
-          : "Tap Go in on it together to start a group gift and say what you're putting in (optional). Others in your circle can chip in too. Only your share counts in your budget." }
+          : "Open the wish and tap Go in on it together to start a group gift and say what you're putting in (optional). Others in your circle can chip in too. Only your share counts in your budget." }
     // No wish offers it right now (they want several, or they're taken), so explain it on an open wish instead.
     : { sel: OPEN, title: "Splitting a bigger gift?",
-        text: "Wishes that want just one have Go in on it together. Start a group gift and others in your circle can chip in their share." };
+        text: "Open a wish that wants just one and tap Go in on it together. Start a group gift and others in your circle can chip in their share." };
   coachTour([
     { sel: OPEN, title: `${n}'s wishes`, text: `Tap any wish to see the details and where to buy it. ${n} never sees who's getting what.` },
     { sel: `${OPEN} [data-mark]`, title: "Getting it? Tap here",
@@ -977,7 +977,6 @@ function personRow(i, kind, n = 0, simple = false) {
   const key = `${kind}:${i.id}`;
   const fresh = state.burst === key;
   let foot = [], cls = "", sub = [];
-  const spacer = html`<span class="spacer"></span>`;
   const visit = i.url ? html`<a class="open" href=${i.url} target="_blank" rel="noopener" aria-label=${`View at ${host(i.url)}`}><span class="open-at">View at </span>${host(i.url)} ${raw(OUT)}</a>` : nothing;
   // Wishes can want more than one, and can have a group gift (gift: see giftOut in src/lib/wishes.js). Ideas can't.
   const g = kind === "item" ? i.gift : null;
@@ -996,8 +995,8 @@ function personRow(i, kind, n = 0, simple = false) {
   if (i.claim?.mine) {
     cls = " mine";
     const what = i.claim.chipIn ? (grp?.buyer?.mine ? "You're buying the group gift" : "You're in on the group gift") : i.claim.qty > 1 ? `You're getting ${i.claim.qty}` : `You're getting this${occTag(state.person, i.claim.occasion) || " one"}`;
-    foot = [html`<span class="mine-line"><span class=${`chk${fresh ? " new" : ""}`}>${raw(CHECK)}</span><span>${what}${i.claim.chipIn ? nothing : raw(stepPill(kind, i.id))}</span></span>`, spacer,
-      html`<button class="btn small quiet" type="button" data-mark=${key}>${i.claim.chipIn && grp ? "Open" : "Edit"}</button>`];
+    foot = [html`<span class="mine-line"><span class=${`chk${fresh ? " new" : ""}`}>${raw(CHECK)}</span><span>${what}${i.claim.chipIn ? nothing : raw(stepPill(kind, i.id))}</span></span>`,
+      html`<button class="btn small" type="button" data-mark=${key}>${i.claim.chipIn && grp ? "Open" : "Edit"}</button>`];
     sub = [grp ? groupLine() : nothing, leftLine()];
   } else if (i.claim) {
     cls = " taken";
@@ -1006,32 +1005,23 @@ function personRow(i, kind, n = 0, simple = false) {
   } else if (grp) {
     // A group gift is open to anyone. Buying one on your own is only offered while more are left.
     sub = [groupLine(), leftLine()];
-    foot = [visit, spacer,
-      g.left !== 0 ? html`<button class="btn small" type="button" data-mark=${key}>${raw(GIFT_SM)} I'll get one</button>` : nothing,
-      html`<button class="btn small primary" type="button" data-chip=${key}>Chip in</button>`];
+    foot = [visit, html`<button class="btn small soft" type="button" data-chip=${key}>Chip in</button>`,
+      g.left !== 0 ? html`<button class="btn small" type="button" data-mark=${key} hidden>${raw(GIFT_SM)} I'll get one</button>` : nothing];
   } else {
     // Group gifts are for one bigger thing, so wishes that want several don't offer one.
-    sub = [leftLine(), kind === "item" && g?.quantity === 1 ? html`<button class="linkbtn" type="button" data-chip=${key}>Go in on it together</button>` : nothing];
-    foot = [visit, spacer, html`<button class="btn small primary" type="button" data-mark=${key}>${raw(GIFT_SM)} I'll get this</button>`];
+    sub = [leftLine()];
+    foot = [visit, html`<button class="btn small soft" type="button" data-mark=${key}>${raw(GIFT_SM)} I'll get this</button>`,
+      kind === "item" && g?.quantity === 1 ? html`<button class="btn small" type="button" data-chip=${key} hidden>${raw(DI("people", 18))} Go in on it together</button>` : nothing];
   }
   // Two people bought the same thing: only they see this, so one of them can return it.
   if (kind === "item" && i.also) sub.push(alsoLine(i));
-  else if (kind === "item" && !i.removed && i.claim && !i.claim.mine && !i.claim.many) sub.push(html`<button class="linkbtn" type="button" data-also-got=${i.id}>I bought this too</button>`);
-  if (i.removed) foot = [html`<span class="taken-line">${i.gotSelf ? `${personName(state.person)} got this themselves` : `Removed by ${personName(state.person)}`}</span>`, spacer, ...foot];
+  if (i.removed) foot = [html`<span class="taken-line">${i.gotSelf ? `${personName(state.person)} got this themselves` : `Removed by ${personName(state.person)}`}</span>`, ...foot.filter((x) => x !== visit)];
   else if (kind === "item" && (state.manageList || state.fixList)) foot.push(html`<button class="btn small quiet" type="button" data-edit-wish=${i.id} aria-label="Edit this wish">${raw(PENCIL)}</button>`);
   const hasSub = sub.some((x) => x !== nothing);
   const top = kind === "item" && i.priority === "must" && !i.claim;
   const notes = kind === "idea" ? i.note : i.notes;
   // Your own price paid replaces the listed one, except a group gift share (the wish's price still matters there).
   const paid = i.claim?.mine && !i.claim.chipIn && i.claim.price_cents != null ? i.claim.price_cents : i.price_cents;
-  const whose = kind === "idea" ? `${i.author_name}'s note` : `${personName(state.person)}'s note`;
-  // A note takes the place of "Added" on the card, on one line, so cards with and without notes are the same size.
-  // The whole note is in the wish's details.
-  const meta = [
-    notes ? html`<span class="meta-note"><b>${whose}:</b> ${notes}</span>`
-      : kind === "idea" ? html`<span>Idea from ${i.author_name}</span>` : i.created_at ? html`<span>${addedOn(i.created_at)}</span>` : "",
-    (i.claim || i.removed) && i.url ? html`<a href=${i.url} target="_blank" rel="noopener">${host(i.url)}</a>` : "",
-  ].filter(Boolean).flatMap((x, k) => (k ? [html`<span class="dot" aria-hidden="true"></span>`, x] : [x]));
   const live = (short) => i.url && !i.claim && !i.removed ? html`<span class="live" data-live=${key} data-listed=${i.price_cents ?? ""} data-short=${short ? "" : nothing} hidden></span>` : nothing;
   // Simple list: one text row. Who's getting it (or Top pick) shows as a small badge; the card's buttons stay
   // in the row, hidden, so tapping it opens the details sheet with the same actions.
@@ -1050,18 +1040,20 @@ function personRow(i, kind, n = 0, simple = false) {
       <div class="row-foot" hidden>${foot}</div>
     </article>`;
   }
-  return html`<article class=${`row wish${cls}${top ? " is-top" : ""} ${fresh ? "" : "slide"}`} data-key=${key} tabindex="0" aria-label=${`Details for ${i.title}`} style=${`animation-delay:${n * 0.05}s`}>
-    ${top ? html`<span class="top-ribbon">${raw(STAR)} Top pick</span>` : nothing}
-    <div class="row-top"><div class="side">${raw(tile(i, kind))}${raw(sidePrice(i, kind, paid))}</div>
-      <div class="row-main">
-        ${nameBlock(i)}
-        ${raw(detailChips(i, { who: kind === "item" ? personName(state.person) : "" }))}
-        ${live(false)}
-        <div class=${`wish-meta${notes ? " has-note" : ""}`}>${meta}</div>
-      </div>
+  // The picture card: who's getting it goes across the picture, the one button under the name. Everything else (going in
+  // on it together, I bought this too, the note) is in the details, one tap away.
+  const band = i.claim || i.removed ? html`<span class=${`iband${i.claim?.mine && !i.removed ? "" : " other"}`}>${foot[0]}</span>` : nothing;
+  const buttons = i.claim || i.removed ? foot.slice(1) : foot.filter((x) => x !== visit);
+  return html`<article class=${`row wish gcard${cls}${band === nothing ? "" : " has-band"} ${fresh ? "" : "slide"}`} data-key=${key} tabindex="0" aria-label=${`Details for ${i.title}`} style=${`animation-delay:${Math.min(n, 12) * 0.03}s`}>
+    <div class="gimg">${raw(tile(i, kind))}${raw(sidePrice(i, kind, paid))}${top ? html`<span class="gtop" role="img" aria-label="Top pick" title="Top pick">${raw(STAR)}</span>` : nothing}${raw(linkBadge(i))}${band}</div>
+    <div class="gbody">
+      ${cardTitle(i)}
+      ${cardSub(i)}
+      ${notes ? html`<span class="gsub gnote">“${notes}”</span>` : nothing}
+      ${live(false)}
+      ${hasSub && !i.removed ? html`<div class="row-sub">${sub}</div>` : nothing}
+      <div class="row-foot">${buttons}</div>
     </div>
-    ${hasSub && !i.removed ? html`<div class="row-sub">${sub}</div>` : nothing}
-    <div class="row-foot">${foot}</div>
     ${fresh && !reduceMotion() ? html`<span class="burst" aria-hidden="true">${raw(CONFETTI)}</span>` : nothing}
   </article>`;
 }
@@ -1119,7 +1111,7 @@ function wishDetails(card, kind, i, name) {
   // the card's own buttons, which the app drew.
   openSheet(html`
     <div class="wd">
-      <div class=${src ? "wd-img photo" : "wd-img"}>${src ? html`<img src=${src} alt="" referrerpolicy="no-referrer">` : raw(iconTile(i.title, i.id))}</div>
+      <div class=${src ? `wd-img photo t${hash(i.id) % 4}${i.own_photo ? " own" : ""}` : "wd-img"}>${src ? html`<img src=${src} alt="" referrerpolicy="no-referrer">` : raw(iconTile(i.title, i.id))}</div>
       ${brand ? html`<span class="brand-line">${brand}</span>` : nothing}
       <h3 class="wd-title">${brand && i.title.toLowerCase().startsWith(brand.toLowerCase() + " ") ? i.title.slice(brand.length + 1).replace(/^[-|:,]\s*/, "") : i.title}</h3>
       ${buy}

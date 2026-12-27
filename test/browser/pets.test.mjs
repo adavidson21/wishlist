@@ -83,7 +83,7 @@ test("A household's page shows its pet as typed", async () => {
   const app = await world();
   const page = await open(app, 390, "pat");
   await page.goto(`${app.url}/#budget`);
-  await page.locator("#view .btabs").waitFor();
+  await page.locator("#view .ptabs").waitFor();
   await page.evaluate(([n, h]) => globalThis.hintsTest.api("pet/save", { householdId: h, name: n, notes: "", favorites: "", birthday: "", kind: "dog" }), [PET, app.w.home]);
   await page.goto(`${app.url}/#household/${app.w.home}`);
   await page.reload();

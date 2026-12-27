@@ -82,7 +82,7 @@ for (const width of [390, 1280]) {
 test("Profiles you look after and pets show as typed", async () => {
   const app = await world();
   const page = await open(app, 390, "#budget");
-  await page.locator("#view .btabs").waitFor();
+  await page.locator("#view .ptabs").waitFor();
   await page.evaluate((n) => globalThis.hintsTest.api("pet/save", { name: n, notes: "<u>chews</u> socks", favorites: "<i>ducks</i>", birthday: "", kind: "cat" }), PET);
   await page.goto(`${app.url}/#profile`);
   await page.reload();
