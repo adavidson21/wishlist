@@ -108,7 +108,7 @@ test("just because: no budget, a secret until its day, then asked about and in H
   const sam = w.person("Sam", { circle: c, birthday: "03-05" });
   const kite = w.item(sam, "Kite");
   await w.api(alexis, "POST claim", { itemId: kite, on: true, occasion: 20261215 });
-  await assert.rejects(w.api(alexis, "POST budget", { subjectId: sam.id, amount: "20", occasion: 20261215 }), /Pick Christmas or their birthday/);
+  await assert.rejects(w.api(alexis, "POST budget", { subjectId: sam.id, amount: "20", occasion: 20261215 }), /Pick one of their occasions/);
   const plan = (await w.api(alexis, "GET tracker")).people.find((p) => p.id === sam.id);
   assert.deepEqual(plan.occasions.map((o) => [o.code, o.kind]), [[20261225, "christmas"], [20270305, "birthday"], [20261215, "justbecause"]], "real occasions first");
   const jb = plan.occasions.at(-1);

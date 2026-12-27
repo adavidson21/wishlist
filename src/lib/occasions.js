@@ -1,8 +1,8 @@
 // Occasions: the one place that knows which occasions exist and how their dates work.
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
 //
-// Purchased marks and budgets belong to an occasion: Christmas for everyone, plus each person's birthday if they
-// added one. An occasion is stored as its date, YYYYMMDD (the `season` columns), and counts through that day in
+// Purchased marks and budgets belong to an occasion: the holidays their circles keep (Christmas unless a circle
+// turned it off; see HOLIDAYS), plus each person's birthday if they added one. An occasion is stored as its date, YYYYMMDD (the `season` columns), and counts through that day in
 // New York. So a mark is "active" while its season >= today, and things reset the day after the occasion. A
 // Christmas gift bought before someone's November birthday stays marked.
 //
@@ -12,7 +12,7 @@
 // - name: how to show it ("Christmas", "Birthday", "Birthday & Christmas").
 // - christmas / birthday: the same facts as booleans, which the app still reads today.
 // - justBecause: true on a just-because gift's date (see KINDS.justbecause).
-// New occasion kinds (Mother's Day, Valentine's Day, ...) get added to KINDS and to occasionsFor().
+// A new built-in holiday gets added to HOLIDAYS (and the circle settings list in the app).
 import { bdayOf, dateCode, fail, isoOf, today } from "./core.js";
 
 export const KINDS = {
@@ -29,10 +29,54 @@ export const JUST_BECAUSE_MAX_DAYS = 366;
 const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 // Feb 29 birthdays fall on Feb 28 in other years.
 const birthdayCode = (y, m, d) => dateCode(y, m, m === 2 && d === 29 && !isLeap(y) ? 28 : d);
-// The next date (today or later) of a fixed yearly day.
-const nextYearly = (now, month, day) => {
+// The nth Sunday of a month (Mother's Day: 2nd Sunday of May; Father's Day: 3rd Sunday of June, in the US).
+const nthSunday = (y, month, n) => {
+  const first = new Date(Date.UTC(y, month - 1, 1)).getUTCDay();
+  return dateCode(y, month, 1 + ((7 - first) % 7) + (n - 1) * 7);
+};
+// Hanukkah's first candle (the evening it starts), from hebcal.com. Extend before 2030 (test/occasions.test.mjs
+// fails once fewer than two years are left).
+export const HANUKKAH = { 2024: 1225, 2025: 1214, 2026: 1204, 2027: 1224, 2028: 1212, 2029: 1201, 2030: 1220, 2031: 1209 };
+
+// ---------- holidays per circle (migration 0071) ----------
+// Each circle turns holidays on (circle_occasions). A person's holidays are the ones on in any circle they're in.
+// Someone in no circle (people only you shop for) keeps Christmas, as before. Custom days ("custom:<id>") carry
+// their own name, month and day. date(y): that holiday's code in year y, or null when it isn't known that year.
+export const HOLIDAYS = {
+  christmas: { name: "Christmas", date: (y) => dateCode(y, 12, 25) },
+  valentines: { name: "Valentine's Day", date: (y) => dateCode(y, 2, 14) },
+  mothers: { name: "Mother's Day", date: (y) => nthSunday(y, 5, 2) },
+  fathers: { name: "Father's Day", date: (y) => nthSunday(y, 6, 3) },
+  hanukkah: { name: "Hanukkah", date: (y) => (HANUKKAH[y] ? y * 10000 + HANUKKAH[y] : null) },
+};
+// What a new circle starts with. Christmas only until the app can show other holidays (then Christmas, Mother's Day
+// and Father's Day, Alexis's pick).
+export const NEW_CIRCLE_HOLIDAYS = ["christmas"];
+const CHRISTMAS_ONLY = [{ kind: "christmas" }];
+// Statements that give a new circle its starting holidays.
+export const newCircleHolidays = (env, groupId, t) =>
+  NEW_CIRCLE_HOLIDAYS.map((k) => env.DB.prepare("INSERT OR IGNORE INTO circle_occasions (group_id, kind, created_at) VALUES (?, ?, ?)").bind(groupId, k, t));
+// SQL: a member's holidays as JSON (the column `holidays`) plus how many circles they're in (`circle_n`), for
+// holidaysOf(). col: the member id column, such as "m.id".
+export const HOLIDAYS_SQL = (col) => `(SELECT json_group_array(json_object('kind', co.kind, 'name', co.name, 'month', co.month, 'day', co.day))
+    FROM circle_occasions co WHERE co.group_id IN (SELECT group_id FROM group_members WHERE member_id = ${col})) AS holidays,
+  (SELECT COUNT(*) FROM group_members WHERE member_id = ${col}) AS circle_n`;
+// A member row's holidays: [{ kind, name?, month?, day? }], one per kind. A row without HOLIDAYS_SQL's columns,
+// or someone in no circle, has Christmas.
+export function holidaysOf(m) {
+  if (!m || m.holidays === undefined || !m.circle_n) return CHRISTMAS_ONLY;
+  const list = typeof m.holidays === "string" ? JSON.parse(m.holidays || "[]") : m.holidays || [];
+  const seen = new Map();
+  for (const h of list) if (h?.kind && (HOLIDAYS[h.kind] || /^custom:/.test(h.kind)) && !seen.has(h.kind)) seen.set(h.kind, h);
+  return [...seen.values()];
+}
+const holidayName = (h) => HOLIDAYS[h.kind]?.name || h.name || "Holiday";
+const holidayDate = (h, y) => (HOLIDAYS[h.kind] ? HOLIDAYS[h.kind].date(y) : h.month && h.day ? birthdayCode(y, h.month, h.day) : null);
+// The next date (today or later) of a holiday.
+const nextHoliday = (h, now) => {
   const y = Math.floor(now / 10000);
-  return dateCode(y, month, day) >= now ? dateCode(y, month, day) : dateCode(y + 1, month, day);
+  for (const yr of [y, y + 1]) { const c = holidayDate(h, yr); if (c && c >= now) return c; }
+  return null;
 };
 
 // Christmas codes (MMDD 1225) are the only occasions with one budget for a whole household (migration 0029).
@@ -40,52 +84,63 @@ export const isXmasCode = (code) => code % 10000 === KINDS.christmas.month * 100
 // One budget for the subject's whole household at this occasion?
 export const householdBudgetAt = (code) => isXmasCode(code);
 
-// The full occasion object for a set of kinds on a date.
-function occasion(code, kinds) {
+// The full occasion object for a set of kinds on a date. names: kind -> name, for custom days.
+function occasion(code, kinds, names = {}) {
   const has = (k) => kinds.includes(k);
   const kind = has("birthday") ? "birthday" : kinds[0];
-  const name = has("birthday") && has("christmas") ? "Birthday & Christmas" : KINDS[kind].name;
+  const nameOf = (k) => names[k] || KINDS[k]?.name || HOLIDAYS[k]?.name || "Holiday";
+  const name = [...(has("birthday") ? ["birthday"] : []), ...kinds.filter((k) => k !== "birthday")].map(nameOf).join(" & ");
   return { code, date: isoOf(code), kind, kinds: [...kinds].sort(), name, christmas: has("christmas"), birthday: has("birthday"),
     ...(kind === "justbecause" ? { justBecause: true } : {}) };
 }
 
 // What a date code was for. Christmas dates are Christmas. Given the person's birthday ({ month, day }, from
-// bdayOf()), a date on it is their birthday and any other date is just because. Without it (or for gifts from before
-// just-because existed, which callers pass as no birthday) anything else was a birthday. A Dec 25 birthday is both.
-export function kindsOfCode(code, bday) {
-  const md = code % 10000;
+// bdayOf()), a date on it is their birthday, a date on one of their holidays (holidays, from holidaysOf()) is
+// that holiday, and any other date is just because. Without a birthday (or for gifts from before just-because
+// existed, which callers pass as no birthday) anything else was a birthday. A Dec 25 birthday is both.
+export function kindsOfCode(code, bday, holidays = CHRISTMAS_ONLY) {
+  const md = code % 10000, y = Math.floor(code / 10000);
   const onBday = !!bday && md === bday.month * 100 + bday.day;
-  if (isXmasCode(code)) return onBday ? ["birthday", "christmas"] : ["christmas"];
+  const hol = [...new Set(["christmas", ...holidays.map((h) => h.kind)])]
+    .filter((k) => holidayDate(k === "christmas" ? { kind: k } : holidays.find((h) => h.kind === k), y) === code);
+  if (hol.length) return onBday ? ["birthday", ...hol] : hol;
   return !bday || onBday ? ["birthday"] : ["justbecause"];
 }
-export const kindOfCode = (code, bday) => occasion(code, kindsOfCode(code, bday)).kind;
+const namesOf = (holidays) => Object.fromEntries(holidays.map((h) => [h.kind, holidayName(h)]));
+export const kindOfCode = (code, bday, holidays) => occasion(code, kindsOfCode(code, bday, holidays)).kind;
 // An occasion known only by its date: a mark filed under a date that isn't one of the person's upcoming occasions
-// (a just-because gift, or a birthday they've since changed: that one shows as just because once bday is known).
-export const occasionFromCode = (code, bday = null) => occasion(code, kindsOfCode(code, bday));
+// (a just-because gift, a holiday their circles turned off, or a birthday they've since changed: that one shows as
+// just because once bday is known).
+export const occasionFromCode = (code, bday = null, holidays = CHRISTMAS_ONLY) => occasion(code, kindsOfCode(code, bday, holidays), namesOf(holidays));
 
-// Upcoming occasions for a member row (birthday), soonest first. A Dec 25 birthday is one occasion that's both.
+// Upcoming occasions for a member row (birthday, and holidays when the row has HOLIDAYS_SQL's columns), soonest
+// first. Things on the same day are one occasion: a Dec 25 birthday is both.
 export function occasionsFor(m, now = today()) {
-  const byCode = new Map([[nextYearly(now, KINDS.christmas.month, KINDS.christmas.day), ["christmas"]]]);
+  const holidays = holidaysOf(m);
+  const byCode = new Map();
+  const add = (code, kind) => { if (code) byCode.set(code, [...(byCode.get(code) || []), kind]); };
+  for (const h of holidays) add(nextHoliday(h, now), h.kind);
   const b = bdayOf(m);
   if (b) {
     const y = Math.floor(now / 10000);
     let code = birthdayCode(y, b.month, b.day);
     if (code < now) code = birthdayCode(y + 1, b.month, b.day);
-    byCode.set(code, [...(byCode.get(code) || []), "birthday"]);
+    add(code, "birthday");
   }
-  return [...byCode].sort((a, b) => a[0] - b[0]).map(([code, kinds]) => occasion(code, kinds));
+  const names = namesOf(holidays);
+  return [...byCode].sort((a, b) => a[0] - b[0]).map(([code, kinds]) => occasion(code, kinds, names));
 }
 
-// The last Christmas or birthday up to today for a member row.
+// The last occasion (holiday or birthday) up to today for a member row.
 export function lastOccasion(m, now = today()) {
-  const b = bdayOf(m), y = Math.floor(now / 10000);
-  const codes = [y - 1, y].flatMap((yr) => [dateCode(yr, KINDS.christmas.month, KINDS.christmas.day), ...(b ? [birthdayCode(yr, b.month, b.day)] : [])]);
-  const code = Math.max(0, ...codes.filter((c) => c <= now));
-  return code ? occasion(code, isXmasCode(code) ? kindsOfCode(code, b) : ["birthday"]) : null;
+  const b = bdayOf(m), y = Math.floor(now / 10000), holidays = holidaysOf(m);
+  const codes = [y - 1, y].flatMap((yr) => [...holidays.map((h) => holidayDate(h, yr)), ...(b ? [birthdayCode(yr, b.month, b.day)] : [])]);
+  const code = Math.max(0, ...codes.filter((c) => c && c <= now));
+  return code ? occasion(code, kindsOfCode(code, b || null, holidays).filter((k) => k !== "justbecause"), namesOf(holidays)) : null;
 }
 
 export async function memberOccasions(env, memberId) {
-  const m = await env.DB.prepare("SELECT birthday FROM members WHERE id = ?").bind(memberId).first();
+  const m = await env.DB.prepare(`SELECT birthday, ${HOLIDAYS_SQL("members.id")} FROM members WHERE id = ?`).bind(memberId).first();
   return occasionsFor(m);
 }
 // A real day from today through JUST_BECAUSE_MAX_DAYS ahead, as a code.
@@ -106,7 +161,7 @@ export async function pickOccasion(env, subjectId, wanted, fallback, { justBecau
   if (wanted !== undefined && wanted !== null && wanted !== "") {
     if (codes.includes(w)) return w;
     if (justBecause && justBecauseDay(w)) return w;
-    fail(400, justBecause ? "Pick an occasion, or a day in the next year." : "Pick Christmas or their birthday.");
+    fail(400, justBecause ? "Pick an occasion, or a day in the next year." : "Pick one of their occasions.");
   }
   return fallback ?? codes[0];
 }

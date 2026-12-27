@@ -41,6 +41,7 @@ export async function deleteMember(env, id) {
       env.DB.prepare("DELETE FROM group_admins WHERE group_id = ?").bind(c.group_id),
       env.DB.prepare("DELETE FROM circle_invites WHERE group_id = ?").bind(c.group_id),
       env.DB.prepare("DELETE FROM group_members WHERE group_id = ?").bind(c.group_id),
+      env.DB.prepare("DELETE FROM circle_occasions WHERE group_id = ?").bind(c.group_id),
       env.DB.prepare("DELETE FROM groups WHERE id = ?").bind(c.group_id),
     );
   }

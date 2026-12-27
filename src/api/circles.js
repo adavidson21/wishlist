@@ -8,6 +8,7 @@ import { askedToJoin, auth, body, newLookalikeJoined, waitingDetail, waitingLook
 import { pushTo } from "../lib/notify.js";
 import { appOwner } from "../lib/owner.js";
 import { JOIN_DIRECT, myGroupIds } from "../lib/social.js";
+import { newCircleHolidays } from "../lib/occasions.js";
 
 export default {
 
@@ -59,6 +60,7 @@ export default {
       // New circles start with Ask to join on (the admin can turn it off in Manage).
       env.DB.prepare("INSERT INTO groups (id, name, join_code, created_at, created_by, link_claims, ask_to_join) VALUES (?, ?, ?, ?, ?, 0, 1)").bind(id, name, code, t, me.id),
       env.DB.prepare(JOIN_DIRECT).bind(id, me.id, t),
+      ...newCircleHolidays(env, id, t),
     ]);
     return { group: { id, name, code } };
   },

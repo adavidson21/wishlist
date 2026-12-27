@@ -95,9 +95,11 @@ export function world() {
     today(code) { setTestToday(code); },
     sql: (q, ...a) => db.prepare(q).all(...a.map(norm)).map((r) => ({ ...r })),
     run: (q, ...a) => db.prepare(q).run(...a.map(norm)),
-    circle(name = "Family") {
+    // holidays: the circle's holidays (circle_occasions kinds); circles from before migration 0071 kept Christmas.
+    circle(name = "Family", { holidays = ["christmas"] } = {}) {
       const g = id("g");
       w.run("INSERT INTO groups (id, name, join_code, created_at) VALUES (?, ?, ?, ?)", g, name, `C${n}ODE`, t);
+      for (const k of holidays) w.run("INSERT INTO circle_occasions (group_id, kind, created_at) VALUES (?, ?, ?)", g, k, t);
       return g;
     },
     // opts: circle (or circles), managedBy (someone who doesn't use the app), birthday "MM-DD", lastName
