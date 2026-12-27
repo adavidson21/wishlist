@@ -123,7 +123,7 @@
     .set-nav { position: sticky; top: 24px; flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: 2px; }
     .set-nav .set-nav-h { display: block; margin: 18px 12px 6px; }
     .set-nav .set-nav-h:first-child { margin-top: 0; }
-    .set-nav button { width: 100%; justify-content: flex-start; border-radius: var(--r-md); padding: 0 10px; min-height: 46px; font-size: var(--fs-base); gap: 10px; }
+    .set-nav button { width: 100%; justify-content: flex-start; text-align: left; border-radius: var(--r-md); padding: 0 10px; min-height: 46px; font-size: var(--fs-base); gap: 10px; }
     .set-nav .set-ic { display: grid; width: 30px; height: 30px; border-radius: var(--r-sm); background: var(--panel); color: var(--muted); }
     .set-nav .set-ic svg { width: 17px; height: 17px; }
     .set-nav button[aria-current] .set-ic { background: var(--card); color: var(--soft-ink); }

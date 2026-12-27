@@ -32,6 +32,8 @@
   .fam { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
   .fam:first-of-type { border-top: 0; padding-top: 0; }
   .fam .who { flex: 1; min-width: 0; }
+  .fam-btns { display: flex; align-items: center; gap: 8px; }
+  @media (max-width: 640px) { .fam { flex-wrap: wrap; } .fam-btns { flex-basis: 100%; padding-left: 50px; } }
   .fam strong { display: block; color: var(--ink); font-size: var(--fs-base); overflow-wrap: anywhere; }
   .fam small { color: var(--muted); font-size: var(--fs-md); }
   .fam .code-sm { font-weight: 800; letter-spacing: .1em; color: var(--ink); }
