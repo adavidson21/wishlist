@@ -405,7 +405,8 @@ export function editPet(pet, owner) {
       el.querySelectorAll("[data-kind]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       wireRow();
     }));
-    if (!pet) setTimeout(() => $("#petForm", el).elements.name.focus(), 300);
+    // Not when you're already in a box: moving the cursor then sends typing to the wrong place, and can lose a tap on Add.
+    if (!pet) setTimeout(() => { const f = $("#petForm", el); if (f && !f.contains(document.activeElement)) f.elements.name.focus(); }, 300);
     const done = (msg) => { closeSheet(); toast(msg); state.stale = true; render(); };
     wireForm($("#petForm", el), async ({ name, notes, favorites, bm, bd }) => {
       if (!!bm !== !!bd) throw new Error("Pick a month and a day, or leave both empty.");
@@ -863,7 +864,7 @@ export function addManaged(only = "", { see, householdId, after } = {}) {
       <label class="check"><span>They're a kid<small>Shows a Kid tag and reminds you about their sizes</small></span><input type="checkbox" name="kid"></label>
       <button class="btn primary wide" type="submit" style="margin-top:12px">Add them</button>
     </form>`, (el) => {
-      setTimeout(() => $("#mgForm", el).elements.name.focus(), 300);
+      setTimeout(() => { const f = $("#mgForm", el); if (f && !f.contains(document.activeElement)) f.elements.name.focus(); }, 300);
       el.querySelectorAll("#mgSee [data-v]").forEach((b) => (b.onclick = () => {
         mode = b.dataset.v;
         el.querySelectorAll("#mgSee [data-v]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));

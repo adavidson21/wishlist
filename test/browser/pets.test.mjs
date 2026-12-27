@@ -76,6 +76,18 @@ for (const width of [390, 1280]) {
   });
 }
 
+test("Add a pet: a box you're already typing in keeps the cursor when the sheet settles", async () => {
+  const app = await world();
+  const page = await open(app, 1280);
+  await page.goto(`${app.url}/#profile`);
+  await page.locator("#pfPetAdd").click();
+  await page.locator("#petForm [name=notes]").focus();
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => globalThis.document.activeElement.name), "notes");
+  await page.done();
+  await app.close();
+});
+
 test("A household's page shows its pet as typed", async () => {
   const app = await world();
   const page = await open(app, 390, "pat");
