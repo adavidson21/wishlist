@@ -5,7 +5,7 @@ import { sendPush } from "../push.js";
 import { syncAll } from "../accounts.js";
 import { guessCategories } from "./ai.js";
 import { fail, nicknamesFor, now, pepperPins, today, underLimit } from "./core.js";
-import { occasionsFor } from "./occasions.js";
+import { HOLIDAYS_SQL, occasionsFor } from "./occasions.js";
 import { householdOf } from "./households.js";
 import { canManage, surpriseModes } from "./looked-after.js";
 import { ITEM_VISIBLE, settleReceived, snapshotGifts } from "./members.js";
@@ -130,7 +130,7 @@ export async function doneFor(env, meId, myHh, from) {
 
 async function circlePeople(env, memberId) {
   const { results } = await env.DB.prepare(
-    `SELECT DISTINCT m.id, m.name, m.birthday, m.household_id FROM group_members gm JOIN members m ON m.id = gm.member_id
+    `SELECT DISTINCT m.id, m.name, m.birthday, m.household_id, ${HOLIDAYS_SQL("m.id")} FROM group_members gm JOIN members m ON m.id = gm.member_id
       WHERE gm.group_id IN (SELECT group_id FROM group_members WHERE member_id = ?) AND m.id != ?`,
   ).bind(memberId, memberId).all();
   return results;
@@ -187,14 +187,12 @@ async function wishDigest(env, budget, hour) {
 
 // Once a day, from the 9 am run on (later runs pick up where a run that ran out of budget stopped):
 // - birthdays 14 and 2 days out, to everyone who shares a circle with the birthday person (never to them),
-// - Christmas on Dec 1 and Dec 18, only if you still need gifts,
+// - Christmas on Dec 1 and Dec 18, and other holidays their circles keep a week out, only if you still need gifts,
 // - from Nov 15, "Your list hasn't changed since last year" to the list's owner (once a year, not after Looks good).
 async function reminders(env, budget) {
   const d = pushToday(env);
   const done = await env.DB.prepare("SELECT value FROM app_keys WHERE name = 'reminders_done'").first();
   if (done?.value === String(d) && !env.PUSH_DEV_REMIND) return 0;
-  const xmas = occasionsFor({}, d).find((o) => o.christmas).code;
-  const xmasIn = daysBetween(d, xmas);
   let sent = 0;
   for (const r of await pushRecipients(env, "birthdays")) {
     const skips = await skipsFor(env, r.id);
@@ -217,18 +215,30 @@ async function reminders(env, budget) {
         url: `/#person/${p.id}`, tag: `bday:${p.id}`,
       }, budget);
     }
-    if (xmasIn === 24 || xmasIn === 7) {
-      const need = [];
-      for (const p of people) if (!isDone(p, xmas) && !(await hasGiftFor(env, r.id, p.id, xmas))) need.push(nm(p));
-      if (need.length) {
-        if (budget.left <= 0) return sent;
-        if (await onceOnly(env, `xmas:${r.id}:${xmas}:${xmasIn}`)) {
-          sent += await deliver(env, r.id, {
-            title: `Christmas is ${xmasIn === 7 ? "a week away" : `in ${xmasIn} days`}`,
-            body: `Still need a gift for ${peopleList(need.sort())}.`, url: "/#budget", tag: "xmas",
-          }, budget);
-        }
+    // Holidays (Christmas, and whatever else their circles keep): Christmas 24 and 7 days out, others a week out,
+    // naming the people who have that holiday that you still need a gift for.
+    const holidays = new Map(); // code -> { name, christmas, people }
+    for (const p of people) {
+      for (const o of occasionsFor(p, d)) {
+        const kinds = o.kinds.filter((k) => k !== "birthday");
+        if (!kinds.length) continue;
+        const h = holidays.get(o.code) || { name: o.birthday ? o.name.replace(/^Birthday & /, "") : o.name, christmas: o.christmas, people: [] };
+        h.people.push(p);
+        holidays.set(o.code, h);
       }
+    }
+    for (const [code, h] of holidays) {
+      const n = daysBetween(d, code);
+      if (!(n === 7 || (h.christmas && n === 24))) continue;
+      const need = [];
+      for (const p of h.people) if (!isDone(p, code) && !(await hasGiftFor(env, r.id, p.id, code))) need.push(nm(p));
+      if (!need.length) continue;
+      if (budget.left <= 0) return sent;
+      if (!(await onceOnly(env, h.christmas ? `xmas:${r.id}:${code}:${n}` : `hol:${r.id}:${code}:${n}`))) continue;
+      sent += await deliver(env, r.id, {
+        title: `${h.christmas ? "Christmas" : h.name} is ${n === 7 ? "a week away" : `in ${n} days`}`,
+        body: `Still need a gift for ${peopleList(need.sort())}.`, url: "/#budget", tag: h.christmas ? "xmas" : `hol:${code}`,
+      }, budget);
     }
   }
   const month = Math.floor(d / 100) % 100, year = Math.floor(d / 10000);

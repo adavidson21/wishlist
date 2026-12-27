@@ -93,12 +93,12 @@ test("a circle's holidays reach everyone in it, and a mark can be filed under on
   await w.api(alexis, "POST budget", { subjectId: mom.id, amount: "20", occasion: 20270509 });
 });
 
-test("a new circle starts with Christmas", async () => {
+test("a new circle starts with Christmas, Mother's Day and Father's Day", async () => {
   const w = world();
   const c = w.circle();
   const pat = w.person("Pat", { circle: c });
   const { group } = await w.api(pat, "POST family/start", { groupName: "Friends" });
-  assert.deepEqual(w.sql("SELECT kind FROM circle_occasions WHERE group_id = ?", group.id).map((r) => r.kind), ["christmas"]);
+  assert.deepEqual(w.sql("SELECT kind FROM circle_occasions WHERE group_id = ?", group.id).map((r) => r.kind).sort(), ["christmas", "fathers", "mothers"]);
 });
 
 test("a circle's admin turns holidays on and off and adds days of the circle's own", async () => {
@@ -131,4 +131,21 @@ test("only an admin changes holidays, only for a real holiday or day", async () 
   await assert.rejects(w.api(alexis, "POST family/holiday", { groupId: c, custom: { name: "", month: 2, day: 3 } }), /Name/);
   for (let i = 0; i < 10; i++) await w.api(alexis, "POST family/holiday", { groupId: c, custom: { name: `Day ${i}`, month: 3, day: i + 1 } });
   await assert.rejects(w.api(alexis, "POST family/holiday", { groupId: c, custom: { name: "One more", month: 4, day: 1 } }), /10 days of its own/);
+});
+
+test("Gifts gets holiday names, and History files a holiday gift under its holiday", async () => {
+  const w = world();
+  w.today(20270601);
+  const c = w.circle("Family", { holidays: ["christmas", "mothers"] });
+  const alexis = w.person("Alexis", { circle: c });
+  const mom = w.person("Mom", { circle: c, birthday: "03-05" });
+  w.run("INSERT INTO circle_occasions (group_id, kind, name, month, day, created_at) VALUES (?, 'custom:g1', 'Grandma Day', 9, 8, '2027-01-01')", c);
+  const t = await w.api(alexis, "GET tracker");
+  assert.equal(t.holidays.mothers, "Mother's Day");
+  assert.equal(t.holidays["custom:g1"], "Grandma Day");
+  w.run("INSERT INTO gift_history (buyer_id, subject_id, season, kind, ref_id, title, spent_cents, created_at) VALUES (?, ?, 20270509, 'idea', 'x1', 'Scarf', 3000, '2027-05-01')", alexis.id, mom.id);
+  w.run("INSERT INTO gift_history (buyer_id, subject_id, season, kind, ref_id, title, spent_cents, created_at) VALUES (?, ?, 20270305, 'idea', 'x2', 'Book', 2000, '2027-03-01')", alexis.id, mom.id);
+  const { gifts } = await w.api(alexis, "GET history");
+  const by = Object.fromEntries(gifts.map((g) => [g.title, [g.occasion, g.occasionName || null]]));
+  assert.deepEqual(by, { Scarf: ["mothers", "Mother's Day"], Book: ["birthday", null] });
 });

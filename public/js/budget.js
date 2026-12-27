@@ -16,8 +16,16 @@ import { hhAsks, seg, swRow, wireSeg } from "./settings.js";
 import { html, nothing, raw, show } from "./view.js";
 const BUDGET_VIEW_KEY = "wishlist-budget-view";
 const BUDGET_TAB_KEY = "wishlist-budget-tab";
-function budgetView() { try { return localStorage.getItem(BUDGET_VIEW_KEY) === "birthday" ? "birthday" : "christmas"; } catch { return "christmas"; } }
-function setBudgetView(v) { try { v === "birthday" ? localStorage.setItem(BUDGET_VIEW_KEY, v) : localStorage.removeItem(BUDGET_VIEW_KEY); } catch {} }
+// The Gifts view: "christmas", "birthday" or another holiday's kind ("mothers", "custom:<id>", ...). With the tracker
+// (t), one it has (budgetViews), else its first.
+function budgetView(t = null) {
+  let v = "christmas";
+  try { v = localStorage.getItem(BUDGET_VIEW_KEY) || "christmas"; } catch {}
+  if (!t) return v;
+  const views = budgetViews(t);
+  return views.includes(v) ? v : views[0];
+}
+function setBudgetView(v) { try { v === "christmas" ? localStorage.removeItem(BUDGET_VIEW_KEY) : localStorage.setItem(BUDGET_VIEW_KEY, v); } catch {} }
 function budgetTab() { try { const v = localStorage.getItem(BUDGET_TAB_KEY); return v === "gifts" ? "bought" : ["bought", "history"].includes(v) ? v : "people"; } catch { return "people"; } }
 // Folded (collapsed) Budget sections, remembered on this device: { key: true (folded) | false (open) }.
 // A section with no entry uses its default (Done starts folded, everything else open).
@@ -56,8 +64,29 @@ function foldAnimate(body, open) {
 }
 export function setBudgetTab(v) { try { v === "people" ? localStorage.removeItem(BUDGET_TAB_KEY) : localStorage.setItem(BUDGET_TAB_KEY, v); } catch {} }
 // The occasion a person's card shows in a view (null: no birthday yet).
-export const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.birthday : o.christmas)) || null;
-export const xmasYear = (t) => { const o = t.people[0] && viewOcc(t.people[0], "christmas"); return o ? occParts(o)[0] : ""; };
+export const viewOcc = (p, view) => p.occasions.find((o) => (view === "birthday" ? o.birthday : !o.justBecause && o.kinds.includes(view))) || null;
+// The year of a holiday view (its soonest date), "" when nobody has it.
+export const viewYear = (t, view = "christmas") => {
+  const o = t.people.map((p) => viewOcc(p, view)).filter(Boolean).sort((a, b) => a.code - b.code)[0];
+  return o ? occParts(o)[0] : "";
+};
+export const xmasYear = (t) => viewYear(t, "christmas");
+// A holiday kind's name: the tracker names every holiday its people have (t.holidays), else the built-ins.
+export const holidayName = (t, kind) => t?.holidays?.[kind] || { christmas: "Christmas", birthday: "Birthdays" }[kind] || "Holiday";
+// "Christmas 2026", "Mother's Day 2027", "Birthdays".
+export const viewLabel = (t, view) => (view === "birthday" ? "Birthdays" : `${holidayName(t, view)} ${viewYear(t, view)}`.trim());
+// The views the Gifts picker offers: Christmas when anyone has it, then other holidays soonest first, then Birthdays.
+export function budgetViews(t) {
+  const next = new Map();
+  for (const p of t.people) for (const o of p.occasions) {
+    if (o.justBecause) continue;
+    for (const k of o.kinds) if (k !== "birthday" && (!next.has(k) || o.code < next.get(k))) next.set(k, o.code);
+  }
+  const rest = [...next].filter(([k]) => k !== "christmas").sort((a, b) => a[1] - b[1]).map(([k]) => k);
+  return [...(next.has("christmas") ? ["christmas"] : []), ...rest, "birthday"];
+}
+// The view an occasion belongs to: Christmas, else a birthday, else its holiday.
+export const viewOf = (o) => (o.christmas ? "christmas" : o.birthday ? "birthday" : o.kinds.find((k) => k !== "justbecause") || "christmas");
 
 // How a gift you bought is coming along, in order: [status, name]. null = ordered, "home" = arrived. One name per
 // step everywhere in the app. Must match PURCHASE_ORDER in src/lib/core.js.
@@ -188,7 +217,7 @@ const cardBuys = (c) => (c.h ? dedupeBuys(c.members.flatMap((m) => m.o.purchases
 const cardKey = (c) => (c.h ? `h:${c.h.id}` : c.p.id);
 
 export function renderPeopleTab(t, v) {
-  const view = budgetView();
+  const view = budgetView(t);
   const skippedN = t.people.filter((p) => p.skipped).length;
   const cards = budgetCards(t, view);
   const noBday = view === "birthday" ? t.people.filter((p) => !p.skipped && !viewOcc(p, view)) : [];
@@ -244,8 +273,7 @@ export function renderPeopleTab(t, v) {
   show(v, html`<div class="b-people">
     <div class="b-bar">
       <label class="occ-pick"><select id="occPick" aria-label="Which budget">
-        <option value="christmas" ?selected=${view === "christmas"}>Christmas ${xmasYear(t)}</option>
-        <option value="birthday" ?selected=${view === "birthday"}>Birthdays</option></select>${raw(CHEV_D)}</label>
+        ${budgetViews(t).map((k) => html`<option value=${k} ?selected=${view === k}>${viewLabel(t, k)}</option>`)}</select>${raw(CHEV_D)}</label>
       <button class="linkbtn who-link" type="button" id="whoIn">Buying for ${t.people.length - skippedN} of ${t.people.length}</button>
     </div>
     ${sumHtml}
@@ -459,7 +487,7 @@ const bsGifts = html`<div class="bs-gifts" id="bsGifts"></div>`;
 // Someone's budget sheet from their page: their household's sheet (picked to them) when the household shares one
 // Christmas budget, else their own.
 export function openBudgetFor(t, p, o) {
-  const view = o.christmas ? "christmas" : "birthday";
+  const view = viewOf(o);
   const c = view === "christmas" && hhOf(o) ? budgetCards(t, view).find((x) => x.h && x.members.some((m) => m.p.id === p.id)) : null;
   if (c) openHhSheet(c, p.id); else openPersonSheet(p, o, view);
 }
@@ -568,7 +596,7 @@ async function openSetBudgets(t, view, draft = new Map(), changed = { any: false
   const dkey = (l) => `${l.target}:${l.code}`;
   // l.face / o.face: the app's own avatar markup (avatar() escapes the name).
   openSheet(html`<h3>Set budgets${raw(lockTip(shared.length ? `Shared with ${peopleNames(shared)}. The people they're for never see them.` : "Only you see these."))}</h3>
-    <p class="sheet-note">${view === "birthday" ? "Upcoming birthdays" : `Christmas ${xmasYear(t)}`}. Fill in any you like and leave the rest blank.${anyLast ? " Last year's are in grey." : ""}</p>
+    <p class="sheet-note">${view === "birthday" ? "Upcoming birthdays" : viewLabel(t, view)}. Fill in any you like and leave the rest blank.${anyLast ? " Last year's are in grey." : ""}</p>
     ${anyLast ? html`<p class="hint sb-last"><button class="linkbtn" type="button" id="sbLast">Use last year's budgets</button></p>` : nothing}
     <form id="sbForm" autocomplete="off"><div class="err" hidden></div>
       ${lines.map((l, k) => html`<div class="sb-row">${raw(l.face)}<label class="sb-who" for=${`sbIn${k}`}><strong>${l.name}</strong><small data-hint=${k}>${[l.sub, l.last != null ? `Last year ${money(l.last)}` : ""].filter(Boolean).join(" · ")}</small></label>
@@ -968,7 +996,7 @@ function renderBoughtTab(t, v, allOf, still = false) {
     ${whose}
     ${body}
     <button class="add soft bought-bottom" type="button" id="addPurchase">${raw(GIFT_I)} I bought a gift</button>`);
-  $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView() }));
+  $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view: budgetView(t) }));
   wireFolds(v);
   const whoseSeg = $(".td-whose .seg", v);
   if (whoseSeg) wireSeg(whoseSeg, (w) => { try { w === "mine" ? localStorage.setItem(TODO_MINE_KEY, "1") : localStorage.removeItem(TODO_MINE_KEY); } catch {} buzz(); redraw(); });
@@ -1251,11 +1279,14 @@ function histPeople(entries) {
   }
   return [...by.values()];
 }
-// What an occasion in History was for: the server sends occasion (christmas, birthday, justbecause) on each gift.
+// What an occasion in History was for: the server sends occasion (christmas, birthday, justbecause or a holiday's
+// kind, with occasionName) on each gift.
 const histKind = (season, kind) => kind || (season % 10000 === 1225 ? "christmas" : "birthday");
+const HIST_KINDS = ["christmas", "birthday", "justbecause"];
 const histDay = (season) => occDay({ date: `${histYear(season)}-${Math.floor(season / 100) % 100}-${season % 100}` });
-const histOccName = (season, kind, whose = "") => {
+const histOccName = (season, kind, whose = "", name = "") => {
   const k = histKind(season, kind);
+  if (!HIST_KINDS.includes(k)) return `${name || "Holiday"} ${histYear(season)}`;
   return k === "christmas" ? `Christmas ${histYear(season)}` : k === "justbecause" ? `Just because · ${histDay(season)}, ${histYear(season)}` : `${whose ? `${whose} birthday` : "Birthday"} ${histYear(season)}`;
 };
 // History is drawn with lit-html templates: names, gift titles and notes are escaped by them.
@@ -1287,7 +1318,7 @@ function openHistorySheet(r) {
   openSheet(html`<h3>${r.name}</h3>
     ${who ? sheetPeople([who]) : nothing}
     <div class="bs-money"><div class="bs-money-top"><span class="bs-money-t"><b class=${over ? "over" : ""}>${money(r.spent)} given</b>
-      <small>${r.budget != null ? `${over ? `${money(r.spent - r.budget)} over` : `${money(r.budget - r.spent)} under`} a ${money(r.budget)} budget · ` : ""}${histOccName(r.season, r.gifts[0]?.occasion)}</small></span></div></div>
+      <small>${r.budget != null ? `${over ? `${money(r.spent - r.budget)} over` : `${money(r.budget - r.spent)} under`} a ${money(r.budget)} budget · ` : ""}${histOccName(r.season, r.gifts[0]?.occasion, "", r.gifts[0]?.occasionName)}</small></span></div></div>
     <div class="label occ-label bs-label"><span>Gave<span class="chip-n">${r.gifts.length}</span></span></div>
     ${r.gifts.length ? histList(r.gifts.map((g) => histCard(g))) : html`<p class="subtle">No gifts listed.</p>`}`, (el) => {
     el.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { closeSheet(); setTab("family", b.dataset.open); }));
@@ -1328,7 +1359,10 @@ async function renderHistoryTab(v) {
       const yb = inYear.reduce((n, r) => n + (r.budget || 0), 0);
       out.push(html`<div class="hist-year"><h3>${y}</h3><span>${yt ? money(yt) : ""}${yb ? html`<small> of ${money(yb)}</small>` : nothing}</span></div>`);
       const ofKind = (k) => inYear.filter((r) => histKind(r.season, r.gifts[0]?.occasion) === k);
-      for (const [label, list] of [["Christmas", ofKind("christmas")], ["Birthdays", ofKind("birthday")], ["Just because", ofKind("justbecause")]]) {
+      // Holidays besides Christmas each get their own group, by name, between Birthdays and Just because.
+      const others = [...new Set(inYear.map((r) => r.gifts[0]?.occasion).filter((k) => k && !HIST_KINDS.includes(k)))];
+      const otherGroups = others.map((k) => [inYear.find((r) => r.gifts[0]?.occasion === k).gifts[0].occasionName || "Holiday", ofKind(k)]);
+      for (const [label, list] of [["Christmas", ofKind("christmas")], ["Birthdays", ofKind("birthday")], ...otherGroups, ["Just because", ofKind("justbecause")]]) {
         if (!list.length) continue;
         out.push(html`<div class="hist-occ">${label}</div><div class="stack">${list.map((r) => histPersonRow(r, rows.push(r) - 1))}</div>`);
       }
@@ -1352,7 +1386,7 @@ export async function paintGivenCard(slot, id, name) {
   if (!gifts.length || !slot.isConnected) return;
   const recent = gifts.slice(0, 5);
   show(slot, html`<div class="label">You've given ${name}${raw(tip("Gifts for past Christmases and birthdays. Only you (and your household) see this."))}</div>
-    ${histList(recent.map((g) => histCard(g, histOccName(g.season, g.occasion))))}
+    ${histList(recent.map((g) => histCard(g, histOccName(g.season, g.occasion, "", g.occasionName))))}
     ${gifts.length > recent.length ? html`<button class="linkbtn given-all" type="button" id="givenAll">See all ${gifts.length}</button>` : nothing}`);
   $("#givenAll", slot)?.addEventListener("click", () => { state.histQ = name; setBudgetTab("history"); setTab("notes"); });
 }
@@ -1374,7 +1408,7 @@ async function paintSheetHistory(slot, people) {
     else { if (!had.names.includes(g.subjectName)) had.names.push(g.subjectName); had.spent_cents = (had.spent_cents || 0) + (g.spent_cents || 0); }
   }
   gifts = [...byKey.values()].sort((a, b) => b.season - a.season);
-  const occ = (g) => histOccName(g.season, g.occasion, many ? `${g.subjectName}'s` : "");
+  const occ = (g) => histOccName(g.season, g.occasion, many ? `${g.subjectName}'s` : "", g.occasionName);
   const total = gifts.reduce((n, g) => n + (g.spent_cents || 0), 0);
   const MAX = 8;
   const shown = gifts.slice(0, MAX);
@@ -1928,7 +1962,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         if (who === occSubject) return;
         occSubject = who;
         const occ = occasionsOf(who);
-        const want = idea.claim?.occasion ?? (opts.view === "birthday" ? occ.find((o) => o.birthday)?.code : occ.find((o) => o.christmas)?.code);
+        const want = idea.claim?.occasion ?? (opts.view === "birthday" ? occ.find((o) => o.birthday)?.code : occ.find((o) => !o.justBecause && o.kinds.includes(opts.view || "christmas"))?.code);
         box.innerHTML = who ? occPicker(who, want, { justBecause: true }) : "";
         occasion = wireOccPicker(box);
       };

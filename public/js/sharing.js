@@ -6,7 +6,7 @@
 import { $, DI } from "./base.js";
 import { CHECK, CONFETTI, GIFT_SM, OUT, PLUS, api, buzz, closeSheet, codeIn, esc, lockTip, money, occPicker, occTag, occasionsOf, oops, openSheet, plural, priceIn, reduceMotion, render, setTab, state, tip, toast, wireForm, wireOccPicker } from "./core.js";
 import { party } from "./welcome.js";
-import { STAGES, foldBody, foldHead, stageAt, viewOcc, xmasYear } from "./budget.js";
+import { STAGES, foldBody, foldHead, stageAt, viewLabel, viewOcc } from "./budget.js";
 import { swRow } from "./settings.js";
 import { html, nothing, raw, show } from "./view.js";
 export const GIFT_LIST = window.GIFT_CARDS || [];
@@ -336,7 +336,7 @@ function loadXlsx() {
   });
 }
 
-// Exports the view you're looking at (Christmas or Birthdays).
+// Exports the view you're looking at (Christmas, another holiday or Birthdays).
 export async function exportExcel(t, view) {
   try {
     await loadXlsx();
@@ -371,7 +371,7 @@ export async function exportExcel(t, view) {
           { header: "Note", width: 40 }, { header: "Link", width: 40 }],
         rows: rows.flatMap(({ p }) => p.ideas.map((i) => [p.name, i.title, dollars(i.price_cents), i.shared ? "Yes" : "No", i.note, i.url])) },
     ]);
-    const filename = view === "birthday" ? `Hints birthdays ${state.today ? String(state.today).slice(0, 4) : ""}.xlsx`.replace(" .", ".") : `Hints budget Christmas ${xmasYear(t)}.xlsx`;
+    const filename = view === "birthday" ? `Hints birthdays ${state.today ? String(state.today).slice(0, 4) : ""}.xlsx`.replace(" .", ".") : `Hints budget ${viewLabel(t, view)}.xlsx`.replace(/[\\/:*?"<>|]/g, "");
     const file = new File([blob], filename, { type: blob.type });
     // Phones: the share sheet lets you save to Files or send it. Computers: a normal download.
     if (navigator.canShare?.({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {

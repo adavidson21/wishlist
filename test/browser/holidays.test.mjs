@@ -65,3 +65,37 @@ test("Manage circle: turn holidays on and off, add and remove a day of your own"
   await page.done();
   await app.close();
 });
+
+test("Gifts: a circle's holiday is its own view in the picker, with what you got for it", async () => {
+  const app = await serve((w) => {
+    w.today(20270401);
+    const fam = w.circle("Fam", { holidays: ["christmas", "mothers"] });
+    w.alexis = w.person("Alexis", { circle: fam });
+    w.mom = w.person("Mom", { circle: fam });
+    const scarf = w.item(w.mom, "Scarf", 30);
+    w.buy(w.alexis, scarf, 20270509);
+  });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+  await ctx.addInitScript((token) => {
+    localStorage.setItem("wishlist-token", token);
+    for (const k of ["wishlist-person-tour", "wishlist-budget-tour", "wishlist-circles-intro", "wishlist-tour"]) localStorage.setItem(k, "1");
+  }, app.w.alexis.token);
+  ctx.setDefaultTimeout(10000);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`${app.url}/#budget`);
+  const pick = page.locator("#occPick");
+  await pick.waitFor();
+  assert.deepEqual(await pick.locator("option").allTextContents(), ["Christmas 2027", "Mother's Day 2027", "Birthdays"]);
+  await pick.selectOption("mothers");
+  await page.locator(".brow-who").getByText("Mom").waitFor();
+  await page.locator(".brow").getByText("Scarf").first().waitFor();
+  // Christmas doesn't count the Mother's Day gift.
+  await pick.selectOption("christmas");
+  await page.locator(".brow-who").getByText("Mom").waitFor();
+  assert.equal(await page.locator(".brow").getByText("Scarf").count(), 0);
+  await ctx.close();
+  await app.close();
+  assert.deepEqual(errors, [], "errors on the page");
+});
