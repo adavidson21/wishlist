@@ -72,7 +72,9 @@ test("Gifts lists what you're thinking about, until someone gets it", async () =
   assert.deepEqual(await list(bob), [], "only yours");
   assert.deepEqual(await list(mom), []);
   await w.api(bob, "POST claim", { itemId: item, on: true });
-  assert.deepEqual(await list(ann), [], "taken");
+  assert.deepEqual((await w.api(ann, "GET tracker")).thinking[0].taken, { name: "Bob", many: false }, "it says who got it");
+  await think(w, ann, item, false);
+  assert.deepEqual(await list(ann), [], "OK clears it");
   // One that wants several stays while some are left.
   const mugs = w.item(mom, "Mugs");
   w.run("UPDATE items SET quantity = 2 WHERE id = ?", mugs);
@@ -86,4 +88,27 @@ test("Gifts lists what you're thinking about, until someone gets it", async () =
   const toy = w.item(kid, "Toy");
   await think(w, ann, toy);
   assert.deepEqual(await list(ann), []);
+});
+
+test("the note about who got it names people the way their list does", async () => {
+  const { w, c, mom, ann, bob, item } = family();
+  const row = async () => (await w.api(ann, "GET tracker")).thinking[0];
+  const zed = w.person("Zed", { circle: c });
+  await think(w, ann, item);
+  // Someone in another of Mom's circles stays unnamed.
+  const other = w.circle("Other");
+  w.run("INSERT INTO group_members (group_id, member_id, joined_at) VALUES (?, ?, ?)", other, mom.id, new Date().toISOString());
+  const pat = w.person("Pat", { circle: other });
+  await w.api(pat, "POST claim", { itemId: item, on: true });
+  assert.equal((await row()).taken.name, "Someone in another circle");
+  // They took it back: it's open again.
+  await w.api(pat, "POST claim", { itemId: item, on: false });
+  assert.equal((await row()).taken, undefined);
+  // A group gift isn't taken, you can chip in.
+  await w.api(bob, "POST claim", { itemId: item, on: true, chipIn: true });
+  await w.api(zed, "POST claim", { itemId: item, on: true, chipIn: true });
+  assert.equal((await row()).group, "Bob");
+  assert.equal((await row()).taken, undefined);
+  assert.ok(!JSON.stringify(await w.api(mom, "GET tracker")).includes("Bob got"));
+  assert.deepEqual((await w.api(mom, "GET tracker")).thinking, []);
 });
