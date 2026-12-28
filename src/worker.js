@@ -76,9 +76,21 @@ async function route(request, env, url, ctx) {
   const handler = routes[url.pathname];
   if (handler) return handler(request, env, ctx);
   if (isApi) return json({ error: "Not found." }, 404);
+  if (url.pathname === "/share" && request.method === "POST") return shared(request, url);
   if (join && (request.method === "GET" || request.method === "HEAD")) return invitePage(request, env, url, join[1]);
   if (share && (request.method === "GET" || request.method === "HEAD")) return sharePage(env, share[1], url);
   return staticFile(request, env, url);
+}
+
+// Android's Share menu, when the service worker isn't running to take it (public/sw.js takeShare): the link and words
+// go along to the app. A picture can't, since nothing is kept here.
+async function shared(request, url) {
+  const to = new URL("/", url);
+  if (Number(request.headers.get("content-length") || 0) < 20_000_000) {
+    const form = await request.formData().catch(() => null);
+    for (const k of ["share_title", "share_text", "share_url"]) { const v = form?.get(k); if (typeof v === "string" && v) to.searchParams.set(k, v.slice(0, 2000)); }
+  }
+  return Response.redirect(to.href, 303);
 }
 
 // Files the build names after their contents (dist/assets/, see vite.config.mjs) never change at the same address,

@@ -3,6 +3,8 @@
 import { callGemini } from "../gemini.js";
 import { LIMITS, fail, now } from "./core.js";
 import { imageLink, link } from "./members.js";
+import { NAME_PROMPT, NAME_SCHEMA } from "./name-prompt.js";
+import { decode, isFrontPage, jsonLdProduct, ldNodes, ldType, looseProduct, manyThings, meta, metaPrice, toPrice } from "./product-page.js";
 
 // ---------- sizes and colors from a product link ----------
 // Three places, best first: a Shopify store's public product JSON (/products/<handle>.js, which lists every
@@ -19,32 +21,6 @@ const niceParam = (v) => {
   // Codes like "0001" or "BLK-123" aren't worth showing; words and sizes ("M", "8.5", "32x30") are.
   return /^[0-9]{3,}$/.test(t) || /^[A-Z0-9]{2,}-[A-Z0-9-]{2,}$/.test(t) ? "" : t.charAt(0).toUpperCase() + t.slice(1);
 };
-
-// Every JSON object in the page's JSON-LD blocks, breadth first (top-level things before what's nested in them).
-// Stores write messy JSON-LD: wrapped in CDATA or HTML comments, raw line breaks inside strings, trailing commas,
-// and the product nested under a WebPage's mainEntity. All of those still count.
-function parseLd(raw) {
-  let t = raw.trim().replace(/^\s*(\/\*\s*)?<!\[CDATA\[(\s*\*\/)?|(\/\*\s*)?\]\]>(\s*\*\/)?\s*$/g, "").replace(/^\s*<!--|-->\s*$/g, "").trim();
-  try { return JSON.parse(t); } catch {}
-  t = t.replace(/[\u0000-\u001f]+/g, " ").replace(/,\s*([}\]])/g, "$1");
-  try { return JSON.parse(t); } catch { return null; }
-}
-const LD_NEST = ["@graph", "mainEntity", "mainEntityOfPage", "itemListElement", "item", "about", "subjectOf"];
-function* ldNodes(html) {
-  for (const m of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
-    const queue = [parseLd(m[1])];
-    let seen = 0;
-    while (queue.length && seen++ < 2000) {
-      const node = queue.shift();
-      if (!node || typeof node !== "object") continue;
-      if (Array.isArray(node)) { queue.push(...node); continue; }
-      yield node;
-      // Only where stores put the page's product, not variants, reviews or "similar products".
-      for (const k of LD_NEST) if (node[k] && typeof node[k] === "object") queue.push(node[k]);
-    }
-  }
-}
-const ldType = (node) => [].concat(node["@type"] || []).join(" ");
 
 function optionsFromJsonLd(html) {
   const sizes = [], colors = [];
@@ -64,6 +40,7 @@ function optionsFromJsonLd(html) {
   return { sizes: uniq(sizes), colors: uniq(colors), size: tidyOption(size), color: tidyOption(color) };
 }
 
+const fullImage = (v) => (typeof v !== "string" || !v ? null : v.startsWith("//") ? `https:${v}` : v);
 async function optionsFromShopify(url, html) {
   const handle = url.pathname.match(/\/products\/([^/?#]+)/)?.[1];
   if (!handle || (html && !/shopify/i.test(html))) return null;
@@ -90,7 +67,8 @@ async function optionsFromShopify(url, html) {
       title: p.title ? decode(p.title) : null,
       brand: p.vendor ? decode(p.vendor) : null,
       price: chosen ? toPrice(chosen.price / 100) : toPrice((p.price ?? p.price_min) / 100),
-      image: p.featured_image ? (String(p.featured_image).startsWith("//") ? `https:${p.featured_image}` : p.featured_image) : null,
+      image: fullImage(chosen?.featured_image?.src || chosen?.featured_image) || fullImage(p.featured_image),
+      chosen: !!chosen,
     };
   } catch {
     return null;
@@ -122,43 +100,6 @@ async function linkOptions(url, html) {
 }
 
 // ---------- link preview (autofill a wish from a URL) ----------
-
-export const decode = (s) =>
-  String(s || "")
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&(ndash|mdash);/g, "-").replace(/&(rsquo|lsquo);/g, "'").replace(/&(ldquo|rdquo);/g, '"')
-    .replace(/&(trade|reg|copy);/g, "").replace(/&hellip;/g, "...")
-    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
-
-export function meta(html, ...names) {
-  for (const n of names) {
-    const re = new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${n}["'][^>]*>`, "i");
-    const tag = html.match(re)?.[0];
-    const c = tag?.match(/content\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-    const content = c?.[1] ?? c?.[2];
-    if (content?.trim()) return decode(content);
-  }
-  return null;
-}
-
-export const toPrice = (v) => {
-  if (v === null || v === undefined || v === "") return null;
-  let n;
-  if (typeof v === "number") n = v;
-  else {
-    const m = String(v).match(/\d[\d.,]*/);
-    if (!m) return null;
-    let t = m[0].replace(/[.,]$/, "");
-    // 1.299,00 or 12,50: a comma before the last two digits is the decimal point.
-    if (/,\d{2}$/.test(t) && !/\.\d{2}$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
-    else t = t.replace(/,/g, "");
-    n = parseFloat(t);
-  }
-  return Number.isFinite(n) && n > 0 && n < 1_000_000 ? Math.round(n * 100) / 100 : null;
-};
 
 // ---------- currency: everything is shown in US dollars ----------
 // A store's own currency comes from JSON-LD (priceCurrency), price meta tags, or Shopify's page setup. Other
@@ -211,39 +152,6 @@ export async function inUsd(price, currency) {
   return rate ? { price: Math.round(price * rate * 100) / 100, guess: true, from: cur } : { price: null, guess: false };
 }
 
-// Finds a schema.org Product in JSON-LD blocks (most stores include one). The first one with a name wins.
-// Price: the first offer (or variant offer) with a real price, including prices tucked in priceSpecification.
-const offerPrice = (o) => o && typeof o === "object"
-  ? toPrice(o.price) ?? toPrice(o.lowPrice) ?? [].concat(o.priceSpecification || []).map((p) => toPrice(p?.price)).find((p) => p != null) ?? null
-  : null;
-export function jsonLdProduct(html) {
-  let unnamed = null;
-  for (const node of ldNodes(html)) {
-    if (!/Product/i.test(ldType(node))) continue;
-    const offers = [].concat(node.offers || [], ...[].concat(node.hasVariant || []).map((v) => [].concat(v?.offers || [])));
-    const flat = offers.flatMap((o) => [o, ...[].concat(o?.offers || [])]);
-    const priced = flat.find((o) => offerPrice(o) != null);
-    const price = priced ? offerPrice(priced) : null;
-    const spec = priced && [].concat(priced.priceSpecification || []).find((x) => x?.priceCurrency);
-    const currency = priced ? String(priced.priceCurrency || spec?.priceCurrency || "").trim() || null : null;
-    const img = [].concat(node.image || [])[0];
-    const image = typeof img === "string" ? img : img?.url || img?.contentUrl || null;
-    const avail = String(flat.map((o) => o?.availability).find(Boolean) || "");
-    const inStock = /InStock|LimitedAvailability|OnlineOnly|PreOrder|InStoreOnly/i.test(avail) ? true : /OutOfStock|SoldOut|Discontinued/i.test(avail) ? false : null;
-    const b = [].concat(node.brand || node.manufacturer || [])[0];
-    const brand = typeof b === "string" ? decode(b) : b?.name ? decode(b.name) : null;
-    const name = typeof node.name === "string" ? decode(node.name) : null;
-    // The regular price a marked-down offer shows crossed out (schema.org StrikethroughPrice or ListPrice).
-    const was = flat.flatMap((o) => [].concat(o?.priceSpecification || []))
-      .filter((x) => /Strikethrough|ListPrice|MSRP|SRP/i.test(String(x?.priceType || ""))).map((x) => toPrice(x?.price)).find((x) => x != null) ?? null;
-    const out = { title: name || null, price, currency, image, inStock, brand, was };
-    if (name) return unnamed && out.price == null ? { ...out, price: unnamed.price, currency: unnamed.currency, image: out.image || unnamed.image }
-      : unnamed ? { ...out, image: out.image || unnamed.image } : out;
-    unnamed ||= out;
-  }
-  return unnamed || {};
-}
-
 function cleanTitle(title, host, siteName) {
   if (!title) return null;
   let t = title.replace(/^Amazon\.com\s*:\s*/i, "");
@@ -259,13 +167,19 @@ function cleanTitle(title, host, siteName) {
   return t.slice(0, LIMITS.title).trim() || null;
 }
 
+// Product codes in a link ("lip mask P420652", "wool coat p08491744") mean nothing to family. Short numbers stay: LEGO 75313.
+// Must match dropCodes() in public/js/add.js.
+const dropCodes = (t) => t.replace(/\b(?:[a-z]{1,3}\d{5,}|\d{6,})\b/gi, " ").replace(/\s+/g, " ").trim();
+
 // Last resort when a store blocks us: turn the URL slug into a name ("/Cozy-Slippers/dp/..." -> "Cozy Slippers").
 function titleFromPath(u) {
   const parts = u.pathname.split("/").filter((p) => p && !/^(dp|p|product|products|ip|gp|item|itm|s)$/i.test(p) && !/^(?=.*\d)[a-z0-9]{8,}$/i.test(p));
   const slug = parts.sort((a, b) => b.length - a.length)[0];
   if (!slug || slug.length < 6 || /^\d+$/.test(slug)) return null;
-  const words = decodeURIComponent(slug).replace(/\.\w+$/, "").replace(/[-_+]+/g, " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  let words = slug;
+  try { words = decodeURIComponent(slug); } catch {}
+  words = dropCodes(words.replace(/\.\w+$/, "").replace(/[-_+]+/g, " "));
+  return words.length < 3 ? null : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 // Outbound fetches (store pages, product photos) only go to ordinary public websites: http(s) on the normal
@@ -322,6 +236,15 @@ async function safeFetch(url, init = {}, hops = 5) {
 // Fetches a page like a browser would. Returns the final URL after redirects and the HTML ("" if blocked or not HTML).
 const BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 export async function readPage(url, timeoutMs = 6000) {
+  const start = Date.now();
+  const first = await readOnce(url, timeoutMs);
+  // A busy store often answers the second time. Only when the first answer came back fast, so nobody waits twice.
+  if (![429, 500, 502, 503, 504].includes(first.status) || Date.now() - start > 2500) return first;
+  await new Promise((r) => setTimeout(r, 400));
+  const again = await readOnce(url, timeoutMs);
+  return again.html ? again : first;
+}
+async function readOnce(url, timeoutMs) {
   let html = "", finalUrl = url, status = 0;
   try {
     const res = await safeFetch(url, {
@@ -344,7 +267,7 @@ export async function readPage(url, timeoutMs = 6000) {
   return { html, finalUrl, status };
 }
 
-export const BOT_PAGE = /robot check|robot or human|security check|security verification|are you a (robot|human)|captcha|access denied|just a moment|attention required|pardon our interruption|verify you are human|page not found|sorry! something went wrong|^amazon\.com$/i;
+export const BOT_PAGE = /robot check|robot or human|security check|security verification|are you a (robot|human)|captcha|access denied|just a moment|attention required|pardon our interruption|verify you are human|page not found|sorry! something went wrong|^amazon\.com$|^tiktok - make your day$/i;
 
 // Tracking junk that changes nothing about the product. Variant, size, color and sku parameters stay.
 const TRACKING = /^(utm_\w+|gclid|gclsrc|gbraid|wbraid|dclid|fbclid|msclkid|mc_[ce]id|igshid|si|ref|ref_|refRID|_encoding|psc|pd_rd_\w+|pf_rd_\w+|content-id|crid|sprefix|qid|sr|keywords|dib|dib_tag|tag|linkCode|linkId|ascsubtag|th|smid|spLa|campaign|cmpid|cid|clickid|irclickid|irgwc|affid|afsrc|ranMID|ranEAID|ranSiteID|sharedid|share_id|epik|_branch_\w+|ga_\w+|clkid|athbdg|athcpid|athpgid|athznid|athieid|athena|adgrpid|hv\w+|lnk|intsrc|cm_\w+|srsltid|nci|cjevent|sscid|aff_\w+|source|src|from)$/i;
@@ -591,10 +514,10 @@ export async function livePrice(env, rawUrl, { ai = true } = {}) {
   }
   const { html } = via === "shopify" ? { html: "" } : await readPage(url, 5000);
   if (html && !BOT_PAGE.test(decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]) || "")) {
-    const ld = jsonLdProduct(html);
+    const ld = jsonLdProduct(html, url);
     currency = pageCurrency(html, ld);
     price = ld.price
-      ?? toPrice(meta(html, "product:price:amount", "og:price:amount", "price"))
+      ?? metaPrice(html)
       ?? toPrice(html.match(/class=["']a-offscreen["'][^>]*>\s*\$?([\d,.]+)/i)?.[1]); // Amazon
     inStock = ld.inStock ?? null;
     // Regular price while on sale: JSON-LD, then sale meta tags, then Amazon's crossed-out "List Price".
@@ -626,40 +549,88 @@ export async function livePrice(env, rawUrl, { ai = true } = {}) {
   return out;
 }
 
+const pageTitle = (html) => decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]);
+
+// Did a link lead to a different site? Not when a store sends you to its own page for another country, or to www.
+const brandLabel = (h) => h.split(".").slice(-2)[0].length > 3 ? h.split(".").slice(-2)[0] : h.split(".").slice(-3)[0];
+function leftForStore(from, to) {
+  const a = from.hostname.replace(/^www\./, ""), b = to.hostname.replace(/^www\./, "");
+  if (a === b || to.pathname.length < 2 || !fetchable(to)) return false;
+  if (/\/(login|signin|sign-in|captcha|blocked|errors?|sorry)\b/i.test(to.pathname)) return false;
+  // Same store, another address (etsy.me to etsy.com): only when the path is a new one, not the same page moved.
+  const path = from.pathname.replace(/\/+$/, "").toLowerCase();
+  return brandLabel(a) !== brandLabel(b) || (to.pathname.length > path.length && !to.pathname.toLowerCase().includes(path));
+}
+
+// Store names run long ("Threshold Fig and Cedar 3-Wick Glass Jar Candle 20oz Dark Green Holiday Collection"). Shortened with
+// the same prompt as the ✨ button, inside a few seconds or not at all. The full name comes along for Undo.
+const LONG_NAME = 60;
+async function shortName(env, out, clean) {
+  if (!env.GEMINI_API_KEY || !out.title || out.title.length <= LONG_NAME) return null;
+  const ask = callGemini(env, NAME_PROMPT, [{ text: JSON.stringify({ name: out.title, link: clean, brand: out.brand || "", avoid: [] }) }], NAME_SCHEMA, 4000).catch(() => null);
+  const r = await Promise.race([ask, new Promise((ok) => setTimeout(ok, 4000, null))]);
+  const t = decode(r?.data?.title).slice(0, LIMITS.title).trim();
+  // Shorter, and made of the store's own words: anything else isn't this product.
+  const had = new Set(out.title.toLowerCase().split(/[^a-z0-9]+/));
+  const words = t.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return t.length >= 3 && t.length < out.title.length && words.filter((w) => had.has(w)).length * 2 > words.length ? t : null;
+}
+
 // ai: when the store blocks us, look it up with Gemini (only for the Fill button, not background lookups).
 // hint: words shared along with the link ("Check out X! https://..."), used to help the lookup.
 export async function previewLink(env, rawUrl, { ai = false, hint = "" } = {}) {
   // Share links (a.co/d/...) become the real product link first, and the link's words are read before
   // cleaning trims Amazon links down to /dp/ASIN.
   const full = await resolveShortLink(new URL(link(rawUrl) || fail(400, "Paste a link first.")));
-  const slugGuess = titleFromPath(full);
-  const clean = cleanLink(full);
-  const url = new URL(clean);
-  const asin = amazonAsin(url);
+  let slugGuess = titleFromPath(full);
+  let clean = cleanLink(full);
+  const pasted = clean;
+  let url = new URL(clean);
   if (ai) {
     const hit = await cachedPreview(clean);
-    if (hit && hit.price != null) return { ...hit, clean, cached: true };
+    if (hit && hit.price != null) return { clean, ...hit, cached: true };
   }
   const { html, finalUrl, status } = await readPage(url);
+  // A short link (etsy.me, target.app.link) that led to the store: from here on it's the store's own link, so the same
+  // product is the same link however it was shared.
+  if (leftForStore(url, finalUrl)) {
+    slugGuess = titleFromPath(finalUrl) || slugGuess;
+    clean = cleanLink(finalUrl);
+    url = new URL(clean);
+  }
+  const asin = amazonAsin(url);
+  // A category, search or home page: its title can still name an idea ("Women's boots"), but its picture is the store's logo
+  // and there's nothing to look up. The app asks for the product's own page.
+  if (html && !BOT_PAGE.test(pageTitle(html)) && manyThings(html, url)) {
+    const site = url.hostname.replace(/^www\./, "");
+    const title = cleanTitle(meta(html, "og:title") || pageTitle(html), url.hostname, meta(html, "og:site_name"));
+    console.log(`preview ${site} http=${status} many`);
+    return { url: finalUrl.toString(), title: isFrontPage(url) ? null : title, price: null, priceGuess: false, image: null, site, found: false, guessed: false, many: true,
+      sizes: [], colors: [], size: "", color: "", more: [], brand: "", clean };
+  }
 
-  let title = null, price = null, siteName = null, image = null, brand = null, currency = null;
+  let title = null, price = null, siteName = null, image = null, brand = null, currency = null, unsure = false;
   if (html) {
     siteName = meta(html, "og:site_name");
-    const ld = jsonLdProduct(html);
+    const ld = jsonLdProduct(html, url);
+    const loose = ld.title ? {} : looseProduct(html, url);
     currency = pageCurrency(html, ld);
     brand = ld.brand || meta(html, "product:brand", "og:brand", "brand")
       || decode(html.match(/id=["']bylineInfo["'][^>]*>([\s\S]*?)<\/a>/i)?.[1]).replace(/^(visit the|brand:)\s*/i, "").replace(/\s+store$/i, ""); // Amazon
     title = ld.title
       || decode(html.match(/id=["']productTitle["'][^>]*>([\s\S]*?)</i)?.[1]) // Amazon
+      || loose.title
       || meta(html, "og:title", "twitter:title")
-      || decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]);
+      || pageTitle(html);
     price = ld.price
-      ?? toPrice(meta(html, "product:price:amount", "og:price:amount", "price", "twitter:data1"))
+      ?? metaPrice(html)
       ?? toPrice(html.match(/class=["']a-offscreen["'][^>]*>\s*\$?([\d,.]+)/i)?.[1]); // Amazon
+    if (price == null && loose.price != null) { price = loose.price; currency = currencyCode(loose.currency) || currency; unsure = !!loose.guess; }
     image = ld.image
       || meta(html, "og:image:secure_url", "og:image", "twitter:image", "twitter:image:src", "image")
       || decode(html.match(/id=["']landingImage["'][^>]*data-old-hires=["']([^"']+)["']/i)?.[1]) // Amazon
       || decode(html.match(/id=["']landingImage["'][^>]*src=["']([^"']+)["']/i)?.[1]);
+    image ||= loose.image;
     // Captcha and bot-check pages have useless titles.
     if (BOT_PAGE.test(title || "")) title = null;
   }
@@ -677,12 +648,14 @@ export async function previewLink(env, rawUrl, { ai = false, hint = "" } = {}) {
   // A Shopify store's product JSON is often readable even when the page isn't.
   if (!title && opts.shop?.title) title = cleanTitle(opts.shop.title, url.hostname, siteName);
   if (!brand && opts.shop?.brand) brand = opts.shop.brand;
-  if (price == null && opts.shop?.price != null) { price = opts.shop.price; currency = await shopifyCurrency(url, html); }
+  // The exact choice in the link (?variant=) beats the page, which often gives the first one's price and photo.
+  if (opts.shop?.chosen && opts.shop.image) imageUrl = imageLink(opts.shop.image) || imageUrl;
+  if ((price == null || opts.shop?.chosen) && opts.shop?.price != null) { price = opts.shop.price; currency = await shopifyCurrency(url, html); }
   // Prices are shown in dollars; another currency is converted and flagged as an estimate.
   const conv = await inUsd(price, currency);
   price = conv.price;
   if (!imageUrl && opts.shop?.image && title) imageUrl = imageLink(opts.shop.image);
-  let out = { url: finalUrl.toString(), title: title || guess, price, priceGuess: conv.guess, image: imageUrl, site, found: !!title, guessed: !title && !!guess,
+  let out = { url: finalUrl.toString(), title: title || guess, price, priceGuess: conv.guess || (unsure && price != null), image: imageUrl, site, found: !!title, guessed: !title && !!guess,
     sizes: opts.sizes, colors: opts.colors, size: opts.size, color: opts.color, more: opts.more, brand: tidyBrand(brand) };
   // The page gave us no name, photo or price (blocked, a bot check, or an empty shell): look it up. The page's own
   // details win; the lookup only fills what's missing.
@@ -705,7 +678,14 @@ export async function previewLink(env, rawUrl, { ai = false, hint = "" } = {}) {
     out.image = await amazonImage(asin);
     if (out.image) out.imageVia = "asin";
   }
+  if (ai && out.found) {
+    const short = await shortName(env, out, clean);
+    if (short) out = { ...out, title: short, fullTitle: out.title };
+  }
   console.log(`preview ${site} http=${status} page=${title ? "name" : html ? "noname" : "blocked"}${imageUrl ? "+photo" : ""} -> ${out.via || (out.guessed ? "guess" : "page")}${out.image ? " photo" : ""}${out.price != null ? " price" : ""}`);
-  if (ai && out.found) await cachePreview(clean, out);
+  if (ai && out.found) {
+    await cachePreview(clean, { ...out, clean });
+    if (pasted !== clean) await cachePreview(pasted, { ...out, clean });
+  }
   return { ...out, clean };
 }

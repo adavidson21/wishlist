@@ -1,5 +1,6 @@
 // Notifications (Web Push) and the hourly and nightly schedule (runSchedule).
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
+import { linkStatsSweep } from "./link-stats.js";
 import { LIMITS as ABUSE } from "../limits.js";
 import { sendPush } from "../push.js";
 import { accountsOn, syncAll } from "../accounts.js";
@@ -158,7 +159,7 @@ async function wishDigest(env, budget, hour) {
   if (isQuiet(hour)) return 0;
   // Most hours nobody adds anything. One look (items_created index, migration 0066) instead of a scan of every wish
   // per person. The cursor stays put, so nothing is lost; the next run just looks over a longer stretch.
-  const any = await env.DB.prepare("SELECT 1 FROM items WHERE created_at > ? AND created_at <= ? AND removed_at IS NULL AND draft = 0 LIMIT 1")
+  const any = await env.DB.prepare("SELECT 1 FROM items WHERE created_at > ? AND created_at <= ? AND removed_at IS NULL AND draft = 0 AND details_v >= 0 LIMIT 1")
     .bind(cur.value, t).first();
   if (!any) return 0;
   let sent = 0, finished = true;
@@ -166,7 +167,7 @@ async function wishDigest(env, budget, hour) {
     if (budget.left <= 0) { finished = false; break; }
     const { results } = await env.DB.prepare(
       `SELECT i.owner_id, m.name, COUNT(*) AS n FROM items i JOIN members m ON m.id = i.owner_id
-        WHERE i.created_at > ? AND i.created_at <= ? AND i.removed_at IS NULL AND i.owner_id != ? AND ${ITEM_VISIBLE.replace("?", "?4")}
+        WHERE i.created_at > ? AND i.created_at <= ? AND i.removed_at IS NULL AND i.details_v >= 0 AND i.owner_id != ? AND ${ITEM_VISIBLE.replace("?", "?4")}
         GROUP BY i.owner_id, m.name ORDER BY MAX(i.created_at) DESC`,
     ).bind(cur.value, t, r.id, r.id).all();
     const rows = [];
@@ -355,6 +356,7 @@ export async function runSchedule(env) {
     // Problems and notes: handled ones after 90 days, problems that stopped happening after 90 days.
     const old = new Date(Date.now() - 90 * 86_400_000).toISOString();
     await job(env, "inbox cleanup", () => env.DB.prepare("DELETE FROM reports WHERE done_at < ?1 OR (kind = 'error' AND last_at < ?1)").bind(old).run());
+    await job(env, "link counts cleanup", () => linkStatsSweep(env));
     await job(env, "feed cleanup", () => feedSweep(env));
     await job(env, "chat cleanup", () => chatSweep(env));
     // Once a night is enough for these, and each reads a lot (D1 bills every row looked at):

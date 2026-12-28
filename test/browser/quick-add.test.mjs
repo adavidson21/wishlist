@@ -80,7 +80,7 @@ for (const width of [390, 1280]) {
   });
 }
 
-test("Add a price, size or note first opens the full form with the name in it, and a link opens it by itself", async () => {
+test("More details opens the full form with the name in it; a link shows the small card, with the full form one tap away", async () => {
   const { app, page, go, done, add, sheet, box } = await start(390);
   await go("mine");
   await add.click();
@@ -93,8 +93,12 @@ test("Add a price, size or note first opens the full form with the name in it, a
   await sheet.waitFor({ state: "hidden" });
   await add.click();
   await box.fill("https://shop.test/p/1");
+  await page.locator(".acard").waitFor();
+  assert.equal(await form.locator("[name=url]").isVisible(), false);
+  await page.locator(".acard-more button").click();
   await form.locator("[name=url]").waitFor();
   assert.equal(await form.locator("[name=url]").inputValue(), "https://shop.test/p/1");
-  assert.equal(wishes(app).length, 1, "a link waits for its details before it's saved");
+  assert.equal(await page.locator(".acard").isVisible(), false);
+  assert.equal(wishes(app).length, 1, "nothing saved until Add is tapped");
   await done();
 });

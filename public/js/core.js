@@ -757,13 +757,17 @@ export function openSheet(body, onReady) {
     box.append(host);
     draw(body, host);
   }
+  sheetSlip.fn = null;
   $("#sheetBody .sheet-close").onclick = closeSheet;
   if (!sheet.open) sheet.showModal();
   onReady?.($("#sheetBody"));
 }
 export function closeSheet() { if (sheet.open && !sheet.dataset.locked) sheet.close(); }
-sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
-sheet.addEventListener("cancel", (e) => { if (sheet.dataset.locked) e.preventDefault(); });
+// fn: runs when a sheet closes by a tap outside it, Escape or the phone's back button (not the ×, not saving). The
+// add form uses it to keep what was typed.
+export const sheetSlip = { fn: null };
+sheet.addEventListener("click", (e) => { if (e.target === sheet) { sheetSlip.fn?.(); closeSheet(); } });
+sheet.addEventListener("cancel", (e) => { if (sheet.dataset.locked) e.preventDefault(); else if (e.target === sheet) sheetSlip.fn?.(); });
 
 // A 4-digit PIN box. Everyone has a PIN: it's what stops someone with the circle link from signing in as you.
 export const pinField = (label = "Pick a 4-digit PIN", hint = "You'll use it to sign in on a new phone. Nobody else ever sees it.") =>
@@ -874,19 +878,35 @@ document.querySelectorAll(".tab[data-tab]").forEach((b) => (b.onclick = () => {
 $("#addTab").onclick = () => addThing();
 
 // ---------- links from other apps ----------
-// Share sheet (installed app on Android): the OS opens /?share_url=...&share_text=... (see manifest share_target).
+// Share sheet (installed app on Android): the OS posts to /share (manifest share_target), the service worker keeps a shared
+// picture and opens /?share_url=...&share_text=...&share_photo=1.
 // Store apps like TikTok Shop often put the link inside share_text, so keep every part and let splitShared() sort it out.
+let pendingPhoto = false;
 let pendingShare = (() => {
   const q = new URLSearchParams(location.search);
   const parts = ["share_title", "share_text", "share_url"].map((k) => q.get(k) || "").filter(Boolean);
-  if (!parts.length) return "";
+  pendingPhoto = q.get("share_photo") === "1";
+  if (!parts.length && !pendingPhoto) return "";
   history.replaceState(null, "", location.pathname + location.hash);
   return parts.join(" ");
 })();
-function openPendingShare() {
-  if (!pendingShare || !state.me || !getToken()) return;
-  const raw = pendingShare;
+async function openPendingShare() {
+  if ((!pendingShare && !pendingPhoto) || !state.me || !getToken()) return;
+  const raw = pendingShare, photo = pendingPhoto;
   pendingShare = "";
+  pendingPhoto = false;
+  // A link says more than a picture of it. A screenshot alone goes to "Is it one of these?".
+  if (photo) {
+    const box = await caches.open("hints-share").catch(() => null), hit = await box?.match("/shared-photo");
+    // Copied out before the cache lets go of it: a blob can still point at the entry that's about to be deleted.
+    const type = hit?.headers.get("content-type") || "image/jpeg", bytes = await hit?.arrayBuffer();
+    const file = bytes?.byteLength ? new Blob([bytes], { type }) : null;
+    await box?.delete("/shared-photo");
+    if (file && !/https?:\/\/\S/i.test(raw)) return addThing(undefined, { photo: file });
+    // The picture didn't make it: still open the add box, so sharing never looks like it did nothing.
+    if (!raw) { addThing(); return toast("That picture didn't come through. Add it from here.", null, "Undo", true); }
+  }
+  if (!raw) return;
   addThing(undefined, { carry: { url: raw }, fill: true });
 }
 // Paste a link anywhere in the app (not into a box) to start a new wish with it.
@@ -1049,7 +1069,11 @@ export async function refreshMe() {
 // a few at a time, after sign-in. Quiet: nothing shows while it runs; the screen redraws if anything changed.
 let detailsRefreshing = false;
 // After saving a wish the lookup hadn't finished: fill in its photo, price and name shortly, then once more later.
-export function refreshSoon() { setTimeout(refreshDetails, 5000); setTimeout(refreshDetails, 30000); }
+// looking: the lookup that was still going; its answer is kept on the server, so the refresh right after it is quick.
+export function refreshSoon(looking) {
+  if (looking) looking.finally(() => setTimeout(refreshDetails, 1000)); else setTimeout(refreshDetails, 5000);
+  setTimeout(refreshDetails, 30000);
+}
 async function refreshDetails() {
   if (detailsRefreshing || !getToken()) return;
   detailsRefreshing = true;
@@ -1057,7 +1081,7 @@ async function refreshDetails() {
   try {
     for (let i = 0; i < 40; i++) {
       const r = await api("refresh", {});
-      changed += r.updated || 0;
+      changed += r.checked || 0; // even with nothing found, "Getting the details" comes off
       if (!r.remaining || !r.checked) break;
     }
   } catch {} finally {

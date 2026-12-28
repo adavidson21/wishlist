@@ -3,7 +3,7 @@
 import { callGemini } from "../gemini.js";
 import { LIMITS as ABUSE } from "../limits.js";
 import {
-  DETAILS_V, IDENTIFY_PROMPT, IDENTIFY_SCHEMA, NAME_PROMPT, NAME_SCHEMA, REFRESH_BATCH, bestLink, estimatePrice,
+  DETAILS_V, IDENTIFY_PROMPT, IDENTIFY_SCHEMA, REFRESH_BATCH, bestLink, estimatePrice,
   groundedUrls, guessCategorySoon, markUnfilled, quickAdd, refreshRow,
 } from "../lib/ai.js";
 import {
@@ -17,8 +17,11 @@ import {
   IMAGE_SET, ITEM_LOOKUP, ITEM_VISIBLE, ITEM_VISIBLE_SECRET, LINK_COLS, auth, body, bundleCleanup, cents, hideStrangers, imageLink,
   knownPeople, link, linkInfo, openedAsk, priceAuto, profileOf, settleReceived, sharesGroup, snapshotGifts, unsecret,
 } from "../lib/members.js";
+import { countLink } from "../lib/link-stats.js";
 import { groupGiftStarted } from "../lib/notify.js";
-import { decode, livePrice, previewLink, savedLivePrice } from "../lib/products.js";
+import { NAME_PROMPT, NAME_SCHEMA } from "../lib/name-prompt.js";
+import { decode } from "../lib/product-page.js";
+import { livePrice, previewLink, savedLivePrice } from "../lib/products.js";
 import { shareToken } from "../lib/share.js";
 import { setThinking, thinkingOut, thinkingRows } from "../lib/thinking.js";
 import { myGroupIds } from "../lib/social.js";
@@ -263,6 +266,8 @@ export default {
       ...(photo ? wishPhotoRows(env, id, photo, image, t) : []),
     ]);
     await markUnfilled(env, "items", id, b, fields[1]);
+    // The app's own refresh only covers your wishes, so one for someone you look after is filled in from here.
+    if (forOther && b.unfilled === true && fields[1]) ctx?.waitUntil(refreshRow(env, "items", { id, url: fields[1] }).catch((e) => console.error("fill", e)));
     guessCategorySoon(env, ctx, id);
     return { id };
   },
@@ -865,11 +870,14 @@ export default {
   },
 
   // Autofill: read a product link and return its name and price (nothing is saved).
-  async "POST preview"(req, env) {
+  async "POST preview"(req, env, _url, ctx) {
     const me = await auth(req, env);
     const { url, hint } = await body(req);
     await rateLimit(env, `preview:${me.id}`, ABUSE.previewPerMember, "That's a lot of links for now. Type the details in, or try again in a bit.");
-    return previewLink(env, url, { ai: true, hint: typeof hint === "string" ? hint.slice(0, 150) : "" });
+    const p = await previewLink(env, url, { ai: true, hint: typeof hint === "string" ? hint.slice(0, 150) : "" });
+    const counted = countLink(env, p);
+    if (ctx?.waitUntil) ctx.waitUntil(counted); else await counted;
+    return p;
   },
 
   // The ✨ button: Gemini rewrites a messy wish name into a short, clear one. Nothing is saved.
@@ -893,12 +901,14 @@ export default {
   async "POST identify"(req, env) {
     const me = await auth(req, env);
     if (!env.GEMINI_API_KEY) fail(500, "Photo search isn't set up (missing GEMINI_API_KEY).");
-    const { image } = await body(req, ABUSE.maxPhotoBody);
+    const { image, text: typed } = await body(req, ABUSE.maxPhotoBody);
     await rateLimit(env, `identify:${me.id}`, ABUSE.identifyPerMember, "That's a lot of photo searches for now. Try again later, or type it in.");
-    const match = typeof image === "string" && image.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
-    if (!match) fail(400, "That photo didn't come through. Try again.");
-    if (match[2].length > 4_000_000) fail(400, "That photo is too large. Try a smaller one.");
-    const photo = [{ inline_data: { mime_type: match[1], data: match[2] } }];
+    // text: "Find it in a store" on a typed wish. The same search, from words instead of a photo.
+    const words = !image && typeof typed === "string" ? typed.replace(/\s+/g, " ").trim().slice(0, LIMITS.title) : "";
+    const match = !words && typeof image === "string" && image.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if (!words && !match) fail(400, "That photo didn't come through. Try again.");
+    if (match && match[2].length > 4_000_000) fail(400, "That photo is too large. Try a smaller one.");
+    const photo = words ? [{ text: `There is no photo. The person typed what they want: ${JSON.stringify(words)}. Suggest products that match those words.` }] : [{ inline_data: { mime_type: match[1], data: match[2] } }];
     // Search grounding finds real store pages. If the model or key can't do it (including a search quota or a
     // daily limit), fall back to a plain guess, which still names the item and links a store search.
     // The only time it doesn't fall back is a per-minute limit it already waited out: a second call would hit it too.

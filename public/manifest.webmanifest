@@ -15,5 +15,8 @@
   "user_preferences": {
     "color_scheme_dark": { "theme_color": "#1A1517", "background_color": "#1A1517" }
   },
-  "share_target": { "action": "/", "method": "GET", "params": { "title": "share_title", "text": "share_text", "url": "share_url" } }
+  "share_target": {
+    "action": "/share", "method": "POST", "enctype": "multipart/form-data",
+    "params": { "title": "share_title", "text": "share_text", "url": "share_url", "files": [{ "name": "share_photo", "accept": ["image/*"] }] }
+  }
 }

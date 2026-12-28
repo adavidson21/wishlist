@@ -70,6 +70,7 @@ Sentence case everywhere, no capitals for style.
 | Card | `.card`, `.set-card`, `.hcard` | Settings and facts, never around a wish. |
 | Gold strip | `.c-next`, `.c-count`, `.b-sum` | The next date, how gifts are going. |
 | Faces | `.c-faces` | People, one tap from their list. |
+| Add card | `.acard` | What a link or photo turns into: picture, name, price, sizes and colors as chips. Boxes to type in stay behind Edit and More details. |
 | Pop-up | `openSheet()` | Adding, editing, details. The main button is at the bottom. |
 
 ## Adding something new
