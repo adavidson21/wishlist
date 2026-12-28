@@ -1,6 +1,6 @@
 # Preview of a pull request on its own URL, before it's merged and goes live (docs/DEVELOPERS.md, "Previews").
 # Uploads the PR's code to the separate wishlist-preview Worker (env.preview in wrangler.jsonc), which has its own
-# empty D1 database, no custom domains and no hourly notifications. The live Worker and database are never touched.
+# D1 database, no custom domains and no hourly notifications. The live Worker and database are never touched.
 # Each PR gets a stable URL, https://pr-<number>-wishlist-preview.<your-subdomain>.workers.dev, posted as a PR comment.
 # Needs two repository secrets (the same ones the backup workflow uses): CLOUDFLARE_API_TOKEN (Account > Workers
 # Scripts > Edit and Account > D1 > Edit) and CLOUDFLARE_ACCOUNT_ID. Until both are set, it skips with a warning.
@@ -111,7 +111,7 @@ jobs:
         with:
           script: |
             const marker = "<!-- hints-preview -->";
-            const body = `${marker}\n**Preview:** ${process.env.URL}\n\nUpdated for ${context.sha.slice(0, 7)}. Uses the separate preview database (starts empty), never the live one.`;
+            const body = `${marker}\n**Preview:** ${process.env.URL}\n\nUpdated for ${context.sha.slice(0, 7)}. Uses the separate preview database, never the live one.`;
             const issue_number = Number(process.env.NUMBER);
             const { data } = await github.rest.issues.listComments({ ...context.repo, issue_number, per_page: 100 });
             const old = data.find((c) => c.body?.startsWith(marker));

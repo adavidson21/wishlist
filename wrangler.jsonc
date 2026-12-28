@@ -57,7 +57,7 @@
     "version_metadata": { "binding": "CF_VERSION_METADATA" }
   },
   // Previews (.github/workflows/preview.yml, docs/DEVELOPERS.md "Previews"): a separate Worker, wishlist-preview,
-  // with its own empty D1 database, so nothing a preview does can touch the live app or its data.
+  // with its own D1 database (a safe copy of the live data, scripts/refresh-staging.mjs), so nothing a preview does can touch the live app or its data.
   // Bindings and vars aren't inherited, so everything the Worker reads is listed again here.
   "env": {
     "preview": {

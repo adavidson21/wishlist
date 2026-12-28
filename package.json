@@ -9,6 +9,7 @@
     "deploy": "wrangler deploy",
     "migrate": "wrangler d1 migrations apply wishlist --remote",
     "backup": "node scripts/backup.mjs",
+    "refresh-staging": "node --no-warnings scripts/refresh-staging.mjs",
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --no-warnings --test test/*.test.mjs",
