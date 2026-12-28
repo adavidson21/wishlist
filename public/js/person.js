@@ -6,7 +6,7 @@ import { $, DI, LOCK } from "./base.js";
 import { BACK, CATS, CHECK, CHEV, CONFETTI, GIFT_SM, HELP_Q, MSG, OUT, PENCIL, PHOTOS, PLUS, STAR, addedOn, hash, api, ask, avatar, buzz, catIcon, catOf, closeSheet, dupeTag, esc, estFound, everyone, group, groupName, heroTitle, host, householdAuto, householdLabel, iconTile, imageFound, isGuess, justMePeople, keeperName, liveSeen, load, loadTracker, lockTip, money, multi, myHouseholdId, nameFields, notePhotos, occName, occPicker, occTag, occasionsOf, offApp, oops, openSheet, paintLive, personName, photoRowHtml, photoUrl, picTap, plural, priceIn, reduceMotion, render, renderLive, setHero, setTab, sheet, sidePrice, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, wirePhotoRow, xmasOnly } from "./core.js";
 import { DOTS, giftBox, guidedThisVisit, party, tourEl, wireGiftBox } from "./welcome.js";
 import { CHECK_SM, FILTER_I, LINK_I, MINE_TOOLS_AT, ownOrder, simpleBtn, simpleText } from "./my-list.js";
-import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, cardSub, cardTitle, detailChips, editItem, lkCard, linkBadge, lkStatus, rangeLabel, squarePhoto } from "./add.js";
+import { EXT_I, FLEX_SAY, LINK_TAGS, addThing, brandOf, cardSub, cardTitle, detailChips, editItem, lkCard, linkBadge, linkKey, lkStatus, rangeLabel, squarePhoto } from "./add.js";
 import { HANDOFF_I, MY_PEOPLE, SEND, forWho, markSeen, personBudget, pickedCircle, sendPersonalInvite, shareInvite } from "./circles.js";
 import { afterJustMe, budgetCards, coachTour, editIdea, ideaCard, ideaMates, ideaRow, openBudgetFor, openHhSheet, openJustMe, openPurchase, paintGivenCard, stepPill, viewOcc, wireIdeaCards, wireIdeaRows, xmasYear } from "./budget.js";
 import { giveGiftCard, heldCard, pickGiftCards, gotSelfSection, openedCard, receivedSection, shareOutside, theirGiftCards, wireOpened, wireReceived } from "./sharing.js";
@@ -215,7 +215,7 @@ export async function renderPerson(id) {
   $("#backBtn").onclick = () => setTab("family");
   $("#editBtn").onclick = () => editPerson(list.member);
   $("#heroBudget")?.addEventListener("click", () => openBudgetFor(t, plan, next));
-  $("#addIdea")?.addEventListener("click", () => addThing(id));
+  $("#addIdea")?.addEventListener("click", () => addThing(id, { idea: true }));
   v.querySelectorAll("[data-iwho]").forEach((b) => (b.onclick = () => { state.personTab.who = b.dataset.iwho; render(); }));
   v.querySelectorAll("[data-oidea]").forEach((el) => {
     const open = () => { const x = sugg.find((r) => r.id === el.dataset.oidea); if (x) wishDetails(el, "idea", x, name); };
@@ -241,7 +241,7 @@ export async function renderPerson(id) {
     if (item) editItem(item, { as: id, fix: true });
   }));
   paintGivenCard($("#givenSlot", v), id, name);
-  wireGiftBox(v, () => { state.personTab.tab = "ideas"; addThing(id); });
+  wireGiftBox(v, () => { state.personTab.tab = "ideas"; addThing(id, { idea: true }); });
   const redo = () => render();
   $("#pSimple", v)?.addEventListener("click", () => { peopleSimple(!simple); redo(); });
   $("#hero").querySelectorAll("[data-open-hh]").forEach((b) => (b.onclick = () => openHousehold(b.dataset.openHh)));
@@ -405,7 +405,8 @@ export function editPet(pet, owner) {
       el.querySelectorAll("[data-kind]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       wireRow();
     }));
-    if (!pet) setTimeout(() => $("#petForm", el).elements.name.focus(), 300);
+    // Not when you're already in a box: moving the cursor then sends typing to the wrong place, and can lose a tap on Add.
+    if (!pet) setTimeout(() => { const f = $("#petForm", el); if (f && !f.contains(document.activeElement)) f.elements.name.focus(); }, 300);
     const done = (msg) => { closeSheet(); toast(msg); state.stale = true; render(); };
     wireForm($("#petForm", el), async ({ name, notes, favorites, bm, bd }) => {
       if (!!bm !== !!bd) throw new Error("Pick a month and a day, or leave both empty.");
@@ -534,7 +535,7 @@ export async function renderHousehold(id) {
     wireIdeaRows(v, ideas);
     $("#hhIdea", v)?.addEventListener("click", () => {
       const first = others.find((m) => plan.has(m.id)) || others[0];
-      editIdea(null, first.id, { chooser: true, alsoFor: others.filter((m) => m !== first).map((m) => m.id) });
+      editIdea(null, first.id, { chooser: true, idea: true, alsoFor: others.filter((m) => m !== first).map((m) => m.id) });
     });
     $("#hhAnniv", v)?.addEventListener("click", () => editHh(true));
   };
@@ -669,7 +670,7 @@ function manageCard(list, name) {
   </section>`;
 }
 function wireManageCard(v, list, name, id) {
-  const add = () => editItem(null, { as: id });
+  const add = () => addThing(id);
   $("#mgAdd", v)?.addEventListener("click", add);
   $("#firstWish", v)?.addEventListener("click", add);
   $("#mgProfile", v).onclick = () => editManagedProfile(list.member, name);
@@ -793,7 +794,7 @@ export async function renderLooked(box) {
     <button class="add soft" type="button" id="lkAdd">${raw(PLUS)} Add a person who isn't on Hints</button>`);
   const byId = (id) => people.find((p) => p.id === id);
   box.querySelectorAll("[data-lk-open]").forEach((b) => (b.onclick = () => setTab("family", b.dataset.lkOpen)));
-  box.querySelectorAll("[data-lk-add]").forEach((b) => (b.onclick = () => editItem(null, { as: b.dataset.lkAdd })));
+  box.querySelectorAll("[data-lk-add]").forEach((b) => (b.onclick = () => addThing(b.dataset.lkAdd)));
   $("#lkAdd", box).onclick = () => addManaged(pickedCircle() === MY_PEOPLE ? "" : pickedCircle());
   box.querySelectorAll("[data-lk-more]").forEach((b) => (b.onclick = () => {
     const p = byId(b.dataset.lkMore);
@@ -863,7 +864,7 @@ export function addManaged(only = "", { see, householdId, after } = {}) {
       <label class="check"><span>They're a kid<small>Shows a Kid tag and reminds you about their sizes</small></span><input type="checkbox" name="kid"></label>
       <button class="btn primary wide" type="submit" style="margin-top:12px">Add them</button>
     </form>`, (el) => {
-      setTimeout(() => $("#mgForm", el).elements.name.focus(), 300);
+      setTimeout(() => { const f = $("#mgForm", el); if (f && !f.contains(document.activeElement)) f.elements.name.focus(); }, 300);
       el.querySelectorAll("#mgSee [data-v]").forEach((b) => (b.onclick = () => {
         mode = b.dataset.v;
         el.querySelectorAll("#mgSee [data-v]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
@@ -1179,6 +1180,7 @@ function wishDetails(card, kind, i, name) {
       ${kind === "item" && i.thinking && !i.claim && !i.removed ? html`<p class="think-line">${raw(DI("thought", 18))}<span>${thinkWho(i.thinking)} thinking about it. Anyone can still get it.</span></p>` : nothing}
       ${kind !== "item" ? nothing : i.also ? alsoLine(i)
         : i.claim && !i.claim.mine && !i.removed ? html`<p class="wd-meta"><button class="linkbtn" type="button" data-also-got=${i.id}>I bought this too</button></p>` : nothing}
+      ${kind === "item" && !i.removed ? html`<p class="wd-meta"><button class="linkbtn" type="button" data-me-too>I want this too</button></p>` : nothing}
       ${btns.length ? html`<div class="wd-actions">
         ${btns.map((b, n) => html`<button type="button" class=${b.className} data-wd=${n} aria-label=${b.getAttribute("aria-label") || nothing}>${raw(b.innerHTML)}</button>`)}
       </div>` : nothing}
@@ -1186,6 +1188,7 @@ function wishDetails(card, kind, i, name) {
     const live = el.querySelector("[data-live]");
     if (live && liveSeen.get(key)) paintLive(live, liveSeen.get(key));
     el.querySelectorAll("[data-wd]").forEach((b) => (b.onclick = () => { closeSheet(); btns[+b.dataset.wd].click(); }));
+    el.querySelector("[data-me-too]")?.addEventListener("click", (e) => wantToo(i, e.currentTarget));
     el.querySelector("[data-also-got]")?.addEventListener("click", () => boughtToo(i));
     el.querySelector("[data-also-back]")?.addEventListener("click", () => notMineToo(i));
     el.querySelectorAll("[data-wd-link]").forEach((b) => {
@@ -1200,6 +1203,22 @@ function wishDetails(card, kind, i, name) {
     });
     el.querySelector(".wd-img img")?.addEventListener("error", (e) => { const box = e.target.parentElement; box.classList.remove("photo"); box.innerHTML = iconTile(i.title, i.id); });
   });
+}
+
+// "I want this too": a copy on your own wish list. Their size, color, notes and own photo stay theirs.
+async function wantToo(i, btn) {
+  const mine = i.url && (state.myItems || []).find((o) => o.url && linkKey(o.url) === linkKey(i.url));
+  if (mine) return toast(mine.draft ? "It's already in your Maybe list" : "It's already on your wish list");
+  btn.disabled = true;
+  try {
+    const { id } = await api("item/save", { title: i.title, url: i.url, price: priceIn(i.price_cents), priceAuto: i.price_auto ? (i.price_guess ? "guess" : true) : false,
+      priceRange: i.price_range, brand: i.brand || "", category: i.category, image: i.own_photo ? undefined : i.image_url || undefined, publish: true });
+    closeSheet();
+    buzz();
+    state.stale = true;
+    toast("Added to your wish list", () => api("item/remove", { id }).then(() => { state.stale = true; }, (e) => oops(e)), "Undo", false,
+      { label: "View", fn: () => { state.mineView = "list"; state.mineViewPinned = true; state.flash = id; setTab("mine"); } });
+  } catch (e) { btn.disabled = false; oops(e); }
 }
 
 // "I'll get this" is one tap: marked for their next occasion at the listed price, with Undo, and Edit for the price,

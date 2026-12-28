@@ -14,6 +14,7 @@ const SKIP = {
   households: "a household outlives one person (leaveHousehold hands its pets over and drops it when empty)",
   rate_limits: "counters, swept within two days",
   app_keys: "app-wide keys (push), nobody's information",
+  link_stats: "counts per store, nobody's information, swept after 60 days",
   push_sent: "keys of reminders already sent, swept after two days to 400 days",
   claims_new: "temporary table from a migration, renamed to claims",
 };

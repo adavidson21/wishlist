@@ -196,6 +196,8 @@ function overview() {
             + compare("Spent per shopper", hh.perShopper, solo.perShopper, money)
             : `<p class="muted">Once there are people both in households and on their own, they'll compare here.</p>`}
           ${go("shopping", "All groups")}</div>
+        <div class="card ov-card wide"><h2>Links by store <span class="muted">last 30 days</span></h2>
+          ${m.links?.length ? `<table class="links"><thead><tr><th>Store</th><th>Links</th><th>Name read</th><th>Price read</th></tr></thead><tbody>${m.links.map((l) => `<tr><td>${esc(l.site)}</td><td>${l.tries}</td><td>${Math.round((l.named / l.tries) * 100)}%</td><td>${Math.round((l.priced / l.tries) * 100)}%</td></tr>`).join("")}</tbody></table>` : `<p class="muted">Stores show here after 5 links.</p>`}</div>
         <div class="card ov-card wide"><h2>Trending</h2>
           <div class="facts">
             ${m.wishes.categories[0] ? `<div><span class="muted">Most wished for</span><b>${esc(cap(m.wishes.categories[0].name))}</b></div>` : ""}

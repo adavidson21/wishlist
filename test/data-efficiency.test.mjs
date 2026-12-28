@@ -57,3 +57,29 @@ test("the wish digest leaves its cursor alone on an hour with no new wishes, and
   await runSchedule(env);
   assert.ok(cursor() > start, "new wishes: the digest runs and moves on");
 });
+
+test("a wish still getting its name doesn't count as new for circles; once the refresh names it, it does", async () => {
+  const w = world();
+  const c = w.circle();
+  w.person("Ann", { circle: c });
+  const bea = w.person("Bea", { circle: c });
+  const cursor = () => w.sql("SELECT value FROM app_keys WHERE name = 'wishes_cursor'")[0]?.value;
+  const env = { ...w.env, PUSH_DEV_HOUR: "14" };
+  await runSchedule(env);
+  const start = cursor();
+  await new Promise((r) => setTimeout(r, 5));
+  const { id } = await w.api(bea, "POST item/save", { title: "Slow thing", url: "https://shop.invalid/slow-thing", publish: true, unfilled: true, nameGuess: true });
+  const row = () => w.sql("SELECT details_v, created_at FROM items WHERE id = ?", id)[0];
+  assert.equal(row().details_v, -1);
+  assert.equal((await w.api(bea, "GET list")).items.find((i) => i.id === id).filling, true);
+  await runSchedule(env);
+  assert.equal(cursor(), start, "no name yet: nobody is told");
+  const saved = row().created_at;
+  await new Promise((r) => setTimeout(r, 5));
+  await w.api(bea, "POST refresh", {});
+  assert.equal(row().details_v, 1);
+  assert.ok(row().created_at > saved, "counts as new from now");
+  await new Promise((r) => setTimeout(r, 5));
+  await runSchedule(env);
+  assert.ok(cursor() > start, "now the digest picks it up");
+});

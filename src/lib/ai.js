@@ -1,5 +1,6 @@
 // Gemini helpers: iPhone Share button quick add, name cleanup, photo to suggestions, details refresh, price and category guesses.
 // Part of the Hints API (src/wishlist.js has the privacy rules overview and the router).
+import { countLink } from "./link-stats.js";
 import { callGemini } from "../gemini.js";
 import { LIMITS as ABUSE } from "../limits.js";
 import { PROMPT_STORE_LIST, STORE_KEYS, isBlocked, isBrandHost, storeFor, STORES, cleanBrandDomain } from "../stores.js";
@@ -7,9 +8,9 @@ import { CATEGORIES, LIMITS, category, fail, newId, now, rateLimit, underLimit }
 import { sha256 } from "./looked-after.js";
 import { cents, forScope, imageLink, link, sharedUrl } from "./members.js";
 import {
-  BOT_PAGE, amazonAsin, amazonImage, decode, inUsd, jsonLdProduct, meta, pageCurrency, previewLink, readPage,
-  toPrice,
+  BOT_PAGE, amazonAsin, amazonImage, inUsd, pageCurrency, previewLink, readPage,
 } from "./products.js";
+import { decode, jsonLdProduct, meta, metaPrice, toPrice } from "./product-page.js";
 
 // ---------- Add to Hints from the iPhone Share button (POST quickadd) ----------
 
@@ -59,6 +60,7 @@ export async function quickAdd(req, env) {
   try {
     const ai = await underLimit(env, `preview:${me.id}`, ABUSE.previewPerMember);
     p = await previewLink(env, url, { ai, hint: hint.slice(0, 150) });
+    await countLink(env, p);
   } catch (err) {
     console.log("quickadd preview failed", String(err?.message || err));
   }
@@ -86,19 +88,6 @@ export async function quickAdd(req, env) {
   return `Added to your Maybe list in Hints: ${title}`;
 }
 
-// ---------- clean up a wish name (the ✨ button) ----------
-
-export const NAME_PROMPT = `You tidy up the name of one item on a gift wish list so family can tell at a glance what it is.
-The input is JSON: name (often a long, messy store page title), link (the product URL, may be empty), brand (may be empty),
-and avoid (names the person already saw and didn't want).
-Return title: a short, clear name a shopper would say out loud, ideally 2 to 7 words and under 60 characters, brand first when known.
-- Keep what matters to the gift: brand, product type, model or edition, and a defining variant (scent, flavor, edition).
-- Drop store names, SEO keyword stuffing, marketing words ("Premium", "Best Seller", "2026 New"), pack and size details, emoji, and ALL CAPS.
-- Use normal capitalization (brand names as the brand writes them).
-- If name is empty, work it out from the words in the link. Never invent details that aren't in the input.
-- If avoid has entries, return a noticeably different wording from all of them (shorter, or a different angle), still accurate.
-- If the name is already short and clear and avoid is empty, return it unchanged.`;
-export const NAME_SCHEMA = { type: "object", properties: { title: { type: "string" } }, required: ["title"] };
 
 // ---------- photo to suggestions ----------
 
@@ -201,8 +190,8 @@ async function checkLink(raw, brandDomain, grounded) {
   if (tier === null) return null; // redirected somewhere we don't link to
   if (page) {
     if (!looksLikeProduct(page, finalUrl)) return null;
-    const ld = jsonLdProduct(page);
-    const raw = ld.price ?? toPrice(meta(page, "product:price:amount", "og:price:amount"))
+    const ld = jsonLdProduct(page, finalUrl);
+    const raw = ld.price ?? metaPrice(page)
       ?? toPrice(page.match(/class=["']a-offscreen["'][^>]*>\s*\$?([\d,.]+)/i)?.[1]);
     const { price } = await inUsd(raw, pageCurrency(page, ld));
     return { url: finalUrl.toString(), host: finalUrl.hostname, tier, price, verified: true, image: pageImage(page, ld, finalUrl) };
@@ -256,6 +245,8 @@ export async function markUnfilled(env, table, id, b, url) {
   if (b.unfilled === true && url) await env.DB.prepare(`UPDATE ${table} SET details_v = ? WHERE id = ?`).bind(b.nameGuess === true ? -1 : 0, id).run();
 }
 export const REFRESH_BATCH = 3;
+// A wish saved before its name came in counts as new once it has one, so "Sam added a wish" (wishDigest) waits for it.
+const NEW_NOW = ", created_at = CASE WHEN details_v = -1 THEN ?3 ELSE created_at END";
 export async function refreshRow(env, table, row) {
   const p = await previewLink(env, row.url, { ai: true }).catch(() => null);
   const ok = p && p.found && !p.guessed;
@@ -268,7 +259,7 @@ export async function refreshRow(env, table, row) {
   const stmt = env.DB.prepare(
     `UPDATE ${table} SET details_v = ?1, image_url = COALESCE(image_url, ?2), image_checked_at = ?3, price_checked_at = ?3,
        price_cents = COALESCE(?4, price_cents), price_auto = CASE WHEN ?4 IS NOT NULL THEN ?10 ELSE price_auto END${extra},
-       title = CASE WHEN details_v = -1 AND ?11 IS NOT NULL THEN ?11 ELSE title END
+       title = CASE WHEN details_v = -1 AND ?11 IS NOT NULL THEN ?11 ELSE title END${table === "items" ? NEW_NOW : ""}
       WHERE id = ?5 AND url IS ?6`,
   );
   const args = [DETAILS_V, image, t, price, row.id, row.url];

@@ -3,18 +3,22 @@
 // ---------- add: one button for your own wishes and gift ideas for family ----------
 // Every new add starts with "Who's it for?". You (the default): a wish for your list. Anyone else: a private
 // gift idea for them. Switching swaps in the other form and keeps what you've typed.
-// target: a member id, null for "not picked yet", or leave it out for you.
+// Someone whose list you look after: a wish on their list, unless opts.idea says a private idea is meant (the Gifts
+// tab, and their Ideas). target: a member id, null for "not picked yet", or leave it out for you.
 import { $, DI, LOCK } from "./base.js";
-import { CAMERA, CAT, CATS, CHECK, CHEV, CHEV_D, CLEAR_I, PASTE_I, PLUS, PUBLISH_ICON, SPIN, STAR, api, ask, avatar, buyFor, buzz, catIcon, catOf, closeSheet, esc, guessTip, host, iconTile, imageFound, isGuess, money, multi, oops, openSheet, others, personName, photoTile, priceIn, reduceMotion, relabel, refreshSoon, render, setTab, state, tile, toast, wireForm } from "./core.js";
+import { CAMERA, CAT, CATS, CHECK, CHEV, CHEV_D, CLEAR_I, PASTE_I, PLUS, PUBLISH_ICON, SPIN, STAR, api, ask, avatar, buyFor, buzz, canManageId, catIcon, catOf, closeSheet, esc, guessTip, host, iconTile, imageFound, isGuess, money, multi, oops, openSheet, others, personName, photoTile, priceIn, reduceMotion, relabel, refreshSoon, render, setTab, sheetSlip, state, tile, toast, wireForm } from "./core.js";
 import { CLOSE_I, LINK_I, MAYBE_NOTE, confirmPublish, familySwitches, hiddenFromForm, poofOut } from "./my-list.js";
+import { addCard, cardMore, quickBox, saveEach, wireCard, wireQuick } from "./add-card.js";
 import { editIdea } from "./budget.js";
 import { pickGiftCards } from "./sharing.js";
 import { SPARK_I, andList } from "./profile.js";
 import { seg, wireSeg } from "./settings.js";
 import { html, nothing, raw, show as showTpl } from "./view.js";
 export function addThing(target, opts = {}) {
-  const me = state.me?.id;
+  const me = state.me?.id, draft = takeDraft(target, opts);
+  if (draft) { target = draft.target; opts = { ...opts, carry: draft.carry, idea: draft.idea, again: true }; }
   if (target === undefined) target = me;
+  if (target && target !== me && !opts.idea && canManageId(target)) return editItem(null, { ...opts, as: target, chooser: true });
   return target && target === me ? editItem(null, { ...opts, chooser: true }) : editIdea(null, target, { ...opts, chooser: true });
 }
 // "Who's it for?": one picker. It starts on you; pick anyone else to make it a private gift idea for them. The list
@@ -28,14 +32,14 @@ function forPeople() {
   const home = hh ? all.filter((p) => p.householdId === hh) : [];
   return { home, rest: all.filter((p) => !home.includes(p)), all };
 }
-export function whoChips(selected, { self = true } = {}) {
+export function whoChips(selected, { self = true, theirList = false } = {}) {
   const { home, rest, all } = forPeople();
   if (!all.length) return "";
   const me = state.me;
   const mine = self && selected === me.id;
   const who = mine ? me : selected ? all.find((p) => p.id === selected) : null;
   const many = all.length > 8;
-  const note = who && !mine ? `<p class="for-note">${LOCK}<span>Private. ${esc(who.name)} never sees this</span></p>` : "";
+  const note = who && !mine && theirList ? `<p class="for-note"><span>Goes on ${esc(who.name)}'s wish list. <button class="linkbtn" type="button" id="asIdea">Keep it as my private idea</button></span></p>` : who && !mine ? `<p class="for-note">${LOCK}<span>Private. ${esc(who.name)} never sees this</span></p>` : "";
   const search = many ? `<input class="input for-search" type="search" placeholder="Search people" aria-label="Search people" autocomplete="off" enterkeyhint="search">` : "";
   const row = (p, label) => `<li><button type="button" role="option" aria-selected="${p.id === who?.id}" data-who="${esc(p.id)}" data-q="${esc((label || p.name).toLowerCase())}">${avatar(p.name, p.id, "sm")}<span>${esc(label || p.name)}</span>${p.id === who?.id ? CHECK : ""}</button></li>`;
   const head = (t) => `<li class="for-h" role="presentation">${t}</li>`;
@@ -61,12 +65,10 @@ export function wireWhoChips(root) {
   const fs = root.querySelector("fieldset.for");
   if (!fs) return;
   const go = (id) => {
-    const form = root.querySelector("form"), f = form.elements;
+    const form = root.querySelector("form");
     if (id && id !== state.me.id) lastWho = id;
-    const purchase = !!root.querySelector("#ideaForm") && form.elements.bought?.value === "1";
-    // quick: still in the one box, so the next form opens on it too, with the words kept.
-    const carry = { kind: form.dataset.kind || "", quick: !form.dataset.kind && !!form.querySelector("[data-quick-in]"), status: purchase ? "getting" : "", title: f.title.value, url: f.url.value, price: f.price?.value, priceAuto: autoPrice(form), notes: (f.notes || f.note)?.value, image: form.dataset.image, imageFor: form.dataset.imageFor };
-    addThing(id, { carry });
+    const purchase = form.id === "ideaForm" && !!form.elements.bought?.value;
+    addThing(id, { idea: purchase || form.dataset.idea === "1", carry: { ...carryOf(form), status: purchase ? "getting" : "" } });
   };
   const search = fs.querySelector(".for-search");
   // The button opens and closes the list.
@@ -94,14 +96,40 @@ export function wireWhoChips(root) {
     go(b.dataset.who);
   }));
 }
+// Everything typed or picked so far in a new wish or idea, to open the other form with (or this one again).
+// quick: still in the one box (words: what's in it). card: on the small card.
+export function carryOf(form) {
+  const f = form.elements, v = (k) => (f[k]?.value === "__other" ? "" : f[k]?.value);
+  return { kind: form.dataset.kind || "", quick: !form.dataset.kind && !!form.words, words: form.words?.() || "", card: form.hasAttribute("data-card"),
+    title: f.title.value, url: f.url.value, price: f.price?.value, priceAuto: autoPrice(form), notes: (f.notes || f.note)?.value, size: v("size"), color: v("color"),
+    image: form.dataset.image, imageFor: form.dataset.imageFor, photo: form.dataset.photo };
+}
 export function restoreImage(form, carry) {
   if (carry?.image) { form.dataset.image = carry.image; form.dataset.imageFor = carry.imageFor || ""; }
+  if (carry?.photo) form.showPhoto?.(carry.photo);
+}
+// Closed by a stray tap outside, or the phone's back button, with something in it: the next Add picks it up again.
+// The × closes it for good. (Kept until the app reloads.)
+let kept = null;
+export function keepDraft(form, target, opts = {}) {
+  sheetSlip.fn = () => {
+    const c = carryOf(form);
+    if (c.words.trim() || c.title.trim() || c.url.trim() || c.photo) kept = { target, carry: c, idea: !!opts.idea };
+  };
+}
+// Only a plain Add for the same person (or the + button) picks it up; a link or a starter idea starts fresh.
+export function takeDraft(target, opts) {
+  const k = kept;
+  if (!k || opts.carry || opts.fill || opts.title || opts.placeholder || opts.kind || opts.photo) return null;
+  if (target !== undefined && target !== k.target) return null;
+  kept = null;
+  return k;
 }
 
 // ---------- size and color on a wish ----------
 // Shown for clothing, shoes, and bags & jewelry (picked or guessed from the name), or whenever the link offered
 // sizes or colors. A store's own list becomes a dropdown (with "Other..." to type); otherwise a box with suggestions.
-const SC_CATS = new Set(["clothing", "shoes", "accessories"]);
+export const SC_CATS = new Set(["clothing", "shoes", "accessories"]);
 const SIZE_SUGGEST = {
   clothing: ["XS", "S", "M", "L", "XL", "XXL", "0", "2", "4", "6", "8", "10", "12", "14", "16"],
   shoes: ["5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10", "10.5", "11", "11.5", "12", "13"],
@@ -150,6 +178,8 @@ export function cardTitle(i) {
   return html`<span class="gtitle">${brand ? html`<b>${brand}</b> ` : nothing}<span class="row-title">${title}</span></span>`;
 }
 export function cardSub(i) {
+  // Added before the store gave its name.
+  if (i.filling) return html`<span class="gsub is-filling">Getting the details</span>`;
   const parts = [i.url ? html`<a class="gshop" href=${i.url} target="_blank" rel="noopener" aria-label=${`Open at ${host(i.url)}`}>${host(i.url)}${raw(EXT_I)}</a>` : null, i.size ? `Size ${i.size}` : null, i.color || null].filter(Boolean);
   return parts.length ? html`<span class="gsub">${parts.map((x, k) => html`${k ? html`<span class="gdot" aria-hidden="true"> · </span>` : nothing}${x}`)}</span>` : nothing;
 }
@@ -433,75 +463,22 @@ function seeSummary(form) {
 }
 // item: a wish to edit, or nothing for a new one. opts.title / opts.placeholder start a new one off (starter ideas).
 // opts.as: someone you look after. Their wishes skip Maybe and go straight on their list.
-// A new wish or idea starts with one box: paste a link or type what it is. A name can be saved right there (saves:
-// [data-save value, label, primary]) or opened up for a price, size or note; a link or photo opens the form and
-// fills it in. The other ways to add show until you type.
-export const quickBox = (text, saves) => html`<div class="quick">
-  <div class="linkrow"><div class="inwrap"><input class="input" data-quick-in type="text" enterkeyhint="done" maxlength="2000" placeholder="Paste a link or type what it is" aria-label="Paste a link or type what it is" autocomplete="off" value=${text}></div>
-    <button class="btn small" type="button" data-quick-paste>${raw(PASTE_I)} Paste</button></div>
-  <div class="quick-more" role="group" aria-label="Or add another way">
-    <button type="button" data-quick-photo="cam">${raw(CAMERA)} Camera</button><button type="button" data-quick-photo="lib">${raw(GALLERY_I)} Library</button>
-    <button type="button" data-kind-pick="experience">${raw(DI(WISH_KINDS.find(([k]) => k === "experience")[1], "1.1em"))} Experience</button>
-    <button type="button" data-kind-pick="giftcard">${raw(DI(WISH_KINDS.find(([k]) => k === "giftcard")[1], "1.1em"))} Gift card</button></div>
-  <div class="quick-done" hidden>
-    <div class=${`quick-saves${saves.length > 1 ? " two" : ""}`}>${saves.map(([k, label, primary]) => html`<button class=${`btn wide${primary ? " primary" : ""}`} type="submit" data-save=${k}>${label}</button>`)}</div>
-    <p class="end-link"><button class="linkbtn" type="button" data-quick-go>Add a price, size or note first</button></p></div>
-</div>`;
-// pickKind: the form's own, which shows the fields for that kind.
-export function wireQuick(form, pickKind) {
-  const qIn = form.querySelector("[data-quick-in]");
-  if (!qIn) return;
-  const title = form.elements.title, primary = form.querySelector(".quick-saves .primary");
-  const isLink = (v) => /https?:\/\/\S+/i.test(v) || looksLikeLink(v);
-  const asLink = (v) => { title.value = ""; pickKind("thing", false); form.elements.url.value = v.trim(); form.elements.url.dispatchEvent(new Event("change")); };
-  // The name is kept in step with the box, so saving from here is the same save as the full form's.
-  const paint = () => {
-    const v = qIn.value.trim();
-    title.value = isLink(v) ? "" : v.slice(0, 200);
-    form.querySelector("[data-quick-paste]").hidden = !!v;
-    form.querySelector(".quick-more").hidden = !!v;
-    form.querySelector(".quick-done").hidden = !v || isLink(v);
-    return v;
-  };
-  const open = () => { pickKind("idea", false); title.dispatchEvent(new Event("input", { bubbles: true })); };
-  qIn.addEventListener("input", () => {
-    const v = paint();
-    if (isLink(v)) setTimeout(() => qIn.value.trim() === v && !form.dataset.kind && asLink(v), 400);
-  });
-  qIn.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const v = qIn.value.trim();
-    if (v) isLink(v) ? asLink(v) : primary.click();
-  });
-  form.querySelector("[data-quick-go]").onclick = open;
-  form.querySelector("[data-quick-paste]").onclick = async () => {
-    let v = "";
-    try { v = await navigator.clipboard.readText(); } catch {}
-    if (!v.trim()) return qIn.focus();
-    if (/https?:\/\/\S+/i.test(v)) return asLink(v);
-    qIn.value = v.trim(); qIn.dispatchEvent(new Event("input", { bubbles: true })); qIn.focus();
-  };
-  form.querySelectorAll("[data-quick-photo]").forEach((b) => (b.onclick = () => {
-    pickKind("thing", false);
-    form.querySelector(b.dataset.quickPhoto === "cam" ? "[data-photo-btn]" : "[data-photo-lib]")?.click();
-  }));
-  paint();
-}
 export function editItem(item, opts = {}) {
   const isNew = !item?.id;
   const c = opts.carry;
   const asId = opts.as || null, asName = asId ? personName(asId) : "";
   // fix: whoever runs Hints tidying up someone else's wish. No Top pick, how many, Goes with or Remove.
   const fix = !!opts.fix && !!asId && !isNew;
-  item ||= c ? { title: c.title, url: c.url, price_cents: toCents(c.price), price_auto: !!c.priceAuto, price_guess: c.priceAuto === "guess", notes: c.notes } : {};
+  item ||= c ? { title: c.title, url: c.url, price_cents: toCents(c.price), price_auto: !!c.priceAuto, price_guess: c.priceAuto === "guess", notes: c.notes, size: c.size, color: c.color } : {};
   const draft = !asId && (isNew || !!item.draft);
   // pick: a new wish of your own starts by picking what kind it is (a specific thing, an idea, an experience, a gift
   // card). The form shows only what that kind needs (CSS on #itemForm[data-pick] and data-kind).
   // Editing your own wish uses the same layout, with the kind worked out from what the wish has.
   const pick = !fix;
   // quick: a new wish of your own starts with one box (paste a link or type what it is) instead of the four kinds.
-  const quick = isNew && pick && !asId && !!opts.chooser;
+  const quick = isNew && pick && !!opts.chooser;
+  // card: a link or a photo shows as one small card, with the full form behind More details.
+  const card = quick && !!(c?.card || opts.fill);
   const kind = !pick || (isNew && c?.quick) ? "" : !isNew ? wishKind(item) : opts.kind || c?.kind || (c?.url || opts.fill ? "thing" : c?.title || opts.title || opts.placeholder ? "idea" : "");
   // Maybe from Who sees this: a Maybe wish starts with it on. Held and received wishes can't go back to Maybe.
   const maybeOk = isNew || draft || (!item.held && !item.received_at);
@@ -557,20 +534,22 @@ export function editItem(item, opts = {}) {
   const keepPrivate = html`<input type="checkbox" name="keepPrivate" hidden ?checked=${startMaybe}>`;
   openSheet(html`
     <h3>${isNew ? (asId ? `What would ${asName} like?` : "What would you like?") : item.title || "Wish"}</h3>
-    ${isNew && opts.chooser && !asId ? raw(whoChips(state.me.id)) : nothing}
+    ${isNew && opts.chooser ? raw(whoChips(asId || state.me.id, { theirList: !!asId })) : nothing}
+    ${opts.again ? html`<p class="hint again">Picked up where you left off. <button class="linkbtn" type="button" id="startOver">Start over</button></p>` : nothing}
     ${draft && !isNew ? raw(MAYBE_NOTE) : nothing}
     <form id="itemForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} ?data-quick=${quick} data-editing=${isNew ? nothing : "1"} data-had-photo=${item.own_photo ? "1" : nothing} data-price-auto=${item.price_auto ? priceIn(item.price_cents) : nothing} data-price-guess=${item.price_auto && item.price_guess ? "1" : nothing}>
       <div class="err" hidden></div>
-      ${quick ? quickBox(c?.quick ? c.title : "", [["maybe", html`${raw(LOCK)} Save to Maybe`, startMaybe], ["list", html`${raw(PUBLISH_ICON)} Add to wish list`, !startMaybe]]) : nothing}
+      ${quick ? quickBox(c?.quick ? c.words : "", asId ? [["list", `Add to ${asName}'s list`, true]] : [["maybe", html`${raw(LOCK)} Save to Maybe`, startMaybe], ["list", html`${raw(PUBLISH_ICON)} Add to wish list`, !startMaybe]]) : nothing}
+      ${quick ? addCard() : nothing}
       ${pick ? html`<div class=${`kinds${isNew && !asId ? "" : " three"}`} role="radiogroup" aria-label="What kind of wish is it?">${WISH_KINDS.filter(([k]) => (isNew && !asId) || k !== "giftcard").map(([k, icon, label, sub]) =>
         html`<button type="button" class="kind" role="radio" data-kind-pick=${k} aria-checked=${String(k === kind)}><i aria-hidden="true">${raw(DI(icon, "1.2em"))}</i><b>${label}</b><small>${sub}</small></button>`)}</div>` : nothing}
       ${isNew ? html`<div class="k-thing">${raw(linkField(item.url, true))}</div>` : nothing}
-      <div class=${`name-row${pick ? " k-any" : ""}`}><label class="field"><span class=${isNew ? "vh" : nothing}>What is it?</span><input class="input" name="title" maxlength="200" value=${item.title ?? opts.title ?? ""} placeholder=${opts.placeholder || (pick ? KIND_PLACEHOLDER[kind || "thing"] : isNew ? "Type what it is" : "What is it?")} required></label>
+      <div class=${`name-row${pick ? " k-any" : ""}`} data-c-field><label class="field"><span class=${isNew ? "vh" : nothing}>What is it?</span><input class="input" name="title" maxlength="200" value=${item.title ?? opts.title ?? ""} placeholder=${opts.placeholder || (pick ? KIND_PLACEHOLDER[kind || "thing"] : isNew ? "Type what it is" : "What is it?")} required></label>
         ${(draft && !pick) || fix ? nothing : html`<button class="star-btn name-star" type="button" data-must aria-pressed=${String(item.priority === "must")} aria-label="Top pick" title="Top pick">${raw(STAR)}</button>
         <input type="hidden" name="must" value=${item.priority === "must" ? "1" : ""}>`}</div>
       ${isNew ? nothing : pick ? html`<div class="k-thing">${raw(linkField(item.url))}</div>` : raw(linkField(item.url))}
       ${isNew || pick ? nothing : brandField()}
-      ${pick ? html`<div class=${item.price_cents != null ? "k-any" : "k-thing"}>${priceField()}</div>` : nothing}
+      ${pick ? html`<div data-c-field data-c-price class=${item.price_cents != null ? "k-any" : "k-thing"}>${priceField()}</div>` : nothing}
       ${catChips}
       ${pick ? rangeField : nothing}
       ${pick ? html`<div class="k-any">${raw(sizeColorRow())}</div>` : raw(sizeColorRow())}
@@ -613,6 +592,7 @@ export function editItem(item, opts = {}) {
           ? html`<button class=${`btn${startMaybe ? " primary" : ""} wide${pick ? " k-any" : ""}`} type="submit" data-save="maybe">${raw(LOCK)} Save to Maybe</button>
              <button class=${`btn${startMaybe ? "" : " primary"} wide${pick ? " k-any" : ""}`} type="submit" id="addBtn" data-save="list">${raw(PUBLISH_ICON)} Add to wish list</button>`
           : html`<button class=${`btn primary${pick ? " wide" : ""}`} type="submit" id="itemSave">Save</button>`}
+        ${quick ? cardMore() : nothing}
         ${!isNew && pick ? html`<p class="end-link"><button class="linkbtn" type="button" id="removeItem">Remove this wish</button></p>` : nothing}
       </div>
     </form>`, (el) => {
@@ -622,7 +602,11 @@ export function editItem(item, opts = {}) {
       wireAutofill(form);
       const sc = wireSizeColor(form, item, undefined, { extras: true });
       wireWhoChips(el);
+      wireCard(form);
       restoreImage(form, c);
+      if (quick) keepDraft(form, asId || state.me.id);
+      $("#startOver", el)?.addEventListener("click", () => addThing(asId || undefined));
+      $("#asIdea", el)?.addEventListener("click", () => addThing(asId, { idea: true, carry: carryOf(form) }));
       // Top pick: the star beside the name.
       $("[data-must]", form)?.addEventListener("click", (e) => {
         const b = e.currentTarget, on = b.getAttribute("aria-pressed") !== "true";
@@ -722,7 +706,7 @@ export function editItem(item, opts = {}) {
         // Picking a kind: gift cards go to the gift card picker; the rest show their own fields.
         // init: setting up an existing wish's kind, which never changes what it has.
         const pickKind = (k, focus = true, init = false) => {
-          if (k === "giftcard") return api("list").catch(() => ({ giftCards: [] })).then((mine) => pickGiftCards(mine.giftCards));
+          if (k === "giftcard") return api(asId ? `list?member=${encodeURIComponent(asId)}` : "list").catch(() => ({ giftCards: [] })).then((mine) => (asId ? pickGiftCards(mine.giftCards, asId, asName) : pickGiftCards(mine.giftCards)));
           form.dataset.kind = k;
           form.querySelectorAll("[data-kind-pick]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.kindPick === k)));
           form.elements.title.placeholder = opts.placeholder || KIND_PLACEHOLDER[k];
@@ -739,11 +723,12 @@ export function editItem(item, opts = {}) {
           const box = form.elements.keepPrivate;
           if (box) { box.checked = b.dataset.save === "maybe"; syncPrivate(); }
         }));
-        wireQuick(form, pickKind);
+        wireQuick(form, pickKind, { saveLinks });
+        if (card) form.showCard(true);
         paintSums();
         $("#toPurchase", el)?.addEventListener("click", () => editIdea(null, lastWho && others().some((p) => p.id === lastWho) ? lastWho : null, { purchase: true, ...(form.elements.title.value ? { carry: { title: form.elements.title.value } } : {}) }));
       }
-      if (isNew && (!pick || form.dataset.kind)) setTimeout(() => {
+      if (isNew && form.dataset.kind && !card) setTimeout(() => {
         // On a phone the keyboard would cover Paste and Add, so only a starter idea (something to type) opens it.
         if (!matchMedia("(pointer: fine)").matches && !opts.title && !opts.placeholder) return;
         // Link first, unless a starter idea or carried-over text already gave it a name.
@@ -751,6 +736,7 @@ export function editItem(item, opts = {}) {
         t.focus(); t.setSelectionRange?.(t.value.length, t.value.length);
       }, 300);
       if (opts.fill) form.fillFromLink?.();
+      if (opts.photo) form.takePhoto(opts.photo);
       $("#toGiftCards", el)?.addEventListener("click", async () => {
         const mine = await api("list").catch(() => ({ giftCards: [] }));
         pickGiftCards(mine.giftCards);
@@ -795,13 +781,39 @@ export function editItem(item, opts = {}) {
         if (w === (linkNow?.id || "") && (!w || k === linkNow.kind)) return;
         await api("item/link", { id, with: w || null, kind: k, ...(asId ? { as: asId } : {}) });
       };
+      // Several links pasted at once: each saves on its own, on your wish list (or in Maybe when you're looking at it).
+      async function saveLinks(links) {
+        added(await saveEach(links, (x) => api("item/save", asId ? { ...x, as: asId } : { ...x, publish: !startMaybe })), !!asId || !startMaybe);
+      }
+      // Where a new wish went. Adding never moves you off the page you're on: View goes there.
+      const added = (ids, published) => {
+        closeSheet();
+        const many = ids.length > 1, name = asId ? `${asName}'s list` : published ? "your wish list" : "Maybe";
+        const here = asId ? state.person === asId : state.tab === "mine" && !state.person && !state.household;
+        const undo = () => Promise.all(ids.map((id) => api("item/remove", { id, as: asId || undefined }))).then(() => { state.stale = true; render(); }, (e) => oops(e));
+        const view = () => {
+          if (asId) return setTab("family", asId);
+          state.mineView = published ? "list" : "maybe"; state.mineViewPinned = true;
+          setTab("mine");
+        };
+        toast(many ? `${ids.length} added to ${name}` : asId || !here ? `Added to ${name}` : published ? "Hint dropped!" : "Saved to Maybe", undo, "Undo", false,
+          here ? { label: "Add another", fn: () => addThing(asId || undefined) } : { label: "View", fn: view });
+        state.stale = true;
+        state.flash = ids[0];
+        if (!asId && here) {
+          if (published) state.burst = "pub:" + ids[0];
+          state.mineView = published ? "list" : "maybe"; state.mineViewPinned = true; state.bumpCount = state.mineView;
+        }
+        render();
+      };
       wireForm(form, async (d) => {
-        if (!d.title.trim()) throw new Error(pick && form.dataset.kind !== "thing" ? "Give it a name, even a rough one, like \"cozy socks\"." : "Give your wish a name.");
+        if (!d.title.trim()) form.askName?.();
+        if (!d.title.trim()) throw new Error(pick && form.dataset.kind !== "thing" ? "Give it a name, even a rough one, like \"cozy socks\"." : "Type what it is, then add it.");
         // A new wish of your own goes straight on your list (with its Top pick) unless you keep it in Maybe.
         const publishNow = pick && draft && !d.keepPrivate;
         const toMaybeNow = pick && !isNew && !draft && !!d.keepPrivate;
         const payload = { id: item.id, title: d.title, url: d.url, price: d.price, priceAuto: autoPrice(form), notes: d.notes, brand: (d.brand || "").trim(), category: d.category || null, priority: (!draft || publishNow) && d.must ? "must" : null, image: imageFor(form), photo: form.dataset.photo === undefined ? undefined : form.dataset.photo || null, quantity: Number(d.quantity ?? 1), ...sc.values(), unfilled: form.dataset.unfilled === "1", nameGuess: form.dataset.nameGuess === "1" };
-        if (payload.unfilled) refreshSoon();
+        if (payload.unfilled) refreshSoon(form.lookupDone?.());
         if (multi() && (!draft || pick) && !asId) payload.hiddenFrom = hiddenFromForm(form);
         if (toMaybeNow) payload.priority = null;
         if (form.elements.priceRange) payload.priceRange = toCents(d.price) != null ? null : d.priceRange || null;
@@ -814,11 +826,9 @@ export function editItem(item, opts = {}) {
           if (fix) { payload.fix = true; delete payload.priority; delete payload.quantity; }
           const { id } = await api("item/save", payload);
           await saveLink(d, id);
+          if (isNew) return added([id], true);
           closeSheet();
-          if (isNew) toast(`Added to ${asName}'s list`, () => api("item/remove", { id, as: asId }).then(() => render(), (e) => oops(e)), "Undo", false,
-            { label: "Add another", fn: () => editItem(null, { as: asId, list: opts.list }) });
-          else toast("Saved");
-          state.flash = isNew ? id : null;
+          toast("Saved");
           if (state.person !== asId) return setTab("family", asId);
           return render();
         }
@@ -826,8 +836,9 @@ export function editItem(item, opts = {}) {
         await saveLink(d, id);
         const published = publishNow;
         if (toMaybeNow) await api("item/unpublish", { id });
+        if (isNew) return added([id], published);
         closeSheet();
-        if (!isNew && (published || toMaybeNow)) {
+        if (published || toMaybeNow) {
           toast(published ? "Published to your wish list" : "Moved to Maybe");
           state.stale = true;
           state.flash = id;
@@ -835,14 +846,9 @@ export function editItem(item, opts = {}) {
           if (state.tab === "mine" && !state.person) { state.mineView = published ? "list" : "maybe"; state.mineViewPinned = true; state.bumpCount = state.mineView; }
           return render();
         }
-        if (isNew) toast(published ? "Hint dropped!" : "Saved to Maybe", () => api("item/remove", { id }).then(() => { state.stale = true; render(); }, (e) => oops(e)), "Undo", false,
-          { label: "Add another", fn: () => addThing() });
-        else toast("Saved");
-        if (published) state.burst = "pub:" + id;
+        toast("Saved");
         state.stale = true;
-        state.flash = isNew ? id : null;
-        if (isNew) { state.mineView = published ? "list" : "maybe"; state.mineViewPinned = true; state.bumpCount = state.mineView; }
-        if (isNew && (state.tab !== "mine" || state.person)) return setTab("mine");
+        state.flash = null;
         render();
       });
       $("#publishItem", el)?.addEventListener("click", () => confirmPublish(item));
@@ -910,7 +916,7 @@ export function photoField(own, ownSrc) {
       <div class="picks" hidden></div>
     </div>`;
 }
-const GALLERY_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/></svg>';
+export const GALLERY_I = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/></svg>';
 
 // Shrink the photo on the phone before sending (faster, cheaper). Returns a JPEG data URL.
 function shrinkPhoto(file, maxSide = 1024, quality = 0.8) {
@@ -1072,10 +1078,10 @@ function wirePhoto(form) {
     showOwn("");
     status.hidden = picks.hidden = true;
   });
-  const onPick = async (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
+  form.showPhoto = (src) => { form.dataset.photo = src; if (own) showOwn(src); };
+  // A photo from the camera, the library, or another app's Share button.
+  form.takePhoto = async (file) => {
+    form.photoStarted?.();
     picks.hidden = true;
     pickBtns.forEach((b) => (b.disabled = true));
     try {
@@ -1089,50 +1095,61 @@ function wirePhoto(form) {
         // It already has a name, so the photo is all they wanted. No name yet: guess what it is too.
         if (form.elements.title.value.trim()) return;
       } else photo = await shrinkPhoto(file);
-      // The wish's own thumbnail is already showing, so the messages don't repeat it.
-      const img = own ? nothing : html`<img src=${photo.preview} alt="">`;
-      const tell = (msg) => showTpl(status, html`${img}<span>${msg}</span>`);
-      tell(html`${raw(SPIN)}Looking at your photo and checking stores...`);
-      status.hidden = false;
-      const { suggestions } = await api("identify", { image: photo.data });
-      if (!suggestions.length) {
-        tell(own ? "Couldn't tell what this is. Type what it is above." : "Couldn't tell what this is. Try a closer photo, or type it in above.");
-        return;
-      }
-      tell(html`<strong>Is it one of these?</strong> Tap the closest match.`);
-      // The matches come from the AI and store search, so they're drawn as text.
-      showTpl(picks, html`${suggestions.map((x, i) => html`<button class="pick" type="button" data-i=${i}>
-          <strong>${x.title}</strong>${x.detail ? html`<small>${x.detail}</small>` : nothing}${!x.price && range(x.price_low, x.price_high) ? html`<em>${range(x.price_low, x.price_high)}</em>` : nothing}<span class=${x.link === "product" ? "where found" : "where"}>${where(x)}</span>
-        </button>`)}<button class="pick none" type="button" data-none>None of these</button>`);
-      picks.hidden = false;
-      // Remember what a tap filled in, so tapping a different match replaces it but never overwrites your typing.
-      let filled = { url: "", price: "" };
-      picks.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => {
-        const x = suggestions[+b.dataset.i];
-        const { url, price } = form.elements;
-        form.elements.title.value = x.title;
-        form.elements.title.dispatchEvent(new Event("input", { bubbles: true }));
-        if (!url.value.trim() || url.value === filled.url) url.value = filled.url = x.url || "";
-        if (price && (!price.value.trim() || price.value === filled.price)) { price.value = filled.price = x.price ? String(x.price) : ""; setAutoPrice(form, price.value); }
-        picks.querySelectorAll(".pick").forEach((p) => p.classList.toggle("on", p === b));
-        tell(x.link === "product"
-          ? html`<strong>Added it.</strong> The link goes to ${x.store}${x.price ? ", and the price is filled in" : ""}. Paste a different store link to change it.`
-          : html`<strong>Added the name.</strong> We couldn't confirm a product page, so the link searches ${x.store}. Paste a store link instead and tap Fill to get the exact price.`);
-        form.elements.title.scrollIntoView({ behavior: "smooth", block: "center" });
-      }));
-      picks.querySelector("[data-none]").onclick = () => {
-        picks.hidden = true;
-        tell(own ? "No problem. Type the name above." : "No problem. Type the name above, or try another photo.");
-        form.elements.title.focus();
-      };
+      await offerMatches(form, { image: photo.data, preview: own ? "" : photo.preview });
     } catch (e) {
-      if (e.detail) console.warn("Photo search:", e.detail);
       showTpl(status, html`<span>${e.message}</span>`);
       status.hidden = false;
     } finally { pickBtns.forEach((b) => (b.disabled = false)); }
   };
+  const onPick = (e) => { const file = e.target.files[0]; e.target.value = ""; if (file) form.takePhoto(file); };
   input.addEventListener("change", onPick);
   cam.addEventListener("change", onPick);
+}
+
+// "Is it one of these?": matches for a photo, or for the words someone typed ("Find it in a store"). Tapping one fills
+// the name, a store link, and the price when known.
+export async function offerMatches(form, { image, text = "", preview = "" }) {
+  const status = form.querySelector(".photo-status"), picks = form.querySelector(".picks");
+  // The wish's own picture is already showing, so the messages don't repeat it.
+  const tell = (msg) => { showTpl(status, html`${preview ? html`<img src=${preview} alt="">` : nothing}<span>${msg}</span>`); status.hidden = false; };
+  picks.hidden = true;
+  tell(html`${raw(SPIN)}${text ? "Checking stores..." : "Looking at your photo and checking stores..."}`);
+  const byHand = (t) => { tell(t); if (!text) form.askName?.(); };
+  let suggestions;
+  try { ({ suggestions } = await api("identify", text ? { text } : { image })); } catch (e) {
+    if (e.detail) console.warn("Photo search:", e.detail);
+    return byHand(e.message);
+  }
+  if (!form.isConnected) return;
+  if (!suggestions.length) return byHand(text ? "Couldn't find it in a store. You can still add it." : "Couldn't tell what this is. Type what it is and add it.");
+  tell(html`<strong>Is it one of these?</strong> Tap the closest match.`);
+  // The matches come from the AI and store search, so they're drawn as text.
+  showTpl(picks, html`${suggestions.map((x, i) => html`<button class=${`pick${x.image ? " has-pic" : ""}`} type="button" data-i=${i}>
+      ${x.image ? html`<img src=${x.image} alt="" referrerpolicy="no-referrer" @error=${(e) => e.target.remove()}>` : nothing}<span class="pick-txt"><strong>${x.title}</strong>${x.detail ? html`<small>${x.detail}</small>` : nothing}${!x.price && range(x.price_low, x.price_high) ? html`<em>${range(x.price_low, x.price_high)}</em>` : nothing}<span class=${x.link === "product" ? "where found" : "where"}>${where(x)}</span></span>
+    </button>`)}<button class="pick none" type="button" data-none>None of these</button>`);
+  picks.hidden = false;
+  // Remember what a tap filled in, so tapping a different match replaces it but never overwrites your typing.
+  const filled = { url: "", price: "" };
+  picks.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => {
+    const x = suggestions[+b.dataset.i];
+    const { url, price } = form.elements;
+    form.elements.title.value = x.title;
+    if (!url.value.trim() || url.value === filled.url) url.value = filled.url = x.url || "";
+    if (price && (!price.value.trim() || price.value === filled.price)) { price.value = filled.price = x.price ? String(x.price) : ""; setAutoPrice(form, price.value); }
+    form.linkKnown?.(url.value.trim()); // already read for this match, so saving doesn't look it up again
+    if (x.image && x.link === "product" && url.value === x.url) { form.dataset.image = x.image; form.dataset.imageFor = url.value.trim(); }
+    form.elements.title.dispatchEvent(new Event("input", { bubbles: true }));
+    picks.querySelectorAll(".pick").forEach((p) => p.classList.toggle("on", p === b));
+    buzz();
+    tell(x.link === "product"
+      ? html`<strong>Got it.</strong> The link goes to ${x.store}${x.price ? ", and the price is filled in" : ""}.`
+      : html`<strong>Got the name.</strong> We couldn't confirm a product page, so the link searches ${x.store}.`);
+  }));
+  picks.querySelector("[data-none]").onclick = () => {
+    picks.hidden = true;
+    tell(text ? "No problem. It saves as you typed it." : "No problem. Type what it is and add it.");
+    if (!text) { form.askName?.(); form.elements.title.focus(); }
+  };
 }
 
 // Share buttons in store apps paste text plus a link ("Check out X! https://...").
@@ -1158,7 +1175,8 @@ function shareHint(t) {
 
 // A name from the link's own words ("/p/cozy-knit-throw/-/A-123" -> "Cozy knit throw"), for when the store can't be
 // read at all. Same idea as titleFromPath() in src/lib/products.js.
-function nameFromLink(raw) {
+const dropCodes = (t) => t.replace(/\b(?:[a-z]{1,3}\d{5,}|\d{6,})\b/gi, " ").replace(/\s+/g, " ").trim();
+export function nameFromLink(raw) {
   let u;
   try { u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`); } catch { return ""; }
   const parts = u.pathname.split("/").filter((p) => p && !/^(dp|p|product|products|ip|gp|item|itm|s)$/i.test(p) && !/^(?=.*\d)[a-z0-9]{8,}$/i.test(p));
@@ -1166,17 +1184,19 @@ function nameFromLink(raw) {
   let words = "";
   if (slug && slug.length >= 6 && !/^\d+$/.test(slug)) {
     try { words = decodeURIComponent(slug); } catch { words = slug; }
-    words = words.replace(/\.\w+$/, "").replace(/[-_+]+/g, " ").trim();
+    words = dropCodes(words.replace(/\.\w+$/, "").replace(/[-_+]+/g, " "));
   }
   const site = u.hostname.replace(/^www\./, "");
   return (words ? words.charAt(0).toUpperCase() + words.slice(1) : `Something from ${site}`).slice(0, 200);
 }
 // Same link with tracking junk ignored, for spotting a wish that's already on your list.
-function linkKey(raw) {
+export function linkKey(raw) {
   try {
     const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
     const asin = /amazon\./i.test(u.hostname) && u.pathname.match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})/i)?.[1];
-    return (u.hostname.replace(/^www\./, "") + (asin ? `/dp/${asin}` : u.pathname.replace(/\/+$/, ""))).toLowerCase();
+    // Some stores put the product in the query (item?id=2), so those are part of which thing it is. Sizes and colors aren't.
+    const id = [...u.searchParams].filter(([k]) => /^(id|pid|prod|product_?id|item_?id|itm|goods_?id|p)$/i.test(k)).map(([k, v]) => `${k}=${v}`).sort().join("&");
+    return (u.hostname.replace(/^www\./, "") + (asin ? `/dp/${asin}` : u.pathname.replace(/\/+$/, "") + (id ? `?${id}` : ""))).toLowerCase();
   } catch { return ""; }
 }
 
@@ -1228,13 +1248,13 @@ function wirePriceSync(form) {
 // Pasting or typing a link looks up the product and fills in the name, brand, price and photo on its own.
 // What a link filled in follows the link: a new link replaces it and clearing the link removes it.
 // Anything you typed yourself is never overwritten.
-const looksLikeLink = (v) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+\/\S+/i.test(v) || /^https?:\/\/[\w-]+(\.[\w-]+)+\/?$/i.test(v);
-// How long Add waits for a link lookup that's still going before saving without it. Long enough for slow stores
-// (looked up through Google Search) to give a real name, so wishes don't save as just "Something from amazon.com".
-const LOOKUP_GRACE_MS = 12000;
+export const looksLikeLink = (v) => /^(https?:\/\/)?[\w-]+(\.[\w-]+)+\/\S+/i.test(v) || /^https?:\/\/[\w-]+(\.[\w-]+)+\/?$/i.test(v);
+// Add never waits for a slow store. A lookup that's nearly done gets this long to finish; after that the wish saves with
+// a name from its link, shows "Getting the details", and the lookup's answer is filled in a moment later.
+const LOOKUP_GRACE_MS = 800;
 const LOOKUP_SPIN = '<span class="lookup-spin" aria-hidden="true"></span>';
 // "Amazon", "Target": the store's name from a link, for "Getting the name from Amazon".
-function storeFromLink(raw) {
+export function storeFromLink(raw) {
   try {
     const h = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.replace(/^(www|m|smile)\./, "");
     if (/^(amzn\.|a\.co$|amazon\.)/i.test(h)) return "Amazon";
@@ -1250,28 +1270,16 @@ export function wireAutofill(form) {
   // An AI tidy of a name the link filled in still counts as the link's, so clearing the link clears it too.
   const auto = { title: "", brand: "" };
   const name = wireName(form, (prev, next) => { if (prev && prev === auto.title) auto.title = next; });
-  // While a lookup runs: the name box shimmers with a placeholder, and the save buttons say they're getting the name.
-  // The main save button (the primary one, or the only one) says so; any other just dims.
-  const saves = [...form.querySelectorAll('[type="submit"]')];
-  const mainSave = saves.find((b) => b.classList.contains("primary")) || saves[0];
+  // While a lookup runs, the name box shimmers with a placeholder. The save buttons stay as they are.
   const namePh = document.createElement("span");
   namePh.className = "name-loading"; namePh.hidden = true;
   title.after(namePh);
-  const looking = (on, store) => {
+  const looking = (on) => {
     form.classList.toggle("is-looking", on);
     const fillingName = on && (!title.value.trim() || title.value === auto.title);
     title.classList.toggle("filling", fillingName);
     namePh.textContent = fillingName ? "Getting the name..." : "";
     namePh.hidden = !fillingName || !!title.value.trim();
-    saves.forEach((b) => {
-      if (on && !b.classList.contains("look-wait")) {
-        b.classList.add("look-wait");
-        if (b === mainSave) { b._label = b.innerHTML; b.innerHTML = `${LOOKUP_SPIN} Getting the name...`; }
-      } else if (!on && b.classList.contains("look-wait")) {
-        b.classList.remove("look-wait");
-        if (b._label != null) { b.innerHTML = b._label; b._label = null; }
-      }
-    });
   };
   // Typing your own name mid-lookup: stop the shimmer on it (the lookup won't overwrite what you typed).
   title.addEventListener("input", () => {
@@ -1289,6 +1297,8 @@ export function wireAutofill(form) {
     msg.hidden = false;
   };
   const say = (t, ok, img, action) => {
+    // The card already shows what the link filled in, so only what needs a look is said there.
+    if (form.hasAttribute("data-card")) { img = ""; if (ok && !action) t = ""; else if (ok && action?.label === "Use the full name") t = "We shortened the store's name."; }
     msg.classList.remove("looking");
     msg.textContent = t;
     if (img) { const el = document.createElement("img"); el.src = img; el.alt = ""; el.referrerPolicy = "no-referrer"; el.onerror = () => el.remove(); msg.prepend(el); }
@@ -1308,7 +1318,6 @@ export function wireAutofill(form) {
     const v = url.value.trim();
     if (v && v !== last && looksLikeLink(v)) fill(false);
     if (running) {
-      sayLooking(`Hang on, getting the name from ${storeFromLink(url.value.trim())} before saving`);
       await Promise.race([running, new Promise((r) => setTimeout(r, LOOKUP_GRACE_MS))]);
       if (running) form.dataset.unfilled = "1";
     }
@@ -1318,6 +1327,8 @@ export function wireAutofill(form) {
     }
     form.dataset.nameGuess = guess && title.value === guess && form.dataset.unfilled === "1" ? "1" : "";
   };
+  form.lookupDone = () => running;
+  form.linkKnown = (v) => { last = v; sync(); };
   const mineNow = (el, k) => !!el && !!el.value.trim() && el.value !== auto[k];
   // Keep just the link in the box; remember the shared words as a backup name.
   const tidy = (raw) => {
@@ -1350,7 +1361,7 @@ export function wireAutofill(form) {
     sync();
     const store = storeFromLink(v);
     sayLooking(`Getting the name, photo and price from ${store}`);
-    looking(true, store);
+    looking(true);
     clearTimeout(slow);
     // Blocked stores get looked up through Google Search, which takes a few seconds. Say so instead of looking stuck.
     slow = setTimeout(() => { if (mine === seq) sayLooking(`Still looking. ${store === "the store" ? "Some stores" : store} can take a few seconds`); }, 3500);
@@ -1364,7 +1375,7 @@ export function wireAutofill(form) {
         return { site: "the store", title: g, guessed: !hint };
       });
       if (mine !== seq) return;
-      if (failed || r.guessed || !r.found) form.dataset.unfilled = "1";
+      if (failed || r.guessed || (!r.found && !r.many)) form.dataset.unfilled = "1";
       // Swap in the tidied link (no tracking junk) if the box still holds what we looked up.
       if (r.clean && r.clean !== v && url.value.trim() === v) { url.value = r.clean; last = r.clean; }
       // The store app's share text names the product better than words guessed from the link.
@@ -1385,14 +1396,18 @@ export function wireAutofill(form) {
       // Already on your list? Say so (adding it again is still allowed, for a second size or color).
       const dupe = form.id === "itemForm" && !form.dataset.editing && (state.myItems || []).find((i) => i.url && linkKey(i.url) === linkKey(url.value.trim()));
       if (dupe) return say(`Heads up: "${dupe.title}" is already ${dupe.draft ? "in your Maybe list" : "on your wish list"} with this link.`, false, r.image);
+      // A long store title was shortened: the full one is one tap away.
+      const full = filled.includes("name") && r.fullTitle && r.fullTitle !== r.title
+        ? { label: "Use the full name", fn: () => { name.set(r.fullTitle); auto.title = r.fullTitle; say(""); } } : null;
       const later = "The photo and price will fill in later.";
+      if (r.many) return say(`That's a page of many things. Open the one you want at ${r.site} and paste that link.${filled.includes("name") ? " Or save this as an idea." : ""}`);
       say(failed ? (!filled.includes("name") ? `Couldn't look that up right now. ${later}`
           : failed.offline ? `You're offline, so we named it from the link. ${later}`
           : `Couldn't look that up right now, so we named it from the link. ${later}`)
         : r.guessed && filled.length ? `${r.site} wouldn't let us read that page, so the name is a guess from the link. Fix it up, or snap a photo instead.`
         : filled.length ? `Filled in the ${and(filled)} from ${r.site}.${kept.length ? ` Kept your ${and(kept)}.` : ""}${filled.includes("price") && r.priceGuess ? " The price is an estimate, so check it." : ""}`
         : kept.length ? `Kept what you typed.`
-        : `Couldn't read details from ${r.site}. Type them in instead.`, filled.length > 0, r.image, replace);
+        : `Couldn't read details from ${r.site}. Type them in instead.`, filled.length > 0, r.image, replace || full);
     } catch (e) { if (mine === seq) say(e.message); }
     finally { if (mine === seq) { clearTimeout(slow); looking(false); } }
   }

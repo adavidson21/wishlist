@@ -7,7 +7,8 @@ import { $, DI, LOCK } from "./base.js";
 import { CAMERA, CAT, CHECK, CHEV, CHEV_D, CLEAR_I, GIFT_SM, PENCIL, PLUS, SPIN, api, ask, avatar, buyFor, buzz, canManageId, catIcon, closeSheet, daysUntil, dupeHtml, esc, everyone, groupName, guessTip, helpQ, householdLabel, imageFound, inDays, isGuess, justMePeople, load, lockTip, money, notePhotos, occDay, occName, occParts, occPicker, occTag, occTitle, occasionsOf, offAppTag, oops, openSheet, others, personName, plural, priceIn, reduceMotion, relabel, refreshMe, refreshSoon, render, sayError, renderLive, setHero, sidePrice, setTab, sheet, state, tile, tileAvatar, tip, toast, wireForm, wireOccPicker, xmasOnly } from "./core.js";
 import { LOCK_BIG, finishTour, giftBox, guidedThisVisit, markGuided, tourEl, tourSlides, wireGiftBox } from "./welcome.js";
 import { CHECK_SM } from "./my-list.js";
-import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, editItem, ideaKind, imageFor, linkField, photoField, quickBox, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireQuick, wireSizeColor, wireWhoChips } from "./add.js";
+import { addCard, cardMore, quickBox, saveEach, wireCard, wireQuick } from "./add-card.js";
+import { IDEA_CATS, IDEA_TITLE, PRICE_RANGES, WISH_KINDS, addThing, autoPrice, cardSub, carryOf, editItem, ideaKind, imageFor, keepDraft, linkField, photoField, restoreImage, sizeColorRow, toCents, whoChips, wireAutofill, wireSizeColor, wireWhoChips } from "./add.js";
 import { budgetPrivacy, dedupeBuys, doneLabel, forWho, hhOf, openDoneShare, peopleNames, setDoneTap, sharedNames, toggleDone, wireDone } from "./circles.js";
 import { addManaged, askTakeBack, getThis, openThinking, takenBack } from "./person.js";
 import { gcChips } from "./sharing.js";
@@ -317,7 +318,7 @@ export function renderPeopleTab(t, v) {
   });
   $("#occPick").addEventListener("change", (e) => { setBudgetView(e.target.value); state.lastLeft = null; renderPeopleTab(t, v); });
   $("#addPurchase").addEventListener("click", () => editIdea(null, null, { purchase: true, view }));
-  $("#addIdea").addEventListener("click", () => addThing(null));
+  $("#addIdea").addEventListener("click", () => addThing(null, { idea: true }));
   $("#addJustMe").addEventListener("click", () => addJustMe());
   // First visit with people to plan for: walk through it once.
   if (cards.length && !budgetTourSeen()) setTimeout(() => { if ($("#occPick")) budgetTour(); }, 700);
@@ -519,7 +520,7 @@ function openPersonSheet(p, o, view) {
     sheetGifts(el, o.purchases.map((x) => ({ x, p, o })));
     wireIdeaRows(el, p.ideas);
     $("#bsBought", el).onclick = () => editIdea(null, p.id, { purchase: true, view });
-    $("#bsIdea", el).onclick = () => addThing(p.id);
+    $("#bsIdea", el).onclick = () => addThing(p.id, { idea: true });
     $("[data-open]", el)?.addEventListener("click", () => { if (p.justMe) openJustMe(p); else { closeSheet(); setTab("family", p.id); } });
     $("#bsEdit", el).onclick = () => editBudget(p, o);
   });
@@ -559,7 +560,7 @@ export function openHhSheet(c, who = "all") {
       <div id="bsHist"></div>`, (el) => wire(el, buys, p.ideas, () => {
       paintSheetHistory($("#bsHist", el), [p]);
       $("#bsBought", el).onclick = () => editIdea(null, p.id, { purchase: true, view: "christmas" });
-      $("#bsIdea", el).onclick = () => addThing(p.id);
+      $("#bsIdea", el).onclick = () => addThing(p.id, { idea: true });
       $("[data-open]", el)?.addEventListener("click", () => { closeSheet(); setTab("family", p.id); });
     }));
     return;
@@ -577,7 +578,7 @@ export function openHhSheet(c, who = "all") {
     paintSheetHistory($("#bsHist", el), members.map((m) => m.p));
     $("#bsBought", el).onclick = () => editIdea(null, null, { purchase: true, view: "christmas" });
     el.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => { closeSheet(); setTab("family", b.dataset.open); }));
-    $("#bsIdea", el).onclick = () => addThing(null);
+    $("#bsIdea", el).onclick = () => addThing(null, { idea: true });
   }));
 }
 
@@ -1878,7 +1879,7 @@ export function editIdea(idea, subjectId, opts = {}) {
   const isNew = !idea;
   const c = opts.carry;
   const purchase = isNew && (opts.purchase || c?.status === "getting");
-  idea ||= { subject_id: subjectId, ...(c ? { title: c.title, url: c.url, price_cents: toCents(c.price), price_auto: !!c.priceAuto, price_guess: c.priceAuto === "guess", note: c.notes } : {}) };
+  idea ||= { subject_id: subjectId, ...(c ? { title: c.title, url: c.url, price_cents: toCents(c.price), price_auto: !!c.priceAuto, price_guess: c.priceAuto === "guess", note: c.notes, size: c.size, color: c.color } : {}) };
   const people = buyFor();
   const chips = isNew && (opts.chooser || purchase) && people.length ? whoChips(subjectId, { self: !purchase }) : "";
   const boughtByOther = idea.claim && !idea.claim.mine;
@@ -1893,7 +1894,8 @@ export function editIdea(idea, subjectId, opts = {}) {
   // Logging a gift you bought starts on a specific thing (its name and price), the usual one.
   const kind = !isNew ? ideaKind(idea) : opts.kind || c?.kind || (purchase ? "thing" : c?.quick ? "" : c?.url || opts.fill ? "thing" : c?.title ? "idea" : "");
   // quick: a new idea starts with the same one box as a wish of your own.
-  const quick = isNew && !purchase && !!opts.chooser && !kind;
+  const quick = isNew && !purchase && !!opts.chooser && kind !== "giftcard";
+  const card = quick && !!(c?.card || opts.fill);
   const name = subjectId ? personName(subjectId) : "";
   // The sheet is a lit-html template: names, links and notes are escaped by it. Strings in raw() are the app's own
   // pieces (icons, seg(), linkField(), photoField(), sizeColorRow(), whoChips(), gcChips(), lockTip()), built with esc().
@@ -1905,17 +1907,19 @@ export function editIdea(idea, subjectId, opts = {}) {
   openSheet(html`
     <h3>${isNew ? (opts.chooser && !purchase ? (subjectId ? `What would ${name} like?` : "What would they like?") : "What did you get?") : idea.title}${isNew ? nothing : raw(lockTip(`${personName(idea.subject_id) || "They"} never sees this.`))}</h3>
     ${raw(chips)}
+    ${opts.again ? html`<p class="hint again">Picked up where you left off. <button class="linkbtn" type="button" id="startOver">Start over</button></p>` : nothing}
     ${isNew && subjectId && canManageId(subjectId) ? html`<p class="hint" style="margin-top:0">You look after ${name}'s list. <button class="linkbtn" type="button" id="toTheirList">Put it on their wish list instead</button></p>` : nothing}
-    <form id="ideaForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} ?data-quick=${quick} data-had-photo=${idea.own_photo ? "1" : nothing} ?data-getting=${getting} data-price-auto=${idea.price_auto ? priceIn(idea.price_cents) : nothing} data-price-guess=${idea.price_auto && idea.price_guess ? "1" : nothing}>
+    <form id="ideaForm" autocomplete="off" ?data-pick=${pick} data-kind=${pick ? kind : nothing} ?data-quick=${quick} data-idea=${opts.idea ? "1" : nothing} data-had-photo=${idea.own_photo ? "1" : nothing} ?data-getting=${getting} data-price-auto=${idea.price_auto ? priceIn(idea.price_cents) : nothing} data-price-guess=${idea.price_auto && idea.price_guess ? "1" : nothing}>
       <div class="err" hidden></div>
       ${chips ? nothing : isNew && !subjectId ? html`<label class="field"><span>Who's it for?</span><select class="input" name="subjectId" required>
           <option value="">Choose someone</option>${people.map((p) => html`<option value=${p.id}>${p.name}</option>`)}</select></label>`
         : html`<p class="what">For ${personName(idea.subject_id)}</p>`}
-      ${quick ? quickBox(c?.quick ? c.title : "", [["idea", "Save idea", true]]) : nothing}
+      ${quick ? quickBox(c?.quick ? c.words : "", [["idea", "Save idea", true]]) : nothing}
+      ${quick ? addCard() : nothing}
       ${pick ? html`<div class="kinds" role="radiogroup" aria-label="What kind of gift is it?">${WISH_KINDS.map(([k, icon, label, sub]) =>
         html`<button type="button" class="kind" role="radio" data-kind-pick=${k} aria-checked=${String(k === kind)}><i aria-hidden="true">${raw(DI(icon, "1.2em"))}</i><b>${label}</b><small>${k === "giftcard" ? "A store and an amount" : sub}</small></button>`)}</div>` : nothing}
       ${isNew ? html`<div class="k-thing">${raw(linkField(idea.url, true))}</div>` : nothing}
-      <label class=${`field${pick ? " k-any" : ""}`}><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value=${idea.title || ""} placeholder=${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"} required></label>
+      <label class=${`field${pick ? " k-any" : ""}`} data-c-field><span data-title-label>${pick ? IDEA_TITLE[kind || "thing"][0] : "Idea"}</span><input class="input" name="title" maxlength="200" value=${idea.title || ""} placeholder=${pick ? IDEA_TITLE[kind || "thing"][1] : "Something they mentioned"} required></label>
       ${pick ? html`<div class="chips wrap gc-quick k-gc" data-gc aria-live="polite">${raw(gcChips(kind === "giftcard" ? idea.title : ""))}</div>` : nothing}
       <div class="nope-warn" id="nopeWarn" role="status" hidden></div>
       ${catChips}
@@ -1923,7 +1927,7 @@ export function editIdea(idea, subjectId, opts = {}) {
       <div class=${pick ? "k-any" : nothing} id="alsoFor"></div>
       ${isNew ? nothing : html`<div class="k-thing">${raw(linkField(idea.url))}</div>`}
       <div class="k-photo">${raw(photoField(true, idea.own_photo ? idea.image_url : ""))}</div>
-      <label class=${`field${pick ? " k-any" : ""}`}><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? html`Price <em>(optional)</em>` : kind === "giftcard" ? "Amount" : "Price"}</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value=${priceIn(idea.price_cents)} placeholder=${kind === "thing" || !pick ? "Fills in from the link" : ""} aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
+      <label class=${`field${pick ? " k-any" : ""}`} data-c-field><span data-price-label>${pick && (kind === "idea" || kind === "experience") ? html`Price <em>(optional)</em>` : kind === "giftcard" ? "Amount" : "Price"}</span><div class="input money-in"><span>$</span><input name="price" inputmode="decimal" value=${priceIn(idea.price_cents)} placeholder=${kind === "thing" || !pick ? "Fills in from the link" : ""} aria-label="Price"></div><small class="price-sync" hidden>Synced with the store. Type your own price to stop syncing.</small></label>
       <div class="k-any">${raw(sizeColorRow())}</div>
       <label class=${`field${pick ? " k-any" : ""}`}><span>Note</span><textarea class="input" name="note" maxlength="1000" placeholder="Where to buy, anything else" .value=${idea.note || ""}></textarea></label>
       ${boughtByOther ? html`<p class="hint">${idea.claim.buyerName} is getting this.</p>` : html`
@@ -1942,6 +1946,7 @@ export function editIdea(idea, subjectId, opts = {}) {
       </section>
       <div class=${`actions sticky${pick ? " k-any" : ""}`}>
         <button class="btn primary wide" type="submit" id="ideaSave">Save</button>
+        ${quick ? cardMore() : nothing}
         ${isNew ? nothing : html`<p class="end-link"><button class="linkbtn" type="button" id="removeIdea">Delete this ${getting ? "gift" : "idea"}</button></p>`}
       </div>
     </form>`, (el) => {
@@ -1949,12 +1954,14 @@ export function editIdea(idea, subjectId, opts = {}) {
       form.noValidate = true;
       wireAutofill(form);
       wireWhoChips(el);
+      wireCard(form);
       restoreImage(form, c);
+      if (quick) keepDraft(form, subjectId, opts);
+      $("#startOver", el)?.addEventListener("click", () => addThing(subjectId, { idea: !!opts.idea }));
       // Size and color, with the person's own saved sizes (from their profile, once you've opened their page) one tap away.
       const sc = wireSizeColor(form, idea, () => { const id = form.subjectId?.value || idea.subject_id; return { sizes: state.profileSizes?.[id], who: `${personName(id)}'s` }; });
       $("#toTheirList", el)?.addEventListener("click", () => {
-        const f = form.elements;
-        editItem(null, { as: subjectId, carry: { title: f.title.value, url: f.url.value, price: f.price.value, priceAuto: autoPrice(form), notes: f.note.value, image: form.dataset.image, imageFor: form.dataset.imageFor } });
+        editItem(null, { as: subjectId, chooser: true, carry: carryOf(form) });
       });
       const who = () => form.subjectId?.value || idea.subject_id || "";
       const isGetting = () => !!form.elements.bought?.value;
@@ -2103,17 +2110,29 @@ export function editIdea(idea, subjectId, opts = {}) {
       };
       form.addEventListener("change", sync);
       form.addEventListener("input", sync);
-      wireQuick(form, pickKind);
+      // Several links pasted at once: an idea each.
+      const saveLinks = async (links) => {
+        const to = who();
+        if (!to) throw new Error("Choose who it's for.");
+        await saveEach(links, (x) => api("idea/save", { ...x, subjectId: to, shared: false, household: form.elements.see.value !== "me" }));
+        closeSheet();
+        toast(`${links.length} ideas saved for ${personName(to)}`);
+        render();
+      };
+      wireQuick(form, pickKind, { saveLinks });
       sync();
       if (pick && kind) pickKind(kind, false, !isNew);
+      if (card) form.showCard(true);
+      if (opts.photo) form.takePhoto(opts.photo);
       wireForm(form, async (d) => {
         if (pick && !form.dataset.kind && !quick) throw new Error("Pick what kind of gift it is.");
+        if (!d.title.trim()) form.askName?.();
         // Filled in by a link without typing: show the heads up first, save on the next tap.
         const { hits, was } = checkNopes();
         if (hits.length && !was) return $("#nopeWarn", el).scrollIntoView({ block: "center", behavior: "smooth" });
         const payload = { id: idea.id, subjectId: d.subjectId || idea.subject_id, title: d.title, url: d.url, price: d.price, priceAuto: autoPrice(form), note: d.note, shared: d.see === "all", household: d.see !== "me", image: imageFor(form), photo: form.dataset.photo === undefined ? undefined : form.dataset.photo || null, ...sc.values(), unfilled: form.dataset.unfilled === "1", nameGuess: form.dataset.nameGuess === "1" };
         if ($("#alsoFor [data-also]", el) || idea.for_ids) payload.alsoFor = [...also];
-        if (payload.unfilled) refreshSoon();
+        if (payload.unfilled) refreshSoon(form.lookupDone?.());
         if (!boughtByOther) {
           payload.bought = !!d.bought; payload.paid = d.paid;
           if (payload.bought) payload.occasion = occasion();
@@ -2127,7 +2146,7 @@ export function editIdea(idea, subjectId, opts = {}) {
         await api("idea/save", payload);
         closeSheet();
         // Saved for someone whose page you're not on: offer a shortcut there.
-        const more = isNew ? { label: "Add another", fn: () => addThing(payload.subjectId) } : null;
+        const more = isNew ? { label: "Add another", fn: () => addThing(payload.subjectId, { idea: true }) } : null;
         if (isNew && !payload.bought && state.person !== payload.subjectId && state.tab !== "notes") toast(`Saved for ${personName(payload.subjectId)}`, () => setTab("family", payload.subjectId), "View", false, more);
         else toast(isNew && payload.bought ? `Gift for ${personName(payload.subjectId)} added` : "Saved", null, "Undo", false, more);
         if (isNew && payload.bought && payload.subjectId) state.openPeople.add(payload.subjectId);

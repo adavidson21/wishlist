@@ -1,5 +1,6 @@
 // API routes: Problem reports, notes and the owner dashboard (owner only, desktop page public/admin.html).
 // Each key is "METHOD action", served at /api/action (src/wishlist.js merges these and routes them).
+import { linkStats } from "../lib/link-stats.js";
 import { ipOf, LIMITS as ABUSE, hit } from "../limits.js";
 import { syncAround } from "../accounts.js";
 import { DETAILS_V } from "../lib/ai.js";
@@ -458,6 +459,7 @@ export default {
         budgetPeople: counts.budget_people, budgetHouseholds: counts.budget_households, doneShopping: counts.done_shopping,
       },
       circles: circleRows,
+      links: await linkStats(env),
     };
   },
   // Fix a missing or wrong price or category on someone's wish (dashboard, owner only, after the PIN). Only wishes on a
