@@ -131,6 +131,25 @@ for (const width of [390, 1280]) {
   });
 }
 
+for (const width of [390, 1280]) {
+  test(`To do says who got a wish you were thinking about, and OK clears it (${width}px)`, async () => {
+    const app = await world();
+    const hat = app.w.item(app.w.sam, "Wool hat");
+    await app.w.api(app.w.alexis, "POST claim/thinking", { itemId: hat, on: true });
+    await app.w.api(app.w.kim, "POST claim", { itemId: hat, on: true });
+    const page = await open(app, width);
+    await page.locator('[data-btab="bought"]').click();
+    const card = page.locator(".td-card").filter({ hasText: "Wool hat" });
+    await card.locator(".td-by").getByText("Kim <i>K</i> got this one", { exact: true }).waitFor();
+    assert.equal(await card.getByRole("button", { name: "I'll get this" }).count(), 0);
+    await card.getByRole("button", { name: "OK" }).click();
+    await card.waitFor({ state: "detached" });
+    assert.equal(app.w.sql("SELECT 1 FROM wish_thinking").length, 0);
+    await page.done();
+    await app.close();
+  });
+}
+
 test("Gifts opens on what's next, Christmas once it's close, or the view you picked", async () => {
   const app = await serve((w) => {
     w.today(20270102);

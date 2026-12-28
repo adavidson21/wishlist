@@ -845,19 +845,32 @@ function planCard(list, pl, { forWho = true, by = false } = {}) {
     ${raw(tile(i, "idea"))}<span class="td-main"><span class="td-t">${i.title}</span><span class="td-s">${sub}</span></span>
     <button class="td-go" type="button" data-plan-buy=${k} aria-label=${`Bought ${i.title} for ${p.name}`}>${raw(CHECK)} Bought</button></div>`;
 }
-// A wish you're thinking about, as the same row. I'll get this marks it; tapping it opens their list.
+// A wish you're thinking about, as the same row. I'll get this marks it; tapping it opens their list. When someone
+// else got it first it says who, and OK clears it; when it's a group gift now, See it opens their list to chip in.
 function thinkCard(i, p) {
-  return html`<div class="td-card" role="button" tabindex="0" data-think-open=${i.id} aria-label=${`${i.title} for ${p.name}, thinking about it. Open their list`}>
-    ${raw(tile(i))}<span class="td-main"><span class="td-t">${i.title}</span><span class="td-s"><span class="td-for">${raw(avatar(p.name, p.id, "xs"))}${p.name}</span>${i.price_cents ? html`<span class="td-cost">${money(i.price_cents)}</span>` : nothing}</span></span>
-    <button class="td-go" type="button" data-think-get=${i.id} aria-label=${`I'll get this: ${i.title} for ${p.name}`}>I'll get this</button></div>`;
+  const note = i.taken ? `${i.taken.name} got this one` : i.group ? `${i.group} started a group gift` : "";
+  const btn = i.taken ? html`<button class="td-go" type="button" data-think-clear=${i.id} aria-label=${`OK, clear ${i.title}`}>OK</button>`
+    : i.group ? html`<button class="td-go" type="button" data-think-see=${i.id} aria-label=${`See ${i.title} on ${p.name}'s list`}>See it</button>`
+    : html`<button class="td-go" type="button" data-think-get=${i.id} aria-label=${`I'll get this: ${i.title} for ${p.name}`}>I'll get this</button>`;
+  return html`<div class=${`td-card${i.taken ? " is-wrapped" : ""}`} role="button" tabindex="0" data-think-open=${i.id} aria-label=${`${i.title} for ${p.name}, ${note || "thinking about it"}. Open their list`}>
+    ${raw(tile(i))}<span class="td-main"><span class="td-t">${i.title}</span><span class="td-s"><span class="td-for">${raw(avatar(p.name, p.id, "xs"))}${p.name}</span>${note ? html`<span class="td-by">${note}</span>` : i.price_cents ? html`<span class="td-cost">${money(i.price_cents)}</span>` : nothing}</span></span>
+    ${btn}</div>`;
 }
 function wireThinking(root, thinking) {
   const find = (id) => thinking.find(({ i }) => i.id === id);
+  // Just the ones you're thinking about, or the whole list for one that's taken or a group gift now.
+  const see = ({ i, p }) => (i.taken || i.group ? setTab("family", p.id) : openThinking(p.id));
   root.querySelectorAll("[data-think-open]").forEach((el) => {
-    const go = () => openThinking(find(el.dataset.thinkOpen).p.id);
-    el.addEventListener("click", (e) => { if (!e.target.closest("[data-think-get]")) go(); });
+    const go = () => see(find(el.dataset.thinkOpen));
+    el.addEventListener("click", (e) => { if (!e.target.closest(".td-go")) go(); });
     el.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === el) { e.preventDefault(); go(); } });
   });
+  root.querySelectorAll("[data-think-see]").forEach((el) => (el.onclick = () => see(find(el.dataset.thinkSee))));
+  root.querySelectorAll("[data-think-clear]").forEach((el) => (el.onclick = async () => {
+    el.disabled = true;
+    try { await api("claim/thinking", { itemId: el.dataset.thinkClear, on: false }); buzz(); await render(); }
+    catch (e) { el.disabled = false; oops(e.message); }
+  }));
   root.querySelectorAll("[data-think-get]").forEach((el) => (el.onclick = async () => {
     const { i, p } = find(el.dataset.thinkGet);
     // Several wanted: how many is picked on their list.
@@ -990,7 +1003,8 @@ function renderBoughtTab(t, v, allOf, still = false) {
   const late = buys.filter((b) => isLate(b.x));
   const buying = buys.filter((b) => at(b) === TO_BUY);
   const coming = buys.filter((b) => onTheWay(at(b)) && !isLate(b.x)).sort((a, b) => (a.x.arrivesOn || "9").localeCompare(b.x.arrivesOn || "9"));
-  const thinking = (t.thinking || []).map((i) => ({ i, p: t.people.find((p) => p.id === i.subject_id) })).filter(({ p }) => p);
+  const thinking = (t.thinking || []).map((i) => ({ i, p: t.people.find((p) => p.id === i.subject_id) })).filter(({ p }) => p)
+    .sort((a, b) => Number(!!a.i.taken) - Number(!!b.i.taken)); // open ones first
   const wrap = buys.filter((b) => at(b) === HERE);
   const ready = buys.filter((b) => at(b) === WRAPPED);
   const given = buys.filter((b) => at(b) === GIVEN);

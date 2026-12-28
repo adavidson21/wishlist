@@ -720,8 +720,8 @@ export default {
       // Who shares your budgets for people outside your household (empty when you have no household).
       sharedWith: myHh ? team.filter((x) => x.id !== me.id).map((x) => ({ id: x.id, name: nicks.get(x.id) || x.name })) : [],
       households,
-      // Wishes you're thinking about and can still get (yours only).
-      thinking: await myThinking(env, me.id, t),
+      // Wishes you're thinking about, and who has one now (yours only).
+      thinking: await myThinking(env, me.id, t, nicks),
       // Holiday names by kind, for the Gifts picker ("Mother's Day 2027").
       holidays: holidayNames(people.results),
       people: people.results.map((p) => {
