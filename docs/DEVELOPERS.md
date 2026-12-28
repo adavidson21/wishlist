@@ -169,6 +169,13 @@ Everything goes through `.github/workflows/deploy.yml`:
 
 Previews and staging run on a separate Worker, `wishlist-preview` (`env.preview` in `wrangler.jsonc`), with its own D1 database, `wishlist-preview`, shared by all PRs. The workflows refuse to run if that database is the live one. No custom domains, no hourly notifications, lower Gemini caps, and production has preview URLs turned off (`preview_urls: false`), so no preview can reach live data. A preview installed on a phone is a separate app with its own sign-in.
 
+**Real data on staging** (`scripts/refresh-staging.mjs`): Actions > refresh staging > **Run workflow** swaps the preview database for a fresh copy of the live one, with `main`'s newer migrations applied. Or `npm run refresh-staging` on your computer, which also keeps the old staging data in `backups/` (`-- --dry-run` changes nothing).
+- Whatever was on staging is replaced. The live database is only read; it pauses for a moment during the export, same as a backup.
+- Nobody else can sign in to the copy: other people's devices, PINs, passkeys, personal, share and Shortcut links are made useless, and circles get their own codes. No push subscriptions come over, so it can't notify anyone.
+- Whoever runs Hints signs in with their staging link (`/?hi=...`, works on staging and every PR preview) and their PIN. The link, PIN and signed-in devices survive each refresh. `npm run refresh-staging -- --new-link` makes a new link; it's never printed on GitHub because the logs are public.
+- It stops before changing anything if the copy would write over 40,000 rows: D1's free 100,000 a day is shared with the live app.
+- A new column or table that holds a sign-in, link or subscription must be cleared in `makeSafe()`.
+
 **One-time setup** (already done for the live app):
 1. `npx wrangler login`, then `npx wrangler secret put GEMINI_API_KEY` (and `--env preview` for previews).
 2. Repository secrets: `CLOUDFLARE_API_TOKEN` (Workers Scripts Edit, D1 Edit, and Workers Routes Edit on the zone) and `CLOUDFLARE_ACCOUNT_ID`. The backup workflow uses the same two.
